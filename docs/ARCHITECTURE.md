@@ -207,5 +207,6 @@ mamactl resend <job> [--to jure|mom]
 mamactl approve <job>          send a held job's render to mom (if it was rendered)
 mamactl mode shadow|auto
 mamactl device add <name>       create a device token for a client
+mamactl enqueue <folder>       turn a local folder into a job (tests, golden set)
 mamactl test-mail | test-telegram | test-llm
 ```

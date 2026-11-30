@@ -1,41 +1,185 @@
-# Mama Video Pipeline
+<div align="center">
 
-Mom records with a DJI Osmo Pocket 3, plugs it into her laptop, and the finished nutricentarzg video arrives in her inbox. Nobody in between.
+<img src="docs/images/pipeline.svg" alt="The pipeline: mom records with the Pocket 3, plugs it into her laptop, the laptop copies, verifies and uploads over Tailscale and then wipes the camera, the server transcribes, lets the AI decide the edit, renders and checks it, and the finished video arrives by mail with the cover as its first frame" width="100%">
 
+[![Checks](https://github.com/jurecerkez-code/mama-video-pipeline/actions/workflows/checks.yml/badge.svg)](https://github.com/jurecerkez-code/mama-video-pipeline/actions/workflows/checks.yml)
+![Status](https://img.shields.io/badge/status-building-f2b84b)
+![Python](https://img.shields.io/badge/python-3.12-blue)
+![Camera](https://img.shields.io/badge/camera-DJI%20Osmo%20Pocket%203-1f2328)
+![Network](https://img.shields.io/badge/network-Tailscale-4a5568)
+![Cost](https://img.shields.io/badge/extra%20cost-0%20%E2%82%AC-3e8e41)
+
+**Mom records, plugs the camera into her laptop, and the finished nutricentarzg video arrives in her inbox. Set up once, then it runs by itself.**
+
+[Start here](#start-here) · [Build guide](docs/BUILD_GUIDE.md) · [Build status](#build-status) · [How it works](#how-it-works) · [What runs by itself](#what-runs-by-itself) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+
+</div>
+
+---
+
+## Start here
+
+1. **Where am I?** Run `python tools/next.py`. It prints the progress and the next block with its tasks.
+2. **What do I do?** Open that block in the [build guide](docs/BUILD_GUIDE.md). It says on which machine, what you do yourself, and the exact prompt for the agent.
+3. **Is it done?** Run the block's check yourself. Done means the check passes on your screen.
+4. **Close it.** The agent ticks the plan, writes the [build log](docs/BUILD_LOG.md), commits and pushes. Next evening, step 1 again.
+
+```text
+$ python tools/next.py
+Mama Video Pipeline · build status · 0/17 blocks done
+  ...
+Next: Block 0.1 Save the data
+  Done when: backups exist on the external disk and one restore test worked.
+  How:       docs/BUILD_GUIDE.md#block-01-save-the-data
 ```
-record → plug in → (script) → "GOTOVO" → unplug, close laptop → video by mail
-```
 
-## Status
-Preparation done, build not started. Next: Phase 0, Block 0.1 in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+## Contents
 
-Open decisions that need Jure: **D1** (several videos per connection) and **D6** (credentials text on the cover), see [`docs/DECISIONS.md`](docs/DECISIONS.md).
+1. [Overview](#overview)
+2. [Build status](#build-status): the phases and what each one gives you
+3. [How it works](#how-it-works)
+4. [What runs by itself](#what-runs-by-itself)
+5. [What you set up once](#what-you-set-up-once)
+6. [When something goes wrong](#when-something-goes-wrong)
+7. [Repository structure](#repository-structure)
+8. [Open decisions](#open-decisions)
 
-## Map
-| File | What it is |
+---
+
+## Overview
+
+Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Facebook. Until now every video went through Jure and Claude by hand. This repository turns that into a pipeline with nobody in between, in the style mom and Jure already approved: captions word by word, green banner, site card, light music, gentle zoom, and a first frame that works as the cover.
+
+| Mom does | The system does |
 |---|---|
-| [`docs/PRD.md`](docs/PRD.md) | Problem, users, goals, requirements, success metrics |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Components, upload API, job pipeline, checks, security, deployment |
-| [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) | Phases and small blocks with "Done when" tests |
-| [`docs/SETUP.md`](docs/SETUP.md) | One time setup: accounts, Tailscale, server, mom's laptop, camera |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Decisions and open questions |
-| [`docs/RISKS.md`](docs/RISKS.md) | Failure modes and how each is handled |
-| [`docs/UX_COPY_HR.md`](docs/UX_COPY_HR.md) | Every text mom sees (Croatian) |
-| [`contracts/`](contracts) | JSON schemas between client, server and editor |
-| [`server/editor/mama_video.py`](server/editor/mama_video.py) | Approved editor from the `mama-video` skill |
-| [`skills/mama-video-auto`](skills/mama-video-auto/SKILL.md) | Decision rules: Hermes skill and decide step prompt |
-| [`skills/mama-pipeline-ops`](skills/mama-pipeline-ops/SKILL.md) | Hermes skill to operate the pipeline |
-| [`AGENTS.md`](AGENTS.md) | Rules for coding agents building this |
+| records with the Pocket 3 | copies the clips to her disk and checks every copy |
+| plugs it into her laptop, taps "file transfer" on the camera | uploads to Jure's server over a private network |
+| pastes the script (or sends without one) | wipes the camera only after the server confirmed every file |
+| waits for **GOTOVO**, unplugs, closes the laptop | transcribes, decides the edit with AI, renders, checks quality |
+| finds the finished video in her mail | mails it to her and tells Jure on Telegram |
 
-## Building with an agent
-Open the repo in Claude Code or Hermes and say:
+| | |
+|---|---|
+| Camera | DJI Osmo Pocket 3, 1080p 9:16, 30 fps |
+| Mom's side | Windows laptop, `MamaUploader.exe`, starts with Windows |
+| Server | HP ProBook (Linux), MacBook Pro 13 2019 as a temporary bridge |
+| AI | faster whisper on the server; Nebius Token Factory for the edit decision and image checks |
+| Delivery | Gmail, attachment up to 17 MB |
+| Status | planned and documented on 30 November 2026; nothing built yet. Next: [Block 0.1](docs/BUILD_GUIDE.md#block-01-save-the-data) |
+
+---
+
+## Build status
+
+Each phase ends with something that works on its own. The agent updates this table when a phase is done.
+
+| Phase | When it is done you have | Status |
+|---|---|---|
+| 0 · server ready | the ProBook backed up and its disk fixed | ⬜ |
+| 1 · the editor runs headless on the server | an old approved video rendered again on the server, identical | ⬜ |
+| 2 · the decide step | AI picks title, cuts and cover for 3 old videos as well as you did | ⬜ |
+| 3 · worker, checks, notifications | a folder of clips becomes a checked video in your mail, survives reboots | ⬜ |
+| 4 · inbox API | your Windows laptop uploads clips to the server and gets a receipt | ⬜ |
+| 5 · Windows client | plug in the real Pocket 3, the video arrives by mail | ⬜ |
+| 6 · install at mom's (Christmas trip) | mom does it alone at home (results still come to you) | ⬜ |
+| 7 · shadow to auto | videos go straight to mom | ⬜ |
+
+⬜ not started · 🔨 in progress · ✅ done. Details per block: [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+
+---
+
+## How it works
+
+1. **Client** on mom's laptop sees the camera as a drive, asks for the script, copies and verifies the clips, uploads them in chunks that survive a dropped connection, and wipes the camera only after the server's receipt.
+2. **Inbox** on the server accepts uploads only over Tailscale and only with a device token, checks every file's hash and queues a job.
+3. **Worker** runs one job at a time through fixed stages: join clips, transcribe, find smiling frames, **decide** (AI fills a JSON form following [skills/mama-video-auto](skills/mama-video-auto/SKILL.md)), plan, **precheck**, render, **postcheck**, deliver. A crash resumes at the last finished stage.
+4. **Editor** is the approved [`mama_video.py`](server/editor/mama_video.py) from the `mama-video` skill, called as a command line tool.
+5. **Shadow mode** sends the first videos to Jure only. After 5 good ones in a row, `mamactl mode auto` sends them to mom.
+
+The AI is used in exactly two places, both with a fixed JSON format, so the pipeline behaves the same every time. Full design: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## What runs by itself
+
+This is what "set up once" means in practice. After Phase 6 none of these needs a person.
+
+| Part | How it keeps running | If it stops |
+|---|---|---|
+| MamaUploader on mom's laptop | Startup folder, starts with Windows | clips stay on her laptop and camera; resumes on next start |
+| Upload after a dropped connection | resumes from the last chunk | asks nothing of mom; retries next start |
+| Tailscale on both machines | key expiry disabled | set at install ([SETUP 2](docs/SETUP.md#2-tailscale-15-min)) |
+| Inbox and worker on the server | Docker Compose, `restart: unless-stopped`, start on boot | Healthchecks mails Jure |
+| Old raw uploads | daily retention timer, 30 days | disk check warns on Telegram |
+| Decisions and checks | rules in the skill file, versioned in git | held job, Telegram to Jure |
+
+---
+
+## What you set up once
+
+Everything is in [SETUP.md](docs/SETUP.md), in this order:
+
+1. **Accounts:** sender Gmail with app password, Nebius key, Telegram bot, optional Healthchecks.
+2. **Tailscale:** two tags, one rule (mom's laptop reaches only port 8787 on `video-server`), key expiry off.
+3. **Server:** repo, `/etc/mama-pipeline/.env`, `docker compose up -d`.
+4. **Mom's laptop:** Tailscale, `install.ps1`, one test mail marked "not spam".
+5. **Camera:** 1080p, 9:16, 30 fps, normal colour.
+
+---
+
+## When something goes wrong
+
+You hear about problems on Telegram, never from mom first.
+
+| Message | What it means | Do |
+|---|---|---|
+| done | video delivered | nothing |
+| held | a check did not pass, the reason is in the message | `mamactl show <job>`, fix, `retry` or `approve` |
+| failed | a stage failed twice | same as held |
+| Healthchecks mail | the server is down | reboot it; mom's clips wait safely |
+
+You can also ask Alfred: the [mama-pipeline-ops](skills/mama-pipeline-ops/SKILL.md) skill lets Hermes check status and propose fixes. Every symptom and its fix: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+
+---
+
+## Repository structure
 
 ```
-Read AGENTS.md and do the next unticked block in docs/IMPLEMENTATION_PLAN.md.
+mama-video-pipeline/
+├── README.md                 you are here
+├── AGENTS.md                 rules for Claude Code, Hermes, Codex
+├── docs/
+│   ├── BUILD_GUIDE.md        how to do each block: where, who, prompt, check
+│   ├── IMPLEMENTATION_PLAN.md  the blocks with their tasks and "Done when"
+│   ├── BUILD_LOG.md          what was built, one entry per block
+│   ├── SETUP.md              everything you set up once
+│   ├── PRD.md                what and why
+│   ├── ARCHITECTURE.md       how: API, stages, checks, security, deployment
+│   ├── DECISIONS.md          decided and open questions
+│   ├── RISKS.md              27 failure modes and how each is handled
+│   ├── TROUBLESHOOTING.md    symptom, check, fix
+│   ├── UX_COPY_HR.md         every text mom sees, in Croatian
+│   └── images/pipeline.svg
+├── contracts/                JSON schemas between client, server and editor
+├── server/
+│   └── editor/mama_video.py  the approved editor
+├── client/                   Windows client (Phase 5)
+├── skills/
+│   ├── mama-video-auto/      edit rules: Hermes skill and the AI prompt
+│   └── mama-pipeline-ops/    Hermes skill to run the pipeline
+├── tools/next.py             where the build stands, what is next
+└── tests/                    keeps docs, plan, guide and contracts consistent
 ```
 
-## Installing the Hermes skills
-Copy `skills/mama-video-auto` and `skills/mama-pipeline-ops` into your Hermes skills folder on the server (or symlink them so `git pull` updates them).
+---
 
-## Cost
-0 € extra: existing laptop as server, Nebius credits, Tailscale personal plan, Gmail, optional Healthchecks.io free tier.
+## Open decisions
+
+| # | Question | Default if not decided |
+|---|---|---|
+| [D1](docs/DECISIONS.md#d1-several-videos-in-one-connection-) | Mom records several videos before plugging in: one script for all, or one per video? | the app groups clips by recording time and asks a script per group |
+| [D6](docs/DECISIONS.md#d6-credentials-on-the-cover-) | Which credentials text goes on the cover? | nothing until you write the text |
+
+---
+
+Editor and style from Jure's `mama-video` skill, built with Claude. Private repository.

@@ -53,7 +53,7 @@ Nobody approves your decision before mom receives the video (except in shadow mo
 
 **missing_script_lines**: script sentences that are not in the transcript.
 
-## Hold rules (set hold true)
+## Hold rules (set `hold` to true)
 - More than 30 % of the script is missing from the transcript.
 - No frame where she smiles at the camera near the start.
 - The transcript has long stretches with p below 0.5 that the script does not resolve.

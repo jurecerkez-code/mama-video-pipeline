@@ -28,7 +28,7 @@ Done when: no new errors for 48 hours. Bridge meanwhile: MacBook (see SETUP sect
 
 ## Phase 1: the editor runs headless on the server
 
-**Block 1.1 Install**
+**Block 1.1 Install on the server**
 - [ ] Clone this repo on the server; install ffmpeg, Inter fonts, Python deps (`server/editor/README.md`)
 - [ ] Copy 3 old approved mom videos with their sources to `golden/` on the server (not in git): source clips, script photo or text, delivered final
 - [ ] Run `analyze` on golden video 1
@@ -53,7 +53,7 @@ Done when: golden video 1 renders under 17 MB and looks the same.
 
 **Block 2.1 First decision**
 - [ ] `server/pipeline/decide.py`: builds the prompt from `skills/mama-video-auto/SKILL.md` plus job inputs, calls Nebius, validates against `contracts/edit_decision.schema.json`
-- [ ] `mamactl test-llm` confirms both model names in `.env` answer
+- [ ] LLM smoke test confirms both model names in `.env` answer (becomes `mamactl test-llm` in Block 3.3)
 - [ ] Run decide on golden video 1
 
 Done when: a valid `decision.json` exists and maps to a `config.json` that `plan` accepts.
@@ -69,10 +69,10 @@ Done when: 3 of 3 decisions are ones you would accept.
 
 **Block 3.1 Queue and stages**
 - [ ] SQLite queue, stage runner with resume, one job at a time
-- [ ] `mamactl status | jobs | show | retry`
+- [ ] `mamactl status | jobs | show | retry | enqueue`
 - [ ] Kill the worker mid render, restart, it continues
 
-Done when: a golden package dropped into `/data/inbox` becomes `out.mp4` without help, even after a forced restart.
+Done when: `mamactl enqueue golden/1/package` becomes `out.mp4` without help, even after a forced restart.
 
 **Block 3.2 Checks**
 - [ ] Precheck rules and VLM checks (ARCHITECTURE section 7)
@@ -87,6 +87,13 @@ Done when: good packages pass, the broken one is held with a readable reason.
 - [ ] `mamactl test-mail`, `test-telegram`
 
 Done when: you get the golden video by mail and a Telegram message.
+
+**Block 3.4 Runs by itself**
+- [ ] `inbox` and `worker` start on boot and restart after a crash (Docker Compose `restart: unless-stopped`, or systemd on the MacBook bridge)
+- [ ] Daily timer: raw package retention and disk space check
+- [ ] Reboot the server, log in only over SSH, enqueue a golden package
+
+Done when: after a reboot, with nothing started by hand, a golden package becomes a mail; stopping the worker makes Healthchecks mail you.
 
 ## Phase 4: inbox API
 
@@ -122,7 +129,7 @@ Done when: a real Pocket 3 recording reaches your inbox as a finished video.
 
 ## Phase 6: install at mom's (Christmas trip)
 
-**Block 6.1 Install**
+**Block 6.1 Install at mom's**
 - [ ] Tailscale on her laptop, tag `mama-laptop`, key expiry off, ACL check (she cannot reach anything else)
 - [ ] Install the client, set camera to D9, test mail from the sender account, mark "not spam" together
 - [ ] Watch her do one full run alone, without helping
@@ -131,7 +138,7 @@ Done when: she did it alone and the video arrived (in shadow mode it arrives to 
 
 ## Phase 7: shadow to auto
 
-**Block 7.1**
+**Block 7.1 Go live**
 - [ ] Collect 5 real shadow jobs; fix only the skill text when something is off
 - [ ] `mamactl mode auto`
 - [ ] Keep Telegram notices on

@@ -1,0 +1,39 @@
+# Build log
+
+What was built, in order. One entry per finished block, written by the agent when it closes the block, checked by Jure. Each entry names the commit and the check that proved it, so every step can be traced back.
+
+Conventions: dates are local (Berlin), job ids are as `mamactl jobs` prints them, golden videos are `golden/1` to `golden/3` (not in git; the folder names are the reference).
+
+---
+
+## Template
+
+### YYYY-MM-DD · Block X.Y Title
+
+| | |
+|---|---|
+| Commit | `abc1234` |
+| Machine | ProBook / MacBook / Windows laptop / mom's laptop |
+| Check | the command or action from BUILD_GUIDE and what it showed |
+| Result | pass |
+
+What changed: _one or two sentences_.
+
+Surprises: _anything that did not go as the guide says; if the guide was wrong, fix the guide in the same commit_.
+
+---
+
+## Entries
+
+### 2026-11-30 · Preparation
+
+| | |
+|---|---|
+| Commit | first commits on `main` |
+| Machine | none |
+| Check | `pytest tests/` passes (docs consistent, schemas valid, editor compiles) |
+| Result | pass |
+
+What changed: PRD, architecture, implementation plan, build guide, setup guide, decisions, risks, UX texts, JSON contracts, the approved editor copied from the `mama-video` skill, two Hermes skills.
+
+Surprises: none yet.
