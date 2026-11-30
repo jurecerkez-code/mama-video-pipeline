@@ -14,6 +14,8 @@ Source: copied verbatim from Jure's `mama-video` skill (version of 2026-11-30). 
 
 All commands run with the job folder as working directory (the editor writes to `./work/`).
 
+`candidates` needs a config with `src`, `start` and `end`: before the decide step the worker writes a provisional `config.json` with `start` 0 and `end` = source duration, and overwrites it after decide.
+
 ## Dependencies
 - ffmpeg with libx264, libass, ebur128
 - Inter font family installed system wide (Black, ExtraBold, SemiBold, Bold); `fc-match Inter:style=Black` must resolve to Inter

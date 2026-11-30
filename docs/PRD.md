@@ -58,7 +58,8 @@ Exact screen texts: [UX_COPY_HR.md](UX_COPY_HR.md).
 - C7 Keeps the laptop awake while working.
 - C8 Wipes from the camera only files the server confirmed by hash.
 - C9 Pending packages are uploaded automatically next time the app runs.
-- C10 Never shows technical errors to mom; logs them locally and the server learns about them on the next contact.
+- C10 Never shows technical errors to mom; logs them locally and sends them with its report to the server at start and every hour.
+- C11 Updates itself from the server, so a fix never needs a visit to Croatia; falls back to the previous version if a new one does not start.
 
 ### Server
 - S1 Receives packages only over Tailscale, only from authorised devices.

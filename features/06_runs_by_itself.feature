@@ -35,3 +35,17 @@ Feature: Set up once, then it runs by itself
   Scenario: Half a year later
     Given 6 months passed since installation
     Then mom's laptop still reaches the server without anyone logging in to Tailscale again
+
+  @block-5.4
+  Scenario: A bug in mom's app is fixed from Berlin
+    Given a new MamaUploader version was published on the server
+    When mom's laptop starts
+    Then the app downloads the new version over Tailscale and checks its hash
+    And the new version runs from the next start, without anyone at her laptop
+    But if the new version does not start, the previous version runs instead
+
+  @block-5.4
+  Scenario: Jure sees that mom's laptop is fine
+    Given mom's app reports to the server at start and every hour
+    Then mamactl devices shows its version, pending packages and free disk space
+    And when her laptop has not reported for 7 days Jure gets a Telegram notice

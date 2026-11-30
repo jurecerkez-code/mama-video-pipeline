@@ -14,6 +14,7 @@ Each row: what can go wrong, how we notice, what the system does.
 | R7 | Mom's disk fills up | free space check before copy | screen E6, camera not touched |
 | R8 | Wrong camera settings (D-Log M, HLG, 16:9) | prepare stage probes streams | job held with clear reason; Jure fixes the setting |
 | R9 | External mic off or out of battery, voice quiet | loudness and speech checks | editor normalises to -14 LUFS; if speech share is tiny, held |
+| R28 | A bug in the app shows up after installation, Jure in Berlin | client report, mom calls | remote update (`mamactl client publish`), automatic fallback to the previous version |
 
 ## Network and server
 | # | Failure | Detection | Handling |

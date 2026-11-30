@@ -12,6 +12,8 @@ client/
     wipe.py          delete camera files whose hashes are in a receipt
     ui.py            tkinter screens E1 to E6
     awake.py         SetThreadExecutionState keep awake
+    report.py        report to the server at start and hourly (Block 5.4)
+    update.py        remote update with hash check and fallback (Block 5.4)
   dev_upload.py      CLI: upload a folder as a package (phase 4 test tool)
   install.ps1        install to %LOCALAPPDATA%\MamaUploader, Startup shortcut, write client.toml
   client.toml.example

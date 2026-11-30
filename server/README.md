@@ -13,8 +13,9 @@ server/
     checks.py        precheck and postcheck (ARCHITECTURE section 7)
     deliver.py       SMTP mail, Telegram notice
     worker.py        loop: one job at a time, resume, retries, heartbeat
+    devices.py       device tokens, reports, client releases (Block 5.4)
   inbox/
-    app.py           FastAPI upload API (ARCHITECTURE section 3)
+    app.py           FastAPI upload API, reports, client download (ARCHITECTURE section 3)
   mamactl.py         CLI (ARCHITECTURE section 12)
   Dockerfile
   docker-compose.yml

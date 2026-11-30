@@ -135,6 +135,7 @@ No new errors for 48 hours of normal running.
 **You:**
 
 ```bash
+sudo apt install -y gh              # if gh is missing
 gh auth login                       # once, if gh is not logged in on the ProBook
 gh repo clone jurecerkez-code/mama-video-pipeline ~/mama-video-pipeline
 mkdir -p ~/golden/1 ~/golden/2 ~/golden/3
@@ -357,7 +358,13 @@ ssh laptopzaucenje2 "mamactl status"     # worker running, started by the system
 ssh laptopzaucenje2 "mamactl enqueue ~/golden/1"
 ```
 
-A mail arrives. Then stop the worker (`docker compose stop worker`): within about 15 minutes Healthchecks mails you. Start it again.
+A mail arrives. Then stop the worker: within about 15 minutes Healthchecks mails you. Start it again:
+
+```bash
+cd ~/mama-video-pipeline/server
+docker compose stop worker      # wait for the Healthchecks mail
+docker compose start worker
+```
 
 ---
 
@@ -380,9 +387,10 @@ Build the inbox API from docs/ARCHITECTURE.md section 3, mamactl device add,
 and client/dev_upload.py. Create a device token for my Windows laptop.
 ```
 
-**Check** (on the Windows laptop):
+**Check** (on the Windows laptop, with `client\client.toml` holding the server URL `http://video-server:8787` and the token from `mamactl device add jure-laptop`):
 
 ```powershell
+pip install requests
 python client\dev_upload.py C:\path\to\golden-2-clips
 ```
 
@@ -401,7 +409,7 @@ Halfway through, turn WiFi off for 30 seconds and on again: the upload continues
 | Time | 2 evenings |
 | You need | a USB stick |
 
-**You:** make a fake camera: on the USB stick create `DCIM\DJI_001\` and copy 2 short clips from a golden video into it.
+**You:** make a fake camera: on the USB stick create `DCIM\DJI_001\` and copy 2 short clips from a golden video into it. Set `dev_mode = true` in `client.toml`, because the real client ignores drives that are not a DJI camera.
 
 **Agent prompt:**
 
@@ -450,6 +458,32 @@ and run the full flow.
 
 **Check:** a finished video made from your Pocket 3 recording arrives by mail.
 
+### Block 5.4: Remote updates and reports
+
+| | |
+|---|---|
+| Where | ProBook over SSH, then your Windows laptop |
+| Who | Agent |
+| Time | 1 to 2 evenings |
+
+Why: after Christmas you are in Berlin and mom's laptop is in Croatia. A bug in the app must be fixable without a trip, and you must be able to see that her laptop is fine.
+
+**Agent prompt:**
+
+```
+Build the device report and the remote client update from
+docs/ARCHITECTURE.md section 2 (Report and remote update) and section 3,
+with mamactl devices and mamactl client publish.
+```
+
+**Check**
+
+```bash
+ssh video-server "mamactl devices"        # your laptop: version, pending 0, free disk
+```
+
+Change the version number, build a new exe, `mamactl client publish` it, restart the app on your laptop: it comes back as the new version without you copying anything. Then publish a broken exe on purpose: the app falls back to the previous one.
+
 ---
 
 ## Phase 6: install at mom's
@@ -462,7 +496,7 @@ and run the full flow.
 | Who | You |
 | Time | 1 hour plus her first try |
 
-Follow [SETUP sections 4 to 6](SETUP.md#4-moms-laptop-at-her-place-about-45-min) as a checklist: Tailscale with `tag:mama-laptop` and key expiry off, client from the release, camera settings, test mail marked "not spam" together with her.
+Follow [SETUP sections 4 to 6](SETUP.md#4-moms-laptop-at-her-place-about-45-min) as a checklist: Tailscale with `tag:mama-laptop` and key expiry off, client from the release (bring `MamaUploader.exe` and `install.ps1` on a USB stick, the repository is private), camera settings, test mail marked "not spam" together with her.
 
 **Check:** she records a short video and does everything alone while you watch without helping. Write down every moment she hesitates; afterwards the agent fixes those texts in UX_COPY_HR.md. The video arrives in your inbox (still shadow mode).
 
@@ -484,7 +518,10 @@ After 5 videos in a row that needed no change:
 
 ```bash
 ssh video-server "mamactl mode auto"
+ln -s ~/mama-video-pipeline/skills/mama-pipeline-ops ~/.hermes/skills/mama-pipeline-ops   # on the server
 ```
+
+The link lets Alfred answer "gdje je mamin video" and propose fixes. Check the folder name with `ls ~/.hermes/skills`; if your Hermes keeps skills elsewhere, link it there.
 
 **Check:** the next video goes straight to mom; you get only the Telegram notice.
 

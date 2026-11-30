@@ -26,7 +26,7 @@
 
 ```text
 $ python tools/next.py
-Mama Video Pipeline · build status · 0/17 blocks done
+Mama Video Pipeline · build status · 0/18 blocks done
   ...
 Next: Block 0.1 Save the data
   Done when: backups exist on the external disk and one restore test worked.
@@ -95,7 +95,7 @@ Each phase ends with something that works on its own. The agent updates this tab
 | 2 · the decide step | AI picks title, cuts and cover for 3 old videos as well as you did | ⬜ |
 | 3 · worker, checks, notifications | a folder of clips becomes a checked video in your mail, survives reboots | ⬜ |
 | 4 · inbox API | your Windows laptop uploads clips to the server and gets a receipt | ⬜ |
-| 5 · Windows client | plug in the real Pocket 3, the video arrives by mail | ⬜ |
+| 5 · Windows client | plug in the real Pocket 3, the video arrives by mail; the app updates itself remotely | ⬜ |
 | 6 · install at mom's (Christmas trip) | mom does it alone at home (results still come to you) | ⬜ |
 | 7 · shadow to auto | videos go straight to mom | ⬜ |
 
@@ -123,6 +123,8 @@ This is what "set up once" means in practice. After Phase 6 none of these needs 
 |---|---|---|
 | MamaUploader on mom's laptop | Startup folder, starts with Windows | clips stay on her laptop and camera; resumes on next start |
 | Upload after a dropped connection | resumes from the last chunk | asks nothing of mom; retries next start |
+| Fixes to mom's app | remote update from the server, checked by hash | falls back to the previous version |
+| Knowing her laptop is fine | hourly report to the server | Telegram when no report for 7 days |
 | Tailscale on both machines | key expiry disabled | set at install ([SETUP 2](docs/SETUP.md#2-tailscale-15-min)) |
 | Inbox and worker on the server | Docker Compose, `restart: unless-stopped`, start on boot | Healthchecks mails Jure |
 | Old raw uploads | daily retention timer, 30 days | disk check warns on Telegram |
@@ -171,7 +173,7 @@ mama-video-pipeline/
 │   ├── PRD.md                what and why
 │   ├── ARCHITECTURE.md       how: API, stages, checks, security, deployment
 │   ├── DECISIONS.md          decided and open questions
-│   ├── RISKS.md              27 failure modes and how each is handled
+│   ├── RISKS.md              28 failure modes and how each is handled
 │   ├── TROUBLESHOOTING.md    symptom, check, fix
 │   ├── UX_COPY_HR.md         every text mom sees, in Croatian
 │   └── images/pipeline.svg

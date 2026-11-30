@@ -37,7 +37,10 @@ Design rule: the worker is a fixed, deterministic pipeline. AI is used in exactl
 
 - Python 3.12, tkinter UI, `psutil`, `requests`. Packaged to one `MamaUploader.exe` with PyInstaller by GitHub Actions (`windows-latest`).
 - Installed by `install.ps1` into `%LOCALAPPDATA%\MamaUploader\`, shortcut in the Startup folder. Config `client.toml` (server URL, device token) next to the exe.
-- Detection: every 2 s list drives; a candidate is a drive with `DCIM\**\*.MP4` whose files carry DJI naming or DJI metadata. The exact folder and file names of the Pocket 3 are confirmed on the first real test and then hard coded.
+- Detection, every 2 s:
+  - **camera on USB:** a USB device from DJI is present (Windows PnP list; DJI's USB vendor id, believed to be `0x2CA3`, is confirmed in Block 5.3). Present but no drive for 20 s means mom picked Webcam or Cancel: screen E1.
+  - **camera as a drive:** a removable drive with `DCIM\**\*.MP4`. The exact folder and file names of the Pocket 3 are confirmed in Block 5.3 and then hard coded.
+- Ignores any drive that is not the camera (USB sticks, phones), except in developer mode (`dev_mode = true` in `client.toml`, used for the fake camera stick in Block 5.1).
 - Keeps the PC awake while busy: `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`.
 - Only `.MP4` clips are copied. Sidecar files (for example `.LRF` proxies, if present) are deleted together with their clip during the wipe and never uploaded.
 
@@ -64,7 +67,24 @@ stateDiagram-v2
 
 Package on disk: `Videos\Nutricentar\2026-12-27_1830\` with the clips, `skripta.txt`, `manifest.json`, `state.json` (client side status: `local_ok`, `uploaded`, `confirmed`).
 
-On every start the client scans for packages not `confirmed` and uploads them. On the next camera connection, any clip on the camera whose hash is in a confirmed package is wiped without asking.
+On every start, and every 15 minutes while running, the client uploads packages that are not `confirmed`. On the next camera connection, any clip on the camera whose hash is in a confirmed package is wiped without asking.
+
+### Client numbers
+
+| Setting | Value |
+|---|---|
+| Chunk size | 8 MB |
+| Retries per chunk | 5, waiting 10 s, 30 s, 1 min, 2 min, 5 min |
+| Give up and show E5 | after the 5th failed retry of one chunk, or when `/v1/health` fails for 10 min |
+| Free space needed before copying | clip sizes plus 2 GB |
+| Report to the server | at start and every hour while running (`/v1/devices/report`) |
+| Update check | at start (`/v1/client/latest`) |
+
+### Report and remote update
+
+Jure is in Berlin and mom's laptop is in Croatia, so the client must never need a visit after installation.
+- **Report:** the client posts its version, pending packages, free disk space and its last 50 log lines. `mamactl devices` shows them; if mom's laptop has not reported for 7 days, Jure gets a Telegram notice.
+- **Update:** `mamactl client publish MamaUploader.exe` stores a new build on the server with its SHA 256. At start the client compares versions, downloads the new exe over Tailscale, verifies the hash, and swaps it in on the next start. A failed start of the new version falls back to the previous exe.
 
 ## 3. Upload API (inbox)
 
@@ -77,8 +97,13 @@ FastAPI, bound to the server's Tailscale IP only, port 8787. Every request carri
 | `PATCH` | `/v1/packages/{id}/files/{name}` | headers `Upload-Offset`; body is the next chunk (8 MB) |
 | `POST` | `/v1/packages/{id}/finalize` | server hashes every file, compares with manifest, enqueues the job; returns receipt `{file: sha256}` |
 | `GET` | `/v1/health` | liveness for the client before it starts uploading |
+| `POST` | `/v1/devices/report` | client version, pending packages, free disk, last log lines |
+| `GET` | `/v1/client/latest` | newest client version and its SHA 256 |
+| `GET` | `/v1/client/download/{version}` | the exe |
 
-Finalize is idempotent: calling it twice returns the same receipt and does not create a second job.
+Finalize is idempotent: calling it twice returns the same receipt and does not create a second job. A manifest with several entries in `videos` (decision D1) creates one job per entry.
+
+Errors: `401` bad token, `409` manifest differs from an existing package id, `422` hash mismatch at finalize (the client uploads that file again from offset 0), `507` server disk full (the client defers, the server alerts Jure).
 
 ## 4. Server layout
 
@@ -98,6 +123,16 @@ Finalize is idempotent: calling it twice returns the same receipt and does not c
   finals/<date>_<slug>.mp4     copy of each delivered video
 ```
 
+### Database (`queue.sqlite`)
+
+| Table | Columns |
+|---|---|
+| `devices` | `name`, `token_hash`, `created_at`, `last_report_at`, `last_report_json` |
+| `packages` | `id`, `device`, `manifest_json`, `received_at`, `finalized_at` |
+| `jobs` | `id`, `package_id`, `video_index`, `state`, `mode`, `title`, `hold_reason`, `created_at`, `updated_at` |
+| `stages` | `job_id`, `name`, `status` (`pending`, `running`, `done`, `failed`), `attempts`, `started_at`, `finished_at`, `error` |
+| `settings` | `key`, `value` (for example `mode`) |
+
 ## 5. Job pipeline (worker)
 
 One worker process, one job at a time (the editor must never run Whisper and a render at the same time). Each stage writes its outputs, then marks itself done in SQLite, so a crash resumes at the next stage.
@@ -116,17 +151,20 @@ flowchart TD
   POST -->|pass| DEL["deliver: mail"]
   POST -->|fail| H
   DEL --> DONE[done]
-  H --> N["mail mom: video kasni, Telegram to Jure"]
+  H --> N["Telegram to Jure; in auto mode mail mom: video kasni"]
 ```
 
-| Stage | Tool | Typical time on ProBook |
-|---|---|---|
-| prepare | `mama_video.py join` | < 1 min |
-| analyze | `mama_video.py analyze` (faster whisper large-v3, int8, CPU) | 3 to 6 min for 1 to 2 min of speech |
-| candidates | `mama_video.py candidates` (YuNet) | 1 min |
-| decide | Nebius chat completions, JSON mode | < 1 min |
-| plan | `mama_video.py plan` | < 1 min |
-| render | `mama_video.py render` | about 10 min |
+| Stage | Does | Writes | Typical time on ProBook |
+|---|---|---|---|
+| prepare | copy package into the job folder, `ffprobe` every clip (fails with `stream_format` if not 1080x1920), `mama_video.py join` in recording order | `src.mp4` | < 1 min |
+| analyze | `mama_video.py analyze src.mp4` (faster whisper, int8, CPU) | `work/tr.json`, `work/regions.json`, `work/sheet_*.png` | 3 to 6 min for 1 to 2 min of speech |
+| candidates | writes a provisional `config.json` (`start` 0, `end` = duration), runs `mama_video.py candidates` | `work/candidates.png` | 1 min |
+| decide | Nebius chat completion with the skill as system prompt, JSON schema validation, one repair try; if `segments` is set, `mama_video.py assemble` | `decision.json`, `config.json` | < 1 min |
+| plan | `mama_video.py plan config.json` | `work/plan.json`, `work/first_frame.png`, `work/preview.png` | < 1 min |
+| precheck | rules and VLM questions below | `checks.json` | < 1 min |
+| render | `mama_video.py render config.json` | `out.mp4` | about 10 min |
+| postcheck | measurements below | `checks.json` | < 1 min |
+| deliver | mail, Telegram, copy to `finals/` | | < 1 min |
 
 Retries: each stage up to 2 retries with backoff. After that the job is `held`.
 
@@ -160,6 +198,11 @@ Models (names in `.env`, confirmed at setup against the Nebius model list):
 | overlays clear of face | VLM on `first_frame.png` and `preview.png`: text over face or mouth? | held |
 | camera handling at edges | VLM on `sheet_start.png`, `sheet_end.png`: arm reaching for camera inside the kept range? | move start or end, replan once |
 
+VLM questions are asked one image at a time and must be answered with JSON `{"answer": "yes" | "no", "why": "..."}`:
+- cover: "Is the woman in this image smiling at the camera with her mouth and eyes, looking into the lens, with her face not blurred?"
+- overlays: "Does any text or coloured box in this image cover the woman's face or mouth?"
+- handling: "In any of these frames, is a hand or arm reaching towards the camera, or is the picture shaking as if the camera is being started or stopped? Give the frame timestamps." 
+
 ### Postcheck (after render)
 | Check | Threshold |
 |---|---|
@@ -192,7 +235,11 @@ Models (names in `.env`, confirmed at setup against the Nebius model list):
 
 ## 11. Deployment
 
-- Linux (target): Docker Compose with two services, `inbox` and `worker`, sharing `/data`. `restart: unless-stopped`. Worker container has ffmpeg, Inter fonts, faster whisper, the editor.
+- Linux (target): Docker Compose file `server/docker-compose.yml` with two services built from one image (`server/Dockerfile`: Python 3.12, ffmpeg, Inter fonts, faster whisper and the models prefetched, the editor):
+  - `inbox`: `uvicorn inbox.app:app`, published only on the Tailscale IP, `restart: unless-stopped`
+  - `worker`: `python -m pipeline.worker`, `restart: unless-stopped`, CPU limited to leave room for Hermes and Honcho
+  - volumes: `/data` and `/etc/mama-pipeline/.env` (read only); `mamactl` runs as `docker compose exec worker mamactl ...` behind a small wrapper script in `/usr/local/bin/mamactl`
+  - a daily systemd timer runs `mamactl maintenance` (retention, disk check, device report age)
 - MacBook (bridge only): run both services natively with `uv` under `launchd`; `WHISPER_THREADS=2`, `WHISPER_MODEL=medium` to limit heat; `caffeinate` style sleep prevention; battery charge capped at 80 %.
 - Moving server = copy `/data` and `.env`, start compose, update the Tailscale tag. The client does not change because it talks to the tailnet name `video-server`.
 
@@ -208,5 +255,8 @@ mamactl approve <job>          send a held job's render to mom (if it was render
 mamactl mode shadow|auto
 mamactl device add <name>       create a device token for a client
 mamactl enqueue <folder>       turn a local folder into a job (tests, golden set)
+mamactl devices                 last report of every client (version, pending, free disk, errors)
+mamactl client publish <exe>    make a new client version available for remote update
+mamactl maintenance             retention, disk space and device report checks (daily timer)
 mamactl test-mail | test-telegram | test-llm
 ```

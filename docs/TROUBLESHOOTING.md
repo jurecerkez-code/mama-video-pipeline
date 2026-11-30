@@ -17,6 +17,13 @@ The design side of every failure (why it happens, what the system does) is in [R
 | Does Windows show a new drive in File Explorer? | No: Device Manager, "Disk drives", uninstall the DJI device, plug in again. Still no: use a microSD card reader |
 | Is MamaUploader running (tray icon)? | Restart the laptop; the app starts with Windows. If not: reinstall with `install.ps1` |
 
+## Mom's app misbehaves after installation
+
+| Check | Fix |
+|---|---|
+| `ssh video-server "mamactl devices"`: last report, version, last errors | the errors usually name the problem |
+| Needs a code fix | the agent fixes it, builds a new exe, `mamactl client publish MamaUploader.exe`; her laptop updates at its next start |
+
 ## Mom's upload never finishes
 
 | Check | Fix |

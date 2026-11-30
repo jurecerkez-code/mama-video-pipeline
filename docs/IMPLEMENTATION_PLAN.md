@@ -6,7 +6,32 @@ Rules for this plan:
 - Each phase is useful on its own, so stopping halfway never leaves nothing.
 - Deadline that matters: install at mom's during the Christmas trip to Croatia. Phases 0 to 5 before, phase 6 there.
 
-Progress: tick the boxes in this file and commit.
+Progress: tick the boxes in this file and commit. `python tools/next.py` reads them and prints the next block. How to do each block: [BUILD_GUIDE.md](BUILD_GUIDE.md). Acceptance criteria per block: [features/](../features/README.md).
+
+## Schedule
+
+18 blocks, about 24 evenings. Today is 30 November 2026; the install window is the Christmas trip.
+
+| Week | Phases | Blocks | Result at the end of the week |
+|---|---|---|---|
+| 1 to 7 Dec | 0, 1 | 0.1 to 1.3 | ProBook safe and fixed (or MacBook bridge), editor renders old videos on the server |
+| 8 to 14 Dec | 2, 3 | 2.1 to 3.2 | AI decides edits as well as you, jobs run and are checked |
+| 15 to 21 Dec | 3, 4, 5 | 3.3 to 5.2 | videos arrive by mail, survive reboots, the Windows app works with a USB stick |
+| before the trip | 5 | 5.3, 5.4 | real Pocket 3 to mail; remote updates work |
+| Christmas trip | 6 | 6.1 | mom does it alone at home |
+| January | 7 | 7.1 | auto mode |
+
+If the camera is already at mom's, do Block 5.3 at her place right before 6.1. If the schedule slips, Phase 6 can also happen remotely later: everything in 6.1 except watching her can be done by phone and the remote update path.
+
+## Testing
+
+| Level | What | Where | Runs |
+|---|---|---|---|
+| Docs | plan, guide, features, contracts, links agree | `tests/test_docs_consistency.py` | every push (GitHub Actions) |
+| Unit | each module (upload offsets, hashing, state machine, stage runner, schema mapping) | `tests/unit/` | every push |
+| Acceptance | every non manual scenario in `features/` | `tests/acceptance/` (pytest-bdd) | every push where possible; server scenarios that need ffmpeg and Whisper run on the server with `pytest -m server` |
+| Golden | 3 old approved videos decided and rendered again | `~/golden/` on the server, report in `~/golden/report.md` | Blocks 2.2 and 7.1, and after any change to the skill or editor |
+| Manual | `@manual` scenarios | Jure, logged in BUILD_LOG.md | the block that owns them |
 
 ---
 
@@ -127,6 +152,13 @@ Done when: after a reboot the app opens by itself and the full flow works on you
 
 Done when: a real Pocket 3 recording reaches your inbox as a finished video.
 
+**Block 5.4 Remote updates and reports**
+- [ ] `/v1/devices/report` and `mamactl devices`; Telegram notice when a client has not reported for 7 days
+- [ ] `mamactl client publish` and the client's update check with hash check and fallback
+- [ ] Publish a new version from Berlin, restart the client on your laptop, it updates itself
+
+Done when: your Windows laptop updated itself to a new version without you touching it, and `mamactl devices` shows its report.
+
 ## Phase 6: install at mom's (Christmas trip)
 
 **Block 6.1 Install at mom's**
@@ -141,7 +173,7 @@ Done when: she did it alone and the video arrived (in shadow mode it arrives to 
 **Block 7.1 Go live**
 - [ ] Collect 5 real shadow jobs; fix only the skill text when something is off
 - [ ] `mamactl mode auto`
-- [ ] Keep Telegram notices on
+- [ ] Link `skills/mama-pipeline-ops` into Hermes on the server so Alfred can answer "where is mom's video"
 
 Done when: 5 shadow videos in a row needed no change, and mode is `auto`.
 
