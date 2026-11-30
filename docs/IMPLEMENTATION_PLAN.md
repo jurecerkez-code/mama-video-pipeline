@@ -4,7 +4,7 @@ Rules for this plan:
 - Work in **blocks**. A block has 1 to 3 tasks and fits one evening. Never start a block before the previous one is done.
 - Every block ends with a test you can see. A block is done when its "Done when" check passes **and** every scenario in `features/` tagged with that block passes (decision D11).
 - Each phase is useful on its own, so stopping halfway never leaves nothing.
-- Everything is built and tested on your **build machine** (your Windows laptop with Ubuntu in WSL). The **server host** (decision D8: the ProBook, or an old laptop at mom's) is set up once, near the end, in Block 6.2, by a script (Block 6.1) and a handover prompt for Hermes.
+- Everything is built and tested on your **build machine**: your Windows laptop, directly on Windows, where Hermes already runs. The Linux parts (services, the server install) are tested in GitHub Actions on a fresh Ubuntu 24.04 every push, so nothing Linux is needed on your laptop. The **server host** (decision D8: the ProBook, or an old laptop at mom's) is set up once, near the end, in Block 6.2, by a script (Block 6.1) and a handover prompt for Hermes.
 - Deadline that matters: install at mom's during the Christmas trip to Croatia.
 
 Progress: tick the boxes in this file and commit. `python tools/next.py` reads them and prints the next block. How to do each block: [BUILD_GUIDE.md](BUILD_GUIDE.md). The whole route on one page: [ROADMAP.md](ROADMAP.md). Acceptance criteria per block: [features/](../features/README.md).
@@ -17,11 +17,11 @@ The eight phases in one sentence: **make it Safe, teach the Editor, give it a Br
 
 | Week | Phases | Blocks | Result at the end of the week |
 |---|---|---|---|
-| 1 to 7 Dec | Safe, Editor | 0.1 to 1.3 | ProBook data safe, build machine ready, editor renders old videos |
+| 1 to 7 Dec | Safe, Editor | 0.1 to 1.3 | ProBook data safe, Windows ready, editor renders old videos on Windows |
 | 8 to 14 Dec | Brain, Factory | 2.1 to 3.2 | Hermes edits single videos, series and recipes; jobs run through the gate |
 | 15 to 21 Dec | Factory, Door, App | 3.3 to 5.1 | videos arrive by mail, survive restarts, test themselves weekly |
 | before the trip | App | 5.2 to 5.4 | real Pocket 3 to mail; remote updates work |
-| before the trip | Mom | 6.1 | the bootstrap script turns a fresh Ubuntu into the server |
+| before the trip | Mom | 6.1 | the bootstrap script turns a fresh Ubuntu into the server (proven in GitHub Actions) |
 | Christmas trip | Mom | 6.2, 6.3 | server host running (at mom's or the ProBook), mom does it alone |
 | January | Live | 7.1 | auto mode |
 
@@ -52,17 +52,17 @@ How each part is tested and how it fits the whole: [TESTING.md](TESTING.md).
 Done when: backups exist on the external disk and one restore test worked.
 
 **Block 0.2 Build machine**
-- [ ] WSL with Ubuntu 24.04 on your Windows laptop, systemd enabled
-- [ ] Hermes installed inside WSL, using your Nebius credits; `gh` logged in; this repo cloned
-- [ ] Copy the old mom videos (RAW clips, scripts, finals) from your Windows laptop and your phone into `~/golden/` in WSL
+- [ ] On Windows: Python 3.12, ffmpeg, Git and `gh` (winget), this repo cloned
+- [ ] Hermes on Windows answers with your Nebius model
+- [ ] Copy the old mom videos (RAW clips, scripts, finals) from your laptop and your phone into `~\golden\`, one folder per video
 
-Done when: `hermes chat -q "hello"` answers inside WSL, `python tools/next.py` runs there, and `~/golden/` has at least 3 single videos, 1 series and 1 recipe.
+Done when: `hermes chat -q "hello"` answers in PowerShell, `python tools\next.py` runs, and `~\golden\` has at least 3 single videos, 1 series and 1 recipe.
 
 ## Phase 1: Editor, renders on the build machine
 
 **Block 1.1 Install the editor**
-- [ ] Install ffmpeg, Inter fonts, Python deps (`server/editor/README.md`), prefetch the models
-- [ ] Sort `~/golden/` into the layout from BUILD_GUIDE (one folder per video: clips, script, final, notes)
+- [ ] Inter fonts, Python venv and deps (`server/editor/README.md`), prefetch the models; check `~\golden\` follows the layout from BUILD_GUIDE
+- [ ] E7: the editor finds fonts on Windows and Linux (no `fc-match` needed)
 - [ ] Run `analyze` on golden video 1
 
 Done when: `work/tr.json` and contact sheets exist for golden video 1.
@@ -127,28 +127,28 @@ Done when: good jobs pass the gate, the broken one is held with a readable reaso
 
 Done when: Hermes' golden video arrives in your mail and Telegram says done.
 
-**Block 3.4 Runs by itself**
-- [ ] `server/deploy/install.sh` installs `mama-inbox` and `mama-worker` as systemd services that start with the system and restart after a crash
-- [ ] Daily timer: raw package retention and disk space check
-- [ ] Restart Ubuntu in WSL (`wsl --shutdown`), open it, enqueue a golden package without starting anything by hand
+**Block 3.4 Runs by itself (Linux services, proven in GitHub Actions)**
+- [ ] `server/deploy/install.sh`: systemd services `mama-inbox` and `mama-worker` (start on boot, restart after a crash), the daily maintenance timer, the Healthchecks ping in the worker
+- [ ] GitHub Actions job `server-install` on a fresh Ubuntu 24.04: runs `install.sh` with test settings, a fake Hermes and a 10 second synthetic test clip; checks both services are active
+- [ ] In that job: kill the worker and see systemd restart it; enqueue the test clip and see the job reach `done`
 
-Done when: after the restart, with nothing started by hand, a golden package becomes a mail; stopping the worker makes Healthchecks mail you.
+Done when: the `server-install` job is green on GitHub.
 
 ## Phase 4: Door, uploads and the weekly self test
 
 **Block 4.1 Upload**
 - [ ] FastAPI inbox per ARCHITECTURE section 3
 - [ ] Device tokens, finalize with hash receipt, idempotent
-- [ ] `client/dev_upload.py` uploads a folder from Windows to the inbox in WSL; drop the connection mid upload, it resumes
+- [ ] `client/dev_upload.py` uploads a folder to the inbox running on your laptop; stop the inbox mid upload, start it again, the upload resumes
 
 Done when: a folder from Windows becomes a job and a mail, with one forced connection drop on the way.
 
 **Block 4.2 Weekly self test**
 - [ ] `mamactl e2e`: uploads golden video 1 through the inbox as device `selftest`, waits for Hermes and the gate, prints pass or fail with timings; self test jobs only ever mail Jure
-- [ ] Weekly timer (Sunday 06:00) runs it and posts the result on Telegram
+- [ ] Weekly timer (Sunday 06:00) that runs it and posts the result on Telegram; `server-install` checks it is installed and enabled
 - [ ] Break something on purpose (wrong model name in `.env`) and see the self test fail with a clear reason
 
-Done when: `mamactl e2e` passes, the broken run fails with a clear reason, and the timer has posted once on Telegram.
+Done when: `mamactl e2e` passes on your laptop and posts to Telegram, the broken run fails with a clear reason, and the timer is enabled in `server-install`.
 
 ## Phase 5: App, mom's Windows app
 
@@ -184,17 +184,17 @@ Done when: your Windows laptop updated itself to a new version without you touch
 
 **Block 6.1 Bootstrap script**
 - [ ] `server/deploy/bootstrap.sh` per ARCHITECTURE section 11: turns a fresh Ubuntu 24.04 into the server host, idempotent, asks for each secret
-- [ ] Test it in a second, fresh Ubuntu in WSL (`wsl --install -d Ubuntu-24.04 --name mama-fresh`) through the handover prompt in `server/deploy/HANDOVER.md`
-- [ ] Run it twice: the second run changes nothing and still ends with `mamactl e2e` PASS
+- [ ] GitHub Actions job `bootstrap` on a fresh Ubuntu 24.04: runs it with test secrets in non interactive mode (`--ci`, fake Hermes, no Tailscale login), then `pytest` and `mamactl e2e`
+- [ ] The same job runs it a second time: nothing changes and e2e passes again
 
-Done when: a fresh Ubuntu becomes a working server with one prompt to Hermes, and running it again is harmless.
+Done when: the `bootstrap` job is green on GitHub, both runs.
 
 **Block 6.2 Server host ready**
 - [ ] Decide D8 (ProBook or an old laptop at mom's); on an old laptop: install Ubuntu Server 24.04 LTS
 - [ ] Hermes runs `bootstrap.sh` through the handover prompt; tag the machine `video-server`, set the Tailscale policy
-- [ ] Copy the golden set over, `mamactl e2e`; reboot with the lid closed, `mamactl e2e` again
+- [ ] Copy the golden set over, `mamactl e2e`; reboot with the lid closed, `mamactl e2e` again; stop the worker and get the Healthchecks mail
 
-Done when: on the server host, after a reboot with the lid closed, `mamactl e2e` passes and Telegram says so.
+Done when: on the server host, after a reboot with the lid closed, `mamactl e2e` passes and Telegram says so, and Healthchecks noticed a stopped worker.
 
 **Block 6.3 Install at mom's**
 - [ ] Tailscale on her laptop, tag `mama-laptop`, key expiry off, ACL check (she reaches only the server's upload port)

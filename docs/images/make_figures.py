@@ -101,7 +101,7 @@ def setup_map():
     b += card(50, 383, 520, 98, "Her mail", ["one test mail from the sender account", "marked not spam, sender in contacts"], "step 21")
     b += card(50, 496, 250, 90, "The card", ["4 steps, Croatian", "next to her laptop"], "step 21")
     b += card(320, 496, 250, 90, "Server (D8)", ["old laptop, if chosen", "bootstrap.sh, charger"], "step 20")
-    b += card(670, 135, 520, 142, "Build machine, then server host", ["Ubuntu in WSL on your laptop: build and test", "server host (D8): bootstrap.sh, one prompt", "Hermes profile mama + skill mama-video-auto", "Tailscale tag video-server"], "steps 2 to 20")
+    b += card(670, 135, 520, 142, "Build machine, then server host", ["your Windows laptop: build and test", "Linux parts proven in GitHub Actions", "server host (D8): bootstrap.sh, one prompt", "Tailscale tag video-server"], "steps 2 to 20")
     b += card(670, 292, 520, 120, "Accounts", ["sender Gmail with app password", "Nebius key, vision model name", "Telegram bot, Healthchecks (optional)"], "steps 6, 11")
     b += card(670, 427, 520, 76, "Tailscale policy", ["2 tags, 1 rule: mom reaches only port 8787"], "step 20")
     b += card(670, 518, 250, 68, "Your laptop", ["Windows side: the app"], "15 to 18")

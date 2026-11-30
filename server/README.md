@@ -6,7 +6,7 @@ To be built in phases 1 to 4 (see `docs/IMPLEMENTATION_PLAN.md`).
 server/
   editor/            approved editor (exists)
   pipeline/
-    config.py        reads /etc/mama-pipeline/.env
+    config.py        reads the .env (MAMA_ENV, or /etc/mama-pipeline/.env on Linux, %LOCALAPPDATA%\mama-pipeline\.env on Windows)
     db.py            SQLite queue: jobs, stages, devices
     stages.py        prepare, analyze, candidates, then the edit stage (hermes_edit.py)
     hermes_edit.py   writes task.md, starts Hermes (profile mama, skill mama-video-auto), time limit

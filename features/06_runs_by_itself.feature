@@ -2,7 +2,7 @@
 Feature: Set up once, then it runs by itself
   After installation nobody has to start, restart or renew anything.
 
-  @block-3.4
+  @manual @block-6.2
   Scenario: The server restarts
     When the server reboots and nobody logs in
     Then the inbox and the worker are running again within 2 minutes
@@ -14,7 +14,7 @@ Feature: Set up once, then it runs by itself
     Then it is restarted automatically
     And the job it was working on continues
 
-  @block-3.4
+  @manual @block-6.2
   Scenario: The server is down
     When the server is unreachable for more than 15 minutes
     Then Jure receives an alarm email
@@ -60,11 +60,11 @@ Feature: Set up once, then it runs by itself
 
   @block-6.1
   Scenario: A fresh Ubuntu becomes the server with one prompt
-    Given a fresh Ubuntu 24.04 with git, gh, the repository and Hermes
-    When Hermes follows the handover prompt
-    Then bootstrap.sh installs and configures everything, asking Jure only for the secrets
-    And the report ends with mamactl e2e PASS
-    And running the handover a second time changes nothing and passes again
+    Given a fresh Ubuntu 24.04 in GitHub Actions
+    When bootstrap.sh runs in its ci mode
+    Then everything is installed and configured without a question
+    And pytest and mamactl e2e pass
+    And running bootstrap.sh a second time changes nothing and passes again
 
   @manual @block-6.2
   Scenario: The server host runs on its own

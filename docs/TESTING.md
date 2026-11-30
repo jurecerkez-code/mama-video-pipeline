@@ -81,9 +81,9 @@ A system that runs alone must survive the usual accidents. Each drill is part of
 |---|---|---|---|
 | Worker crash | Ctrl+C during Whisper and during Hermes' render | job continues, transcription not repeated | 9 |
 | Bad video | golden package with half the script not recorded | held, reason `script_coverage`, Telegram | 10 |
-| Restart | `wsl --shutdown`, then on the server host a reboot with the lid closed | services back by themselves, a job still mails | 12, 20 |
-| Server down | `systemctl stop mama-worker` | Healthchecks mails you within about 15 min | 12 |
-| Connection drop | inbox stopped mid upload | upload resumes from the last chunk | 13 |
+| Restart | CI kills the worker (`server-install`); on the server host a reboot with the lid closed | services back by themselves, a job still mails | 12, 20 |
+| Server down | `systemctl stop mama-worker` on the server host | Healthchecks mails you within about 15 min | 20 |
+| Connection drop | inbox stopped with Ctrl+C mid upload | upload resumes from the last chunk | 13 |
 | Broken model | wrong model name in `.env`, `mamactl e2e` | FAIL with a reason naming the model | 14 |
 | Camera pulled | unplug the stick during copying | nothing deleted, copy starts again on reconnect | 15 |
 | No internet at mom's | laptop offline, plug camera | screen E5, camera not wiped, uploads later by itself | 16 |

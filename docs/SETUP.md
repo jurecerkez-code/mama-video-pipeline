@@ -1,6 +1,6 @@
 # One time setup
 
-Everything here is done once. After that nothing needs regular care. Secrets go into `/etc/mama-pipeline/.env` on the server (copy from `.env.example`), never into git.
+Everything here is done once. After that nothing needs regular care. Secrets go into the `.env` (copy from `.env.example`): `%LOCALAPPDATA%\mama-pipeline\.env` on Windows, `/etc/mama-pipeline/.env` on the server host; never into git.
 
 ## 1. Accounts (30 min, from any computer)
 
@@ -35,10 +35,11 @@ Your tailnet today probably uses the default policy, which lets every device rea
 - [ ] **Key expiry off** for both: tagged devices usually have it off already; check Machines, the device, and choose "Disable key expiry" if it is offered.
 - [ ] Rename the server machine to `video-server` so the client URL never changes: `http://video-server:8787`.
 
-## 3a. Build machine: Ubuntu in WSL on your Windows laptop (Block 0.2)
+## 3a. Build machine: your Windows laptop (Block 0.2)
 
-- [ ] `wsl --install -d Ubuntu-24.04`, systemd on (`/etc/wsl.conf`), `gh`, the repo, Hermes with your Nebius key. Exact commands: [BUILD_GUIDE Block 0.2](BUILD_GUIDE.md#block-02-build-machine).
-- [ ] `/etc/mama-pipeline/.env` from `.env.example`, mode 600, filled step by step as the blocks need it (Nebius in Block 2.1, mail and Telegram in Block 3.3).
+- [ ] Python 3.12, ffmpeg, Git, `gh` with winget; the repo; Hermes on Windows with your Nebius key. Exact commands: [BUILD_GUIDE Block 0.2](BUILD_GUIDE.md#block-02-build-machine).
+- [ ] `%LOCALAPPDATA%\mama-pipeline\.env` from `.env.example`, filled step by step as the blocks need it (Nebius in Block 2.1, mail and Telegram in Block 3.3).
+- [ ] Nothing Linux on the laptop: the Linux parts are proven by GitHub Actions (Blocks 3.4 and 6.1).
 - [ ] Hermes profile `mama` with a Nebius vision model and the skill `skills/mama-video-auto` (Block 2.1).
 
 ## 3b. Server host (Blocks 6.1 and 6.2, decision D8)

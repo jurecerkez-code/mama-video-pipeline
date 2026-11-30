@@ -81,7 +81,7 @@ Exact screen texts: [UX_COPY_HR.md](UX_COPY_HR.md).
 | Security | Server API reachable only on the tailnet; per device token; mom's device can reach only the inbox port. No secrets in git. |
 | Cost | 0 € per month beyond what exists. |
 | Turnaround | Mail within 45 minutes after upload finished, for a video up to 3 minutes of raw footage. |
-| Hardware | Must run on an old laptop with Ubuntu Server 24.04 (slow CPU, no GPU), at most about an hour per video; developed on Ubuntu in WSL. |
+| Hardware | Must run on an old laptop with Ubuntu Server 24.04 (slow CPU, no GPU), at most about an hour per video; developed on Windows, Linux parts proven in GitHub Actions. |
 | Maintenance | No regular manual steps. Tailscale key expiry disabled for both devices. |
 
 ## 8. Success metrics

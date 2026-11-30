@@ -246,7 +246,7 @@ A failed measurement goes back to Hermes once, like the checks above.
 - Tailscale ACL: `tag:mama-laptop` may reach only `tag:video-server:8787`. Nothing else on Jure's tailnet is visible to mom's laptop.
 - Key expiry disabled for `tag:mama-laptop` and `tag:video-server` devices.
 - Device token per client in `client.toml`; server stores only its hash.
-- Secrets live in `/etc/mama-pipeline/.env` (server) with mode 600, never in git. See `.env.example`.
+- Secrets live in the `.env`: `/etc/mama-pipeline/.env` with mode 600 on the server host, `%LOCALAPPDATA%\mama-pipeline\.env` on the Windows build machine; never in git. See `.env.example`.
 - Data sent to Nebius: transcript text, script text and still images (contact sheets, candidate frames, cover and preview frames). No video.
 - Hermes profile `mama` cannot send mail or messages and works only inside the job folder; the only way out is `mamactl submit`, which runs the gate first.
 - Retention: raw packages on the server deleted 30 days after `done`; finals kept.
@@ -260,7 +260,8 @@ A failed measurement goes back to Hermes once, like the checks above.
   - `mama-e2e.timer`: weekly `mamactl e2e`, Sunday 06:00
   - `mamactl` is a console script in the venv, linked to `/usr/local/bin/mamactl`
   - install and update: `server/deploy/install.sh` (idempotent: venv, deps, prefetch models, copy units, `systemctl enable --now`)
-- **Build machine** (Phases 0 to 5): the same services in Ubuntu 24.04 under WSL on Jure's Windows laptop, with systemd enabled. The app on Windows reaches the inbox as `localhost:8787`.
+- **Build machine** (Phases 0 to 5): Jure's Windows laptop, directly. Inbox and worker run in two terminals (`mamactl dev` starts both); the app reaches the inbox as `localhost:8787`. Server code is written to run on Windows and Linux.
+- **Linux proof in GitHub Actions**: job `server-install` (Block 3.4) runs `install.sh` on a fresh Ubuntu 24.04 with a fake Hermes and a synthetic test clip, checks the services, kills the worker, sees it restart, runs a job to `done`; job `bootstrap` (Block 6.1) runs `bootstrap.sh --ci` twice on a fresh Ubuntu 24.04 and ends with pytest and `mamactl e2e`.
 - **Server host** (Blocks 6.1 and 6.2, decision D8): Ubuntu Server 24.04 LTS on the ProBook or on an old laptop at mom's. `server/deploy/bootstrap.sh` turns a fresh install into the server, started by Hermes through `server/deploy/HANDOVER.md`:
   1. system updates, unattended security upgrades, firewall allowing only SSH and Tailscale
   2. Tailscale (`tailscale up`), then Jure tags it `video-server` in the admin console
@@ -284,6 +285,7 @@ mamactl submit <job>           (Hermes) run the gate; on pass send the video
 mamactl hold <job> <reason>    (Hermes) stop the job and alert Jure
 mamactl approve <job>          send a held job's render to mom (if it was rendered)
 mamactl e2e                    full self test through the inbox, mails Jure only
+mamactl dev                    build machine only: start inbox and worker in the foreground
 mamactl mode shadow|auto
 mamactl device add <name>       create a device token for a client
 mamactl enqueue <folder>       turn a local folder into a job (tests, golden set)

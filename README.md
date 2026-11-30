@@ -80,7 +80,7 @@ Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Fac
 |---|---|
 | Camera | DJI Osmo Pocket 3, 1080p 9:16, 30 fps |
 | Mom's side | Windows laptop, `MamaUploader.exe`, starts with Windows |
-| Server | built on your Windows laptop (Ubuntu in WSL); runs for good on an old laptop at mom's or the ProBook (D8), Ubuntu Server 24.04, set up by Hermes with one handover prompt |
+| Server | built on your Windows laptop (Linux parts proven in GitHub Actions); runs for good on an old laptop at mom's or the ProBook (D8), Ubuntu Server 24.04, set up by Hermes with one handover prompt |
 | AI | faster whisper on the server; **Hermes** (profile `mama`) edits with a Nebius vision model; the gate checks independently |
 | Delivery | Gmail, attachment up to 17 MB |
 | Status | planned and documented on 30 November 2026; nothing built yet. Next: [Block 0.1](docs/BUILD_GUIDE.md#block-01-save-the-probook-data) |
@@ -145,7 +145,7 @@ Everything is in [SETUP.md](docs/SETUP.md), in this order:
 
 1. **Accounts:** sender Gmail with app password, Nebius key, Telegram bot, optional Healthchecks.
 2. **Tailscale:** two tags, one rule (mom's laptop reaches only port 8787 on `video-server`), key expiry off.
-3. **Server:** repo, `/etc/mama-pipeline/.env`, `server/deploy/install.sh`, Hermes profile `mama`.
+3. **Server host:** Ubuntu Server 24.04, then one handover prompt to Hermes ([HANDOVER](server/deploy/HANDOVER.md)): `bootstrap.sh` installs everything, including Hermes profile `mama`.
 4. **Mom's laptop:** Tailscale, `install.ps1`, one test mail marked "not spam".
 5. **Camera:** 1080p, 9:16, 30 fps, normal colour.
 

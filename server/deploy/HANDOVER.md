@@ -1,6 +1,6 @@
 # Handover: make this machine the server host
 
-Used in Block 6.1 (rehearsal in a fresh Ubuntu in WSL) and Block 6.2 (the real server host: an old laptop at mom's, or the ProBook). Hermes runs the installation; you only type secrets when asked.
+Used in Block 6.2 on the real server host (an old laptop at mom's, or the ProBook). The script itself is proven in Block 6.1 by the GitHub Actions job `bootstrap` on a fresh Ubuntu 24.04. Hermes runs the installation; you only type secrets when asked.
 
 ## Before you start (you, 10 minutes)
 
@@ -42,7 +42,7 @@ server/deploy/bootstrap.sh before doing anything.
 ## After the prompt (you)
 
 1. Tailscale admin console: tag the machine `video-server`, rename it `video-server`, check key expiry is off, set the policy ([SETUP section 2](../../docs/SETUP.md#2-tailscale-15-min)).
-2. From the build machine: `rsync -a ~/golden/ video-server:golden/`.
+2. From Windows: `scp -r ~\golden video-server:golden`.
 3. `ssh video-server "mamactl e2e"`, then `ssh video-server "sudo reboot"` with the lid closed, wait 3 minutes, `mamactl e2e` again. Both PASS means Block 6.2 is done.
 
 ## Updating the server host later

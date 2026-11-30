@@ -24,7 +24,8 @@ You are building the mama video pipeline for Jure. Jure builds with AI agents an
 - Never delete footage except: the client wiping camera files whose hashes are in a server receipt, and the server retention job for raw packages.
 
 ## Security
-- No secrets in git. Read config from `/etc/mama-pipeline/.env` (server) or `client.toml` (client).
+- No secrets in git. Read config from the `.env` (`MAMA_ENV` if set, else `/etc/mama-pipeline/.env` on Linux, `%LOCALAPPDATA%\mama-pipeline\.env` on Windows) or `client.toml` (client).
+- Server code runs on Windows (build machine) and Linux (server host): `pathlib`, no shell specific commands, no hard coded `/` paths. Linux only parts live in `server/deploy/` and are proven by the GitHub Actions jobs `server-install` and `bootstrap`.
 - Inbox binds to the Tailscale IP only; every request needs a device token.
 - Only transcript text, script text and at most 4 still images per job may leave the server (to Nebius).
 

@@ -176,7 +176,7 @@ def test_roadmap_route_card_matches_the_plan():
     blocks = [b for p in nextstep.parse() for b in p["blocks"]]
     for b in blocks:
         row = f"| {b['step']} | [{b['id']} {b['title']}](BUILD_GUIDE.md#{b['guide'].split('#')[1]}) |"
-        assert row in roadmap, f"ROADMAP route card lacks or misnumbers: {row}"
+        assert re.search("^" + re.escape(row), roadmap, re.M), f"ROADMAP route card lacks or misnumbers: {row}"
     guide = read("docs/BUILD_GUIDE.md")
     for b in blocks:
         assert f"| Step | **{b['step']} of {len(blocks)}** |" in guide, f"BUILD_GUIDE step number wrong for Block {b['id']}"

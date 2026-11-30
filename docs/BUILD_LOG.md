@@ -63,3 +63,16 @@ Surprises: none.
 What changed: D1 decided (one video, series, recipe; one session per camera connection; series parts by scripts or transcript). Everything is now built on Jure's Windows laptop in Ubuntu (WSL); the server host (D8, old laptop at mom's or the ProBook) is set up at the end by `bootstrap.sh` through a Hermes handover prompt, rehearsed in a fresh WSL Ubuntu (new Block 6.1). Recipes moved from v2 into Block 2.3. D6 has a draft line from what Jure told about mom. Later phases Publish and Learn added, only if mom wants them. 22 steps.
 
 Surprises: mom's titles could not be found online; the cover line waits for her confirmation.
+
+### 2026-12-01 · Build on Windows, Linux proven in GitHub Actions
+
+| | |
+|---|---|
+| Commit | see git log for this date |
+| Machine | none |
+| Check | `pytest -q tests`: 19 passed |
+| Result | pass |
+
+What changed: Jure does not want Ubuntu (WSL) on his Windows laptop. The build machine is now Windows directly, where Hermes already runs; server code must run on Windows and Linux (new editor change E7 for fonts). The Linux parts are proven in GitHub Actions on a fresh Ubuntu 24.04: job `server-install` (Block 3.4) and job `bootstrap` (Block 6.1, run twice for idempotency). Reboot and Healthchecks checks move to the real server host (Block 6.2).
+
+Surprises: none.

@@ -51,7 +51,7 @@ Open: which line (or another), and whether the site card stays `nutricentarzg.co
 Syncthing was considered. With the "wait until the server confirmed" flow, the client needs an explicit receipt per file, which a direct API gives for free. Fewer apps on mom's laptop, about 200 lines of code, fully under our control.
 
 ## D8 Server host ❓
-Decide by Block 6.2. Building does not wait for it: everything is built and tested on Jure's Windows laptop in Ubuntu (WSL), and `bootstrap.sh` turns any fresh Ubuntu 24.04 into the server.
+Decide by Block 6.2. Building does not wait for it: everything is built and tested on Jure's Windows laptop directly, the Linux parts are proven in GitHub Actions on a fresh Ubuntu 24.04, and `bootstrap.sh` turns any fresh Ubuntu 24.04 into the server.
 
 | | Old laptop at mom's (Zagreb) | ProBook (Berlin) |
 |---|---|---|

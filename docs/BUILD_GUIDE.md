@@ -13,7 +13,7 @@ python tools/next.py
 ## How every block works
 
 1. **Find the block:** `python tools/next.py` prints the next unticked block.
-2. **Go to the right machine** (the "Where" row). Server blocks: open Ubuntu in WSL on your Windows laptop (the build machine) and start the agent there, so it can run what it builds. Client blocks: Windows itself. Block 6.2 moves everything to the server host.
+2. **Go to the right machine** (the "Where" row). Everything up to Block 6.1 happens on your Windows laptop (the build machine): open PowerShell in the repo and start the agent there, so it can run what it builds. Linux parts are proven by GitHub Actions. Block 6.2 moves everything to the server host.
 3. **Do your part first** if the block has a "You" step (an account, a cable, a camera).
 4. **Give the agent the prompt** from the block. Every prompt starts the same way, so the agent reads the rules before it touches anything.
 5. **Run the check yourself.** The block is done only when the check passes on your screen and the block's scenarios in [features/](../features/README.md) pass (`tools/next.py` lists them; `[manual]` ones you check by hand). Not when the agent says so.
@@ -33,18 +33,18 @@ Croatian exactly what to check. Do not start the next block.
 > One block per evening is the pace. Every finished block leaves something that works, so stopping for a week never breaks anything.
 
 > [!IMPORTANT]
-> Secrets (app passwords, API keys, tokens) are typed by you into `/etc/mama-pipeline/.env` (on the build machine, later on the server host), never pasted into the agent chat and never committed.
+> Secrets (app passwords, API keys, tokens) are typed by you into the `.env` file (on Windows `%LOCALAPPDATA%\mama-pipeline\.env`, on the server host `/etc/mama-pipeline/.env`), never pasted into the agent chat and never committed.
 
 ### Where things live
 
 | Name | What it is |
 |---|---|
-| **Build machine** | your Windows laptop with Ubuntu 24.04 in WSL: everything is built and tested here until Block 6.2 |
+| **Build machine** | your Windows laptop, directly on Windows: everything is built and tested here until Block 6.2; Linux parts are proven in GitHub Actions |
 | **Server host** | where the pipeline runs for good, decided in D8: the ProBook in Berlin, or an old laptop at mom's in Zagreb. Tailscale name `video-server` |
 | **Windows laptop** | the same laptop, Windows side: builds and tests mom's app |
 | **Mom's laptop** | Windows, in Croatia, gets the app in Block 6.3 |
-| `~/mama-video-pipeline` | this repo, cloned in WSL (and later on the server host) |
-| `/etc/mama-pipeline/.env` | all secrets and settings, mode 600 |
+| `~/mama-video-pipeline` | this repo, cloned on Windows (and later on the server host) |
+| `.env` | all secrets and settings: `%LOCALAPPDATA%\mama-pipeline\.env` on Windows, `/etc/mama-pipeline/.env` (mode 600) on the server host |
 | `/data` | jobs, queue, finished videos |
 | `~/golden` | old approved mom videos used as tests (single, series, recipe), never in git |
 
@@ -100,50 +100,45 @@ Every database has a `.sql` file of a plausible size, and the agent restored one
 | | |
 |---|---|
 | Step | **2 of 22** |
-| Where | your Windows laptop |
+| Where | your Windows laptop, PowerShell |
 | Who | You |
-| Time | 1 to 2 hours |
+| Time | 1 hour |
 | You need | your old mom videos: RAW clips, her scripts, the finished versions; on the laptop and on your phone or WhatsApp |
 
-Everything is built here first, on the same system the server host will run (Ubuntu 24.04), so moving it later is one script.
+Everything is built here first, directly on Windows, where Hermes already runs. The Linux parts are proven in GitHub Actions, so nothing Linux goes on your laptop.
 
-**You** (PowerShell as administrator, once):
+**You** (PowerShell):
 
 ```powershell
-wsl --install -d Ubuntu-24.04
-```
-
-Then in Ubuntu:
-
-```bash
-printf "[boot]\nsystemd=true\n" | sudo tee /etc/wsl.conf   # then in PowerShell: wsl --shutdown, open Ubuntu again
-sudo apt update && sudo apt install -y git gh python3-venv
+winget install --id Python.Python.3.12 -e
+winget install --id Gyan.FFmpeg -e
+winget install --id Git.Git -e
+winget install --id GitHub.cli -e
+# close and reopen PowerShell, then:
 gh auth login
-gh repo clone jurecerkez-code/mama-video-pipeline ~/mama-video-pipeline
-curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash
-hermes model        # choose your Nebius endpoint and key, as on your other machines
+gh repo clone jurecerkez-code/mama-video-pipeline $HOME\mama-video-pipeline
+hermes chat -q "hello"          # Hermes on Windows, with your Nebius model
 ```
 
-**The golden set.** Copy your old mom videos into `~/golden/` (Windows drives are under `/mnt/c/` in WSL; from the phone, export the WhatsApp chats or copy the files to the laptop first). One folder per finished video:
+**The golden set.** Copy your old mom videos into `~\golden\` (from the phone: export the WhatsApp chats or copy the files to the laptop first). One folder per finished video:
 
 ```
-~/golden/
-  1/            clips/ (the RAW files), skripta.txt (or a photo), final.mp4, notes.md
-  2/
-  3/
-  series-1/     the same, with final_1.mp4 ... final_4.mp4 for the parts
-  recipe-1/     the same
+~\golden\
+  1\            clips\ (the RAW files), skripta.txt (or a photo), final.mp4, notes.md
+  2\
+  3\
+  series-1\     the same, with final_1.mp4 ... final_4.mp4 for the parts
+  recipe-1\     the same
 ```
 
 `notes.md` is two or three lines from you: what mom asked for, what you changed before and after. Hermes learns most from those.
 
 **Check**
 
-```bash
-systemctl is-system-running          # running (or degraded), not offline
-hermes chat -q "hello"               # Hermes answers inside WSL
-cd ~/mama-video-pipeline && python3 tools/next.py
-ls ~/golden                          # at least 3 single, 1 series, 1 recipe
+```powershell
+ffmpeg -version                      # prints a version
+cd $HOME\mama-video-pipeline; python tools\next.py
+ls ~\golden                          # at least 3 single, 1 series, 1 recipe
 ```
 
 ---
@@ -155,33 +150,35 @@ ls ~/golden                          # at least 3 single, 1 series, 1 recipe
 | | |
 |---|---|
 | Step | **3 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 hour |
 
 **Agent prompt:**
 
 ```
-Install the editor dependencies from server/editor/README.md on this machine
-(ffmpeg, Inter fonts, Python venv with numpy scipy pillow faster-whisper),
-run the editor's model downloads once, check that every folder in ~/golden
-follows the layout in docs/BUILD_GUIDE.md Block 0.2 (tell me what is
-missing), then run analyze on ~/golden/1.
+On this Windows laptop: install the Inter fonts and a Python venv with the
+editor dependencies from server/editor/README.md, prefetch the models, and
+do editor change E7 (fonts found on Windows and Linux without fc-match).
+Check that every folder in ~\golden follows the layout in
+docs/BUILD_GUIDE.md Block 0.2 and tell me what is missing. Then run analyze
+on ~\golden\1.
 ```
 
 **Check**
 
-```bash
-fc-match "Inter:style=Black"          # must print an Inter file
-ls ~/golden/1/work/                   # tr.json, regions.json, sheet_start.png, sheet_end.png
+```powershell
+ls ~\golden\1\work                    # tr.json, regions.json, sheet_start.png, sheet_end.png
 ```
+
+Open `sheet_start.png`: thumbnails of the first seconds with timestamps.
 
 ### Block 1.2: Reproduce a known video
 
 | | |
 |---|---|
 | Step | **4 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows) |
 | Who | Agent, you judge |
 | Time | 1 hour (render about 10 min) |
 
@@ -193,14 +190,14 @@ subtitle, start, end, card word), run plan and render, then make
 ~/golden/1/compare.mp4 with the old and new video side by side (ffmpeg hstack).
 ```
 
-**Check:** in WSL run `explorer.exe ~/golden/1` and play `compare.mp4`. Same cuts, captions, banner, music, cover frame.
+**Check:** `explorer ~\golden\1` and play `compare.mp4`. Same cuts, captions, banner, music, cover frame.
 
 ### Block 1.3: Editor changes
 
 | | |
 |---|---|
 | Step | **5 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 to 2 hours |
 
@@ -229,19 +226,19 @@ Watch the new `compare.mp4`: looks the same as before.
 | | |
 |---|---|
 | Step | **6 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows) |
 | Who | You choose the model and put the key in `.env`, the agent builds |
 | Time | 1 to 2 evenings |
 
 This is the heart of the project: Hermes doing for mom's videos what Claude does today with the `mama-video` skill, started by a script, with nobody typing.
 
 **You:**
-1. Create `/etc/mama-pipeline/.env` from `.env.example` and fill the Nebius lines: `NEBIUS_API_KEY`, `LLM_VISION_MODEL` (a Token Factory model that can see images, for example Qwen2.5-VL-72B-Instruct).
+1. Create the `.env` from `.env.example` and fill the Nebius lines: `NEBIUS_API_KEY`, `LLM_VISION_MODEL` (a Token Factory model that can see images, for example Qwen2.5-VL-72B-Instruct).
 
-   ```bash
-   sudo mkdir -p /etc/mama-pipeline
-   sudo cp ~/mama-video-pipeline/.env.example /etc/mama-pipeline/.env
-   sudo chmod 600 /etc/mama-pipeline/.env && sudoedit /etc/mama-pipeline/.env
+   ```powershell
+   mkdir $env:LOCALAPPDATA\mama-pipeline
+   copy $HOME\mama-video-pipeline\.env.example $env:LOCALAPPDATA\mama-pipeline\.env
+   notepad $env:LOCALAPPDATA\mama-pipeline\.env
    ```
 
 2. Check that the model really sees images: ask the agent to send `~/golden/1/work/sheet_start.png` to it and describe what it sees.
@@ -250,7 +247,7 @@ This is the heart of the project: Hermes doing for mom's videos what Claude does
 
 ```
 Create a separate Hermes profile "mama" (own config and memory, not Alfred's)
-that uses the Nebius vision model from /etc/mama-pipeline/.env, loads
+that uses the Nebius vision model from the .env, loads
 skills/mama-video-auto from this repo, and has only terminal access in the
 job folder. Then build server/pipeline/hermes_edit.py per
 docs/ARCHITECTURE.md section 6 and run it on ~/golden/1. Confirm the exact
@@ -271,7 +268,7 @@ Watch `out.mp4`. You typed nothing between starting the script and the finished 
 | | |
 |---|---|
 | Step | **7 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows) |
 | Who | Hermes edits, you judge |
 | Time | 1 evening |
 
@@ -291,7 +288,7 @@ change only skills/mama-video-auto/SKILL.md and run again.
 | | |
 |---|---|
 | Step | **8 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows) |
 | Who | Hermes edits, you judge |
 | Time | 1 to 2 evenings |
 
@@ -318,7 +315,7 @@ without) and on ~/golden/recipe-1, and add both to ~/golden/report.md.
 | | |
 |---|---|
 | Step | **9 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 2 evenings |
 
@@ -344,7 +341,7 @@ While Whisper runs, stop the worker with Ctrl+C and start it again: the job cont
 | | |
 |---|---|
 | Step | **10 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 to 2 evenings |
 
@@ -371,7 +368,7 @@ mamactl show <broken job>             # held, reason script_coverage
 | | |
 |---|---|
 | Step | **11 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows) |
 | Who | You make the accounts, the agent builds |
 | Time | 1 evening |
 
@@ -394,42 +391,28 @@ mamactl enqueue ~/golden/3
 
 The video Hermes edited arrives in **your** inbox (shadow mode) and Telegram says it is done.
 
-### Block 3.4: Runs by itself
+### Block 3.4: Runs by itself (Linux services, proven in GitHub Actions)
 
 | | |
 |---|---|
 | Step | **12 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows), results on GitHub |
 | Who | Agent |
-| Time | 1 evening |
+| Time | 1 to 2 evenings |
 
-This is the "set once" block. After it, nothing on the server needs you to start it.
+This is the "set once" block. The server host runs Linux, your laptop does not, so GitHub proves it on a fresh Ubuntu 24.04 at every push: the same thing that will happen on the server host.
 
 **Agent prompt:**
 
 ```
 Write server/deploy/ (systemd units, maintenance timer, install.sh) per
-docs/ARCHITECTURE.md section 11, add the Healthchecks ping, and install it.
+docs/ARCHITECTURE.md section 11 and the Healthchecks ping, then add the
+GitHub Actions job server-install from docs/IMPLEMENTATION_PLAN.md Block
+3.4: fresh ubuntu-24.04, test settings, fake Hermes, a 10 second synthetic
+test clip, services active, worker killed and restarted, job done.
 ```
 
-**Check**
-
-```powershell
-wsl --shutdown          # in PowerShell: stops Ubuntu completely
-wsl                     # opens it again; nothing else started by hand
-```
-
-```bash
-mamactl status                       # worker running, started by the system
-mamactl enqueue ~/golden/1
-```
-
-A mail arrives. Then stop the worker: within about 15 minutes Healthchecks mails you. Start it again:
-
-```bash
-sudo systemctl stop mama-worker      # wait for the Healthchecks mail
-sudo systemctl start mama-worker
-```
+**Check:** on GitHub, Actions, the latest run: the `server-install` job is green, and its log shows `mama-worker` restarted by systemd after the kill and the test job ending as `done`.
 
 ---
 
@@ -444,9 +427,9 @@ sudo systemctl start mama-worker
 | Who | You set up Tailscale, the agent builds |
 | Time | 1 to 2 evenings |
 
-Tailscale is not needed yet: Windows reaches the inbox in WSL as `localhost`. The lock down for mom's laptop happens in Block 6.2.
+Tailscale is not needed yet: the app and the inbox both run on your laptop and talk over `localhost`. The lock down for mom's laptop happens in Block 6.2.
 
-**Agent prompt** (in WSL):
+**Agent prompt:**
 
 ```
 Build the inbox API from docs/ARCHITECTURE.md section 3, mamactl device add,
@@ -460,14 +443,14 @@ pip install requests
 python client\dev_upload.py C:\path\to\golden-2-clips
 ```
 
-Halfway through, stop the inbox for 30 seconds (`sudo systemctl stop mama-inbox`, then `start`): the upload continues. A job starts on the server and the video arrives by mail.
+Halfway through, stop the inbox with Ctrl+C in its window and start it again after 30 seconds: the upload continues. A job starts on the server and the video arrives by mail.
 
 ### Block 4.2: Weekly self test
 
 | | |
 |---|---|
 | Step | **14 of 22** |
-| Where | Build machine (Ubuntu in WSL) |
+| Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 evening |
 
@@ -576,7 +559,7 @@ with mamactl devices and mamactl client publish.
 **Check**
 
 ```bash
-mamactl devices                          # in WSL; your laptop: version, pending 0, free disk
+mamactl devices                          # your laptop: version, pending 0, free disk
 ```
 
 Change the version number, build a new exe, `mamactl client publish` it, restart the app on your laptop: it comes back as the new version without you copying anything. Then publish a broken exe on purpose: the app falls back to the previous one.
@@ -590,30 +573,24 @@ Change the version number, build a new exe, `mamactl client publish` it, restart
 | | |
 |---|---|
 | Step | **19 of 22** |
-| Where | Build machine (a second, fresh Ubuntu in WSL) |
-| Who | Agent writes, Hermes runs it like it will on the real host |
+| Where | Build machine (Windows), results on GitHub |
+| Who | Agent |
 | Time | 1 to 2 evenings |
 
-The rehearsal for the server host: the same script and the same handover prompt, on an empty Ubuntu, so nothing surprises you at mom's.
+The rehearsal for the server host: the same script, on an empty Ubuntu 24.04 that GitHub creates for every run, so nothing surprises you at mom's.
 
-**Agent prompt** (in your normal WSL):
+**Agent prompt:**
 
 ```
 Write server/deploy/bootstrap.sh per docs/ARCHITECTURE.md section 11. It
-must be idempotent, ask for each secret, and end with pytest and mamactl e2e.
-Keep server/deploy/HANDOVER.md in step with it.
+must be idempotent, ask for each secret, and have a --ci mode (secrets from
+environment, fake Hermes, no Tailscale login). Add the GitHub Actions job
+bootstrap: fresh ubuntu-24.04, bootstrap.sh --ci, pytest, mamactl e2e, then
+bootstrap.sh --ci a second time with no changes and e2e again. Keep
+server/deploy/HANDOVER.md in step with the script.
 ```
 
-**You** (PowerShell): create the fresh test machine and open it:
-
-```powershell
-wsl --install -d Ubuntu-24.04 --name mama-fresh
-wsl -d mama-fresh
-```
-
-In it, do exactly steps 2 and 3 of Block 6.2 (clone, install Hermes, give Hermes the handover prompt).
-
-**Check:** the report ends with `mamactl e2e` PASS. Give Hermes the handover prompt a second time: it reports that nothing needed changing, and e2e passes again. Then `wsl --unregister mama-fresh` removes the rehearsal.
+**Check:** on GitHub, Actions: the `bootstrap` job is green. Its log shows the second run reporting nothing to change, and both e2e runs PASS.
 
 ### Block 6.2: Server host ready
 
@@ -638,9 +615,9 @@ Everything you built on the build machine moves to the machine that runs it for 
    hermes model                     # your Nebius endpoint and key
    ```
 
-3. Start Hermes and give it the handover prompt from [server/deploy/HANDOVER.md](../server/deploy/HANDOVER.md). It runs `server/deploy/bootstrap.sh` (rehearsed in Block 6.1), which asks you for each secret, and reports at the end.
+3. Start Hermes and give it the handover prompt from [server/deploy/HANDOVER.md](../server/deploy/HANDOVER.md). It runs `server/deploy/bootstrap.sh` (proven in GitHub Actions in Block 6.1), which asks you for each secret, and reports at the end.
 4. Tailscale: tag the machine `video-server` and set the policy ([SETUP section 2](SETUP.md#2-tailscale-15-min)).
-5. Copy the golden set over: `rsync -a ~/golden/ video-server:golden/` from WSL.
+5. Copy the golden set over from Windows: `scp -r ~\golden video-server:golden`.
 
 **Check**
 
