@@ -96,6 +96,13 @@
         }
       }
     },
+    "checked_words": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Uncertain transcript words (p below 0.5) that Hermes read in context and keeps as they are. The gate requires every uncertain caption word to be in the script, in a fix, or here."
+    },
     "keep_pauses": {
       "type": "array",
       "items": {

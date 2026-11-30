@@ -76,10 +76,10 @@ Done when: the render looks like the approved final.
 
 **Block 1.3 Editor changes** (see `server/editor/README.md`)
 - [ ] E1 `max_mb` config key (default 28.5, pipeline uses 17)
-- [ ] E2 `WHISPER_MODEL` and `WHISPER_THREADS` from environment
+- [ ] E2 Whisper model, threads and glossary from environment; measure the Croatian candidates on mom's golden videos and set the winner as default (D12)
 - [ ] E3 `intro.credentials` line under the subtitle (draws nothing when empty)
 
-Done when: golden video 1 renders under 17 MB and looks the same.
+Done when: golden video 1 renders under 17 MB and looks the same, and `golden/asr_report.md` shows the chosen model has the lowest word error rate on her voice.
 
 ## Phase 2: Brain, Hermes edits like you would
 

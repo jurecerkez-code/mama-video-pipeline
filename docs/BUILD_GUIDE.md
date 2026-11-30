@@ -201,18 +201,29 @@ subtitle, start, end, card word), run plan and render, then make
 | Who | Agent |
 | Time | 1 to 2 hours |
 
+**You** (once, about 30 min): the agent writes the current transcript of golden videos 1, 2 and 3 to `~\golden\N\reference.txt`. Open each in Notepad, play the video, and correct every word to exactly what mom says, in standard Croatian spelling. This is the answer key every model is measured against.
+
 **Agent prompt:**
 
 ```
-Implement editor changes E1, E2 and E3 from server/editor/README.md. Render
-~/golden/1 before and after and prove the output is unchanged except for the
-change itself.
+Read docs/DECISIONS.md D12 and the "Croatian transcription" rows of
+docs/FACTS.md. Implement editor changes E1, E2 and E3 from
+server/editor/README.md. For E2: write ~/golden/1..3/reference.txt from the
+current transcript and stop until Jure has corrected them. Then convert each
+candidate model from D12 to CTranslate2 int8 with ct2-transformers-converter,
+transcribe golden 1..3 with the same settings, and write golden/asr_report.md:
+word error rate and character error rate per model and video, minutes per
+video, the 10 most common errors. Set the winner as the WHISPER_MODEL
+default, render golden 1 with it and check the captions stay in sync.
+Render ~/golden/1 before and after and prove the output is unchanged except
+for the change itself.
 ```
 
 **Check**
 
 ```bash
 ls -lh ~/golden/1/*.mp4               # new render at most 17 MB
+type ~\golden\asr_report.md           # lowest word error rate wins, with minutes per video
 ```
 
 Watch the new `compare.mp4`: looks the same as before.

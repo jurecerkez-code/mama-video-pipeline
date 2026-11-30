@@ -36,7 +36,19 @@ Rule for agents (AGENTS.md): never rely on an outside tool's behaviour that is n
 | D4 | Splits a recording into parts near 16 GB | ✅ | [DJI FAQ](https://www.dji.com/tw/mobile/osmo-pocket-3/faq) | The editor's `join` handles several clips |
 | D5 | Folder and file names on the card (newer DJI devices use `DCIM/DJI_001` and `DJI_<date>_<n>_D.MP4` with `.LRF` low resolution sidecars) | 🔍 Block 5.3 | [DJI file names](https://flaviocopes.com/apps/tutorials/dji-file-names-explained/), [LRF files](https://forum.dji.com/thread-233111-1-1.html) | The app only takes `.MP4`, ignores `.LRF` and `.SRT`; exact names hard coded after the first real test |
 | D6 | DJI devices use USB vendor id `2CA3` (many DJI product ids under it in Windows driver lists); the Pocket 3's own product ids and how Windows names it as a webcam are not published | ✅ vendor id, 🔍 Block 5.3 product ids | [USB\VID_2CA3 driver list](https://treexy.com/products/driver-fusion/database/id/usb/vid_2ca3/) | Detection of "camera on USB, no drive": match vendor `2CA3`, record the exact ids in Block 5.3 |
+| D8 | The Creator Combo includes a DJI Mic 2 transmitter; the Pocket 3 connects to up to two Mic 2 transmitters directly (OsmoAudio), without a receiver | ✅ | [DJI store: Creator Combo](https://store.dji.com/product/osmo-pocket-3-creator-combo) | Clip on mic for cleaner audio; tested in Block 5.3 (D12) |
 | D7 | Label of the file transfer option on the camera screen in its language setting | 🔍 Block 5.3 | | Mom's card and screen E1 use the exact words |
+
+## Croatian transcription
+
+| # | Fact | Status | Source | What it means for us |
+|---|---|---|---|---|
+| A1 | Whisper large-v3 on Croatian FLEURS: about 14.5 % WER (ElevenLabs' benchmark page) and 5.11 % CER (BuzzASR card); large-v3-turbo 12.73 % WER | ✅ | [ElevenLabs Croatian benchmark](https://elevenlabs.io/nl/speech-to-text/croatian), [BuzzASR card](https://huggingface.co/BuzzASR/croatian), [GoranS card](https://huggingface.co/GoranS/whisper-large-v3-turbo-hr-parla) | Good, not perfect: about 1 word in 7 wrong on read speech without help |
+| A2 | `GoranS/whisper-large-v3-turbo-hr-parla`: fine tuned large-v3 on ParlaSpeech HR plus a 400 h private set; 8.66 % WER on FLEURS hr, 3.52 % on parliament speech; Apache 2.0 | ✅ | [model card](https://huggingface.co/GoranS/whisper-large-v3-turbo-hr-parla) | Candidate in D12 |
+| A3 | `BuzzASR/croatian`: fine tuned large-v3, 10.6 % WER and 3.35 % CER on FLEURS, about 1.7 times lower CER than large-v3; MIT; Transformers format | ✅ | [model card](https://huggingface.co/BuzzASR/croatian) | Candidate in D12 |
+| A4 | faster whisper converts user fine tuned Transformers Whisper models with `ct2-transformers-converter`; `word_timestamps=True` gives per word start and end | ✅ | [faster whisper README](https://github.com/SYSTRAN/faster-whisper) | Fine tuned models run in the same editor code, on CPU |
+| A5 | Word timings of a fine tuned model stay accurate enough for captions | 🔍 Block 1.3 | | Rendered and watched before a model is chosen |
+| A6 | Error rate of each candidate on mom's own voice | 🔍 Block 1.3 | | The only number that decides D12 |
 
 ## Mail, Tailscale, monitoring
 

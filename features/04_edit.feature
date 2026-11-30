@@ -60,6 +60,21 @@ Feature: Hermes edits the video in the approved style and sends it
     And her voice is near -14 LUFS with light music under it that ducks while she talks
     And the video ends about one second after her last word with a short fade
 
+  @block-1.3
+  Scenario: Her Croatian is transcribed by the model that makes the fewest mistakes on her voice
+    Given 3 golden videos with a transcript Jure corrected by hand
+    When every candidate model transcribes them on the build machine
+    Then the model with the lowest word error rate on her voice becomes the default
+    And its word timings keep the captions in sync with her lips
+
+  @block-3.2
+  Scenario: No uncertain word reaches mom unchecked
+    Given the transcription was unsure about a word that stays in the captions
+    And neither her script nor a fix by Hermes confirms it
+    When Hermes submits the video
+    Then the gate sends it back to Hermes with that word
+    And the video is sent only after Hermes fixed the word or confirmed it in context
+
   @block-2.2
   Scenario: The script decides the title and fixes misheard words
     Given her script contains a title

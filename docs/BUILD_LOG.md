@@ -88,3 +88,7 @@ What changed: new [FACTS.md](FACTS.md) lists every outside fact the build relies
 - Battery limit with TLP only where `tlp-stat -b` shows support; HP is not on TLP's list.
 - Inter fonts ship in the repo (OFL), so nothing is installed on Windows or Linux (E7).
 Still to confirm on real hardware: DJI file names, Pocket 3 USB ids and the file transfer label (Block 5.3).
+
+## 2026-12-01: Croatian transcription must be right
+
+What changed: new decision D12. Captions show every word mom says, so the transcript is checked in four layers: the best model for her voice (large-v3 against two Croatian fine tuned models, measured on 3 golden videos against a transcript Jure corrects by hand, Block 1.3), her script, Hermes proofreading every caption sentence, and a new gate check that rejects any uncertain caption word that is not fixed or confirmed (new optional field `checked_words` in `edit_decision.schema.json`). The DJI Mic 2 from the Creator Combo is tested in Block 5.3. All candidates are free, local and run on CPU.

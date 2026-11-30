@@ -74,6 +74,14 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 - Add missing sentence punctuation ("ulju" to "ulju."); captions split on it.
 - Keep her own words. Fix only what she clearly said differently from the transcript, never rewrite her content.
 
+**Every word on screen must be right.** Captions show every word she says, in Croatian, so treat the transcript like a proofreader:
+- Read every sentence as Croatian. Check č/ć, đ, ije/je, case endings and words that sound alike but break the sentence.
+- With a script: the script wins wherever she said that sentence.
+- Without a script: fix only clear transcription errors that make a sentence wrong Croatian or nonsense for the topic; never change what she means.
+- Every word with p below 0.5 that stays on screen goes either into a fix or into **checked_words** (you read it in context and it is right). The gate rejects uncertain caption words that are in neither and not in the script.
+
+**checked_words**: uncertain tokens you checked and keep, exactly as in `tr.json`.
+
 **keep_pauses**: natural pauses to keep (before a list, after a key statement, before a punchline). Also always keep the silence between `start` and her first word. Pairs of [end of previous speech, start of next speech].
 
 **segments**: leave empty when the clips are one continuous take. When she recorded retakes, pick the best take of each part (looks into the camera, no stumble) and give source ranges in play order. Cut only in silences. Drop off camera talk, pets, rehearsal.
