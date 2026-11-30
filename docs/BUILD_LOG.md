@@ -50,3 +50,16 @@ Review pass the same evening found and closed these gaps: no remote update or he
 What changed: Jure decided that Hermes edits and sends mom's videos (D3 rewritten: Hermes edits, code guards through `mamactl submit`). Phases got memorable names (Safe, Editor, Brain, Factory, Door, App, Mom, Live) and steps 1 to 19. New Block 4.2 weekly self test. New pages: ROADMAP, SETUP_MAP, TESTING, MAMA_KARTICA with generated figures. Server runs as systemd services because Hermes lives on the host.
 
 Surprises: none.
+
+### 2026-12-01 · Three kinds, build machine, server host undecided
+
+| | |
+|---|---|
+| Commit | see git log for this date |
+| Machine | none |
+| Check | `pytest -q tests`: 19 passed; figures regenerated and viewed |
+| Result | pass |
+
+What changed: D1 decided (one video, series, recipe; one session per camera connection; series parts by scripts or transcript). Everything is now built on Jure's Windows laptop in Ubuntu (WSL); the server host (D8, old laptop at mom's or the ProBook) is set up at the end by `bootstrap.sh` through a Hermes handover prompt, rehearsed in a fresh WSL Ubuntu (new Block 6.1). Recipes moved from v2 into Block 2.3. D6 has a draft line from what Jure told about mom. Later phases Publish and Learn added, only if mom wants them. 22 steps.
+
+Surprises: mom's titles could not be found online; the cover line waits for her confirmation.

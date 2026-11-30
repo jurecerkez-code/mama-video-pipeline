@@ -30,33 +30,26 @@ Your tailnet today probably uses the default policy, which lets every device rea
 ```
 
 - [ ] If you reach the ProBook with **Tailscale SSH** (not plain OpenSSH), add to the `ssh` section: `{ "action": "accept", "src": ["autogroup:member"], "dst": ["tag:video-server"], "users": ["autogroup:nonroot", "root"] }`, because tagging the ProBook changes which SSH rule applies to it.
-- [ ] Use the policy editor's preview: `tag:mama-laptop` reaches `video-server:8787` and nothing else. Your MacBook still reaches Honcho on the ProBook.
+- [ ] Use the policy editor's preview: `tag:mama-laptop` reaches `video-server:8787` and nothing else. Your own devices still reach each other as before.
 - [ ] Tag the devices in the admin console (Machines, the device, Edit ACL tags): ProBook `tag:video-server`, mom's laptop `tag:mama-laptop` (in Phase 6).
 - [ ] **Key expiry off** for both: tagged devices usually have it off already; check Machines, the device, and choose "Disable key expiry" if it is offered.
 - [ ] Rename the server machine to `video-server` so the client URL never changes: `http://video-server:8787`.
 
-## 3a. Server: HP ProBook (target)
+## 3a. Build machine: Ubuntu in WSL on your Windows laptop (Block 0.2)
 
-```bash
-gh repo clone jurecerkez-code/mama-video-pipeline ~/mama-video-pipeline && cd ~/mama-video-pipeline
-sudo mkdir -p /etc/mama-pipeline /data && sudo cp .env.example /etc/mama-pipeline/.env && sudo chmod 600 /etc/mama-pipeline/.env
-sudoedit /etc/mama-pipeline/.env
-sudo server/deploy/install.sh                 # once Block 3.4 exists
-mamactl test-mail && mamactl test-telegram && mamactl test-llm
-```
+- [ ] `wsl --install -d Ubuntu-24.04`, systemd on (`/etc/wsl.conf`), `gh`, the repo, Hermes with your Nebius key. Exact commands: [BUILD_GUIDE Block 0.2](BUILD_GUIDE.md#block-02-build-machine).
+- [ ] `/etc/mama-pipeline/.env` from `.env.example`, mode 600, filled step by step as the blocks need it (Nebius in Block 2.1, mail and Telegram in Block 3.3).
+- [ ] Hermes profile `mama` with a Nebius vision model and the skill `skills/mama-video-auto` (Block 2.1).
 
-- [ ] Hermes profile `mama` with a Nebius vision model and the skill `skills/mama-video-auto` (Block 2.1). Alfred keeps his own profile; link `skills/mama-pipeline-ops` into it so you can ask him about mom's videos (Block 7.1).
-- [ ] Updates of the server later: `cd ~/mama-video-pipeline && git pull && sudo server/deploy/install.sh`.
+## 3b. Server host (Blocks 6.1 and 6.2, decision D8)
 
-- [ ] Lid close must not suspend: `HandleLidSwitch=ignore` in `/etc/systemd/logind.conf` (already the case if it runs closed today).
+Either an old laptop at mom's or the ProBook. Same procedure for both: [server/deploy/HANDOVER.md](../server/deploy/HANDOVER.md).
 
-## 3b. Server bridge: MacBook Pro 13 2019 (only until the ProBook is fixed)
-
-- [ ] Run natively with `uv` (no Docker Desktop, it adds heat). `launchd` agents for `inbox` and `worker`.
-- [ ] `.env`: `WHISPER_MODEL=medium`, `WHISPER_THREADS=2`.
-- [ ] Prevent sleep while plugged in: `sudo pmset -c sleep 0 disksleep 0`. Keep the lid open, raise the back for airflow.
-- [ ] Cap battery charge at 80 % (for example the free app AlDente) because it will sit on the charger.
-- [ ] Moving to the ProBook later: copy `/data` and `.env`, move the `video-server` name and tag.
+- [ ] Ubuntu Server 24.04 LTS, on the charger, on the home network.
+- [ ] `bootstrap.sh` through the handover prompt: Tailscale, laptop as server (lid, no suspend, battery limit where supported), dependencies, Hermes profile `mama`, secrets, services, tests.
+- [ ] Tag `video-server` and the policy from section 2.
+- [ ] Alfred keeps his own Hermes profile on your machines; link `skills/mama-pipeline-ops` there so you can ask him about mom's videos (Block 7.1).
+- [ ] Updates later: `ssh video-server "cd ~/mama-video-pipeline && git pull && sudo server/deploy/install.sh && mamactl e2e"`.
 
 ## 4. Mom's laptop (at her place, about 45 min)
 

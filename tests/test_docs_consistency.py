@@ -74,7 +74,7 @@ def test_schemas_are_valid_json_and_skill_covers_required_fields():
 
 def test_ux_screens_referenced_exist():
     ux = read("docs/UX_COPY_HR.md")
-    refs = set(re.findall(r"\bE([1-6]b?)\b", read("docs/ARCHITECTURE.md") + read("docs/RISKS.md") + read("docs/BUILD_GUIDE.md")))
+    refs = set(re.findall(r"\bE([1-6][a-c]?)\b", read("docs/ARCHITECTURE.md") + read("docs/RISKS.md") + read("docs/BUILD_GUIDE.md")))
     for r in refs:
         assert f"## E{r} " in ux, f"screen E{r} referenced but missing in UX_COPY_HR.md"
 
@@ -141,7 +141,7 @@ def test_texts_mom_sees_match_the_ux_copy():
     ux = read("docs/UX_COPY_HR.md")
     for f in sorted((ROOT / "features").glob("*.feature")):
         for line in f.read_text(encoding="utf-8").splitlines():
-            for quoted in re.findall(r'(?:clicks|sees|email|she sees) "([^"]+)"', line):
+            for quoted in re.findall(r'(?:clicks|sees|email|she sees|subject of the mail is) "([^"]+)"', line):
                 assert quoted in ux, f"{f.name}: \"{quoted}\" is not in UX_COPY_HR.md"
 
 

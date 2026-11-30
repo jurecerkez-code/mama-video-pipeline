@@ -46,7 +46,8 @@ The design side of every failure (why it happens, what the system does) is in [R
 | Check | Fix |
 |---|---|
 | Healthchecks mailed you | Is the ProBook on, plugged in, lid ignore setting kept? Reboot it; services start by themselves (Block 3.4) |
-| Disk errors again (`dmesg`) | Back to [Block 0.2](BUILD_GUIDE.md#block-02-fix-the-disk); move to the MacBook bridge meanwhile |
+| Old laptop at mom's: is it on, on the charger, on the network? | Ask mom to check the plug and the router; the services start by themselves after power returns (BIOS: power on after AC loss, if the laptop has it) |
+| Disk errors (`dmesg`) | back up `/data`, run `bootstrap.sh` on another machine ([HANDOVER](../server/deploy/HANDOVER.md)), move the Tailscale name |
 
 Mom's clips are safe while the server is down: they stay on her laptop and on the camera until the server confirms them.
 
@@ -60,6 +61,6 @@ Mom's clips are safe while the server is down: they stay on her laptop and on th
 | Voice too quiet | Mic off or flat battery; the editor normalises loudness but cannot invent a voice |
 | Lips out of sync | Postcheck should hold it; if not, report the job id, the agent adds a test |
 
-## The MacBook bridge gets very hot
+## The server host is slow or hot
 
-Set `WHISPER_MODEL=medium` and `WHISPER_THREADS=2` in `.env`, keep the lid open and raised, cap charging at 80 %. It is only a bridge; move to the ProBook as soon as Block 0.2 is done.
+An old laptop can take an hour per video. That is fine for mail. If it gets hot or slower than that: set `WHISPER_MODEL=medium` and `WHISPER_THREADS=2` in `.env`, keep it on a hard surface with air under it, and check `mamactl e2e` timings on Sunday.

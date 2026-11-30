@@ -4,26 +4,28 @@ Rules for this plan:
 - Work in **blocks**. A block has 1 to 3 tasks and fits one evening. Never start a block before the previous one is done.
 - Every block ends with a test you can see. A block is done when its "Done when" check passes **and** every scenario in `features/` tagged with that block passes (decision D11).
 - Each phase is useful on its own, so stopping halfway never leaves nothing.
+- Everything is built and tested on your **build machine** (your Windows laptop with Ubuntu in WSL). The **server host** (decision D8: the ProBook, or an old laptop at mom's) is set up once, near the end, in Block 6.2, by a script (Block 6.1) and a handover prompt for Hermes.
 - Deadline that matters: install at mom's during the Christmas trip to Croatia.
 
 Progress: tick the boxes in this file and commit. `python tools/next.py` reads them and prints the next block. How to do each block: [BUILD_GUIDE.md](BUILD_GUIDE.md). The whole route on one page: [ROADMAP.md](ROADMAP.md). Acceptance criteria per block: [features/](../features/README.md).
 
-The eight phases in one sentence: **make it Safe, teach the Editor, give it a Brain, build the Factory, open the Door, ship the App, visit Mom, go Live.**
+The eight phases in one sentence: **make it Safe, teach the Editor, give it a Brain, build the Factory, open the Door, ship the App, visit Mom, go Live.** Later, only if mom wants it: **Publish** and **Learn**.
 
 ## Schedule
 
-19 blocks, about 25 evenings. Today is 30 November 2026; the install window is the Christmas trip.
+22 blocks, about 28 evenings. Today is 1 December 2026; the install window is the Christmas trip.
 
 | Week | Phases | Blocks | Result at the end of the week |
 |---|---|---|---|
-| 1 to 7 Dec | Safe, Editor | 0.1 to 1.3 | ProBook safe and fixed (or MacBook bridge), editor renders old videos on the server |
-| 8 to 14 Dec | Brain, Factory | 2.1 to 3.2 | Hermes edits old videos as well as you, jobs run through the gate |
-| 15 to 21 Dec | Factory, Door, App | 3.3 to 5.1 | videos arrive by mail, survive reboots, test themselves weekly |
+| 1 to 7 Dec | Safe, Editor | 0.1 to 1.3 | ProBook data safe, build machine ready, editor renders old videos |
+| 8 to 14 Dec | Brain, Factory | 2.1 to 3.2 | Hermes edits single videos, series and recipes; jobs run through the gate |
+| 15 to 21 Dec | Factory, Door, App | 3.3 to 5.1 | videos arrive by mail, survive restarts, test themselves weekly |
 | before the trip | App | 5.2 to 5.4 | real Pocket 3 to mail; remote updates work |
-| Christmas trip | Mom | 6.1 | mom does it alone at home |
+| before the trip | Mom | 6.1 | the bootstrap script turns a fresh Ubuntu into the server |
+| Christmas trip | Mom | 6.2, 6.3 | server host running (at mom's or the ProBook), mom does it alone |
 | January | Live | 7.1 | auto mode |
 
-This is tight. If it slips, nothing breaks: with Block 5.4 done, Phase 6 can also happen remotely (you set up Tailscale and the app with mom on a call, and fix anything later by remote update). If the camera is already at mom's, do Block 5.3 at her place right before 6.1.
+This is tight. If it slips, nothing breaks: with Block 5.4 done, Phase 6 can also happen remotely, and if the server host is the ProBook, Block 6.2 can happen in Berlin as soon as it is fixed. If the camera is already at mom's, do Block 5.3 at her place right before 6.3.
 
 ## Testing
 
@@ -33,34 +35,34 @@ How each part is tested and how it fits the whole: [TESTING.md](TESTING.md).
 |---|---|---|---|
 | Docs | plan, guide, features, contracts, links agree | `tests/test_docs_consistency.py` | every push (GitHub Actions) |
 | Unit | each module (upload offsets, hashing, state machine, stage runner, gate checks) | `tests/unit/` | every push |
-| Acceptance | every non manual scenario in `features/` | `tests/acceptance/` (pytest-bdd) | every push where possible; server scenarios that need ffmpeg, Whisper or Hermes run on the server with `pytest -m server` |
-| Golden | 3 old approved videos edited again by Hermes | `~/golden/` on the server, report in `~/golden/report.md` | Blocks 2.2 and 7.1, and after any change to the skill or editor |
-| End to end | E2E 1 to E2E 6 from TESTING.md | server, your laptop, mom's laptop | the block that owns each; E2E 6 every week forever |
+| Acceptance | every non manual scenario in `features/` | `tests/acceptance/` (pytest-bdd) | every push where possible; scenarios that need ffmpeg, Whisper or Hermes run on the build machine or the host with `pytest -m server` |
+| Golden | old approved videos (single, series, recipe) edited again by Hermes | `~/golden/`, report in `~/golden/report.md` | Blocks 2.2, 2.3 and 7.1, and after any change to the skill or editor |
+| End to end | E2E 1 to E2E 6 from TESTING.md | build machine, server host, your laptop, mom's laptop | the block that owns each; E2E 6 every week forever |
 | Manual | `@manual` scenarios | Jure, logged in BUILD_LOG.md | the block that owns them |
 
 ---
 
-## Phase 0: Safe, server backed up and fixed
+## Phase 0: Safe, your data and your build machine
 
-**Block 0.1 Save the data**
+**Block 0.1 Save the ProBook data**
 - [ ] `sudo smartctl -a /dev/sda` on the ProBook, note attributes 5, 197, 198, 199
 - [ ] Back up all PostgreSQL databases (`pg_dump`), Docker volumes, `~/.hermes`, `~/.honcho`, project folders to an external disk
 - [ ] Open one dump to confirm it is readable
 
 Done when: backups exist on the external disk and one restore test worked.
 
-**Block 0.2 Fix the disk**
-- [ ] If only attribute 199 is high: reseat the drive, replace the SATA cable or connector
-- [ ] If 5, 197 or 198 are above 0: new SSD of the same type, clone with Clonezilla, or clean install and restore
-- [ ] Laptop runs 48 hours without new disk errors in `dmesg`
+**Block 0.2 Build machine**
+- [ ] WSL with Ubuntu 24.04 on your Windows laptop, systemd enabled
+- [ ] Hermes installed inside WSL, using your Nebius credits; `gh` logged in; this repo cloned
+- [ ] Copy the old mom videos (RAW clips, scripts, finals) from your Windows laptop and your phone into `~/golden/` in WSL
 
-Done when: no new errors for 48 hours. Bridge meanwhile: MacBook (see SETUP section 3b).
+Done when: `hermes chat -q "hello"` answers inside WSL, `python tools/next.py` runs there, and `~/golden/` has at least 3 single videos, 1 series and 1 recipe.
 
-## Phase 1: Editor, renders on the server
+## Phase 1: Editor, renders on the build machine
 
-**Block 1.1 Install on the server**
-- [ ] Clone this repo on the server; install ffmpeg, Inter fonts, Python deps (`server/editor/README.md`)
-- [ ] Copy 3 old approved mom videos with their sources to `golden/` on the server (not in git): source clips, script photo or text, delivered final
+**Block 1.1 Install the editor**
+- [ ] Install ffmpeg, Inter fonts, Python deps (`server/editor/README.md`), prefetch the models
+- [ ] Sort `~/golden/` into the layout from BUILD_GUIDE (one folder per video: clips, script, final, notes)
 - [ ] Run `analyze` on golden video 1
 
 Done when: `work/tr.json` and contact sheets exist for golden video 1.
@@ -79,21 +81,28 @@ Done when: the render looks like the approved final.
 
 Done when: golden video 1 renders under 17 MB and looks the same.
 
-## Phase 2: Brain, Hermes edits a video
+## Phase 2: Brain, Hermes edits like you would
 
 **Block 2.1 Hermes edits one video**
-- [ ] Hermes profile `mama` on the server: a Nebius model that can see images, the `mama-video-auto` skill, terminal limited to the job folder, no mail or Telegram tools
+- [ ] Hermes profile `mama`: a Nebius model that can see images, the `mama-video-auto` skill, terminal limited to the job folder, no mail or Telegram tools
 - [ ] `server/pipeline/hermes_edit.py`: writes the task for one job folder and runs `hermes chat -q` with the skill and a time limit
 - [ ] Run it on golden video 1
 
 Done when: Hermes, started by the script with nobody typing, produced a valid `decision.json` and `out.mp4` for golden video 1.
 
 **Block 2.2 Golden comparison**
-- [ ] Let Hermes edit all 3 golden videos
+- [ ] Let Hermes edit the 3 golden single videos
 - [ ] Compare title, cuts and cover with the approved versions; change only the skill text, not code
 - [ ] Save the comparison in `golden/report.md`
 
 Done when: 3 of 3 Hermes edits are ones you would send to mom.
+
+**Block 2.3 Series and recipes**
+- [ ] Series: Hermes assigns clips to parts (by the part scripts, or by the transcript when there are none) and renders every part with its series label
+- [ ] Recipe: Hermes orders the shots, speeds up slow wordless parts and adds the amounts as notes (skill: Recipe videos)
+- [ ] Run both on the golden series and the golden recipe, add them to `golden/report.md`
+
+Done when: the golden series comes out as the right number of parts in the right order, and the golden recipe is one you would send.
 
 ## Phase 3: Factory, jobs run, are checked and sent by themselves
 
@@ -105,34 +114,34 @@ Done when: 3 of 3 Hermes edits are ones you would send to mom.
 Done when: `mamactl enqueue ~/golden/1` ends with Hermes' `out.mp4`, even after a forced restart.
 
 **Block 3.2 The gate**
-- [ ] `mamactl submit <job>`: validates `decision.json`, runs the rule and image checks, measures loudness, lip sync and size (ARCHITECTURE section 7)
+- [ ] `mamactl submit <job>`: validates every `decision.json`, runs the rule and image checks, measures loudness, lip sync and size (ARCHITECTURE section 7)
 - [ ] A failed submit returns the reasons to Hermes for one fix; a second failure holds the job
 - [ ] Break one golden package on purpose (cut script lines) and see it held
 
 Done when: good jobs pass the gate, the broken one is held with a readable reason.
 
 **Block 3.3 Sending and alerts**
-- [ ] A passed submit sends the mail (shadow mode: to Jure); Telegram on done, held, failed
+- [ ] A passed submit sends the mail, one per video (shadow mode: to Jure); Telegram on done, held, failed
 - [ ] `mamactl test-mail`, `test-telegram`, `test-llm`
 - [ ] Optional Healthchecks ping
 
 Done when: Hermes' golden video arrives in your mail and Telegram says done.
 
 **Block 3.4 Runs by itself**
-- [ ] `server/deploy/install.sh` installs `mama-inbox` and `mama-worker` as systemd services that start on boot and restart after a crash (launchd on the MacBook bridge)
+- [ ] `server/deploy/install.sh` installs `mama-inbox` and `mama-worker` as systemd services that start with the system and restart after a crash
 - [ ] Daily timer: raw package retention and disk space check
-- [ ] Reboot the server, log in only over SSH, enqueue a golden package
+- [ ] Restart Ubuntu in WSL (`wsl --shutdown`), open it, enqueue a golden package without starting anything by hand
 
-Done when: after a reboot, with nothing started by hand, a golden package becomes a mail; stopping the worker makes Healthchecks mail you.
+Done when: after the restart, with nothing started by hand, a golden package becomes a mail; stopping the worker makes Healthchecks mail you.
 
 ## Phase 4: Door, uploads and the weekly self test
 
 **Block 4.1 Upload**
-- [ ] FastAPI inbox per ARCHITECTURE section 3, bound to the Tailscale IP
+- [ ] FastAPI inbox per ARCHITECTURE section 3
 - [ ] Device tokens, finalize with hash receipt, idempotent
-- [ ] `client/dev_upload.py` uploads a folder from your Windows laptop; pull the network cable mid upload, plug back, it resumes
+- [ ] `client/dev_upload.py` uploads a folder from Windows to the inbox in WSL; drop the connection mid upload, it resumes
 
-Done when: a folder from your Windows laptop becomes a job and a mail, with one forced network drop on the way.
+Done when: a folder from Windows becomes a job and a mail, with one forced connection drop on the way.
 
 **Block 4.2 Weekly self test**
 - [ ] `mamactl e2e`: uploads golden video 1 through the inbox as device `selftest`, waits for Hermes and the gate, prints pass or fail with timings; self test jobs only ever mail Jure
@@ -151,15 +160,15 @@ Done when: `mamactl e2e` passes, the broken run fails with a clear reason, and t
 Done when: plugging the stick produces a job and empties the stick's `DCIM` only after the receipt.
 
 **Block 5.2 UI and packaging**
-- [ ] tkinter screens from `docs/UX_COPY_HR.md`, keep awake, D1 grouping
+- [ ] tkinter screens from `docs/UX_COPY_HR.md` (single, series, recipe), keep awake
 - [ ] GitHub Actions builds `MamaUploader.exe`; `install.ps1` with Startup shortcut
-- [ ] Install on your Windows laptop, reboot, plug the stick
+- [ ] Install on your Windows laptop, reboot, plug the stick, send once as each of the three kinds
 
-Done when: after a reboot the app opens by itself and the full flow works on your laptop.
+Done when: after a reboot the app opens by itself and all three kinds work end to end on your laptop.
 
 **Block 5.3 Real camera**
 - [ ] Pocket 3 with D9 settings, record 2 test clips, plug into your Windows laptop
-- [ ] Confirm drive, folder and file names; hard code them; add the E1 picture
+- [ ] Confirm drive, folder and file names and the label of the file transfer option; hard code them; add the E1 picture
 - [ ] Full run to a mail
 
 Done when: a real Pocket 3 recording reaches your inbox as a finished video.
@@ -167,14 +176,28 @@ Done when: a real Pocket 3 recording reaches your inbox as a finished video.
 **Block 5.4 Remote updates and reports**
 - [ ] `/v1/devices/report` and `mamactl devices`; Telegram notice when a client has not reported for 7 days
 - [ ] `mamactl client publish` and the client's update check with hash check and fallback
-- [ ] Publish a new version from Berlin, restart the client on your laptop, it updates itself
+- [ ] Publish a new version, restart the client on your laptop, it updates itself
 
 Done when: your Windows laptop updated itself to a new version without you touching it, and `mamactl devices` shows its report.
 
-## Phase 6: Mom, install at mom's (Christmas trip)
+## Phase 6: Mom, server host and install at mom's (Christmas trip)
 
-**Block 6.1 Install at mom's**
-- [ ] Tailscale on her laptop, tag `mama-laptop`, key expiry off, ACL check (she cannot reach anything else)
+**Block 6.1 Bootstrap script**
+- [ ] `server/deploy/bootstrap.sh` per ARCHITECTURE section 11: turns a fresh Ubuntu 24.04 into the server host, idempotent, asks for each secret
+- [ ] Test it in a second, fresh Ubuntu in WSL (`wsl --install -d Ubuntu-24.04 --name mama-fresh`) through the handover prompt in `server/deploy/HANDOVER.md`
+- [ ] Run it twice: the second run changes nothing and still ends with `mamactl e2e` PASS
+
+Done when: a fresh Ubuntu becomes a working server with one prompt to Hermes, and running it again is harmless.
+
+**Block 6.2 Server host ready**
+- [ ] Decide D8 (ProBook or an old laptop at mom's); on an old laptop: install Ubuntu Server 24.04 LTS
+- [ ] Hermes runs `bootstrap.sh` through the handover prompt; tag the machine `video-server`, set the Tailscale policy
+- [ ] Copy the golden set over, `mamactl e2e`; reboot with the lid closed, `mamactl e2e` again
+
+Done when: on the server host, after a reboot with the lid closed, `mamactl e2e` passes and Telegram says so.
+
+**Block 6.3 Install at mom's**
+- [ ] Tailscale on her laptop, tag `mama-laptop`, key expiry off, ACL check (she reaches only the server's upload port)
 - [ ] Install the client, set camera to D9, test mail from the sender account, mark "not spam" together
 - [ ] Watch her do one full run alone, without helping
 
@@ -185,14 +208,21 @@ Done when: she did it alone and the video arrived (in shadow mode it arrives to 
 **Block 7.1 Go live**
 - [ ] Collect 5 real shadow jobs; fix only the skill text when something is off
 - [ ] `mamactl mode auto`
-- [ ] Link `skills/mama-pipeline-ops` into Hermes on the server so Alfred can answer "where is mom's video"
+- [ ] Link `skills/mama-pipeline-ops` into Alfred's Hermes profile so he can answer "where is mom's video"
 
 Done when: 5 shadow videos in a row needed no change, and mode is `auto`.
 
 ---
 
+## Later, only if mom wants it
+
+Not counted in the 22 steps. Each needs mom's explicit yes first, because it posts in her name.
+
+**Publish:** after the gate passes, post the video to Instagram, Facebook, TikTok and YouTube Shorts on the profiles she chooses (Nutricentar ZG, Biram zdravlje, Ružica Čerkez), with a caption Hermes writes from the script, and tell her by mail that it is online. Needs each platform's API access for her accounts; the gate and shadow mode stay in front of it.
+
+**Learn:** a weekly report by mail: views, watch time, comments and audience per video, and Hermes' reading of why some videos worked better. What it learns goes back into the skill as proposals for Jure, never applied by itself.
+
 ## v2 backlog (not now)
 - Prop tags on the cover (D10)
-- Recipe videos: sped up b-roll, notes boxes
 - Private link delivery for long videos (D4)
-- Move server to a cloud machine
+- Move the server host to a cloud machine

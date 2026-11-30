@@ -5,7 +5,7 @@ description: Operate Jure's mama video pipeline on the video server: answer "whe
 
 # Mama pipeline operations
 
-The pipeline turns mom's Pocket 3 recordings into finished videos and mails them. Code and docs: `~/mama-video-pipeline` (see `docs/ARCHITECTURE.md`). You operate it only through `mamactl`; never edit `/data` by hand and never run the editor directly on a live job.
+The pipeline turns mom's Pocket 3 recordings into finished videos and mails them; Hermes profile `mama` on the server host does the editing. Code and docs: `~/mama-video-pipeline` (see `docs/ARCHITECTURE.md`). You operate it only through `mamactl`, on the server host or over `ssh video-server "mamactl ..."` when you run elsewhere; never edit `/data` by hand and never run the editor directly on a live job.
 
 Reply to Jure in Croatian, short, no dashes, no filler.
 

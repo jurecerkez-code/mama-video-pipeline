@@ -4,11 +4,12 @@ Feature: Mom records and gets the finished video by mail
   mom finishes recording, plugs the camera into her laptop, and gets the video by mail.
   Everything else in this folder is the detail behind these two scenarios.
 
-  @manual @block-6.1
+  @manual @block-6.3
   Scenario: Mom does it alone at home (shadow mode, the video reaches Jure)
     Given mom has recorded a video with the Pocket 3
     When she connects the camera to her laptop with the USB C cable
     And she chooses file transfer on the camera screen
+    And she clicks "Jedan video"
     And she pastes her script and clicks "Pošalji"
     And she waits until she sees "GOTOVO"
     And she unplugs the camera and closes the laptop
@@ -20,6 +21,7 @@ Feature: Mom records and gets the finished video by mail
     Given the pipeline runs in auto mode
     And mom has recorded a video with the Pocket 3
     When she connects the camera to her laptop and chooses file transfer
+    And she clicks "Jedan video"
     And she pastes her script and clicks "Pošalji"
     And she waits until she sees "GOTOVO"
     And she unplugs the camera and closes the laptop

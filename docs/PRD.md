@@ -19,25 +19,24 @@ Mom now has a DJI Osmo Pocket 3 Creator Combo. The goal is that she records, plu
 
 ## 3. Goals
 
-1. Mom's only actions: record, plug camera into laptop, select "file transfer" on the camera, optionally paste a script, wait for the done screen, unplug, close laptop.
+1. Mom's only actions: record, plug camera into laptop, select "file transfer" on the camera, choose one video, series or recipe, optionally paste a script, wait for the done screen, unplug, close laptop.
 2. The finished video matches the style already approved in the `mama-video` skill (captions, banner, site card, music, zoom, cover as first frame).
 3. No footage is ever lost: the camera is wiped only after the server confirmed it holds verified copies.
-4. Zero new spending: existing Linux laptop (or MacBook as a bridge) as server, Nebius credits for AI, free Tailscale, free Gmail.
+4. Zero new spending: an existing laptop as server (an old one at mom's or the ProBook), Nebius credits for AI, free Tailscale, free Gmail.
 5. Set up once: after installation at mom's place nothing needs regular maintenance.
 
 ## 4. Non goals (for v1)
 
-- Posting to Instagram, TikTok or Facebook automatically. Mom posts herself.
+- Posting to Instagram, TikTok, Facebook or YouTube Shorts automatically, and weekly performance reports. Planned as the later phases Publish and Learn, only if mom wants them.
 - Several style variants per video.
 - Prop tags with grams and kcal placed on objects in the cover frame (needs precise positions; v2).
-- Recipe videos with sped up b-roll and notes boxes (v2; v1 handles talking head videos).
 - Editing on mom's laptop (too weak).
 
 ## 5. User flow (mom)
 
 1. Records one or more clips with the Pocket 3.
 2. Plugs the camera into the laptop with the USB C cable, taps the file transfer option on the camera screen.
-3. The app window opens by itself and asks for the script (paste text, or "Pošalji bez skripte").
+3. The app window opens by itself and asks what she sends: **Jedan video**, **Serijal** (name, number of parts) or **Recept** (name). Then the script, if she has one.
 4. Big message: "Ne vadi kameru i ne zatvaraj laptop", with a progress bar and an estimate.
 5. When the server confirmed receipt: camera files are deleted and the screen says "Gotovo. Možeš izvaditi kameru i zatvoriti laptop. Video stiže na mail."
 6. Later she gets a mail with the finished video attached.
@@ -51,8 +50,8 @@ Exact screen texts: [UX_COPY_HR.md](UX_COPY_HR.md).
 ### Client (mom's Windows laptop)
 - C1 Starts with Windows, runs in the background, uses no noticeable CPU while idle.
 - C2 Detects the Pocket 3 as a drive (a removable drive with a `DCIM` folder holding DJI video files) within 5 s.
-- C3 Asks for script and instructions in one text field; "Pošalji bez skripte" is allowed.
-- C4 If the clips look like several videos (see D1), asks per group.
+- C3 Asks what she sends: one video, a series (name and number of parts) or a recipe (name); one kind per camera connection (D1).
+- C4 Asks for the script: one field for a single video or a recipe, one optional field per part for a series; sending without a script is allowed.
 - C5 Copies clips to `Videos\Nutricentar\<date time>\` on her disk and verifies each copy by SHA 256.
 - C6 Uploads to the server with resumable chunked upload; survives internet drops and laptop sleep.
 - C7 Keeps the laptop awake while working.
@@ -82,7 +81,7 @@ Exact screen texts: [UX_COPY_HR.md](UX_COPY_HR.md).
 | Security | Server API reachable only on the tailnet; per device token; mom's device can reach only the inbox port. No secrets in git. |
 | Cost | 0 € per month beyond what exists. |
 | Turnaround | Mail within 45 minutes after upload finished, for a video up to 3 minutes of raw footage. |
-| Hardware | Must run on the HP ProBook (Linux) and, as a temporary bridge, on the 2019 MacBook Pro 13 without overheating (CPU threads capped). |
+| Hardware | Must run on an old laptop with Ubuntu Server 24.04 (slow CPU, no GPU), at most about an hour per video; developed on Ubuntu in WSL. |
 | Maintenance | No regular manual steps. Tailscale key expiry disabled for both devices. |
 
 ## 8. Success metrics

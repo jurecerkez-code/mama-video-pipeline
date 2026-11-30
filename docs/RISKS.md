@@ -7,7 +7,7 @@ Each row: what can go wrong, how we notice, what the system does.
 |---|---|---|---|
 | R1 | Mom taps Webcam or Cancel on the camera, no drive appears | camera on USB but no drive for 20 s | screen E1 with a picture of the right option |
 | R2 | Windows does not recognise the DJI drive (known issue on some PCs) | same as R1, persists | test at install; fix is reinstalling the DJI device in Device Manager; fallback microSD card reader |
-| R3 | Several different videos in one connection | time gaps between clips | D1 grouping, script per group |
+| R3 | Mom mixes two sessions in one connection | Hermes sees two unrelated topics | rule on the card (one session, one connection); Hermes holds and says what it found (D1) |
 | R4 | Camera unplugged during copy | file read error | stop, keep partial copy out of the package, show E1 again on reconnect; nothing wiped |
 | R5 | Laptop goes to sleep or lid closed during upload | upload stalls | app keeps PC awake; if it sleeps anyway, resume on wake |
 | R6 | Unsigned exe warning (SmartScreen) | at install | Jure installs it in person |
@@ -25,7 +25,9 @@ Each row: what can go wrong, how we notice, what the system does.
 | R13 | Two packages at once | queue | sequential processing |
 | R14 | Worker crash mid job | stage not marked done | resume from last finished stage on restart |
 | R15 | Server disk full | worker checks free space before each job | held + Telegram |
-| R16 | MacBook overheating as bridge | high CPU temperature, throttling | threads capped, medium Whisper model, only temporary |
+| R16 | Old laptop as server is slow or hot | weekly self test timings | medium Whisper model, capped threads; up to an hour per video is acceptable |
+| R33 | Old laptop battery swells from being always on the charger | report shows battery health where available | battery limit at 80 % where supported, otherwise remove the battery if it is removable; check it at every visit |
+| R34 | Power cut at mom's | Healthchecks alarm | BIOS power on after AC loss where available, services start on boot; mom switches it on otherwise |
 
 ## Editing quality
 | # | Failure | Detection | Handling |

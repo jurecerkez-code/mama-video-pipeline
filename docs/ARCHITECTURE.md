@@ -11,7 +11,7 @@ flowchart LR
   subgraph Net[Tailscale tailnet]
     CL -- "HTTPS chunked upload, port 8787" --> IN
   end
-  subgraph Srv["Server: HP ProBook Linux (bridge: MacBook)"]
+  subgraph Srv["Server host: Ubuntu 24.04 (D8: old laptop at mom's or ProBook)"]
     IN[inbox API] --> Q[("SQLite job queue")]
     Q --> W[worker]
     W -- "prepared job" --> HE["Hermes, profile mama"]
@@ -57,7 +57,8 @@ stateDiagram-v2
   WaitTransfer --> Detected: drive appears
   WaitTransfer --> Idle: unplugged
   Idle --> Detected: drive appears
-  Detected --> AskScript
+  Detected --> AskKind: Što šalješ?
+  AskKind --> AskScript: Jedan video, Serijal or Recept
   AskScript --> CopyLocal: Pošalji
   CopyLocal --> VerifyLocal
   VerifyLocal --> Upload
@@ -105,7 +106,7 @@ FastAPI, bound to the server's Tailscale IP only, port 8787. Every request carri
 | `GET` | `/v1/client/latest` | newest client version and its SHA 256 |
 | `GET` | `/v1/client/download/{version}` | the exe |
 
-Finalize is idempotent: calling it twice returns the same receipt and does not create a second job. A manifest with several entries in `videos` (decision D1) creates one job per entry.
+Finalize is idempotent: calling it twice returns the same receipt and does not create a second job. One package is one job, whatever its kind (decision D1); a series job ends with one video per part.
 
 Errors: `401` bad token, `409` manifest differs from an existing package id, `422` hash mismatch at finalize (the client uploads that file again from offset 0), `507` server disk full (the client defers, the server alerts Jure).
 
@@ -158,7 +159,7 @@ flowchart TD
   H --> N["Telegram to Jure; in auto mode mail mom: video kasni"]
 ```
 
-| Stage | Who | Does | Writes | Typical time on ProBook |
+| Stage | Who | Does | Writes | Typical time (build machine; an old laptop can take 2 to 3 times longer) |
 |---|---|---|---|---|
 | prepare | worker | copy package into the job folder, `ffprobe` every clip (held with `stream_format` if not 1080x1920), `mama_video.py join` in recording order | `src.mp4` | < 1 min |
 | analyze | worker | `mama_video.py analyze src.mp4` (faster whisper, int8, CPU) | `work/tr.json`, `work/regions.json`, `work/sheet_*.png` | 3 to 6 min for 1 to 2 min of speech |
@@ -181,13 +182,17 @@ hermes chat -q "$(cat task.md)" -s mama-video-auto --max-turns 80
 
 (the exact flags, and how the `mama` profile is selected, are confirmed against `hermes chat --help` in Block 2.1)
 
-- `task.md` is written by `server/pipeline/hermes_edit.py`: job id, paths of the inputs, the mode, and, on a second chance, the gate's reasons.
+- `task.md` is written by `server/pipeline/hermes_edit.py`: job id, the **kind** (`single`, `series` with its name and number of parts, or `recipe` with its name), paths of the inputs, the mode, and, on a second chance, the gate's reasons.
+- **Kinds** (decision D1):
+  - `single`: one video from one recording session.
+  - `series`: N parts on one topic, recorded in one session. Hermes assigns the clips to parts by the part scripts, or by what is said in the transcript when there are no scripts, and renders one video per part with the series label (for example "PROBAVA 2/4"). Outputs `out_1.mp4` to `out_N.mp4`, one `decision_N.json` each.
+  - `recipe`: one video from many shots (talking intro and outro, overhead steps). Hermes orders the shots, speeds up slow wordless parts and shows amounts as notes, following the skill's "Recipe videos" rules.
 - **Profile `mama`**: its own config and memory, separate from Alfred. Model: a Nebius Token Factory model that can see images (for example Qwen2.5-VL-72B-Instruct, confirmed in Block 2.1), so Hermes can look at frames the way the `mama-video` skill requires. Tools: terminal in the job folder and the editor, `mamactl submit` and `mamactl hold`. No mail, messaging or web tools.
 - **Time limit**: 60 minutes per attempt. The worker kills Hermes after that and holds the job.
 - Hermes never asks questions: nobody is there. When unsure it holds the job with `mamactl hold <job> "<reason in Croatian>"` (rules in the skill).
 - The skill is the single source of truth for how mom's videos look and how decisions are made. Improving the edits means improving `skills/mama-video-auto/SKILL.md`, then rerunning the golden set.
 
-What Hermes reads: `work/tr.json`, `work/regions.json`, `package/skripta.txt`, `work/sheet_start.png`, `work/sheet_end.png`, `work/candidates.png`, then its own `work/first_frame.png` and `work/preview.png` after `plan`.
+What Hermes reads: `work/tr.json`, `work/regions.json`, `package/manifest.json` (kind, names, scripts), `work/sheet_start.png`, `work/sheet_end.png`, `work/candidates.png`, then its own `work/first_frame.png` and `work/preview.png` after `plan`.
 
 ## 7. The gate (`mamactl submit`)
 
@@ -226,6 +231,7 @@ A failed measurement goes back to Hermes once, like the checks above.
 ## 8. Delivery
 
 - Dedicated Gmail account for sending, 2 Step Verification on, app password in `.env`, SMTP `smtp.gmail.com:587` STARTTLS.
+- One mail per video; a series sends one mail per part, subject from UX_COPY_HR.md.
 - Attachment only in v1. The editor's size target is lowered from 28.5 MB to 17 MB (`max_mb` in config) because Gmail's 25 MB message limit counts the base64 encoded attachment (about 1.37 times the file).
 - If Gmail ever drops app passwords, switch the sender to Gmail API with OAuth; the deliver stage is the only code that changes.
 
@@ -254,8 +260,17 @@ A failed measurement goes back to Hermes once, like the checks above.
   - `mama-e2e.timer`: weekly `mamactl e2e`, Sunday 06:00
   - `mamactl` is a console script in the venv, linked to `/usr/local/bin/mamactl`
   - install and update: `server/deploy/install.sh` (idempotent: venv, deps, prefetch models, copy units, `systemctl enable --now`)
-- MacBook (bridge only): the same two services under `launchd` instead of systemd; `WHISPER_THREADS=2`, `WHISPER_MODEL=medium` to limit heat; `caffeinate` style sleep prevention; battery charge capped at 80 %.
-- Moving server = copy `/data` and `.env`, run `install.sh`, move the Tailscale tag and name. The client does not change because it talks to the tailnet name `video-server`.
+- **Build machine** (Phases 0 to 5): the same services in Ubuntu 24.04 under WSL on Jure's Windows laptop, with systemd enabled. The app on Windows reaches the inbox as `localhost:8787`.
+- **Server host** (Blocks 6.1 and 6.2, decision D8): Ubuntu Server 24.04 LTS on the ProBook or on an old laptop at mom's. `server/deploy/bootstrap.sh` turns a fresh install into the server, started by Hermes through `server/deploy/HANDOVER.md`:
+  1. system updates, unattended security upgrades, firewall allowing only SSH and Tailscale
+  2. Tailscale (`tailscale up`), then Jure tags it `video-server` in the admin console
+  3. laptop as a server: lid close ignored (`HandleLidSwitch=ignore`), no suspend, battery charge limited to 80 % where the laptop supports it (TLP thresholds; otherwise noted in the report)
+  4. ffmpeg, Inter fonts, Python venv, Whisper and face models prefetched
+  5. Hermes profile `mama` with the vision model and the skill
+  6. `/etc/mama-pipeline/.env`: asks for each secret, mode 600
+  7. `install.sh`: services and timers
+  8. `pytest -q tests` and `mamactl e2e`, then a short report (versions, timings, battery limit yes or no)
+- Moving the server host later = run `bootstrap.sh` on the new machine, copy `/data`, move the Tailscale tag and name. The apps do not change because they talk to the tailnet name `video-server`. When the server host is at mom's, her laptop and the server are on the same home network and Tailscale connects them directly, so uploads take minutes.
 
 ## 12. CLI: mamactl
 

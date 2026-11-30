@@ -4,24 +4,25 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 
 | # | Decision | Status |
 |---|---|---|
-| D1 | Several videos in one camera connection | ❓ |
+| D1 | Three kinds: one video, series, recipe | ✅ |
 | D2 | Wipe camera only after server receipt | ✅ |
 | D3 | Hermes edits, code guards | ✅ |
 | D4 | Mail attachment only, 17 MB target | ✅ 🔁 |
 | D5 | Shadow mode first, then auto | ✅ |
-| D6 | Credentials line on the cover | ❓ |
+| D6 | Credentials line on the cover | ❓ (draft ready, mom confirms) |
 | D7 | Custom resumable upload instead of Syncthing | ✅ |
-| D8 | Server hardware | ✅ 🔁 |
+| D8 | Server host | ❓ |
 | D9 | Camera settings | ✅ |
 | D10 | No prop tags in v1 | ✅ |
 | D11 | Acceptance criteria in Gherkin (BDD) | ✅ |
 
-## D1 Several videos in one connection ❓
-Mom may record two or three different videos before plugging in. One script for all of them breaks the edit.
-Options:
-- A: rule "one connection = one video". Simplest UI; relies on mom remembering.
-- B (recommended): the client groups clips by recording time; a gap above 20 minutes starts a new group. If there is more than one group, screen E2b shows each group with a thumbnail and its own script field. One group behaves exactly like A.
-Default if Jure does not decide: B. The manifest already supports several videos.
+## D1 Three kinds: one video, series, recipe ✅
+Jure's decision (1 Dec 2026). When mom connects the camera the app asks **"Što šalješ?"**:
+- **Jedan video**: one topic, one recording session (it may be cut, but it is one video). Optional script.
+- **Serijal**: several parts on one topic, recorded in one session. She types the series name and the number of parts; a script per part is optional. Hermes assigns the clips to parts by the scripts, or by what is said in the transcript when there are none.
+- **Recept**: one video from many shots. She types the recipe name; the recipe text is optional.
+
+Rule for mom (on the card): one recording session, one camera connection. A series or a recipe is recorded completely, then the camera is plugged in, sent and wiped, before the next session. This keeps every package one kind and removes all guessing about what belongs together.
 
 ## D2 Wipe only after server receipt ✅
 The camera is the last copy to go. Order: copy to mom's disk, verify, upload, server verifies hashes, receipt, wipe. If the upload fails, the camera keeps the clips and the next connection wipes whatever the server confirmed meanwhile.
@@ -36,14 +37,32 @@ Gmail limits a message to 25 MB including base64 overhead. 17 MB file is safe. F
 ## D5 Shadow mode first ✅
 The first 5 jobs mail the result to Jure only. When 5 in a row are good enough to send unchanged: `mamactl mode auto`.
 
-## D6 Credentials on the cover ❓
-Jure wants mom's credentials on the opening frame. Needs the exact text (for example her title and qualification) and whether it shows only on the cover or also in the banner. Until decided, `credentials` stays empty and the editor draws nothing.
+## D6 Credentials on the cover ❓ (draft ready, mom confirms)
+What Jure told (1 Dec 2026): Ružica Čerkez; fitoterapeutkinja, nutricionistica, prehrambena biotehnologinja; completed Chinese medicine and preclinical medicine; runs the holistic centre Biram zdravlje, Zavrtnica 17, Zagreb; posts as Nutricentar ZG (nutricentarzg), Biram zdravlje and Ružica Čerkez. These titles could not be checked online, so the exact wording comes from mom.
+
+Draft lines for the cover (max 64 characters, one line under the green subtitle):
+- A: `Ružica Čerkez · nutricionistica i fitoterapeutkinja`
+- B: `Ružica Čerkez · nutricionistica`
+- C: `Ružica Čerkez · Biram zdravlje`
+
+Open: which line (or another), and whether the site card stays `nutricentarzg.com` for every video. Until mom confirms, `credentials` stays empty and nothing is drawn.
 
 ## D7 Custom resumable upload ✅
 Syncthing was considered. With the "wait until the server confirmed" flow, the client needs an explicit receipt per file, which a direct API gives for free. Fewer apps on mom's laptop, about 200 lines of code, fully under our control.
 
-## D8 Server hardware ✅ 🔁
-Target: HP ProBook (Linux), always on, after the SSD or SATA cable is fixed. Bridge: MacBook Pro 13 2019 with capped threads and the medium Whisper model. Later option: small cloud server; moving is copying `/data` and `.env`.
+## D8 Server host ❓
+Decide by Block 6.2. Building does not wait for it: everything is built and tested on Jure's Windows laptop in Ubuntu (WSL), and `bootstrap.sh` turns any fresh Ubuntu 24.04 into the server.
+
+| | Old laptop at mom's (Zagreb) | ProBook (Berlin) |
+|---|---|---|
+| Uploads | same home network: minutes, no dependence on her internet upload speed | over the internet from Croatia: slower |
+| Hardware state | unused, may be old and slow; battery must be limited or removed | disk or SATA cable error to fix first |
+| Speed | probably 30 to 60 min per video | faster |
+| When you move to Croatia | already there | moves with you |
+| Maintenance | over Tailscale; if it is off, mom can switch it on | over Tailscale, at your place |
+| Also runs | only this | Hermes, Honcho, Kronike pljačke |
+
+Leaning: the old laptop at mom's, because nothing has to cross the internet and the ProBook is not needed. Later option for either: a small cloud server; moving is `bootstrap.sh`, copy `/data`, move the Tailscale name.
 
 ## D9 Camera settings ✅
 Set once on the Pocket 3: video 1080p in 9:16 (1080x1920), 30 fps, colour mode normal (not D-Log M, not HLG). Matches the editor's 1080x1920 at 30 fps and keeps uploads small.

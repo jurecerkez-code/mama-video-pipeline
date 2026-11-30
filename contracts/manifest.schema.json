@@ -3,37 +3,84 @@
   "$id": "manifest.schema.json",
   "title": "Package manifest (client to server)",
   "type": "object",
-  "required": ["package_id", "created_at", "device", "videos"],
+  "required": [
+    "package_id",
+    "created_at",
+    "device",
+    "kind",
+    "clips"
+  ],
   "additionalProperties": false,
   "properties": {
-    "package_id": {"type": "string", "description": "ULID chosen by the client; idempotency key"},
-    "created_at": {"type": "string", "format": "date-time"},
-    "device": {"type": "string", "description": "client device name, e.g. mama-laptop"},
-    "client_version": {"type": "string"},
-    "videos": {
+    "package_id": {
+      "type": "string",
+      "description": "ULID chosen by the client; idempotency key"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "device": {
+      "type": "string",
+      "description": "client device name, e.g. mama-laptop"
+    },
+    "client_version": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "single",
+        "series",
+        "recipe"
+      ],
+      "description": "what mom chose on screen E2 (decision D1); one kind per camera connection"
+    },
+    "name": {
+      "type": "string",
+      "description": "series name (E2b) or recipe name (E2c); empty for single"
+    },
+    "parts": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8,
+      "description": "number of parts; 1 for single and recipe"
+    },
+    "scripts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "single and recipe: one entry (may be empty); series: one entry per part (each may be empty, Hermes then works from the transcript)"
+    },
+    "clips": {
       "type": "array",
       "minItems": 1,
-      "description": "One entry per intended video. v1 default is exactly one (see DECISIONS D1).",
       "items": {
         "type": "object",
-        "required": ["clips"],
+        "required": [
+          "name",
+          "size",
+          "sha256",
+          "recorded_at"
+        ],
         "additionalProperties": false,
         "properties": {
-          "script": {"type": "string", "description": "text mom pasted; empty string if she chose 'Pošalji bez skripte'"},
-          "clips": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "type": "object",
-              "required": ["name", "size", "sha256", "recorded_at"],
-              "additionalProperties": false,
-              "properties": {
-                "name": {"type": "string", "description": "original file name on the camera"},
-                "size": {"type": "integer", "minimum": 1},
-                "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-                "recorded_at": {"type": "string", "format": "date-time", "description": "file time from the camera"}
-              }
-            }
+          "name": {
+            "type": "string",
+            "description": "original file name on the camera"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "file time from the camera"
           }
         }
       }

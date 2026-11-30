@@ -8,7 +8,7 @@ The whole project in one line is [00_success.feature](00_success.feature): mom f
 |---|---|
 | [00_success.feature](00_success.feature) | the success criterion, end to end |
 | [01_camera.feature](01_camera.feature) | the app notices the camera by itself |
-| [02_script.feature](02_script.feature) | script or no script, several videos at once |
+| [02_script.feature](02_script.feature) | one video, series or recipe; with or without a script; how Hermes handles each |
 | [03_send.feature](03_send.feature) | save, send, confirm, then wipe the camera; no internet; full disk |
 | [04_edit.feature](04_edit.feature) | the approved look, script driven titles, held jobs |
 | [05_delivery.feature](05_delivery.feature) | mail to mom or Jure, speed, mail account problems |

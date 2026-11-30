@@ -32,39 +32,49 @@ def svg(w, h, body):
 
 # ------------------------------------------------------------------ roadmap
 PHASES = [
-    ("Safe", "server backed up", "and fixed", "1 2", None),
-    ("Editor", "renders old videos", "on the server", "3 4 5", None),
-    ("Brain", "Hermes edits", "like you would", "6 7", None),
-    ("Factory", "checked, sent,", "survives reboots", "8 9 10 11", "E2E 1"),
-    ("Door", "uploads + weekly", "self test", "12 13", "E2E 2 · 6"),
-    ("App", "mom's Windows app,", "real camera", "14 15 16 17", "E2E 3 · 4"),
-    ("Mom", "she does it alone", "at home", "18", "E2E 5"),
-    ("Live", "videos go", "straight to mom", "19", None),
+    ("Safe", "data safe,", "build machine", "1 2", None),
+    ("Editor", "renders old", "videos again", "3 4 5", None),
+    ("Brain", "Hermes edits", "all 3 kinds", "6 7 8", None),
+    ("Factory", "checked, sent,", "runs alone", "9 10 11 12", "E2E 1"),
+    ("Door", "uploads,", "weekly test", "13 14", "E2E 2 · 6"),
+    ("App", "mom's app,", "real camera", "15 16 17 18", "E2E 3 · 4"),
+    ("Mom", "server host,", "mom alone", "19 20 21", "E2E 5"),
+    ("Live", "straight", "to mom", "22", None),
 ]
+LATER = [("Publish", "posts on", "her profiles"), ("Learn", "weekly", "report")]
 
 
 def roadmap():
-    w, h, x0, dx, y = 1240, 430, 85, 153, 175
+    w, h, x0, dx, y = 1240, 450, 70, 112, 175
     b = [text(w / 2, 50, "Make it Safe, teach the Editor, give it a Brain, build the Factory,", 22, 800),
-         text(w / 2, 80, "open the Door, ship the App, visit Mom, go Live.", 22, 800),
-         f'<line x1="{x0}" y1="{y}" x2="{x0 + dx * 7}" y2="{y}" stroke="{GREEN}" stroke-width="10" stroke-linecap="round"/>']
+         text(w / 2, 80, "open the Door, ship the App, visit Mom, go Live. Later: Publish, Learn.", 22, 800),
+         f'<line x1="{x0}" y1="{y}" x2="{x0 + dx * 7}" y2="{y}" stroke="{GREEN}" stroke-width="10" stroke-linecap="round"/>',
+         f'<line x1="{x0 + dx * 7}" y1="{y}" x2="{x0 + dx * 9}" y2="{y}" stroke="{LIGHT}" stroke-width="6" stroke-dasharray="10 8"/>']
     for i, (name, l1, l2, steps, e2e) in enumerate(PHASES):
         x = x0 + dx * i
         big = i in (6, 7)
-        b.append(f'<circle cx="{x}" cy="{y}" r="{30 if big else 26}" fill="#ffffff" stroke="{GREEN if not big else DARK}" stroke-width="7"/>')
+        b.append(f'<circle cx="{x}" cy="{y}" r="{29 if big else 25}" fill="#ffffff" stroke="{GREEN if not big else DARK}" stroke-width="7"/>')
         b.append(text(x, y + 7, str(i), 20, 800, GREEN if not big else DARK))
-        b.append(text(x, y + 62, name, 21, 800))
-        b.append(text(x, y + 86, l1, 14, 400, GREY))
-        b.append(text(x, y + 104, l2, 14, 400, GREY))
-        b.append(f'<rect x="{x - 62}" y="{y + 120}" width="124" height="30" rx="15" fill="{PALE}"/>')
-        b.append(text(x, y + 141, "steps " + steps, 14, 700, GREEN))
+        b.append(text(x, y + 60, name, 20, 800))
+        b.append(text(x, y + 84, l1, 13, 400, GREY))
+        b.append(text(x, y + 101, l2, 13, 400, GREY))
+        b.append(f'<rect x="{x - 52}" y="{y + 116}" width="104" height="28" rx="14" fill="{PALE}"/>')
+        b.append(text(x, y + 135, steps, 14, 700, GREEN))
         if e2e:
-            b.append(f'<rect x="{x - 50}" y="{y - 78}" width="100" height="28" rx="6" fill="{DARK}"/>')
-            b.append(text(x, y - 58, e2e, 14, 700, "#ffffff"))
-            b.append(f'<line x1="{x}" y1="{y - 50}" x2="{x}" y2="{y - 30}" stroke="{DARK}" stroke-width="2"/>')
+            b.append(f'<rect x="{x - 46}" y="{y - 76}" width="92" height="26" rx="6" fill="{DARK}"/>')
+            b.append(text(x, y - 58, e2e, 13, 700, "#ffffff"))
+            b.append(f'<line x1="{x}" y1="{y - 50}" x2="{x}" y2="{y - 29}" stroke="{DARK}" stroke-width="2"/>')
+    for k, (name, l1, l2) in enumerate(LATER):
+        x = x0 + dx * (8 + k)
+        b.append(f'<circle cx="{x}" cy="{y}" r="22" fill="#ffffff" stroke="{LIGHT}" stroke-width="5" stroke-dasharray="6 5"/>')
+        b.append(text(x, y + 7, str(8 + k), 18, 800, LIGHT))
+        b.append(text(x, y + 60, name, 20, 800, LIGHT))
+        b.append(text(x, y + 84, l1, 13, 400, LIGHT))
+        b.append(text(x, y + 101, l2, 13, 400, LIGHT))
+        b.append(text(x, y + 135, "if mom wants", 13, 700, LIGHT))
     xm = x0 + dx * 6
-    b.append(text(xm, y + 178, "Christmas trip", 14, 700, RED))
-    b.append(text(70, h - 28, "Black boxes: end to end tests (TESTING.md). Step numbers match python tools/next.py and BUILD_GUIDE.md.", 14, 400, GREY, "start"))
+    b.append(text(xm, y + 172, "Christmas trip", 14, 700, RED))
+    b.append(text(50, h - 26, "Black boxes: end to end tests (TESTING.md). Numbers in green: steps, as in python tools/next.py and BUILD_GUIDE.md. Grey: later phases.", 13, 400, GREY, "start"))
     return svg(w, h, b)
 
 
@@ -85,16 +95,17 @@ def setup_map():
          f'<rect x="30" y="80" width="560" height="520" rx="16" fill="{PALE}"/>',
          text(310, 115, "AT MOM'S  ·  Croatia  ·  once, Phase 6", 17, 800, GREEN),
          f'<rect x="650" y="80" width="560" height="520" rx="16" fill="#f3f4f6"/>',
-         text(930, 115, "YOUR SIDE  ·  Berlin  ·  Phases 0 to 5", 17, 800, DARK)]
-    b += card(50, 135, 520, 120, "Her laptop (Windows)", ["Tailscale, tag mama-laptop, key expiry off", "MamaUploader from a USB stick, starts with Windows", "at least 50 GB free, sleep after 30 min"], "step 18")
-    b += card(50, 270, 520, 98, "The camera (Pocket 3)", ["1080p, 9:16, 30 fps, normal colour", "microSD formatted in the camera"], "step 18")
-    b += card(50, 383, 520, 98, "Her mail", ["one test mail from the sender account", "marked not spam, sender in contacts"], "step 18")
-    b += card(50, 496, 520, 90, "Card next to the laptop", ["4 steps in Croatian (mama_card.svg)", "she records, plugs in, waits for GOTOVO"], "step 18")
-    b += card(670, 135, 520, 142, "Server (HP ProBook, Linux)", ["repo, /etc/mama-pipeline/.env (secrets)", "install.sh: services, timers, mamactl", "Hermes profile mama + skill mama-video-auto", "Tailscale tag video-server"], "steps 1 to 13")
-    b += card(670, 292, 520, 120, "Accounts", ["sender Gmail with app password", "Nebius key, vision model name", "Telegram bot, Healthchecks (optional)"], "steps 6, 10")
-    b += card(670, 427, 520, 76, "Tailscale policy", ["2 tags, 1 rule: mom reaches only port 8787"], "step 12")
-    b += card(670, 518, 250, 68, "Your laptop", ["builds and tests the app"], "14 to 17")
-    b += card(940, 518, 250, 68, "Your phone", ["Telegram notices"], "step 10")
+         text(930, 115, "YOUR SIDE  ·  Phases 0 to 6", 17, 800, DARK)]
+    b += card(50, 135, 520, 120, "Her laptop (Windows)", ["Tailscale, tag mama-laptop, key expiry off", "MamaUploader from a USB stick, starts with Windows", "at least 50 GB free, sleep after 30 min"], "step 21")
+    b += card(50, 270, 520, 98, "The camera (Pocket 3)", ["1080p, 9:16, 30 fps, normal colour", "microSD formatted in the camera"], "step 21")
+    b += card(50, 383, 520, 98, "Her mail", ["one test mail from the sender account", "marked not spam, sender in contacts"], "step 21")
+    b += card(50, 496, 250, 90, "The card", ["4 steps, Croatian", "next to her laptop"], "step 21")
+    b += card(320, 496, 250, 90, "Server (D8)", ["old laptop, if chosen", "bootstrap.sh, charger"], "step 20")
+    b += card(670, 135, 520, 142, "Build machine, then server host", ["Ubuntu in WSL on your laptop: build and test", "server host (D8): bootstrap.sh, one prompt", "Hermes profile mama + skill mama-video-auto", "Tailscale tag video-server"], "steps 2 to 20")
+    b += card(670, 292, 520, 120, "Accounts", ["sender Gmail with app password", "Nebius key, vision model name", "Telegram bot, Healthchecks (optional)"], "steps 6, 11")
+    b += card(670, 427, 520, 76, "Tailscale policy", ["2 tags, 1 rule: mom reaches only port 8787"], "step 20")
+    b += card(670, 518, 250, 68, "Your laptop", ["Windows side: the app"], "15 to 18")
+    b += card(940, 518, 250, 68, "Your phone", ["Telegram notices"], "step 11")
     b.append(f'<line x1="590" y1="340" x2="650" y2="340" stroke="{DARK}" stroke-width="3" stroke-dasharray="7 6"/>')
     b.append(text(620, 330, "8787", 13, 800, DARK))
     b.append(text(w / 2, 628, "Mom never sets up anything herself. Everything on her side is done once by you, in person or on a call.", 14, 400, GREY))
@@ -106,11 +117,11 @@ PARTS = ["Camera", "App", "Inbox", "Worker", "Hermes", "Gate", "Mail"]
 HANDSHAKES = ["H1 files", "H2 receipt", "H3 job", "H4 task", "H5 submit", "H6 send"]
 E2E = [  # name, first part, last part, block, where
     ("E2E 1 Golden", 3, 6, "Block 3.3", "server"),
-    ("E2E 2 Door", 2, 6, "Block 4.1", "your laptop folder"),
-    ("E2E 6 Weekly self test", 2, 6, "Block 4.2", "every Sunday, forever"),
+    ("E2E 2 Door", 2, 6, "Block 4.1", "folder from Windows"),
+    ("E2E 6 Weekly self test", 2, 6, "Block 4.2", "every Sunday, on the host"),
     ("E2E 3 Stick", 1, 6, "Block 5.2", "USB stick as camera"),
     ("E2E 4 Camera", 0, 6, "Block 5.3", "real Pocket 3, your laptop"),
-    ("E2E 5 Mom", 0, 6, "Block 6.1", "mom alone, at home"),
+    ("E2E 5 Mom", 0, 6, "Block 6.3", "mom alone, at home"),
 ]
 
 
@@ -145,7 +156,7 @@ def mama_card():
     steps = [
         ("Snimi video", ["Kao i uvijek, s kamerom."]),
         ("Spoji kameru u laptop", ["Kabel u kameru i u laptop.", "Na kameri dodirni: Prijenos datoteka."]),
-        ("Skripta", ["Zalijepi skriptu i klikni Pošalji,", "ili klikni Pošalji bez skripte."]),
+        ("Odaberi i pošalji", ["Jedan video, Serijal ili Recept.", "Skripta ako je imaš, pa Pošalji."]),
         ("Čekaj GOTOVO", ["Dok piše NE VADI KAMERU, ne diraj ništa.", "Kad piše GOTOVO: izvadi kameru,", "zatvori laptop. Video stiže na mail."]),
     ]
     b = [f'<rect x="0" y="0" width="{w}" height="150" rx="18" fill="{GREEN}"/>',
@@ -160,6 +171,7 @@ def mama_card():
             b.append(text(170, y + 64 + j * 32, l, 24, 400, GREY, "start"))
         y += 110 + 32 * len(lines)
     b.append(f'<rect x="50" y="{h - 150}" width="{w - 100}" height="100" rx="14" fill="{PALE}"/>')
+    b.append(text(w / 2, h - 185, "Serijal ili recept snimi cijeli, pa tek onda spoji kameru.", 22, 700, GREEN))
     b.append(text(w / 2, h - 108, "Ako nešto ne radi: javi Juri.", 26, 800, DARK))
     b.append(text(w / 2, h - 72, "Snimke se ne gube: uvijek su na kameri ili na laptopu.", 22, 400, GREY))
     return svg(w, h, b)

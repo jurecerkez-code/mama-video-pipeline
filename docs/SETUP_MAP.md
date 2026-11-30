@@ -4,7 +4,7 @@
 
 Mom never sets anything up herself. You do everything once: your side over the coming weeks, her side in one visit (or one call). Exact commands for every line: [SETUP.md](SETUP.md).
 
-## At mom's: 4 things, one visit (step 18)
+## At mom's: 4 things, 5 with the server, one visit (steps 20, 21)
 
 | # | Thing | What you set | How you know it is right |
 |---|---|---|---|
@@ -12,18 +12,19 @@ Mom never sets anything up herself. You do everything once: your side over the c
 | 2 | **The camera** | 1080p, 9:16, 30 fps, colour normal (not D-Log M, not HLG). microSD formatted in the camera. | A 10 second test clip plays upright on her laptop. |
 | 3 | **Her mail** | One test mail from the sender account, marked "not spam", sender added to contacts. | The test mail is in her inbox, not in spam. |
 | 4 | **The card** | [MAMA_KARTICA.md](MAMA_KARTICA.md) printed, next to the laptop. | She does a full run alone while you watch (E2E 5). |
+| 5 | **Old laptop as the server** (only if D8 chooses it) | Ubuntu Server 24.04, `bootstrap.sh` through [HANDOVER](../server/deploy/HANDOVER.md), on the charger, cable to the router, lid closed, battery limited or removed (step 20). | `ssh video-server "mamactl e2e"` PASS after a reboot. |
 
 Bring with you: USB stick with `MamaUploader.exe` and `install.ps1`, the printed card, the device token (`mamactl device add mama-laptop`).
 
-## Your side: 5 things, over Phases 0 to 5
+## Your side: 5 things, over Phases 0 to 6
 
 | # | Thing | What you set | Step | How you know it is right |
 |---|---|---|---|---|
-| 1 | **Server** (ProBook) | repo cloned, `/etc/mama-pipeline/.env` with the secrets, `server/deploy/install.sh` (services, timers, `mamactl`), Hermes profile `mama` with the skill | 1 to 13 | `mamactl status` after a reboot; `mamactl e2e` PASS |
-| 2 | **Accounts** | sender Gmail with app password; Nebius key and the vision model name; Telegram bot and chat id; Healthchecks check (optional) | 6, 10 | `mamactl test-mail`, `test-telegram`, `test-llm` |
-| 3 | **Tailscale policy** | 2 tags (`video-server`, `mama-laptop`), 1 rule: mom reaches only port 8787; your devices keep full access | 12 | the policy preview; your MacBook still reaches Honcho |
-| 4 | **Your laptop** (Windows) | Python, `gh`, builds and tests the app; `client.toml` with your own device token | 12 to 17 | E2E 2, 3 and 4 pass from it |
-| 5 | **Your phone** | Telegram with the bot | 10 | the done message from E2E 1 |
+| 1 | **Server** | first the build machine (Ubuntu in WSL, steps 2 to 14), then the server host from D8 with `bootstrap.sh` (steps 19, 20): repo, `/etc/mama-pipeline/.env`, services and timers, Hermes profile `mama` with the skill | 2 to 20 | `mamactl e2e` PASS after a reboot with the lid closed |
+| 2 | **Accounts** | sender Gmail with app password; Nebius key and the vision model name; Telegram bot and chat id; Healthchecks check (optional) | 6, 11 | `mamactl test-mail`, `test-telegram`, `test-llm` |
+| 3 | **Tailscale policy** | 2 tags (`video-server`, `mama-laptop`), 1 rule: mom reaches only port 8787; your devices keep full access | 20 | the policy preview; your own devices still reach each other |
+| 4 | **Your laptop** (Windows) | the build machine in WSL; on the Windows side Python, builds and tests the app; `client.toml` with your own device token | 2 to 18 | E2E 2, 3 and 4 pass from it |
+| 5 | **Your phone** | Telegram with the bot | 11 | the done message from E2E 1 |
 
 ## Where every secret lives
 

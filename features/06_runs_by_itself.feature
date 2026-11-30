@@ -39,7 +39,7 @@ Feature: Set up once, then it runs by itself
     When mom's laptop restarts
     Then MamaUploader is running before she connects the camera
 
-  @manual @block-6.1
+  @manual @block-6.3
   Scenario: Half a year later
     Given 6 months passed since installation
     Then mom's laptop still reaches the server without anyone logging in to Tailscale again
@@ -57,3 +57,18 @@ Feature: Set up once, then it runs by itself
     Given mom's app reports to the server at start and every hour
     Then mamactl devices shows its version, pending packages and free disk space
     And when her laptop has not reported for 7 days Jure gets a Telegram notice
+
+  @block-6.1
+  Scenario: A fresh Ubuntu becomes the server with one prompt
+    Given a fresh Ubuntu 24.04 with git, gh, the repository and Hermes
+    When Hermes follows the handover prompt
+    Then bootstrap.sh installs and configures everything, asking Jure only for the secrets
+    And the report ends with mamactl e2e PASS
+    And running the handover a second time changes nothing and passes again
+
+  @manual @block-6.2
+  Scenario: The server host runs on its own
+    Given the server host is set up with bootstrap.sh and tagged video-server
+    When it reboots with the lid closed
+    Then mamactl e2e passes without anyone starting anything
+    And on an old laptop the battery charge is limited, or the report says it cannot be

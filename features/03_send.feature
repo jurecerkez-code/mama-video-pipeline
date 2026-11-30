@@ -4,7 +4,7 @@ Feature: Clips are saved, sent, confirmed, and only then removed from the camera
   copies exist before anything is deleted.
 
   Background:
-    Given she clicked "Pošalji" or "Pošalji bez skripte"
+    Given she clicked "Pošalji", "Pošalji bez skripte", "Pošalji serijal" or "Pošalji recept"
 
   @block-5.2
   Scenario: Normal sending

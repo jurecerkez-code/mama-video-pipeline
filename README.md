@@ -19,7 +19,7 @@
 
 ## Start here
 
-**New here? Open [ROADMAP.md](docs/ROADMAP.md) first:** the whole build as 19 numbered steps on one page.
+**New here? Open [ROADMAP.md](docs/ROADMAP.md) first:** the whole build as 22 numbered steps on one page.
 
 1. **Where am I?** Run `python tools/next.py`. It prints the progress and the next block with its tasks.
 2. **What do I do?** Open that block in the [build guide](docs/BUILD_GUIDE.md). It says on which machine, what you do yourself, and the exact prompt for the agent.
@@ -28,11 +28,11 @@
 
 ```text
 $ python tools/next.py
-Mama Video Pipeline · build status · 0/19 blocks done
+Mama Video Pipeline · build status · 0/22 blocks done
   ...
-Next: step 1 of 19 · Block 0.1 Save the data
+Next: step 1 of 22 · Block 0.1 Save the ProBook data
   Done when: backups exist on the external disk and one restore test worked.
-  How:       docs/BUILD_GUIDE.md#block-01-save-the-data
+  How:       docs/BUILD_GUIDE.md#block-01-save-the-probook-data
 ```
 
 ## Contents
@@ -57,6 +57,7 @@ Scenario: Recording to inbox with nobody in between
   Given the pipeline runs in auto mode
   And mom has recorded a video with the Pocket 3
   When she connects the camera to her laptop and chooses file transfer
+  And she clicks "Jedan video"
   And she pastes her script and clicks "Pošalji"
   And she waits until she sees "GOTOVO"
   And she unplugs the camera and closes the laptop
@@ -71,7 +72,7 @@ Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Fac
 |---|---|
 | records with the Pocket 3 | copies the clips to her disk and checks every copy |
 | plugs it into her laptop, taps "file transfer" on the camera | uploads to Jure's server over a private network |
-| pastes the script (or sends without one) | wipes the camera only after the server confirmed every file |
+| chooses one video, a series or a recipe, pastes the script (or sends without one) | wipes the camera only after the server confirmed every file |
 | waits for **GOTOVO**, unplugs, closes the laptop | transcribes, then **Hermes** edits like Claude does today: title, cuts, cover, render |
 | finds the finished video in her mail | Hermes sends it through a gate of automatic checks, Jure gets a Telegram |
 
@@ -79,10 +80,10 @@ Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Fac
 |---|---|
 | Camera | DJI Osmo Pocket 3, 1080p 9:16, 30 fps |
 | Mom's side | Windows laptop, `MamaUploader.exe`, starts with Windows |
-| Server | HP ProBook (Linux), MacBook Pro 13 2019 as a temporary bridge |
+| Server | built on your Windows laptop (Ubuntu in WSL); runs for good on an old laptop at mom's or the ProBook (D8), Ubuntu Server 24.04, set up by Hermes with one handover prompt |
 | AI | faster whisper on the server; **Hermes** (profile `mama`) edits with a Nebius vision model; the gate checks independently |
 | Delivery | Gmail, attachment up to 17 MB |
-| Status | planned and documented on 30 November 2026; nothing built yet. Next: [Block 0.1](docs/BUILD_GUIDE.md#block-01-save-the-data) |
+| Status | planned and documented on 30 November 2026; nothing built yet. Next: [Block 0.1](docs/BUILD_GUIDE.md#block-01-save-the-probook-data) |
 
 ---
 
@@ -92,13 +93,13 @@ Each phase ends with something that works on its own. The agent updates this tab
 
 | Phase | When it is done you have | Status |
 |---|---|---|
-| 0 · Safe, server backed up and fixed | the ProBook backed up and its disk fixed | ⬜ |
-| 1 · Editor, renders on the server | an old approved video rendered again on the server, identical | ⬜ |
-| 2 · Brain, Hermes edits a video | Hermes edits 3 old videos as well as you did, with nobody typing | ⬜ |
-| 3 · Factory, jobs run, are checked and sent by themselves | a folder of clips becomes a checked video in your mail, survives reboots | ⬜ |
-| 4 · Door, uploads and the weekly self test | your laptop uploads to the server; every Sunday the whole chain tests itself | ⬜ |
+| 0 · Safe, your data and your build machine | your ProBook data safe, a build machine with Hermes and your old videos | ⬜ |
+| 1 · Editor, renders on the build machine | an old approved video rendered again, identical | ⬜ |
+| 2 · Brain, Hermes edits like you would | Hermes edits single videos, series and recipes as well as you did | ⬜ |
+| 3 · Factory, jobs run, are checked and sent by themselves | a folder of clips becomes a checked video in your mail, survives restarts | ⬜ |
+| 4 · Door, uploads and the weekly self test | Windows uploads to the server; every Sunday the whole chain tests itself | ⬜ |
 | 5 · App, mom's Windows app | plug in the real Pocket 3, the video arrives by mail; the app updates itself remotely | ⬜ |
-| 6 · Mom, install at mom's (Christmas trip) | mom does it alone at home (results still come to you) | ⬜ |
+| 6 · Mom, server host and install at mom's (Christmas trip) | the server host running for good, and mom doing it alone at home | ⬜ |
 | 7 · Live, shadow to auto | videos go straight to mom | ⬜ |
 
 **Make it Safe, teach the Editor, give it a Brain, build the Factory, open the Door, ship the App, visit Mom, go Live.** The whole route on one page: [ROADMAP.md](docs/ROADMAP.md).
@@ -172,7 +173,7 @@ mama-video-pipeline/
 ├── README.md                 you are here
 ├── AGENTS.md                 rules for Claude Code, Hermes, Codex
 ├── docs/
-│   ├── ROADMAP.md            the whole build on one page: 8 phases, 19 steps
+│   ├── ROADMAP.md            the whole build on one page: 8 phases, 22 steps
 │   ├── BUILD_GUIDE.md        how to do each step: where, who, prompt, check
 │   ├── SETUP_MAP.md          what is set up at mom's and what on your side
 │   ├── TESTING.md            handshake tests, end to end tests, chaos drills
@@ -183,7 +184,7 @@ mama-video-pipeline/
 │   ├── PRD.md                what and why
 │   ├── ARCHITECTURE.md       how: API, stages, checks, security, deployment
 │   ├── DECISIONS.md          decided and open questions
-│   ├── RISKS.md              32 failure modes and how each is handled
+│   ├── RISKS.md              34 failure modes and how each is handled
 │   ├── TROUBLESHOOTING.md    symptom, check, fix
 │   ├── UX_COPY_HR.md         every text mom sees, in Croatian
 │   └── images/               pipeline.svg and the figures from make_figures.py
@@ -205,8 +206,8 @@ mama-video-pipeline/
 
 | # | Question | Default if not decided |
 |---|---|---|
-| [D1](docs/DECISIONS.md#d1-several-videos-in-one-connection-) | Mom records several videos before plugging in: one script for all, or one per video? | the app groups clips by recording time and asks a script per group |
-| [D6](docs/DECISIONS.md#d6-credentials-on-the-cover-) | Which credentials text goes on the cover? | nothing until you write the text |
+| [D6](docs/DECISIONS.md#d6-credentials-on-the-cover--draft-ready-mom-confirms) | Which credentials line goes on the cover? Draft: "Ružica Čerkez · nutricionistica i fitoterapeutkinja" | nothing drawn until mom confirms |
+| [D8](docs/DECISIONS.md#d8-server-host-) | Server host: an old laptop at mom's or the ProBook? | building does not wait: decide by Block 6.2 |
 
 ---
 
