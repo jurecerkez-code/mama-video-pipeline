@@ -5,7 +5,8 @@ Everything here is done once. After that nothing needs regular care. Secrets go 
 ## 1. Accounts (30 min, from any computer)
 
 - [ ] **Sender Gmail account**, e.g. a new address only for this. Turn on 2 Step Verification, create an app password named `mama-pipeline`. Put address and app password in `.env`.
-- [ ] **Nebius Token Factory API key** (your existing credits). In the model list, pick one strong text model and one vision model (for example Qwen2.5-VL-72B-Instruct). Put names in `.env`, run `mamactl test-llm` later.
+- [ ] **Nebius Token Factory API key** (your existing credits). In the model list, pick one text model with **tool calling** (for example Qwen3.5-397B-A17B) and one **vision** model (for example Qwen2.5-VL-72B-Instruct). Put names in `.env`, run `mamactl test-llm` later. Names change over time; take them from the live model list ([FACTS N1 to N4](FACTS.md#nebius-token-factory)).
+- [ ] **GitHub**: Settings, Billing: Actions budget for paid usage is $0, so the private repo can never cost money ([FACTS B6](FACTS.md#build-machine-server-host-ci)).
 - [ ] **Telegram**: create a bot with BotFather (or reuse Alfred's token), get your chat id. Put both in `.env`.
 - [ ] Optional **Healthchecks.io** check with 10 min period; put the ping URL in `.env`.
 
@@ -32,7 +33,7 @@ Your tailnet today probably uses the default policy, which lets every device rea
 - [ ] If you reach the ProBook with **Tailscale SSH** (not plain OpenSSH), add to the `ssh` section: `{ "action": "accept", "src": ["autogroup:member"], "dst": ["tag:video-server"], "users": ["autogroup:nonroot", "root"] }`, because tagging the ProBook changes which SSH rule applies to it.
 - [ ] Use the policy editor's preview: `tag:mama-laptop` reaches `video-server:8787` and nothing else. Your own devices still reach each other as before.
 - [ ] Tag the devices in the admin console (Machines, the device, Edit ACL tags): ProBook `tag:video-server`, mom's laptop `tag:mama-laptop` (in Phase 6).
-- [ ] **Key expiry off** for both: tagged devices usually have it off already; check Machines, the device, and choose "Disable key expiry" if it is offered.
+- [ ] **Key expiry off** for both, by hand: Machines, the device, "Disable key expiry". Tagging an already logged in device does **not** turn it off ([FACTS T1](FACTS.md#mail-tailscale-monitoring)). Check afterwards that the device shows no expiry date.
 - [ ] Rename the server machine to `video-server` so the client URL never changes: `http://video-server:8787`.
 
 ## 3a. Build machine: your Windows laptop (Block 0.2)
@@ -40,7 +41,7 @@ Your tailnet today probably uses the default policy, which lets every device rea
 - [ ] Python 3.12, ffmpeg, Git, `gh` with winget; the repo; Hermes on Windows with your Nebius key. Exact commands: [BUILD_GUIDE Block 0.2](BUILD_GUIDE.md#block-02-build-machine).
 - [ ] `%LOCALAPPDATA%\mama-pipeline\.env` from `.env.example`, filled step by step as the blocks need it (Nebius in Block 2.1, mail and Telegram in Block 3.3).
 - [ ] Nothing Linux on the laptop: the Linux parts are proven by GitHub Actions (Blocks 3.4 and 6.1).
-- [ ] Hermes profile `mama` with a Nebius vision model and the skill `skills/mama-video-auto` (Block 2.1).
+- [ ] Hermes profile `mama` with a Nebius tool calling model, a Nebius vision model as `auxiliary.vision`, and the skill `skills/mama-video-auto` (Block 2.1).
 
 ## 3b. Server host (Blocks 6.1 and 6.2, decision D8)
 

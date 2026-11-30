@@ -19,14 +19,14 @@ Each row: what can go wrong, how we notice, what the system does.
 ## Network and server
 | # | Failure | Detection | Handling |
 |---|---|---|---|
-| R10 | Tailscale device key expires after 180 days | client health check fails | disable key expiry for both devices at setup |
+| R10 | Tailscale device key expires after 180 days | client health check fails | disable key expiry by hand for both devices at setup; tagging alone does not (FACTS T1) |
 | R11 | Internet down at mom's | upload retries fail | screen E5, auto resume next start, camera not wiped |
 | R12 | Server down (like the current SSD problem) | Healthchecks ping missing | Jure gets mail; clips wait on mom's laptop |
 | R13 | Two packages at once | queue | sequential processing |
 | R14 | Worker crash mid job | stage not marked done | resume from last finished stage on restart |
 | R15 | Server disk full | worker checks free space before each job | held + Telegram |
 | R16 | Old laptop as server is slow or hot | weekly self test timings | medium Whisper model, capped threads; up to an hour per video is acceptable |
-| R33 | Old laptop battery swells from being always on the charger | report shows battery health where available | battery limit at 80 % where supported, otherwise remove the battery if it is removable; check it at every visit |
+| R33 | Old laptop battery swells from being always on the charger | report shows battery health where available | battery limit at 80 % only where `tlp-stat -b` shows vendor support (FACTS B7; HP is not on TLP's list), otherwise remove the battery if it is removable; check it at every visit |
 | R34 | Power cut at mom's | Healthchecks alarm | BIOS power on after AC loss where available, services start on boot; mom switches it on otherwise |
 
 ## Editing quality
@@ -43,7 +43,7 @@ Each row: what can go wrong, how we notice, what the system does.
 | R29 | Hermes gets stuck or loops | no submit after 60 min | Hermes stopped, job held, Telegram |
 | R30 | Hermes does something outside the job | profile limited to the job folder, no mail or message tools | the only way out is `mamactl submit` through the gate |
 | R31 | A Hermes update changes flags or behaviour | weekly self test | Telegram on Sunday; pin the Hermes version on the server if needed |
-| R32 | Hermes' model cannot see images | Block 2.1 check | choose a vision model; the gate's own image checks still run |
+| R32 | Hermes cannot see images with a Nebius model | Block 2.1 check | main model with tool calling plus a Nebius vision model as `auxiliary.vision` (FACTS H4); the gate's own image checks still run |
 
 ## Delivery
 | # | Failure | Detection | Handling |

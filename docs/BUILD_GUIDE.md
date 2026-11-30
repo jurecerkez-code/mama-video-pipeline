@@ -117,7 +117,7 @@ winget install --id GitHub.cli -e
 # close and reopen PowerShell, then:
 gh auth login
 gh repo clone jurecerkez-code/mama-video-pipeline $HOME\mama-video-pipeline
-hermes chat -q "hello"          # Hermes on Windows, with your Nebius model
+hermes chat --oneshot -q "hello"   # Hermes on Windows answers and exits
 ```
 
 **The golden set.** Copy your old mom videos into `~\golden\` (from the phone: export the WhatsApp chats or copy the files to the laptop first). One folder per finished video:
@@ -241,17 +241,20 @@ This is the heart of the project: Hermes doing for mom's videos what Claude does
    notepad $env:LOCALAPPDATA\mama-pipeline\.env
    ```
 
-2. Check that the model really sees images: ask the agent to send `~/golden/1/work/sheet_start.png` to it and describe what it sees.
+2. Check that Hermes really "sees": in a `mama` session ask it to describe `~/golden/1/work/sheet_start.png` with its vision tool. The answer must name what is in the frames (mom, the kitchen, the banner area). With Nebius this works through `auxiliary.vision` ([FACTS H4](FACTS.md#hermes-agent)).
 
 **Agent prompt:**
 
 ```
-Create a separate Hermes profile "mama" (own config and memory, not Alfred's)
-that uses the Nebius vision model from the .env, loads
-skills/mama-video-auto from this repo, and has only terminal access in the
-job folder. Then build server/pipeline/hermes_edit.py per
-docs/ARCHITECTURE.md section 6 and run it on ~/golden/1. Confirm the exact
-hermes flags with hermes chat --help and write them into ARCHITECTURE.
+Read docs/FACTS.md (Hermes and Nebius rows) first. Create a separate Hermes
+profile "mama" (own config and memory, not Alfred's): main model = the
+Nebius tool calling model from the .env, auxiliary.vision = the Nebius
+vision model from the .env, skill skills/mama-video-auto from this repo,
+toolsets terminal, file, vision and skills only, approvals.deny list per
+docs/ARCHITECTURE.md section 6. Then build server/pipeline/hermes_edit.py
+per section 6 (hermes chat -p mama --oneshot -Q --query-file task.md ...)
+and run it on ~/golden/1. Check every flag against hermes chat --help on
+the installed version; if one differs, fix ARCHITECTURE and FACTS.
 ```
 
 **Check**

@@ -56,7 +56,7 @@ Done when: backups exist on the external disk and one restore test worked.
 - [ ] Hermes on Windows answers with your Nebius model
 - [ ] Copy the old mom videos (RAW clips, scripts, finals) from your laptop and your phone into `~\golden\`, one folder per video
 
-Done when: `hermes chat -q "hello"` answers in PowerShell, `python tools\next.py` runs, and `~\golden\` has at least 3 single videos, 1 series and 1 recipe.
+Done when: `hermes chat --oneshot -q "hello"` answers in PowerShell, `python tools\next.py` runs, and `~\golden\` has at least 3 single videos, 1 series and 1 recipe.
 
 ## Phase 1: Editor, renders on the build machine
 
@@ -84,8 +84,8 @@ Done when: golden video 1 renders under 17 MB and looks the same.
 ## Phase 2: Brain, Hermes edits like you would
 
 **Block 2.1 Hermes edits one video**
-- [ ] Hermes profile `mama`: a Nebius model that can see images, the `mama-video-auto` skill, terminal limited to the job folder, no mail or Telegram tools
-- [ ] `server/pipeline/hermes_edit.py`: writes the task for one job folder and runs `hermes chat -q` with the skill and a time limit
+- [ ] Hermes profile `mama`: Nebius tool calling model plus a Nebius vision model as `auxiliary.vision`, the `mama-video-auto` skill, `approvals.deny` list, no mail, messaging or web tools
+- [ ] `server/pipeline/hermes_edit.py`: writes the task for one job folder and runs `hermes chat -p mama --oneshot` with the skill and a time limit
 - [ ] Run it on golden video 1
 
 Done when: Hermes, started by the script with nobody typing, produced a valid `decision.json` and `out.mp4` for golden video 1.
@@ -129,7 +129,7 @@ Done when: Hermes' golden video arrives in your mail and Telegram says done.
 
 **Block 3.4 Runs by itself (Linux services, proven in GitHub Actions)**
 - [ ] `server/deploy/install.sh`: systemd services `mama-inbox` and `mama-worker` (start on boot, restart after a crash), the daily maintenance timer, the Healthchecks ping in the worker
-- [ ] GitHub Actions job `server-install` on a fresh Ubuntu 24.04: runs `install.sh` with test settings, a fake Hermes and a 10 second synthetic test clip; checks both services are active
+- [ ] GitHub Actions job `server-install` on a fresh Ubuntu 24.04: runs `install.sh` with test settings, a fake Hermes and a 10 second synthetic test clip; checks both services are active. Runs only when `server/` changes or by hand, to stay inside the free Actions allowance (FACTS B6)
 - [ ] In that job: kill the worker and see systemd restart it; enqueue the test clip and see the job reach `done`
 
 Done when: the `server-install` job is green on GitHub.

@@ -76,3 +76,15 @@ Surprises: mom's titles could not be found online; the cover line waits for her 
 What changed: Jure does not want Ubuntu (WSL) on his Windows laptop. The build machine is now Windows directly, where Hermes already runs; server code must run on Windows and Linux (new editor change E7 for fonts). The Linux parts are proven in GitHub Actions on a fresh Ubuntu 24.04: job `server-install` (Block 3.4) and job `bootstrap` (Block 6.1, run twice for idempotency). Reboot and Healthchecks checks move to the real server host (Block 6.2).
 
 Surprises: none.
+
+## 2026-12-01: every outside fact checked against official sources
+
+What changed: new [FACTS.md](FACTS.md) lists every outside fact the build relies on, with its source and date, or the block where it is confirmed on the real device. AGENTS.md now forbids commands and flags from memory. Corrections from the check:
+- Hermes runs as `hermes chat -p mama --oneshot -Q --query-file task.md` (since 0.21 a bare `-q` stays open on a terminal).
+- Hermes with Nebius: a tool calling main model plus a vision model as `auxiliary.vision`; Hermes sees frames as text descriptions. The gate's own image checks are unchanged.
+- A Hermes profile is not a sandbox: on the server host Hermes runs as user `mamaedit`, writes only `/data/jobs`, cannot read the `.env`, and reaches `mamactl submit` and `hold` through one sudo rule. Headless runs deny dangerous commands by default, plus an `approvals.deny` list.
+- Tailscale: tagging in the console does not turn off key expiry; done by hand.
+- GitHub Actions on a private repo has a monthly allowance: budget $0, heavy jobs only when `server/` changes.
+- Battery limit with TLP only where `tlp-stat -b` shows support; HP is not on TLP's list.
+- Inter fonts ship in the repo (OFL), so nothing is installed on Windows or Linux (E7).
+Still to confirm on real hardware: DJI file names, Pocket 3 USB ids and the file transfer label (Block 5.3).

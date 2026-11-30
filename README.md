@@ -11,7 +11,7 @@
 
 **Mom records, plugs the camera into her laptop, and the finished nutricentarzg video arrives in her inbox. Set up once, then it runs by itself.**
 
-[Start here](#start-here) · [Roadmap](docs/ROADMAP.md) · [Build guide](docs/BUILD_GUIDE.md) · [What goes where](docs/SETUP_MAP.md) · [Testing](docs/TESTING.md) · [Acceptance criteria](features/README.md) · [Build status](#build-status) · [How it works](#how-it-works) · [What runs by itself](#what-runs-by-itself) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+[Start here](#start-here) · [Roadmap](docs/ROADMAP.md) · [Build guide](docs/BUILD_GUIDE.md) · [What goes where](docs/SETUP_MAP.md) · [Testing](docs/TESTING.md) · [Verified facts](docs/FACTS.md) · [Acceptance criteria](features/README.md) · [Build status](#build-status) · [How it works](#how-it-works) · [What runs by itself](#what-runs-by-itself) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 </div>
 
@@ -81,7 +81,7 @@ Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Fac
 | Camera | DJI Osmo Pocket 3, 1080p 9:16, 30 fps |
 | Mom's side | Windows laptop, `MamaUploader.exe`, starts with Windows |
 | Server | built on your Windows laptop (Linux parts proven in GitHub Actions); runs for good on an old laptop at mom's or the ProBook (D8), Ubuntu Server 24.04, set up by Hermes with one handover prompt |
-| AI | faster whisper on the server; **Hermes** (profile `mama`) edits with a Nebius vision model; the gate checks independently |
+| AI | faster whisper on the server; **Hermes** (profile `mama`) edits with Nebius models (one for tool calling, one for vision); the gate checks independently |
 | Delivery | Gmail, attachment up to 17 MB |
 | Status | planned and documented on 30 November 2026; nothing built yet. Next: [Block 0.1](docs/BUILD_GUIDE.md#block-01-save-the-probook-data) |
 
@@ -183,6 +183,7 @@ mama-video-pipeline/
 │   ├── SETUP.md              everything you set up once
 │   ├── PRD.md                what and why
 │   ├── ARCHITECTURE.md       how: API, stages, checks, security, deployment
+│   ├── FACTS.md              every outside fact the build relies on, with its source
 │   ├── DECISIONS.md          decided and open questions
 │   ├── RISKS.md              34 failure modes and how each is handled
 │   ├── TROUBLESHOOTING.md    symptom, check, fix

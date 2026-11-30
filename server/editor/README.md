@@ -18,7 +18,7 @@ All commands run with the job folder as working directory (the editor writes to 
 
 ## Dependencies
 - ffmpeg with libx264, libass, ebur128
-- Inter font family installed (Black, ExtraBold, SemiBold, Bold); after E7 the editor finds it on Windows and Linux
+- Inter fonts (Black, ExtraBold, SemiBold, Bold) shipped in `server/editor/fonts/` (SIL Open Font License, so they may live in the repo); after E7 nothing has to be installed on Windows or Linux
 - Python: `numpy scipy pillow faster-whisper`
 - Downloaded on first use (pre-fetch at setup so the first job does not wait): Whisper model, OpenCV 4.10 into `~/.cache/cv4`, YuNet face model into `~/.cache/yunet`
 
@@ -32,5 +32,5 @@ Keep output identical except for the change itself. Prove it by rendering golden
 | E3 | `intro.credentials`: small white line under the green subtitle pill on the cover; nothing drawn when empty | `intro_png` |
 | E4 | `plan` also writes `work/plan.json` (duration, cut count, card time, intro end, camera noise log) so the worker reads facts instead of parsing stdout | `plan` |
 | E5 | `prefetch` command that downloads all models once | new |
-| E7 | `font()` finds Inter without `fc-match`: Windows font folders (system and per user), then fontconfig on Linux | `font` |
+| E7 | `font()` loads Inter from `server/editor/fonts/` by path, and the captions pass `fontsdir` to ffmpeg's subtitles filter, so no font install and no `fc-match` | `font`, captions |
 | E6 | Pocket 3 sources: confirm `join` handles native 1080x1920 HEVC or H.264 without rotation metadata; adjust only if the first real test shows a problem | `join` |

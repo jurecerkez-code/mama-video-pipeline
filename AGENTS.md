@@ -11,6 +11,7 @@ You are building the mama video pipeline for Jure. Jure builds with AI agents an
 6. `docs/DECISIONS.md`: do not reopen ✅ decisions; ask Jure about ❓ ones when your block depends on them
 
 ## Working rules
+- Facts about outside tools (Hermes, Nebius, DJI, Gmail, Tailscale, GitHub, Ubuntu) come only from `docs/FACTS.md`. If you need one that is not there, check the official docs first and add a row with the source and the date in the same commit. Never write a command or a flag from memory.
 - One block per session. Finish its "Done when" test, tick the boxes, commit. Do not start the next block.
 - Closing a block: tick its boxes in `docs/IMPLEMENTATION_PLAN.md`, add an entry to `docs/BUILD_LOG.md`, update the phase status in `README.md` (⬜ not started, 🔨 in progress, ✅ done), run `pytest -q tests`, commit and push.
 - If reality differs from `docs/BUILD_GUIDE.md` (a command, a path, a file name), fix the guide in the same commit. The guide must always be what actually works.

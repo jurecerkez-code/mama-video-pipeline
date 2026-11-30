@@ -16,7 +16,7 @@ Used in Block 6.2 on the real server host (an old laptop at mom's, or the ProBoo
    hermes model                     # your Nebius endpoint and key
    ```
 
-4. Have these ready to type (never paste them into the chat): sender Gmail address and app password, mom's and your mail address, Nebius key and the vision model name, Telegram bot token and chat id, Healthchecks URL (optional).
+4. Have these ready to type (never paste them into the chat): sender Gmail address and app password, mom's and your mail address, Nebius key and the two model names (tool calling and vision), Telegram bot token and chat id, Healthchecks URL (optional).
 
 ## The prompt (start `hermes` in `~/mama-video-pipeline` and paste this)
 
@@ -41,7 +41,7 @@ server/deploy/bootstrap.sh before doing anything.
 
 ## After the prompt (you)
 
-1. Tailscale admin console: tag the machine `video-server`, rename it `video-server`, check key expiry is off, set the policy ([SETUP section 2](../../docs/SETUP.md#2-tailscale-15-min)).
+1. Tailscale admin console: tag the machine `video-server`, rename it `video-server`, disable key expiry by hand (tagging does not do it), set the policy ([SETUP section 2](../../docs/SETUP.md#2-tailscale-15-min)).
 2. From Windows: `scp -r ~\golden video-server:golden`.
 3. `ssh video-server "mamactl e2e"`, then `ssh video-server "sudo reboot"` with the lid closed, wait 3 minutes, `mamactl e2e` again. Both PASS means Block 6.2 is done.
 

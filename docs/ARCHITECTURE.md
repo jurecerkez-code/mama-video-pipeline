@@ -42,7 +42,7 @@ Design rule (decision D3): **Hermes edits, code guards.** The worker does the he
 - Python 3.12, tkinter UI, `psutil`, `requests`. Packaged to one `MamaUploader.exe` with PyInstaller by GitHub Actions (`windows-latest`).
 - Installed by `install.ps1` into `%LOCALAPPDATA%\MamaUploader\`, shortcut in the Startup folder. Config `client.toml` (server URL, device token) next to the exe.
 - Detection, every 2 s:
-  - **camera on USB:** a USB device from DJI is present (Windows PnP list; DJI's USB vendor id, believed to be `0x2CA3`, is confirmed in Block 5.3). Present but no drive for 20 s means mom picked Webcam or Cancel: screen E1.
+  - **camera on USB:** a USB device from DJI is present (Windows PnP list; DJI's USB vendor id `2CA3` appears in DJI's Windows driver lists; the Pocket 3's own ids are recorded in Block 5.3, [FACTS D6](FACTS.md#dji-osmo-pocket-3)). Present but no drive for 20 s means mom picked Webcam or Cancel: screen E1.
   - **camera as a drive:** a removable drive with `DCIM\**\*.MP4`. The exact folder and file names of the Pocket 3 are confirmed in Block 5.3 and then hard coded.
 - Ignores any drive that is not the camera (USB sticks, phones), except in developer mode (`dev_mode = true` in `client.toml`, used for the fake camera stick in Block 5.1).
 - Keeps the PC awake while busy: `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`.
@@ -177,17 +177,22 @@ Modes (`mamactl mode shadow|auto`): in `shadow`, a passed submit mails Jure only
 The worker starts Hermes headless, once per job, in the job folder:
 
 ```bash
-hermes chat -q "$(cat task.md)" -s mama-video-auto --max-turns 80
+hermes chat -p mama --oneshot -Q --query-file task.md -s mama-video-auto --max-turns 80
 ```
 
-(the exact flags, and how the `mama` profile is selected, are confirmed against `hermes chat --help` in Block 2.1)
+Flags from the Hermes CLI reference ([FACTS H1, H2, H7](FACTS.md#hermes-agent)): `-p` picks the profile, `--oneshot` answers and exits (since Hermes 0.21 a bare `-q` on a terminal stays open), `-Q` prints only the final answer, `--query-file` reads the task, `-s` preloads the skill, `--max-turns` limits tool calls. Block 2.1 checks them against `hermes chat --help` on the installed version.
 
 - `task.md` is written by `server/pipeline/hermes_edit.py`: job id, the **kind** (`single`, `series` with its name and number of parts, or `recipe` with its name), paths of the inputs, the mode, and, on a second chance, the gate's reasons.
 - **Kinds** (decision D1):
   - `single`: one video from one recording session.
   - `series`: N parts on one topic, recorded in one session. Hermes assigns the clips to parts by the part scripts, or by what is said in the transcript when there are no scripts, and renders one video per part with the series label (for example "PROBAVA 2/4"). Outputs `out_1.mp4` to `out_N.mp4`, one `decision_N.json` each.
   - `recipe`: one video from many shots (talking intro and outro, overhead steps). Hermes orders the shots, speeds up slow wordless parts and shows amounts as notes, following the skill's "Recipe videos" rules.
-- **Profile `mama`**: its own config and memory, separate from Alfred. Model: a Nebius Token Factory model that can see images (for example Qwen2.5-VL-72B-Instruct, confirmed in Block 2.1), so Hermes can look at frames the way the `mama-video` skill requires. Tools: terminal in the job folder and the editor, `mamactl submit` and `mamactl hold`. No mail, messaging or web tools.
+- **Profile `mama`**: its own config and memory, separate from Alfred. Two Nebius Token Factory models ([FACTS H4, N2, N3](FACTS.md#hermes-agent)):
+  - main model: a model with **tool calling** (for example Qwen3.5-397B-A17B or Qwen3-30B-A3B-Instruct-2507), because Hermes works through tools
+  - `auxiliary.vision`: a **vision** model (for example Qwen2.5-VL-72B-Instruct). With a provider like Nebius, Hermes' `vision_analyze` tool sends each frame to this model and gets a text description back; that is how Hermes "looks" at `first_frame.png` and `preview.png`
+  - toolsets: terminal, file, vision and skills only (`-t` or the profile config). No mail, messaging, browser or web tools.
+- **Approvals**: in a `--oneshot` run nobody can approve. Hermes' default `approvals.single_query_mode: deny` blocks a dangerous command and the agent must find another way, so a job never hangs waiting ([FACTS H6](FACTS.md#hermes-agent)). The profile also gets an `approvals.deny` list (for example `*rm -rf*`, `*curl*`, `*wget*`, `*ssh*`) that even `--yolo` cannot override. Never run the worker's Hermes with `--yolo`.
+- **Isolation** ([FACTS H3](FACTS.md#hermes-agent)): a Hermes profile is not a sandbox. On the server host Hermes runs as its own Linux user `mamaedit`: it can write only `/data/jobs`, read the repo, and cannot read `/etc/mama-pipeline/.env` (mail password, Telegram token). Its only way out is a sudo rule that allows exactly `mamactl submit` and `mamactl hold` as the pipeline user. On the Windows build machine there is no isolation; acceptable because only the golden test videos are there.
 - **Time limit**: 60 minutes per attempt. The worker kills Hermes after that and holds the job.
 - Hermes never asks questions: nobody is there. When unsure it holds the job with `mamactl hold <job> "<reason in Croatian>"` (rules in the skill).
 - The skill is the single source of truth for how mom's videos look and how decisions are made. Improving the edits means improving `skills/mama-video-auto/SKILL.md`, then rerunning the golden set.
@@ -244,11 +249,12 @@ A failed measurement goes back to Hermes once, like the checks above.
 ## 10. Security
 
 - Tailscale ACL: `tag:mama-laptop` may reach only `tag:video-server:8787`. Nothing else on Jure's tailnet is visible to mom's laptop.
-- Key expiry disabled for `tag:mama-laptop` and `tag:video-server` devices.
+- Key expiry disabled by hand for both devices: tagging an already logged in device in the admin console does not change its key expiry ([FACTS T1](FACTS.md#mail-tailscale-monitoring)).
 - Device token per client in `client.toml`; server stores only its hash.
 - Secrets live in the `.env`: `/etc/mama-pipeline/.env` with mode 600 on the server host, `%LOCALAPPDATA%\mama-pipeline\.env` on the Windows build machine; never in git. See `.env.example`.
 - Data sent to Nebius: transcript text, script text and still images (contact sheets, candidate frames, cover and preview frames). No video.
-- Hermes profile `mama` cannot send mail or messages and works only inside the job folder; the only way out is `mamactl submit`, which runs the gate first.
+- Hermes profile `mama` has no mail, messaging or web tools and runs as the Linux user `mamaedit`, which can write only `/data/jobs` and cannot read the `.env`. The only way out is `sudo -u mama mamactl submit` (or `hold`), allowed by one sudo rule; submit runs the gate first.
+- Hermes' own Nebius key lives in `mamaedit`'s Hermes `.env`; it can spend AI credits but cannot send anything.
 - Retention: raw packages on the server deleted 30 days after `done`; finals kept.
 
 ## 11. Deployment
@@ -264,10 +270,10 @@ A failed measurement goes back to Hermes once, like the checks above.
 - **Linux proof in GitHub Actions**: job `server-install` (Block 3.4) runs `install.sh` on a fresh Ubuntu 24.04 with a fake Hermes and a synthetic test clip, checks the services, kills the worker, sees it restart, runs a job to `done`; job `bootstrap` (Block 6.1) runs `bootstrap.sh --ci` twice on a fresh Ubuntu 24.04 and ends with pytest and `mamactl e2e`.
 - **Server host** (Blocks 6.1 and 6.2, decision D8): Ubuntu Server 24.04 LTS on the ProBook or on an old laptop at mom's. `server/deploy/bootstrap.sh` turns a fresh install into the server, started by Hermes through `server/deploy/HANDOVER.md`:
   1. system updates, unattended security upgrades, firewall allowing only SSH and Tailscale
-  2. Tailscale (`tailscale up`), then Jure tags it `video-server` in the admin console
-  3. laptop as a server: lid close ignored (`HandleLidSwitch=ignore`), no suspend, battery charge limited to 80 % where the laptop supports it (TLP thresholds; otherwise noted in the report)
-  4. ffmpeg, Inter fonts, Python venv, Whisper and face models prefetched
-  5. Hermes profile `mama` with the vision model and the skill
+  2. Tailscale (`tailscale up`), then Jure tags it `video-server` in the admin console and disables its key expiry by hand
+  3. laptop as a server: lid close ignored (`HandleLidSwitch=ignore`), no suspend, battery charge limited to 75/80 % with TLP only if `tlp-stat -b` shows support for this laptop's vendor ([FACTS B7](FACTS.md#build-machine-server-host-ci)); otherwise the report says so and Jure removes the battery if it is removable
+  4. ffmpeg, Python venv, Whisper and face models prefetched (fonts come with the repo, E7)
+  5. Linux user `mamaedit` with Hermes, profile `mama` (tool calling model, `auxiliary.vision`, skill, `approvals.deny`), and the sudo rule for `mamactl submit` and `hold`
   6. `/etc/mama-pipeline/.env`: asks for each secret, mode 600
   7. `install.sh`: services and timers
   8. `pytest -q tests` and `mamactl e2e`, then a short report (versions, timings, battery limit yes or no)

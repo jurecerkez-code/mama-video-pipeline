@@ -64,7 +64,7 @@ Exact screen texts: [UX_COPY_HR.md](UX_COPY_HR.md).
 - S1 Receives packages only over Tailscale, only from authorised devices.
 - S2 Processes one job at a time in a queue; survives restarts and continues from the last finished stage.
 - S3 Transcribes with faster whisper locally.
-- S4 Hermes (profile `mama`, Nebius vision model, `mama-video-auto` skill) edits the video: start, end, title, subtitle, word fixes, kept pauses, cover frame, card start word; it looks at the frames itself.
+- S4 Hermes (profile `mama`, Nebius tool calling model plus a vision model, `mama-video-auto` skill) edits the video: start, end, title, subtitle, word fixes, kept pauses, cover frame, card start word; it looks at the frames itself.
 - S5 Hermes renders with the existing `mama_video.py` editor and sends through `mamactl submit`.
 - S6 The gate (`mamactl submit`) runs independent checks before anything is sent (see ARCHITECTURE section 7).
 - S7 Mails the finished video to mom (attachment, at most 17 MB).
