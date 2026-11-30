@@ -7,13 +7,15 @@ You are building the mama video pipeline for Jure. Jure builds with AI agents an
 2. `docs/ARCHITECTURE.md`: how; contracts are binding
 3. `docs/IMPLEMENTATION_PLAN.md`: do only the current block (`python tools/next.py` prints it)
 4. `docs/BUILD_GUIDE.md`: the section for that block says where you run, what Jure does himself and the check
-5. `docs/DECISIONS.md`: do not reopen ✅ decisions; ask Jure about ❓ ones when your block depends on them
+5. `features/*.feature`: the scenarios tagged `@block-X.Y` for your block are its acceptance criteria
+6. `docs/DECISIONS.md`: do not reopen ✅ decisions; ask Jure about ❓ ones when your block depends on them
 
 ## Working rules
 - One block per session. Finish its "Done when" test, tick the boxes, commit. Do not start the next block.
 - Closing a block: tick its boxes in `docs/IMPLEMENTATION_PLAN.md`, add an entry to `docs/BUILD_LOG.md`, update the phase status in `README.md` (⬜ not started, 🔨 in progress, ✅ done), run `pytest -q tests`, commit and push.
 - If reality differs from `docs/BUILD_GUIDE.md` (a command, a path, a file name), fix the guide in the same commit. The guide must always be what actually works.
 - Tests you cannot run yourself (real camera, mom's laptop): write the exact steps for Jure and stop.
+- BDD: write `pytest-bdd` step definitions in `tests/acceptance/` for every non `@manual` scenario tagged with your block, and make them pass. Never edit a scenario to make it pass; if behaviour should change, ask Jure to change the scenario first.
 - Contracts in `contracts/` are the interface between client, server and editor. Change them only with Jure's yes, and update every side in the same commit.
 - `server/editor/mama_video.py` is the approved editor. Change it only for the listed editor changes (E1, E2, ...) in `server/editor/README.md`; keep its output identical otherwise. Render golden video 1 before and after to prove it.
 - `skills/mama-video-auto/SKILL.md` is both the Hermes skill and the decide step's system prompt. Load it from disk at runtime, never copy it into code.

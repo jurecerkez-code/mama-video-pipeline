@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / "docs" / "IMPLEMENTATION_PLAN.md"
+FEATURES = ROOT / "features"
 
 PHASE_RE = re.compile(r"^## Phase (\d+): (.+)$")
 BLOCK_RE = re.compile(r"^\*\*Block (\d+\.\d+) (.+?)\*\*")
@@ -61,6 +62,25 @@ def parse(text=None):
     return phases
 
 
+def scenarios():
+    """Every scenario in features/*.feature with its tags (feature tags included)."""
+    out = []
+    for f in sorted(FEATURES.glob("*.feature")):
+        feature_tags, pending, in_feature = set(), set(), False
+        for line in f.read_text(encoding="utf-8").splitlines():
+            s = line.strip()
+            if s.startswith("@"):
+                pending |= set(s.split())
+            elif s.startswith("Feature:"):
+                feature_tags, pending, in_feature = pending, set(), True
+            elif s.startswith(("Scenario:", "Scenario Outline:")) and in_feature:
+                out.append({"file": f.name, "name": s.split(":", 1)[1].strip(), "tags": feature_tags | pending})
+                pending = set()
+            elif s.startswith("Background:"):
+                pending = set()
+    return out
+
+
 def main(argv):
     phases = parse()
     blocks = [b for p in phases for b in p["blocks"]]
@@ -82,6 +102,11 @@ def main(argv):
     for ok, t in nxt["tasks"]:
         print(f"  [{'x' if ok else ' '}] {t}")
     print(f"\n  Done when: {nxt['done_when']}")
+    acc = [sc for sc in scenarios() if f"@block-{nxt['id']}" in sc["tags"]]
+    if acc:
+        print("  Acceptance (features/):")
+        for sc in acc:
+            print(f"    {'[manual] ' if '@manual' in sc['tags'] else ''}{sc['file']}: {sc['name']}")
     print(f"  How:       {nxt['guide']}")
     return 0
 

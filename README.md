@@ -11,7 +11,7 @@
 
 **Mom records, plugs the camera into her laptop, and the finished nutricentarzg video arrives in her inbox. Set up once, then it runs by itself.**
 
-[Start here](#start-here) · [Build guide](docs/BUILD_GUIDE.md) · [Build status](#build-status) · [How it works](#how-it-works) · [What runs by itself](#what-runs-by-itself) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+[Start here](#start-here) · [Build guide](docs/BUILD_GUIDE.md) · [Acceptance criteria](features/README.md) · [Build status](#build-status) · [How it works](#how-it-works) · [What runs by itself](#what-runs-by-itself) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 </div>
 
@@ -21,7 +21,7 @@
 
 1. **Where am I?** Run `python tools/next.py`. It prints the progress and the next block with its tasks.
 2. **What do I do?** Open that block in the [build guide](docs/BUILD_GUIDE.md). It says on which machine, what you do yourself, and the exact prompt for the agent.
-3. **Is it done?** Run the block's check yourself. Done means the check passes on your screen.
+3. **Is it done?** Run the block's check yourself, and its scenarios in [features/](features/README.md) must pass. Done means it works on your screen.
 4. **Close it.** The agent ticks the plan, writes the [build log](docs/BUILD_LOG.md), commits and pushes. Next evening, step 1 again.
 
 ```text
@@ -47,6 +47,21 @@ Next: Block 0.1 Save the data
 ---
 
 ## Overview
+
+The success criterion, as written in [features/00_success.feature](features/00_success.feature):
+
+```gherkin
+Scenario: Recording to inbox with nobody in between
+  Given the pipeline runs in auto mode
+  And mom has recorded a video with the Pocket 3
+  When she connects the camera to her laptop and chooses file transfer
+  And she pastes her script and clicks "Pošalji"
+  And she waits until she sees "GOTOVO"
+  And she unplugs the camera and closes the laptop
+  Then she receives an email "Tvoj video je gotov: {naslov videa}"
+  And the attached video is ready to post without changes
+  And Jure did nothing between her click and her email
+```
 
 Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Facebook. Until now every video went through Jure and Claude by hand. This repository turns that into a pipeline with nobody in between, in the style mom and Jure already approved: captions word by word, green banner, site card, light music, gentle zoom, and a first frame that works as the cover.
 
@@ -160,6 +175,7 @@ mama-video-pipeline/
 │   ├── TROUBLESHOOTING.md    symptom, check, fix
 │   ├── UX_COPY_HR.md         every text mom sees, in Croatian
 │   └── images/pipeline.svg
+├── features/                 acceptance criteria in Gherkin, tagged per block
 ├── contracts/                JSON schemas between client, server and editor
 ├── server/
 │   └── editor/mama_video.py  the approved editor
@@ -168,7 +184,7 @@ mama-video-pipeline/
 │   ├── mama-video-auto/      edit rules: Hermes skill and the AI prompt
 │   └── mama-pipeline-ops/    Hermes skill to run the pipeline
 ├── tools/next.py             where the build stands, what is next
-└── tests/                    keeps docs, plan, guide and contracts consistent
+└── tests/                    keeps docs, plan, guide, features and contracts consistent
 ```
 
 ---

@@ -86,6 +86,8 @@ Exact screen texts: [UX_COPY_HR.md](UX_COPY_HR.md).
 
 ## 8. Success metrics
 
+The success criterion as an executable scenario: [features/00_success.feature](../features/00_success.feature). All acceptance criteria: [features/](../features/README.md).
+
 - 5 shadow mode videos in a row that Jure would have sent to mom unchanged, then switch to `auto`.
 - After that: at least 9 of 10 videos reach mom without Jure touching them.
 - Zero lost clips.

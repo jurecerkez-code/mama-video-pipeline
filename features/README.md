@@ -1,0 +1,30 @@
+# Acceptance criteria (Gherkin)
+
+What the pipeline must do, written from mom's side and Jure's side, in Given / When / Then. These files are the definition of done: a block is finished when its "Done when" check passes **and** every scenario tagged with that block passes.
+
+The whole project in one line is [00_success.feature](00_success.feature): mom finishes recording, plugs the camera into her laptop, and gets the video by mail.
+
+| File | Covers |
+|---|---|
+| [00_success.feature](00_success.feature) | the success criterion, end to end |
+| [01_camera.feature](01_camera.feature) | the app notices the camera by itself |
+| [02_script.feature](02_script.feature) | script or no script, several videos at once |
+| [03_send.feature](03_send.feature) | save, send, confirm, then wipe the camera; no internet; full disk |
+| [04_edit.feature](04_edit.feature) | the approved look, script driven titles, held jobs |
+| [05_delivery.feature](05_delivery.feature) | mail to mom or Jure, speed, mail account problems |
+| [06_runs_by_itself.feature](06_runs_by_itself.feature) | reboots, crashes, server down, cleanup, half a year later |
+
+## Tags
+
+| Tag | Meaning |
+|---|---|
+| `@block-X.Y` | the block in [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) that makes this scenario pass; `python tools/next.py` lists them for the next block |
+| `@manual` | checked by Jure by hand (real camera, mom's laptop); the result goes into [BUILD_LOG.md](../docs/BUILD_LOG.md) |
+| `@client` `@server` `@ops` | which part of the system |
+| `@success` | the project's success criterion |
+
+## Rules
+
+- Keywords in English (`Given`, `When`, `Then`), so `pytest-bdd` can run them.
+- Every text mom sees is quoted exactly as in [UX_COPY_HR.md](../docs/UX_COPY_HR.md); `tests/test_docs_consistency.py` fails if they differ.
+- Step definitions live in `tests/acceptance/`, written by the agent in the block that makes the scenario pass. A scenario never changes to make a test pass; if the behaviour should change, Jure changes the scenario first.

@@ -119,3 +119,53 @@ def test_readme_status_table_lists_every_phase():
     for p in nextstep.parse():
         assert re.search(rf"^\| {p['id']} · {re.escape(p['title'])} \|.*\| (⬜|🔨|✅) \|$", readme, re.M), \
             f"README build status lacks a row for Phase {p['id']}: {p['title']}"
+
+
+def test_feature_tags_point_to_real_blocks_and_later_blocks_have_scenarios():
+    blocks = {b["id"]: p["id"] for p in nextstep.parse() for b in p["blocks"]}
+    scs = nextstep.scenarios()
+    assert scs, "no scenarios found in features/"
+    tagged = set()
+    for sc in scs:
+        ids = [t[len("@block-"):] for t in sc["tags"] if t.startswith("@block-")]
+        assert ids, f"{sc['file']}: scenario '{sc['name']}' has no @block tag"
+        for i in ids:
+            assert i in blocks, f"{sc['file']}: @block-{i} is not a block in the plan"
+            tagged.add(i)
+    for bid, phase in blocks.items():
+        if phase >= 3:
+            assert bid in tagged, f"Block {bid} (phase {phase}) has no acceptance scenario in features/"
+
+
+def test_texts_mom_sees_match_the_ux_copy():
+    ux = read("docs/UX_COPY_HR.md")
+    for f in sorted((ROOT / "features").glob("*.feature")):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            for quoted in re.findall(r'(?:clicks|sees|email|she sees) "([^"]+)"', line):
+                assert quoted in ux, f"{f.name}: \"{quoted}\" is not in UX_COPY_HR.md"
+
+
+def test_feature_files_use_english_keywords_only():
+    allowed = ("Feature:", "Background:", "Scenario:", "Scenario Outline:", "Examples:",
+               "Given ", "When ", "Then ", "And ", "But ", "|", "@", "#")
+    for f in sorted((ROOT / "features").glob("*.feature")):
+        lines = f.read_text(encoding="utf-8").splitlines()
+        in_desc = False
+        for n, line in enumerate(lines, 1):
+            s = line.strip()
+            if not s:
+                continue
+            if s.startswith("Feature:"):
+                in_desc = True
+                continue
+            if s.startswith(allowed):
+                in_desc = False if not s.startswith(("@", "#")) else in_desc
+                continue
+            assert in_desc, f"{f.name}:{n}: unexpected line '{s}'"
+
+
+def test_readme_success_scenario_is_copied_exactly():
+    block = re.search(r"```gherkin\n(.*?)```", read("README.md"), re.S).group(1)
+    feature = read("features/00_success.feature")
+    for line in block.strip().splitlines():
+        assert line.strip() in feature, f"README success scenario differs from 00_success.feature: {line.strip()}"

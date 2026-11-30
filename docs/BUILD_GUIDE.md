@@ -16,15 +16,17 @@ python tools/next.py
 2. **Go to the right machine** (the "Where" row). Server blocks: SSH into the ProBook (`ssh laptopzaucenje2` over Tailscale) and start the agent there, so it can run what it builds. Client blocks: your Windows laptop.
 3. **Do your part first** if the block has a "You" step (an account, a cable, a camera).
 4. **Give the agent the prompt** from the block. Every prompt starts the same way, so the agent reads the rules before it touches anything.
-5. **Run the check yourself.** The block is done only when the check passes on your screen, not when the agent says so.
+5. **Run the check yourself.** The block is done only when the check passes on your screen and the block's scenarios in [features/](../features/README.md) pass (`tools/next.py` lists them; `[manual]` ones you check by hand). Not when the agent says so.
 6. **Close the block:** the agent ticks the boxes in IMPLEMENTATION_PLAN.md, adds one entry to [BUILD_LOG.md](BUILD_LOG.md), commits and pushes.
 
 The base prompt (blocks add one or two lines to it):
 
 ```
 Read AGENTS.md. Do Block X.Y from docs/IMPLEMENTATION_PLAN.md, following
-docs/BUILD_GUIDE.md for that block. Stop when its "Done when" test passes,
-then tell me in Croatian exactly what to check. Do not start the next block.
+docs/BUILD_GUIDE.md for that block. Make every scenario tagged @block-X.Y in
+features/ pass (pytest-bdd step definitions in tests/acceptance/, except
+@manual ones). Stop when its "Done when" test passes, then tell me in
+Croatian exactly what to check. Do not start the next block.
 ```
 
 > [!TIP]

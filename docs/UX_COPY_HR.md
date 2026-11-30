@@ -26,7 +26,7 @@ Traka napretka
 
 ## E4 Gotovo
 Naslov (zeleno, veliko): **GOTOVO**
-Tekst: Možeš izvaditi kameru i zatvoriti laptop. Video stiže na mail kad bude gotov.
+Tekst: Možeš izvaditi kameru i zatvoriti laptop. Video ćeš dobiti na mail kad bude gotov.
 Gumb: U redu
 
 ## E5 Nema interneta ili server ne odgovara

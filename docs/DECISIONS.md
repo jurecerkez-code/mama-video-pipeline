@@ -14,6 +14,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D8 | Server hardware | ✅ 🔁 |
 | D9 | Camera settings | ✅ |
 | D10 | No prop tags in v1 | ✅ |
+| D11 | Acceptance criteria in Gherkin (BDD) | ✅ |
 
 ## D1 Several videos in one connection ❓
 Mom may record two or three different videos before plugging in. One script for all of them breaks the edit.
@@ -48,3 +49,6 @@ Set once on the Pocket 3: video 1080p in 9:16 (1080x1920), 30 fps, colour mode n
 
 ## D10 No prop tags in v1 ✅
 Tags with grams and kcal need exact positions on objects; a wrong position is visible on the cover. v1 covers use hook and subtitle only. v2: VLM proposes positions, precheck verifies.
+
+## D11 Acceptance criteria in Gherkin ✅
+Behaviour is specified as BDD scenarios in `features/*.feature`, one tag per block (`@block-X.Y`). A block is done when its "Done when" check passes and its scenarios pass: automated ones through `pytest-bdd` step definitions in `tests/acceptance/`, `@manual` ones checked by Jure and logged in BUILD_LOG.md. English keywords so the tooling runs them; mom's texts quoted exactly from UX_COPY_HR.md.

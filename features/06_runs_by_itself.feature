@@ -1,0 +1,37 @@
+@ops
+Feature: Set up once, then it runs by itself
+  After installation nobody has to start, restart or renew anything.
+
+  @block-3.4
+  Scenario: The server restarts
+    When the server reboots and nobody logs in
+    Then the inbox and the worker are running again within 2 minutes
+    And a package uploaded afterwards is edited and mailed
+
+  @block-3.4
+  Scenario: The worker crashes
+    When the worker process dies
+    Then it is restarted automatically
+    And the job it was working on continues
+
+  @block-3.4
+  Scenario: The server is down
+    When the server is unreachable for more than 15 minutes
+    Then Jure receives an alarm email
+    And mom's clips wait safely on her laptop and on the camera
+
+  @block-3.4
+  Scenario: Old uploads are cleaned up
+    Given a raw package finished more than 30 days ago
+    Then it is deleted from the server
+    And its finished video is kept
+
+  @block-5.2
+  Scenario: Mom's laptop restarts
+    When mom's laptop restarts
+    Then MamaUploader is running before she connects the camera
+
+  @manual @block-6.1
+  Scenario: Half a year later
+    Given 6 months passed since installation
+    Then mom's laptop still reaches the server without anyone logging in to Tailscale again

@@ -2,7 +2,7 @@
 
 Rules for this plan:
 - Work in **blocks**. A block has 1 to 3 tasks and fits one evening. Never start a block before the previous one is done.
-- Every block ends with a test you can see. "Done when" is the only definition of done.
+- Every block ends with a test you can see. A block is done when its "Done when" check passes **and** every scenario in `features/` tagged with that block passes (decision D11).
 - Each phase is useful on its own, so stopping halfway never leaves nothing.
 - Deadline that matters: install at mom's during the Christmas trip to Croatia. Phases 0 to 5 before, phase 6 there.
 
