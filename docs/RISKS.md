@@ -1,0 +1,46 @@
+# Risks and failure modes
+
+Each row: what can go wrong, how we notice, what the system does.
+
+## Camera and mom's laptop
+| # | Failure | Detection | Handling |
+|---|---|---|---|
+| R1 | Mom taps Webcam or Cancel on the camera, no drive appears | camera on USB but no drive for 20 s | screen E1 with a picture of the right option |
+| R2 | Windows does not recognise the DJI drive (known issue on some PCs) | same as R1, persists | test at install; fix is reinstalling the DJI device in Device Manager; fallback microSD card reader |
+| R3 | Several different videos in one connection | time gaps between clips | D1 grouping, script per group |
+| R4 | Camera unplugged during copy | file read error | stop, keep partial copy out of the package, show E1 again on reconnect; nothing wiped |
+| R5 | Laptop goes to sleep or lid closed during upload | upload stalls | app keeps PC awake; if it sleeps anyway, resume on wake |
+| R6 | Unsigned exe warning (SmartScreen) | at install | Jure installs it in person |
+| R7 | Mom's disk fills up | free space check before copy | screen E6, camera not touched |
+| R8 | Wrong camera settings (D-Log M, HLG, 16:9) | prepare stage probes streams | job held with clear reason; Jure fixes the setting |
+| R9 | External mic off or out of battery, voice quiet | loudness and speech checks | editor normalises to -14 LUFS; if speech share is tiny, held |
+
+## Network and server
+| # | Failure | Detection | Handling |
+|---|---|---|---|
+| R10 | Tailscale device key expires after 180 days | client health check fails | disable key expiry for both devices at setup |
+| R11 | Internet down at mom's | upload retries fail | screen E5, auto resume next start, camera not wiped |
+| R12 | Server down (like the current SSD problem) | Healthchecks ping missing | Jure gets mail; clips wait on mom's laptop |
+| R13 | Two packages at once | queue | sequential processing |
+| R14 | Worker crash mid job | stage not marked done | resume from last finished stage on restart |
+| R15 | Server disk full | worker checks free space before each job | held + Telegram |
+| R16 | MacBook overheating as bridge | high CPU temperature, throttling | threads capped, medium Whisper model, only temporary |
+
+## Editing quality
+| # | Failure | Detection | Handling |
+|---|---|---|---|
+| R17 | Whisper mishears dialect or invents "Hvala što pratite kanal" | low word probability, script comparison | skill rules + script as reference for fixes |
+| R18 | Weak or wrong hook | not detectable automatically | shadow mode first 5 videos; skill title rules |
+| R19 | Cover frame without a smile | VLM check | next candidate, else held |
+| R20 | Text over face or mouth | VLM on stills | held |
+| R21 | Camera handling visible at start, end or clip joins | VLM on contact sheets | move cut, replan once, else held |
+| R22 | Mom skipped script lines | coverage below 0.70 | held, Jure decides (record rest, end card, or end early) |
+| R23 | LLM returns invalid JSON | schema validation | one repair attempt, else stage fails |
+| R24 | Nebius model renamed or removed | test-llm at setup, stage failure | model names in `.env`, swap without code change |
+
+## Delivery
+| # | Failure | Detection | Handling |
+|---|---|---|---|
+| R25 | Video too big for mail | postcheck size | editor targets 17 MB; if still above, re-encode once at lower bitrate |
+| R26 | Google stops app passwords | SMTP auth error | held + Telegram; switch deliver to Gmail API OAuth |
+| R27 | First mail lands in spam | mom does not see it | at install send a test mail and mark "not spam" together with mom |

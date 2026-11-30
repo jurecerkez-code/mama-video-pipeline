@@ -1,0 +1,33 @@
+# Editor: mama_video.py
+
+Source: copied verbatim from Jure's `mama-video` skill (version of 2026-11-30). This is the style mom and Jure already approved. The pipeline calls it as a command line tool; the worker never imports it.
+
+## Commands used by the pipeline
+| Stage | Command |
+|---|---|
+| prepare | `python3 mama_video.py join src.mp4 clip1.MP4 clip2.MP4 ...` |
+| analyze | `python3 mama_video.py analyze src.mp4` |
+| candidates | `python3 mama_video.py candidates config.json` |
+| assemble (only if decision has segments) | `python3 mama_video.py assemble <job> <job>/asm '[[s,e],...]'` |
+| plan | `python3 mama_video.py plan config.json` |
+| render | `python3 mama_video.py render config.json` |
+
+All commands run with the job folder as working directory (the editor writes to `./work/`).
+
+## Dependencies
+- ffmpeg with libx264, libass, ebur128
+- Inter font family installed system wide (Black, ExtraBold, SemiBold, Bold); `fc-match Inter:style=Black` must resolve to Inter
+- Python: `numpy scipy pillow faster-whisper`
+- Downloaded on first use (pre-fetch at setup so the first job does not wait): Whisper model, OpenCV 4.10 into `~/.cache/cv4`, YuNet face model into `~/.cache/yunet`
+
+## Planned editor changes
+Keep output identical except for the change itself. Prove it by rendering golden video 1 before and after.
+
+| Id | Change | Where (current code) |
+|---|---|---|
+| E1 | `max_mb` config key, default 28.5; pipeline passes `MAX_MAIL_MB` (17) | `render`: `vk = int(min(6000, 28.5e6 * 8 / DUR / 1000 - 160))` |
+| E2 | Whisper model and threads from env `WHISPER_MODEL` (default `large-v3`) and `WHISPER_THREADS` (default 2) | `analyze`: `WhisperModel("large-v3", ..., cpu_threads=2)` |
+| E3 | `intro.credentials`: small white line under the green subtitle pill on the cover; nothing drawn when empty | `intro_png` |
+| E4 | `plan` also writes `work/plan.json` (duration, cut count, card time, intro end, camera noise log) so the worker reads facts instead of parsing stdout | `plan` |
+| E5 | `prefetch` command that downloads all models once | new |
+| E6 | Pocket 3 sources: confirm `join` handles native 1080x1920 HEVC or H.264 without rotation metadata; adjust only if the first real test shows a problem | `join` |

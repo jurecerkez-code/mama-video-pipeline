@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "edit_decision.schema.json",
+  "title": "Edit decision (output of the decide step)",
+  "description": "Produced by the LLM following skills/mama-video-auto/SKILL.md. The worker maps it to the editor config.json. All times are seconds in src (after join, or after assemble when segments is set).",
+  "type": "object",
+  "required": ["hold", "title", "subtitle", "start", "end", "until_word", "intro_y", "card_from_word", "fixes", "keep_pauses", "segments", "notes_for_jure"],
+  "additionalProperties": false,
+  "properties": {
+    "hold": {"type": "boolean", "description": "true when the video must not be published without Jure (see skill: Hold rules)"},
+    "hold_reason": {"type": "string"},
+    "title": {"type": "string", "maxLength": 40, "description": "hook = banner title, uppercase Croatian, natural spoken word order"},
+    "subtitle": {"type": "string", "maxLength": 48},
+    "credentials": {"type": "string", "maxLength": 48, "description": "optional line on the cover (DECISIONS D6); empty until decided"},
+    "start": {"type": "number", "minimum": 0, "description": "on a frame where she smiles, 0.3 to 0.8 s before the first word"},
+    "end": {"type": "number", "description": "about 1 to 1.2 s after her last word, before she reaches for the camera"},
+    "until_word": {"type": "string", "description": "exact transcript token (with punctuation) ending her first sentence"},
+    "intro_y": {"type": "integer", "minimum": 700, "maximum": 1300, "description": "top of the hook in output pixels, below the chin"},
+    "card_from_word": {"type": "string", "description": "first word of the closing sentence; empty string lets the editor use the last 4 s"},
+    "fixes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to"],
+        "additionalProperties": false,
+        "properties": {
+          "from": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+          "to": {"type": "array", "items": {"type": "string"}},
+          "after": {"type": "number"},
+          "why": {"type": "string"}
+        }
+      }
+    },
+    "keep_pauses": {
+      "type": "array",
+      "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+    },
+    "segments": {
+      "type": "array",
+      "description": "empty = use the joined source as is; otherwise [[s,e],...] in play order for editor assemble (drop retakes, off camera talk)",
+      "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+    },
+    "missing_script_lines": {"type": "array", "items": {"type": "string"}},
+    "notes_for_jure": {"type": "string", "description": "short Croatian note: dialect corrections, doubts"}
+  }
+}

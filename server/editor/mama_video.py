@@ -1,0 +1,623 @@
+#!/usr/bin/env python3
+"""nutricentarzg video editor: silence cuts, karaoke captions, title banner, address card, music, smooth zoom.
+Usage:  python3 mama_video.py analyze <video>      -> transcript, pauses, start/end hints, contact sheets
+        python3 mama_video.py plan    <config.json> -> words per speech region, cuts, duration, preview.png
+        python3 mama_video.py candidates <config.json> -> work/candidates.png face grid; pick smiling frames
+        python3 mama_video.py thumbs  <config.json> -> work/thumb_1..3.png covers from cfg thumb_times
+        python3 mama_video.py render  <config.json> -> out.mp4 (about 10 min; run in background)
+        python3 mama_video.py assemble <base_dir> <out_dir> '[[s,e],...]' -> reorder / pick takes without re-transcribing
+        python3 mama_video.py join <out.mp4> <clip1> <clip2> ... -> several phone clips into one source, audio locked to video per clip
+"""
+import json, re, subprocess, sys, os
+import numpy as np
+
+W, H, FPS = 1080, 1920, 30
+GREEN = "&H0057D97E&"              # current word highlight
+BOX = "&H00418E3E&"                # banner / card green
+
+
+def run(cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode: print(r.stderr[-3000:]); sys.exit(1)
+    return r.stderr
+
+
+def pcm(src, ss=None, t=None, af=None):
+    cmd = ["ffmpeg", "-v", "error"] + (["-ss", str(ss)] if ss is not None else []) + (["-t", str(t)] if t else []) + ["-i", src]
+    cmd += (["-af", af] if af else []) + ["-ar", "16000", "-ac", "1", "-f", "f32le", "-"]
+    return np.frombuffer(subprocess.run(cmd, capture_output=True).stdout, np.float32)
+
+
+def envelope(src):
+    a = pcm(src); hop = 160; n = len(a) // hop
+    return 20 * np.log10(np.sqrt((a[:n * hop].reshape(n, hop) ** 2).mean(1) + 1e-12))
+
+
+def regions(db, th):
+    sp = db > th; segs, i, n = [], 0, len(db)
+    while i < n:
+        if sp[i]:
+            j = i
+            while j < n and sp[j]: j += 1
+            segs.append([i * 0.01, j * 0.01]); i = j
+        else: i += 1
+    m = []
+    for s in segs:
+        if m and s[0] - m[-1][1] < 0.2: m[-1][1] = s[1]
+        else: m.append(s)
+    return [s for s in m if s[1] - s[0] > 0.1]
+
+
+# ---------------------------------------------------------------- analyze
+def analyze(src):
+    from faster_whisper import WhisperModel   # pip install --break-system-packages faster-whisper
+    os.makedirs("work", exist_ok=True)
+    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src], capture_output=True, text=True).stdout)
+    db = envelope(src); p10 = float(np.percentile(db, 10)); th = round(p10 + 11)
+    reg = regions(db, th)
+    json.dump({"threshold": th, "noise_floor": p10, "regions": reg, "duration": dur}, open("work/regions.json", "w"))
+    m = WhisperModel("large-v3", device="cpu", compute_type="int8", cpu_threads=2)
+    # feed a numpy array: passing a path breaks on this PyAV version
+    segs, _ = m.transcribe(pcm(src, af="loudnorm"), language="hr", word_timestamps=True, beam_size=5,
+                           condition_on_previous_text=False,
+                           initial_prompt="Inzulinska rezistencija, prehrana, salo, šećer, nutricentarzg.com")
+    out = []
+    for s in segs:
+        out.append({"text": s.text, "words": [{"w": w.word.strip(), "s": w.start, "e": w.end, "p": w.probability} for w in s.words]})
+        print(f"[{s.start:6.2f}-{s.end:6.2f}]" + " ".join(f"{w.word.strip()}" + (f"(?{w.probability:.2f})" if w.probability < 0.8 else "") for w in s.words))
+    json.dump(out, open("work/tr.json", "w"), ensure_ascii=False, indent=1)
+    gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
+    print(f"\nduration {dur:.2f}s  noise floor {p10:.1f} dB  threshold {th} dB")
+    print(f"speech from {reg[0][0]:.2f} to {reg[-1][1]:.2f}  (check clicks: a lone short region before speech is not a word)")
+    print("pauses > 0.3 s:", gaps)
+    for name, ss, t in [("start", 0, 4), ("end", max(0, dur - 5), 5)]:
+        run(["ffmpeg", "-v", "error", "-y", "-ss", str(ss), "-t", str(t), "-i", src, "-vf",
+             "fps=5,scale=120:-1,drawtext=text='%{pts\\:hms}':x=3:y=3:fontsize=13:fontcolor=yellow:box=1:boxcolor=black,tile=10x2",
+             "-frames:v", "1", f"work/sheet_{name}.png"])
+    print("contact sheets: work/sheet_start.png work/sheet_end.png (pts relative to sheet start)")
+
+
+# ---------------------------------------------------------------- timeline
+class Edit:
+    def __init__(self, cfg):
+        self.c = cfg
+        r = json.load(open("work/regions.json"))
+        S, E = cfg["start"], cfg["end"]
+        self.REG = [x for x in r["regions"] if x[1] > S and x[0] < E]
+        self.words = self.fixed_words()
+        if cfg.get("clean_regions", True): self.clean_regions()
+        self.timed = self.snap()
+        pre, post = cfg.get("pre", 0.08), cfg.get("post", 0.15)
+        iv = []
+        for s, e in self.REG:
+            s2, e2 = max(S, s - pre), min(E, e + post)
+            keep = iv and any(iv[-1][1] <= a + post + 0.01 and s2 >= b - pre - 0.01 for a, b in cfg.get("keep_pauses", []))
+            if iv and (s2 - iv[-1][1] < 0.12 or keep): iv[-1][1] = e2
+            else: iv.append([s2, e2])
+        iv[0][0] = S; iv[-1][1] = E
+        self.iv = iv
+        self.DUR = sum(e - s for s, e in iv)
+        self.TW = [(w, self.remap(s), self.remap(e)) for w, s, e in self.timed]
+        zs, z, last = [], False, 0.0       # punch-in toggles only at real pauses, at most every 1.8 s
+        for i, (s, e) in enumerate(iv):
+            if i > 0 and s - iv[i - 1][1] >= 0.30 and self.remap(s) - last >= 1.8: z = not z; last = self.remap(s)
+            zs.append(z)
+        self.zs = zs
+
+    def fixed_words(self):
+        raw = [[w["w"].strip(), w["s"], w["e"]] for s in json.load(open("work/tr.json")) for w in s["words"]]
+        for fx in self.c.get("fixes", []):
+            src, dst, after = fx["from"], fx["to"], fx.get("after", -1)
+            i = 0
+            while i <= len(raw) - len(src):
+                if [x[0] for x in raw[i:i + len(src)]] == src and raw[i][1] >= after:
+                    s, e = raw[i][1], raw[i + len(src) - 1][2]
+                    L = np.array([len(t) + 1.0 for t in dst]); cum = np.concatenate([[0], np.cumsum(L)]) / L.sum()
+                    raw[i:i + len(src)] = [[t, s + cum[k] * (e - s), s + cum[k + 1] * (e - s)] for k, t in enumerate(dst)]
+                    i += len(dst)
+                else: i += 1
+        return raw
+
+    def clean_regions(self):
+        """Camera handling (reaching for the phone, stopping or starting a clip) is quiet noise that the analyze
+        threshold counts as speech. Drop short regions that get no word, and trim a region's tail that runs more than
+        0.5 s past its last word when that tail is 22 dB below her speech level."""
+        db = envelope(self.c["src"]); m = np.zeros(len(db), bool)
+        for a, b in self.REG: m[int(a * 100):int(b * 100)] = True
+        L = float(np.percentile(db[m], 95)); self.snap(); out = []; self.reg_log = []
+        for r, (rs, re_) in enumerate(self.REG):
+            idx = self.groups.get(r)
+            if not idx:
+                if re_ - rs < 1.0: self.reg_log.append(f"dropped wordless {rs:.2f}-{re_:.2f}"); continue
+                out.append([rs, re_]); continue
+            we = max(self.words[k][2] for k in idx)
+            if re_ > we + 0.5:
+                seg = db[int(we * 100):int(re_ * 100)]; loud = np.where(seg > L - 22)[0]
+                end = min(re_, max(we + 0.1, we + (loud[-1] + 1) * 0.01 + 0.05 if len(loud) else we + 0.1))
+                if end < re_ - 0.2: self.reg_log.append(f"trimmed tail {rs:.2f}-{re_:.2f} to {end:.2f}"); re_ = end
+            out.append([rs, re_])
+        self.REG = out
+
+    def snap(self):
+        """Whisper word starts run early; assign each word to an energy region and keep relative timing inside it."""
+        R, W_ = self.REG, self.words; groups = {}
+        for k, (w, s, e) in enumerate(W_):
+            mid = (s + e) / 2 + 0.15
+            best = min(range(len(R)), key=lambda r: 0 if R[r][0] <= mid <= R[r][1] else min(abs(mid - R[r][0]), abs(mid - R[r][1])))
+            groups.setdefault(best, []).append(k)
+        self.groups = groups; out = [None] * len(W_)
+        for r, idx in groups.items():
+            rs, re_ = R[r]; ws, we = W_[idx[0]][1], W_[idx[-1]][2]
+            for k in idx:
+                f0 = (W_[k][1] - ws) / max(1e-3, we - ws); f1 = (W_[k][2] - ws) / max(1e-3, we - ws)
+                out[k] = (W_[k][0], rs + f0 * (re_ - rs), rs + f1 * (re_ - rs))
+        return out
+
+    def remap(self, t):
+        acc = 0.0
+        for s, e in self.iv:
+            if t < s: return acc
+            if t <= e: return acc + t - s
+            acc += e - s
+        return acc
+
+    # ---------------- subtitles
+    def subs(self):
+        def ts(t):
+            cs = int(round(max(0, t) * 100)); return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
+
+        def clean(w): return re.sub(r"[.,:;?!]+$", "", w.replace("„", "").replace("“", "")).upper()
+
+        TW, DUR = self.TW, self.DUR
+        ch, cur = [], []
+        for i, (w, s, e) in enumerate(TW):
+            if cur and (len(cur) == 3 or len(" ".join(clean(TW[j][0]) for j in cur + [i])) > 17 or s - TW[cur[-1]][2] > 0.45):
+                ch.append(cur); cur = []
+            cur.append(i)
+            if re.search(r"[.,:;?!]“?$", w): ch.append(cur); cur = []
+        if cur: ch.append(cur)
+        head = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {W}
+PlayResY: {H}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,Inter Black,84,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,7,3,2,90,90,600,1
+Style: Title,Inter ExtraBold,58,&H00FFFFFF,&H00FFFFFF,{BOX},{BOX},0,0,0,0,100,100,1,0,3,20,0,8,70,70,230,1
+Style: Sub,Inter SemiBold,42,&H00FFFFFF,&H00FFFFFF,{BOX},{BOX},0,0,0,0,100,100,0,0,3,14,0,8,70,70,322,1
+Style: Series,Inter Black,34,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,4,0,3,12,0,8,70,70,150,1
+Style: Note,Inter Black,50,&H00FFFFFF,&H00FFFFFF,&H001E68E2,&H001E68E2,0,0,0,0,100,100,0,0,3,16,0,8,90,90,470,1
+Style: End,Inter ExtraBold,66,&H00FFFFFF,&H00FFFFFF,{BOX},{BOX},0,0,0,0,100,100,0,0,3,20,0,2,80,80,430,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+        # intro: the first seconds carry the cover look (big hook + tags), so the platform's default cover
+        # (first frame) IS the cover. Banner and captions start when the intro overlay leaves.
+        intro = self.c.get("intro"); T = 0.0
+        if intro:
+            uw = intro.get("until_word")
+            hit = next((t for t in TW if t[0] == uw), None) if uw else None
+            T = hit[2] + 0.25 if hit else intro.get("dur", 2.5)
+        self.intro_T = T
+        b0 = max(0, T - 0.15) if intro else 0
+        ev = []
+        if self.c.get("series"): ev.append(f"Dialogue: 1,{ts(b0)},{ts(DUR)},Series,,0,0,0,,{{\\fad(250,0)}}{self.c['series']}")
+        tfs = f"\\fs{self.c['title_size']}" if self.c.get("title_size") else ""
+        if self.c.get("title"): ev.append(f"Dialogue: 1,{ts(b0)},{ts(DUR)},Title,,0,0,0,,{{\\fad(250,0){tfs}}}{self.c['title']}")
+        if self.c.get("subtitle"): ev.append(f"Dialogue: 1,{ts(b0)},{ts(DUR)},Sub,,0,0,0,,{{\\fad(250,0)}}{self.c['subtitle']}")
+        if intro: ch = [idx for idx in ch if TW[idx[0]][1] >= T - 0.05]
+        for ci, idx in enumerate(ch):
+            cs = TW[idx[0]][1] - 0.04
+            nxt = TW[ch[ci + 1][0]][1] - 0.04 if ci + 1 < len(ch) else DUR
+            ce = nxt if nxt - TW[idx[-1]][2] < 0.6 else TW[idx[-1]][2] + 0.3
+            for k, i in enumerate(idx):
+                s = cs if k == 0 else TW[i][1]; e = TW[idx[k + 1]][1] if k + 1 < len(idx) else ce
+                parts = [(f"{{\\c{GREEN}}}" + clean(TW[j][0]) + "{\\c&H00FFFFFF&}") if j == i else clean(TW[j][0]) for j in idx]
+                pop = "{\\fscx112\\fscy112\\t(0,110,\\fscx100\\fscy100)}" if k == 0 else ""
+                ev.append(f"Dialogue: 0,{ts(s)},{ts(e)},Cap,,0,0,0,,{pop}{' '.join(parts)}")
+        cw = self.c.get("card_from_word")
+        card = next((t[1] for t in TW if t[0].strip("„“.,:;?!") == cw), max(0, DUR - 4)) - 0.05 if cw else max(0, DUR - 4)
+        ev.append(f"Dialogue: 2,{ts(card)},{ts(DUR)},End,,0,0,0,,{{\\fscx88\\fscy88\\t(0,160,\\fscx100\\fscy100)\\fad(150,0)}}{self.c.get('card', 'nutricentarzg.com')}")
+        # recipe notes: small orange boxes under the banner; t = src seconds, dur = output seconds, \N = line break
+        for nt in self.c.get("notes", []):
+            s = self.remap(nt["t"]); e = min(DUR - 0.3, s + nt.get("dur", 4.0))
+            ev.append(f"Dialogue: 2,{ts(s)},{ts(e)},Note,,0,0,0,,{{\\fscx85\\fscy85\\t(0,160,\\fscx100\\fscy100)\\fad(150,200)}}{nt['text']}")
+        open("work/subs.ass", "w").write(head + "\n".join(ev) + "\n")
+        return card
+
+    # ---------------- zoom: punch at pauses + slow drift inside shots (never flickers)
+    def zoom_curve(self):
+        punch = self.c.get("zoom", "punch") == "punch"
+        starts = [self.remap(s) for s, e in self.iv]; shots, cur = [], 0
+        for i in range(1, len(self.iv)):
+            if self.zs[i] != self.zs[i - 1]: shots.append((starts[cur], starts[i], self.zs[cur])); cur = i
+        shots.append((starts[cur], self.DUR, self.zs[cur]))
+        z = np.ones(int(round(self.DUR * FPS)) + 2)
+        for k, (a, b, close) in enumerate(shots):
+            i0, i1 = int(round(a * FPS)), int(round(b * FPS))
+            p = np.linspace(0, 1, max(1, i1 - i0)); ease = p * p * (3 - 2 * p)
+            if punch:
+                z0, d = (1.12 if close else 1.0), (0.05 if b - a > 2.5 else 0.025)
+                z[i0:i1] = z0 - d * ease if close else z0 + d * ease
+            else:
+                z[i0:i1] = 1.0 + 0.08 * ease if k % 2 == 0 else 1.08 - 0.08 * ease
+        return z
+
+
+# ---------------------------------------------------------------- music (original, synthesized, royalty free)
+def make_music(path, dur):
+    from scipy.signal import lfilter, fftconvolve, butter, sosfilt
+    from scipy.io import wavfile
+    SR = 44100; N = int(SR * dur); rng = np.random.default_rng(7)
+    hz = lambda m: 440.0 * 2 ** ((m - 69) / 12)
+
+    def place(b, s, t):
+        i = int(t * SR)
+        if i < len(b): j = min(len(b), i + len(s)); b[i:j] += s[:j - i]
+
+    def pluck(m, d=1.0, v=0.3):
+        p = int(SR / hz(m)); n = int(d * SR); x = np.zeros(n); x[:p] = lfilter([.5, .5], [1], rng.uniform(-1, 1, p))
+        a = np.zeros(p + 2); a[0] = 1; a[p] = a[p + 1] = -0.996 / 2
+        y = lfilter([1], a, x); y[-1300:] *= np.linspace(1, 0, 1300); return y * v
+
+    def kick(v=.45):
+        t = np.arange(int(.35 * SR)) / SR; return np.sin(2 * np.pi * np.cumsum(45 + 75 * np.exp(-t * 30)) / SR) * np.exp(-t * 9) * v
+
+    def shaker(v):
+        t = np.arange(int(.07 * SR)) / SR
+        return sosfilt(butter(4, 6000, 'hp', fs=SR, output='sos'), rng.uniform(-1, 1, len(t))) * np.exp(-t * 60) * np.minimum(1, t / .008) * v
+
+    def bass(m, d, v):
+        t = np.arange(int(d * SR)) / SR; return (np.sin(2 * np.pi * hz(m) * t) + .2 * np.sin(4 * np.pi * hz(m) * t)) * np.minimum(1, t / .02) * np.exp(-t * 1.5) * v
+
+    def pad(notes, d, v=.06):
+        t = np.arange(int((d + 1.5) * SR)) / SR; s = np.zeros(len(t))
+        for m in notes:
+            for c in (-5, 0, 5): s += np.sin(2 * np.pi * hz(m) * 2 ** (c / 1200) * t + rng.uniform(0, 6))
+        return s * np.minimum(1, t / 1.2) * np.where(t < d, 1, np.exp(-(t - d) / .5)) * v / len(notes)
+
+    beat = 60 / 100; bar = 4 * beat
+    chords = [(41, [65, 69, 72]), (36, [64, 67, 72]), (38, [62, 65, 69]), (34, [62, 65, 70])]
+    pl, dr, bs, pd = (np.zeros(N) for _ in range(4)); t = 0.0; i = 0
+    while t < dur:
+        root, ch = chords[i % 4]
+        for k, m in enumerate([ch[0], ch[1], ch[2], ch[1] + 12, ch[2], ch[1], ch[0] + 12, ch[2]]):
+            place(pl, pluck(m, 1.0, .30 if k % 4 == 0 else .22), t + k * beat / 2)
+        for b in range(4):
+            if b in (0, 2): place(dr, kick(), t + b * beat)
+            place(dr, shaker(.05), t + b * beat + beat / 2); place(dr, shaker(.025), t + b * beat + beat * .75)
+        place(bs, bass(root, beat * 1.8, .22), t); place(bs, bass(root, beat * 1.8, .18), t + 2 * beat)
+        place(pd, pad(ch, bar), t); t += bar; i += 1
+    pl = sosfilt(butter(2, 4500, 'lp', fs=SR, output='sos'), pl)
+    st = lambda x, p=0: np.stack([x * (1 - p) ** .5 * .9, x * (1 + p) ** .5 * .9], 1)
+    x = st(pl, .25) + st(dr) + st(bs) + st(pd, -.2)
+    tt = np.arange(int(1.6 * SR)) / SR; out = []
+    for c in range(2):
+        ir = sosfilt(butter(2, 5000, 'lp', fs=SR, output='sos'), rng.normal(0, 1, len(tt))) * np.exp(-tt / .35); ir /= np.sqrt((ir ** 2).sum())
+        out.append(x[:, c] * .8 + fftconvolve(x[:, c], ir)[:N] * .44)
+    x = sosfilt(butter(2, 60, 'hp', fs=SR, output='sos'), np.stack(out, 1), axis=0); x = x / np.abs(x).max() * .89
+    wavfile.write(path, SR, (x * 32767).astype(np.int16))
+
+
+# ---------------------------------------------------------------- intro overlay (= the cover)
+def intro_png(cfg, path):
+    """Transparent 1080x1920 overlay for the first seconds: soft dark band, big hook, green sub pill, food tags.
+    cfg intro: {"title", "sub", "y" (top of hook, default 860), "until_word", "tags": [{"text","x","y","color","note"}]}"""
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    it = cfg["intro"]; F = lambda st, sz: ImageFont.truetype(font(st), sz)
+    COL = {"green": (62, 142, 65, 255), "orange": (226, 104, 30, 255), "black": (0, 0, 0, 255)}
+    y0 = it.get("y", 860)
+    band = Image.new("L", (W, H), 0); ImageDraw.Draw(band).rectangle((0, y0 - 40, W, y0 + 340), fill=150)
+    band = band.filter(ImageFilter.GaussianBlur(45))
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); im.putalpha(band)
+    d = ImageDraw.Draw(im)
+    size = it.get("size", 116)
+    while True:
+        f = F("Black", size); lines, cur = [], ""
+        for w in it["title"].split():
+            t = (cur + " " + w).strip()
+            if d.textlength(t, font=f) <= 980 or not cur: cur = t
+            else: lines.append(cur); cur = w
+        lines.append(cur)
+        if (len(lines) <= 2 and max(d.textlength(l, font=f) for l in lines) <= 980) or size <= 70: break
+        size -= 6
+    y = y0
+    for l in lines:
+        d.text((W / 2, y), l, font=f, fill="white", anchor="mt", stroke_width=max(6, size // 15), stroke_fill="black"); y += size * 1.06
+
+    def pill(cx, y, text, f, fill):
+        tw = d.textlength(text, font=f)
+        d.rounded_rectangle((cx - tw / 2 - 24, y, cx + tw / 2 + 24, y + f.size + 26), 18, fill=fill)
+        d.text((cx, y + 13), text, font=f, fill="white", anchor="mt"); return y + f.size + 26
+    if it.get("sub"):
+        fs = F("ExtraBold", 48)
+        while d.textlength(it["sub"], font=fs) > 900: fs = F("ExtraBold", fs.size - 2)
+        pill(W / 2, y + 14, it["sub"], fs, COL["green"])
+    for tg in it.get("tags", []):
+        yy = pill(tg["x"], tg["y"], tg["text"], F("Black", tg.get("size", 46)), COL.get(tg.get("color", "green")))
+        if tg.get("note"):
+            d.text((tg["x"], yy + 8), tg["note"], font=F("Black", 38), fill="white", anchor="mt", stroke_width=4, stroke_fill="black")
+    im.save(path)
+
+
+# ---------------------------------------------------------------- render
+def render(cfg):
+    from PIL import Image
+    ed = Edit(cfg); src = cfg["src"]; iv, DUR = ed.iv, ed.DUR
+    ed.subs()
+    print(f"{len(iv)} cuts, {DUR:.2f}s", flush=True)
+    # voice: clean + two pass loudnorm (-14 LUFS: a bit louder, she records quietly)
+    fc = [f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={e - s - 0.02:.3f}:d=0.02[a{i}]" for i, (s, e) in enumerate(iv)]
+    fc.append("".join(f"[a{i}]" for i in range(len(iv))) + f"concat=n={len(iv)}:v=0:a=1[ca]")
+    run(["ffmpeg", "-y", "-v", "error", "-i", src, "-filter_complex", ";".join(fc), "-map", "[ca]", "-c:a", "pcm_s16le", "-ar", "48000", "work/voice_raw.wav"])
+    nf = round(json.load(open("work/regions.json"))["noise_floor"])
+    pre = f"highpass=f=80,afftdn=nf={max(-80, nf)}:nr=10,acompressor=threshold=-26dB:ratio=2.5:attack=8:release=150:makeup=1"
+    m = run(["ffmpeg", "-hide_banner", "-i", "work/voice_raw.wav", "-af", pre + ",loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json", "-f", "null", "-"])
+    j = json.loads(m[m.rindex("{"):])
+    ln = (f"loudnorm=I=-14:TP=-1.5:LRA=9:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
+          f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
+    run(["ffmpeg", "-y", "-v", "error", "-i", "work/voice_raw.wav", "-af", pre + "," + ln + ",aresample=48000", "-ac", "2", "work/voice.wav"])
+    print("voice done", flush=True)
+    # video: native cut, then per-frame sub-pixel zoom (cover 9:16 at 1080x1920)
+    # one select filter instead of N trims + concat: trims on one input buffer frames in RAM and get OOM killed on long sources
+    sel = "+".join(f"between(t,{s:.3f},{e - 0.5 / FPS:.3f})" for s, e in iv)
+    run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vf", f"fps={FPS},select='{sel}',setpts=N/{FPS}/TB", "-an", "-c:v", "ffv1", "work/native.mkv"])
+    SW, SH = map(int, subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0",
+                                       "work/native.mkv"], capture_output=True, text=True).stdout.strip().split(","))
+    z = ed.zoom_curve(); fy = 0.30; cover = max(W / SW, H / SH)
+    dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", "work/native.mkv", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                            "-c:v", "libx264", "-crf", "12", "-preset", "fast", "-pix_fmt", "yuv420p", "work/zoomed.mkv"], stdin=subprocess.PIPE)
+    i = 0
+    while True:
+        buf = dec.stdout.read(SW * SH * 3)
+        if len(buf) < SW * SH * 3: break
+        k = 1 / (cover * z[min(i, len(z) - 1)])
+        img = Image.frombytes("RGB", (SW, SH), buf).transform((W, H), Image.AFFINE,
+              (k, 0, SW / 2 - W / 2 * k, 0, k, SH * fy - H * fy * k), resample=Image.BICUBIC)
+        enc.stdin.write(img.tobytes()); i += 1
+    enc.stdin.close(); enc.wait()
+    print("zoom done", flush=True)
+    # music + final mix
+    if not os.path.exists("work/music.wav") or cfg.get("remake_music"): make_music("work/music.wav", DUR + 5)
+    mm = run(["ffmpeg", "-hide_banner", "-i", "work/music.wav", "-af", "ebur128", "-f", "null", "-"])
+    gain = cfg.get("music_lufs", -30.5) - float(re.findall(r"I:\s+(-?[\d.]+) LUFS", mm)[-1])
+    fo = DUR - 0.3
+    fc = (f"[2:a]aresample=48000,atrim=0:{DUR:.3f},volume={gain:.2f}dB,afade=t=in:d=0.4,afade=t=out:st={DUR - 1.5:.3f}:d=1.5[mus];"
+          f"[1:a]asplit[vo][sc];[mus][sc]sidechaincompress=threshold=0.04:ratio=3:attack=40:release=450[duck];"
+          f"[vo][duck]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.89:level=false,afade=t=out:st={fo:.3f}:d=0.3[aout];"
+          f"[0:v]unsharp=5:5:0.45:5:5:0,ass=work/subs.ass,fade=t=out:st={fo:.3f}:d=0.3,format=yuv420p[vout]")
+    extra = []
+    if cfg.get("intro"):
+        T = ed.intro_T; intro_png(cfg, "work/intro.png")
+        fc = fc.replace(f"ass=work/subs.ass,fade=t=out", f"ass=work/subs.ass[vs];[3:v]format=rgba,fade=t=out:st={T - 0.35:.3f}:d=0.35:alpha=1[ov];"
+                        f"[vs][ov]overlay=0:0:enable='lte(t,{T:.3f})',fade=t=out")
+        extra = ["-loop", "1", "-t", f"{DUR:.3f}", "-i", "work/intro.png"]
+    out = cfg.get("out", "out.mp4")
+    # two pass at a bitrate that lands under 28.5 MB (SendUserFile limit 30 MB; crf retries on long videos took 3 slow passes)
+    vk = int(min(6000, 28.5e6 * 8 / DUR / 1000 - 160))
+    base = ["ffmpeg", "-y", "-v", "error", "-i", "work/zoomed.mkv", "-i", "work/voice.wav", "-i", "work/music.wav"] + extra + ["-filter_complex", fc,
+            "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-b:v", f"{vk}k", "-maxrate", f"{int(vk * 1.9)}k", "-bufsize", f"{vk * 3}k",
+            "-preset", "medium", "-profile:v", "high", "-r", str(FPS), "-passlogfile", "work/p2", "-t", f"{DUR:.3f}"]
+    run(base + ["-pass", "1", "-an", "-f", "null", "/dev/null"]); print("pass 1 done", flush=True)
+    run(base + ["-pass", "2", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out])
+    print(f"DONE {out} {DUR:.2f}s {os.path.getsize(out) / 1e6:.1f} MB", flush=True)
+
+
+def get_cv2():
+    """Haar face/eye cascades: the preinstalled OpenCV 5 lacks them, so use a private 4.x copy."""
+    import importlib
+    try:
+        import cv2
+        if hasattr(cv2, "CascadeClassifier"): return cv2
+    except ImportError: pass
+    tgt = os.path.expanduser("~/.cache/cv4")
+    if not os.path.isdir(os.path.join(tgt, "cv2")):
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", tgt, "--no-deps", "opencv-python-headless==4.10.0.84"], check=True)
+    for m in [m for m in sys.modules if m == "cv2" or m.startswith("cv2.")]: del sys.modules[m]
+    sys.path.insert(0, tgt); importlib.invalidate_caches()
+    import cv2
+    return cv2
+
+
+def font(style):
+    return subprocess.run(["fc-match", f"Inter:style={style}", "-f", "%{file}"], capture_output=True, text=True).stdout
+
+
+def yunet(cv2):
+    """YuNet face detector with 5 landmarks (eyes, nose, mouth corners); model fetched once from opencv_zoo."""
+    p = os.path.expanduser("~/.cache/yunet/yunet.onnx")
+    if not os.path.exists(p) or os.path.getsize(p) < 100000:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        subprocess.run(["curl", "-sSL", "-o", p, "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/"
+                        "face_detection_yunet/face_detection_yunet_2023mar.onnx"], check=True)
+    return cv2.FaceDetectorYN.create(p, "", (320, 320), 0.8)
+
+
+def frame(src, t):
+    return subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", src, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                          capture_output=True).stdout
+
+
+def face_scan(cfg, step=0.25):
+    """Every kept moment: face box + smile proxy (mouth corner width / eye distance; wider = bigger smile)."""
+    cv2 = get_cv2(); det = yunet(cv2); ed = Edit(cfg); out = []
+    for s, e in ed.iv:
+        for t in np.arange(s, e, step):
+            png = frame(cfg["src"], t)
+            if not png: continue
+            img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+            det.setInputSize((img.shape[1], img.shape[0])); _, f = det.detect(img)
+            if f is None: continue
+            f = f[0]; ratio = np.linalg.norm(f[12:14] - f[10:12]) / np.linalg.norm(f[6:8] - f[4:6])
+            out.append((float(ratio), float(t), png, tuple(int(v) for v in f[:4])))
+    return out
+
+
+def candidates(cfg):
+    """work/candidates.png: 24 face crops (widest mouth first, plus the moments after her last word), labelled with
+    source seconds. LOOK at it and put 3 frames where she clearly SMILES (eyes too) into cfg thumb_times."""
+    from PIL import Image, ImageDraw, ImageFont
+    import io
+    scan = face_scan(cfg); last = json.load(open("work/regions.json"))["regions"]
+    last_word = max(e for s, e in last if e <= cfg["end"])
+    tail = [r for r in scan if r[1] > last_word + 0.1][:4]
+    picks = list(tail)
+    for r in sorted(scan, key=lambda r: -r[0]):
+        if len(picks) >= 24: break
+        if all(abs(r[1] - p[1]) >= 0.75 for p in picks): picks.append(r)
+    fnt = ImageFont.truetype(font("Bold"), 22); G = Image.new("RGB", (220 * 6, 240 * 4))
+    for i, (ratio, t, png, (x, y, w, h)) in enumerate(picks):
+        im = Image.open(io.BytesIO(png)).convert("RGB"); p = int(w * 0.35)
+        im = im.crop((max(0, x - p), max(0, y - p), x + w + p, y + h + p // 2)).resize((220, 240))
+        ImageDraw.Draw(im).text((6, 4), f"{t:.2f}", font=fnt, fill="yellow", stroke_width=2, stroke_fill="black")
+        G.paste(im, ((i % 6) * 220, (i // 6) * 240))
+    G.save("work/candidates.png"); print("work/candidates.png  (first 4 tiles = after her last word)")
+
+
+def thumbs(cfg, n=3):
+    """Catchy 9:16 covers from frames where she SMILES: cfg thumb_times (chosen by looking at candidates.png);
+    fallback = widest mouth frames. Face in the upper third, hook text BELOW the chin (never over the mouth),
+    everything inside the centre 4:5 area so profile grids do not crop it. Writes work/thumb_1..n.png."""
+    import io
+    from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter
+    cv2 = get_cv2(); det = yunet(cv2); src = cfg["src"]
+    times = cfg.get("thumb_times") or [r[1] for r in sorted(face_scan(cfg), key=lambda r: -r[0])]
+    picks = []
+    for t in times:
+        if any(abs(t - p[0]) < 1.0 for p in picks): continue
+        png = frame(src, t); img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+        det.setInputSize((img.shape[1], img.shape[0])); _, f = det.detect(img)
+        if f is None: continue
+        picks.append((t, png, tuple(int(v) for v in f[0][:4])))
+        if len(picks) == n: break
+    title = cfg.get("thumb_title", cfg.get("title", "")); sub = cfg.get("thumb_sub", cfg.get("subtitle", ""))
+    for k, (t, png, (fx, fy_, fw, fh)) in enumerate(picks, 1):
+        im = Image.open(io.BytesIO(png)).convert("RGB"); SW, SH = im.size
+        c = max(W / SW, H / SH, 0.20 * H / fh)              # face about 20% of the height, never smaller than cover
+        im = im.resize((int(SW * c), int(SH * c)), Image.LANCZOS)
+        cx, cy = (fx + fw / 2) * c, (fy_ + fh / 2) * c        # face centre -> x middle, y at 27%
+        x0 = int(min(max(0, cx - W / 2), im.width - W)); y0 = int(min(max(0, cy - 0.27 * H), im.height - H))
+        im = im.crop((x0, y0, x0 + W, y0 + H))
+        chin = (fy_ + fh) * c - y0
+        im = ImageEnhance.Contrast(im).enhance(1.08); im = ImageEnhance.Color(im).enhance(1.12)
+        im = im.filter(ImageFilter.UnsharpMask(radius=2, percent=60, threshold=2))
+        top = int(max(chin + 70, 760))
+        if cfg.get("thumb_image"):
+            # topic photo (e.g. measuring tape around a waist) as background, her smiling face in a ringed circle
+            r = int(0.85 * max(fw, fh) * c); fcy = int(cy - y0)
+            face = im.crop((W // 2 - r, fcy - r, W // 2 + r, fcy + r)).resize((340, 340), Image.LANCZOS)
+            bg = Image.open(cfg["thumb_image"]).convert("RGB"); BW, BH = bg.size; cb = max(W / BW, H / BH)
+            bg = bg.resize((int(BW * cb), int(BH * cb)), Image.LANCZOS)
+            foc = cfg.get("thumb_image_focus", 0.5)              # vertical position of the subject in the photo, 0..1
+            bx = (bg.width - W) // 2; by = int(min(max(0, foc * bg.height - 0.45 * H), bg.height - H))
+            im = ImageEnhance.Color(bg.crop((bx, by, bx + W, by + H))).enhance(1.1)
+            m = Image.new("L", (340, 340), 0); ImageDraw.Draw(m).ellipse((0, 0, 339, 339), fill=255)
+            ImageDraw.Draw(im).ellipse((W // 2 - 182, 300 - 12, W // 2 + 182, 300 + 352), fill="white")
+            im.paste(face, (W // 2 - 170, 300), m)
+            top = 1080
+        grad = np.clip((np.arange(H) - (top - 120)) / 300, 0, 1) * 175
+        mask = Image.fromarray(np.repeat(grad[:, None], W, 1).astype(np.uint8))
+        im = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), im, mask)
+        d = ImageDraw.Draw(im)
+        words_ = title.split(); size = 150
+        while True:
+            f = ImageFont.truetype(font("Black"), size); lines, cur = [], ""
+            for w in words_:
+                test = (cur + " " + w).strip()
+                if d.textlength(test, font=f) <= 960 or not cur: cur = test
+                else: lines.append(cur); cur = w
+            lines.append(cur)
+            if (len(lines) <= 2 and max(d.textlength(l, font=f) for l in lines) <= 960) or size <= 80: break
+            size -= 6
+        y = top
+        for l in lines:
+            d.text((W / 2, y), l, font=f, fill="white", anchor="mt", stroke_width=max(6, size // 16), stroke_fill="black"); y += size * 1.08
+        if sub:
+            fs = ImageFont.truetype(font("ExtraBold"), 52)
+            while d.textlength(sub, font=fs) > 900: fs = ImageFont.truetype(font("ExtraBold"), fs.size - 2)
+            tw = d.textlength(sub, font=fs); y += 26
+            d.rounded_rectangle((W / 2 - tw / 2 - 28, y, W / 2 + tw / 2 + 28, y + fs.size + 34), 22, fill=(62, 142, 65))
+            d.text((W / 2, y + 17), sub, font=fs, fill="white", anchor="mt"); y += fs.size + 34
+        fb = ImageFont.truetype(font("ExtraBold"), 40)
+        d.text((W / 2, min(1580, y + 50)), cfg.get("card", "nutricentarzg.com"), font=fb, fill="white", anchor="mt", stroke_width=3, stroke_fill="black")
+        im.save(f"work/thumb_{k}.png"); print(f"work/thumb_{k}.png  frame {t:.2f}s  text block ends y={int(y)} (keep < 1635)")
+
+
+def plan(cfg):
+    ed = Edit(cfg); card = ed.subs()
+    for l in getattr(ed, "reg_log", []): print("camera noise:", l)
+    for r, idx in sorted(ed.groups.items()):
+        print(f"{ed.REG[r][0]:6.2f}-{ed.REG[r][1]:6.2f}", " ".join(ed.words[k][0] for k in idx))
+    toggles = sum(1 for a, b in zip(ed.zs, ed.zs[1:]) if a != b)
+    print(f"\n{len(ed.iv)} cuts, {ed.DUR:.2f}s, card from {card:.2f}s, zoom toggles {toggles}")
+    # preview: a source frame near the card time with all overlays
+    t_src = next((s + (card - ed.remap(s)) for s, e in ed.iv if ed.remap(s) <= card <= ed.remap(e)), cfg["start"])
+    run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t_src + 0.5:.2f}", "-i", cfg["src"], "-frames:v", "1", "-vf",
+         f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setpts=PTS-STARTPTS+{card + 0.5:.2f}/TB,ass=work/subs.ass,scale=360:-1", "work/preview.png"])
+    print("preview: work/preview.png")
+    if cfg.get("intro"):   # first frame = what platforms show as the cover
+        intro_png(cfg, "work/intro.png")
+        run(["ffmpeg", "-v", "error", "-y", "-ss", f"{cfg['start']:.2f}", "-i", cfg["src"], "-i", "work/intro.png", "-frames:v", "1", "-filter_complex",
+             f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}[b];[b][1:v]overlay=0:0,scale=540:-1", "work/first_frame.png"])
+        print(f"intro until {ed.intro_T:.2f}s; first frame (= cover): work/first_frame.png")
+
+
+def assemble(base, out, segs):
+    """Several clips / reordered parts: base has src.mp4 + work/ from analyze (clips joined first). Builds out/src.mov
+    from source segments [[s,e],...] in play order and shifts the transcript and regions (no re-transcription)."""
+    os.makedirs(f"{out}/work", exist_ok=True); fc = []; ins = []
+    # one seeked input per segment: trimming one input out of order buffers every frame in RAM (OOM)
+    for i, (s, e) in enumerate(segs):
+        ins += ["-ss", f"{s}", "-t", f"{e - s}", "-i", f"{base}/src.mp4"]
+        fc.append(f"[{i}:v]setpts=PTS-STARTPTS[v{i}];[{i}:a]asetpts=PTS-STARTPTS[a{i}]")
+    fc.append("".join(f"[v{i}][a{i}]" for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=1[v][a]")
+    run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
+         "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-r", "30", "-c:a", "pcm_s16le", f"{out}/src.mov"])
+    tr = json.load(open(f"{base}/work/tr.json")); rg = json.load(open(f"{base}/work/regions.json"))
+    words, regs, off = [], [], 0.0
+    for s, e in segs:
+        for seg in tr:
+            for w in seg["words"]:
+                if s <= (w["s"] + w["e"]) / 2 <= e: words.append({**w, "s": max(0, w["s"] - s) + off, "e": min(e, w["e"]) - s + off})
+        for a, b in rg["regions"]:
+            a2, b2 = max(a, s), min(b, e)
+            if b2 - a2 > 0.1: regs.append([a2 - s + off, b2 - s + off])
+        off += e - s
+    json.dump([{"text": "", "words": words}], open(f"{out}/work/tr.json", "w"), ensure_ascii=False, indent=1)
+    json.dump({**rg, "regions": regs, "duration": off}, open(f"{out}/work/regions.json", "w"))
+    print(f"{out}: {off:.2f}s, {len(words)} words; use src.mov, start 0, end {off:.2f}")
+
+
+def join(out, clips):
+    """Phone clips in play order -> one 1080x1920 30 fps source. Each clip's video is trimmed to whole frames and its audio
+    delayed by its start_time, then trimmed or padded to exactly that length, so audio never drifts ahead of the lips."""
+    ins, fc, t = [], [], 0.0
+    for i, f in enumerate(clips):
+        n = int(re.findall(r"frame=\s*(\d+)", subprocess.run(["ffmpeg", "-i", f, "-vf", f"fps={FPS}", "-an", "-f", "null", "-"],
+                                                              capture_output=True, text=True).stderr)[-1])
+        st = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time", "-of", "csv=p=0", f],
+                            capture_output=True, text=True).stdout.strip().split(",")[0] or "0"
+        d = n / FPS; ms = round(float(st) * 1000); ins += ["-i", f]
+        fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={FPS},"
+                  f"trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];[{i}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,"
+                  f"adelay={ms}:all=1,atrim=end={d:.6f},apad=whole_dur={d:.6f},asetpts=PTS-STARTPTS[a{i}]")
+        print(f"{t:8.2f}  {os.path.basename(f)}  ({d:.2f}s)"); t += d
+    fc.append("".join(f"[v{i}][a{i}]" for i in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=1[v][a]")
+    run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "16",
+         "-preset", "veryfast", "-c:a", "aac", "-b:a", "256k", out])
+    print(f"{out}: {t:.2f}s (clip start times above)")
+
+
+if __name__ == "__main__":
+    cmd, arg = sys.argv[1], sys.argv[2]
+    if cmd == "analyze": analyze(arg)
+    elif cmd == "join": join(arg, sys.argv[3:])
+    elif cmd == "assemble": assemble(arg, sys.argv[3], json.loads(sys.argv[4]))
+    else:
+        cfg = json.load(open(arg))
+        {"plan": plan, "render": render, "thumbs": thumbs, "candidates": candidates}[cmd](cfg)

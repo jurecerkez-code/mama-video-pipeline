@@ -1,0 +1,95 @@
+# PRD: Mama Video Pipeline
+
+Owner: Jure Čerkez
+Status: ready to build (open decisions in [DECISIONS.md](DECISIONS.md))
+Last update: 2026-11-30
+
+## 1. Problem
+
+Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Facebook. Today every video goes through Jure: she sends clips, Jure edits them with Claude using the `mama-video` skill, and sends the result back. That makes Jure the bottleneck, he is in Berlin, and it costs him time every week.
+
+Mom now has a DJI Osmo Pocket 3 Creator Combo. The goal is that she records, plugs the camera into her laptop, and the finished video arrives in her inbox, with nobody in between.
+
+## 2. Users
+
+| User | What they need |
+|---|---|
+| Mom | Record, plug in, wait for "gotovo", get the video by mail. No settings, no choices she does not understand, no technical words. Croatian only. |
+| Jure | Set it up once, then never touch it unless something breaks. Gets told when something breaks. Can rerun or fix a job remotely. |
+
+## 3. Goals
+
+1. Mom's only actions: record, plug camera into laptop, select "file transfer" on the camera, optionally paste a script, wait for the done screen, unplug, close laptop.
+2. The finished video matches the style already approved in the `mama-video` skill (captions, banner, site card, music, zoom, cover as first frame).
+3. No footage is ever lost: the camera is wiped only after the server confirmed it holds verified copies.
+4. Zero new spending: existing Linux laptop (or MacBook as a bridge) as server, Nebius credits for AI, free Tailscale, free Gmail.
+5. Set up once: after installation at mom's place nothing needs regular maintenance.
+
+## 4. Non goals (for v1)
+
+- Posting to Instagram, TikTok or Facebook automatically. Mom posts herself.
+- Several style variants per video.
+- Prop tags with grams and kcal placed on objects in the cover frame (needs precise positions; v2).
+- Recipe videos with sped up b-roll and notes boxes (v2; v1 handles talking head videos).
+- Editing on mom's laptop (too weak).
+
+## 5. User flow (mom)
+
+1. Records one or more clips with the Pocket 3.
+2. Plugs the camera into the laptop with the USB C cable, taps the file transfer option on the camera screen.
+3. The app window opens by itself and asks for the script (paste text, or "Pošalji bez skripte").
+4. Big message: "Ne vadi kameru i ne zatvaraj laptop", with a progress bar and an estimate.
+5. When the server confirmed receipt: camera files are deleted and the screen says "Gotovo. Možeš izvaditi kameru i zatvoriti laptop. Video stiže na mail."
+6. Later she gets a mail with the finished video attached.
+
+If the internet or the server is down: after retries the app tells her the clips are safe on her laptop, that she can unplug the camera, and that sending will finish by itself next time the laptop is on. The camera is not wiped in that case.
+
+Exact screen texts: [UX_COPY_HR.md](UX_COPY_HR.md).
+
+## 6. Functional requirements
+
+### Client (mom's Windows laptop)
+- C1 Starts with Windows, runs in the background, uses no noticeable CPU while idle.
+- C2 Detects the Pocket 3 as a drive (a removable drive with a `DCIM` folder holding DJI video files) within 5 s.
+- C3 Asks for script and instructions in one text field; "Pošalji bez skripte" is allowed.
+- C4 If the clips look like several videos (see D1), asks per group.
+- C5 Copies clips to `Videos\Nutricentar\<date time>\` on her disk and verifies each copy by SHA 256.
+- C6 Uploads to the server with resumable chunked upload; survives internet drops and laptop sleep.
+- C7 Keeps the laptop awake while working.
+- C8 Wipes from the camera only files the server confirmed by hash.
+- C9 Pending packages are uploaded automatically next time the app runs.
+- C10 Never shows technical errors to mom; logs them locally and the server learns about them on the next contact.
+
+### Server
+- S1 Receives packages only over Tailscale, only from authorised devices.
+- S2 Processes one job at a time in a queue; survives restarts and continues from the last finished stage.
+- S3 Transcribes with faster whisper locally.
+- S4 Uses an LLM (text) and a vision model (Nebius) to produce the edit decision: start, end, title, subtitle, word fixes, kept pauses, cover frame, card start word.
+- S5 Renders with the existing `mama_video.py` editor.
+- S6 Runs automatic quality checks before and after rendering (see ARCHITECTURE section 7).
+- S7 Mails the finished video to mom (attachment, at most 17 MB).
+- S8 Has two modes: `shadow` (result goes to Jure only) and `auto` (result goes to mom). Starts in `shadow`.
+- S9 Sends Jure a Telegram message for every finished, failed or held job.
+- S10 Exposes a CLI `mamactl` for status, retry, resend and mode switch.
+
+## 7. Non functional requirements
+
+| Area | Requirement |
+|---|---|
+| Data safety | At any moment at least two verified copies exist before a camera wipe. |
+| Privacy | Footage stays on mom's laptop and Jure's server. Only transcript text and a few still frames go to the AI provider. |
+| Security | Server API reachable only on the tailnet; per device token; mom's device can reach only the inbox port. No secrets in git. |
+| Cost | 0 € per month beyond what exists. |
+| Turnaround | Mail within 45 minutes after upload finished, for a video up to 3 minutes of raw footage. |
+| Hardware | Must run on the HP ProBook (Linux) and, as a temporary bridge, on the 2019 MacBook Pro 13 without overheating (CPU threads capped). |
+| Maintenance | No regular manual steps. Tailscale key expiry disabled for both devices. |
+
+## 8. Success metrics
+
+- 5 shadow mode videos in a row that Jure would have sent to mom unchanged, then switch to `auto`.
+- After that: at least 9 of 10 videos reach mom without Jure touching them.
+- Zero lost clips.
+
+## 9. Open questions
+
+See [DECISIONS.md](DECISIONS.md). The ones that need Jure: D1 (several videos in one connection), D6 (credentials text on the cover).

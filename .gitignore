@@ -1,0 +1,17 @@
+.env
+*.env
+!.env.example
+golden/
+data/
+work/
+*.mp4
+*.mov
+*.MP4
+*.wav
+*.mkv
+__pycache__/
+.venv/
+dist/
+build/
+*.spec
+client.toml

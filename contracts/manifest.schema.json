@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "manifest.schema.json",
+  "title": "Package manifest (client to server)",
+  "type": "object",
+  "required": ["package_id", "created_at", "device", "videos"],
+  "additionalProperties": false,
+  "properties": {
+    "package_id": {"type": "string", "description": "ULID chosen by the client; idempotency key"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "device": {"type": "string", "description": "client device name, e.g. mama-laptop"},
+    "client_version": {"type": "string"},
+    "videos": {
+      "type": "array",
+      "minItems": 1,
+      "description": "One entry per intended video. v1 default is exactly one (see DECISIONS D1).",
+      "items": {
+        "type": "object",
+        "required": ["clips"],
+        "additionalProperties": false,
+        "properties": {
+          "script": {"type": "string", "description": "text mom pasted; empty string if she chose 'Pošalji bez skripte'"},
+          "clips": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["name", "size", "sha256", "recorded_at"],
+              "additionalProperties": false,
+              "properties": {
+                "name": {"type": "string", "description": "original file name on the camera"},
+                "size": {"type": "integer", "minimum": 1},
+                "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                "recorded_at": {"type": "string", "format": "date-time", "description": "file time from the camera"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
