@@ -1,6 +1,6 @@
 # Build guide
 
-How to build the pipeline from zero to "mom gets videos by herself", one block at a time. Each block says **where** you work, **who** does what, the **prompt** for the agent, the **commands** you run yourself, and the **check** that proves it is done.
+How to build the pipeline from zero to "mom gets videos by herself", one block at a time. The same 19 steps on one page, with a picture: [ROADMAP.md](ROADMAP.md). Each block says **where** you work, **who** does what, the **prompt** for the agent, the **commands** you run yourself, and the **check** that proves it is done.
 
 The task lists live in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). This guide is the "how" for each of them. To see where you are right now:
 
@@ -50,12 +50,13 @@ Croatian exactly what to check. Do not start the next block.
 
 ---
 
-## Phase 0: server ready
+## Phase 0: Safe, server backed up and fixed
 
 ### Block 0.1: Save the data
 
 | | |
 |---|---|
+| Step | **1 of 19** |
 | Where | ProBook terminal |
 | Who | You, the agent helps |
 | Time | 30 to 60 min |
@@ -95,6 +96,7 @@ Every database has a `.sql` file of a plausible size, and the agent restored one
 
 | | |
 |---|---|
+| Step | **2 of 19** |
 | Where | ProBook, Makers Lab for the hardware |
 | Who | You |
 | Time | 1 to 3 hours, plus 48 hours of watching |
@@ -121,12 +123,13 @@ No new errors for 48 hours of normal running.
 
 ---
 
-## Phase 1: the editor runs headless on the server
+## Phase 1: Editor, renders on the server
 
 ### Block 1.1: Install on the server
 
 | | |
 |---|---|
+| Step | **3 of 19** |
 | Where | ProBook over SSH |
 | Who | You copy the golden videos, the agent installs |
 | Time | 1 hour |
@@ -168,6 +171,7 @@ ls ~/golden/1/work/                   # tr.json, regions.json, sheet_start.png, 
 
 | | |
 |---|---|
+| Step | **4 of 19** |
 | Where | ProBook over SSH |
 | Who | Agent, you judge |
 | Time | 1 hour (render about 10 min) |
@@ -186,6 +190,7 @@ subtitle, start, end, card word), run plan and render, then make
 
 | | |
 |---|---|
+| Step | **5 of 19** |
 | Where | ProBook over SSH |
 | Who | Agent |
 | Time | 1 to 2 hours |
@@ -208,60 +213,79 @@ Watch the new `compare.mp4`: looks the same as before.
 
 ---
 
-## Phase 2: the decide step
+## Phase 2: Brain, Hermes edits a video
 
-### Block 2.1: First decision
+### Block 2.1: Hermes edits one video
 
 | | |
 |---|---|
+| Step | **6 of 19** |
 | Where | ProBook over SSH |
-| Who | You put the key in `.env`, the agent builds |
-| Time | 1 to 2 hours |
+| Who | You choose the model and put the key in `.env`, the agent builds |
+| Time | 1 to 2 evenings |
 
-**You:** create `/etc/mama-pipeline/.env` from `.env.example` ([SETUP 3a](SETUP.md#3a-server-hp-probook-target)) and fill only the Nebius lines for now: `NEBIUS_API_KEY`, `LLM_TEXT_MODEL`, `LLM_VISION_MODEL` (pick names from the Token Factory model list; for vision for example Qwen2.5-VL-72B-Instruct).
+This is the heart of the project: Hermes doing for mom's videos what Claude does today with the `mama-video` skill, started by a script, with nobody typing.
 
-```bash
-sudo mkdir -p /etc/mama-pipeline
-sudo cp ~/mama-video-pipeline/.env.example /etc/mama-pipeline/.env
-sudo chmod 600 /etc/mama-pipeline/.env && sudoedit /etc/mama-pipeline/.env
-```
+**You:**
+1. Create `/etc/mama-pipeline/.env` from `.env.example` ([SETUP 3a](SETUP.md#3a-server-hp-probook-target)) and fill the Nebius lines: `NEBIUS_API_KEY`, `LLM_VISION_MODEL` (a Token Factory model that can see images, for example Qwen2.5-VL-72B-Instruct).
+
+   ```bash
+   sudo mkdir -p /etc/mama-pipeline
+   sudo cp ~/mama-video-pipeline/.env.example /etc/mama-pipeline/.env
+   sudo chmod 600 /etc/mama-pipeline/.env && sudoedit /etc/mama-pipeline/.env
+   ```
+
+2. Check that the model really sees images: ask the agent to send `~/golden/1/work/sheet_start.png` to it and describe what it sees.
 
 **Agent prompt:**
 
 ```
-Build server/pipeline/decide.py as described in docs/ARCHITECTURE.md
-section 6 and run it on ~/golden/1.
+Create a separate Hermes profile "mama" (own config and memory, not Alfred's)
+that uses the Nebius vision model from /etc/mama-pipeline/.env, loads
+skills/mama-video-auto from this repo, and has only terminal access in the
+job folder. Then build server/pipeline/hermes_edit.py per
+docs/ARCHITECTURE.md section 6 and run it on ~/golden/1. Confirm the exact
+hermes flags with hermes chat --help and write them into ARCHITECTURE.
 ```
 
-**Check:** the agent shows `~/golden/1/decision.json`, it says the schema validation passed, and `plan` ran with the config made from it.
+**Check**
+
+```bash
+ls ~/golden/1/                         # decision.json, config.json, out.mp4, hermes.log
+less ~/golden/1/hermes.log             # Hermes read the skill, looked at the frames, rendered
+```
+
+Watch `out.mp4`. You typed nothing between starting the script and the finished video.
 
 ### Block 2.2: Golden comparison
 
 | | |
 |---|---|
+| Step | **7 of 19** |
 | Where | ProBook over SSH |
-| Who | Agent runs, you judge |
-| Time | 1 hour |
+| Who | Hermes edits, you judge |
+| Time | 1 evening |
 
 **Agent prompt:**
 
 ```
-Run decide on ~/golden/1, 2 and 3 and write ~/golden/report.md: per video
-the approved values next to the decided ones (title, subtitle, start, end,
-fixes). If something is off, change only skills/mama-video-auto/SKILL.md
-and run again.
+Run hermes_edit.py on ~/golden/1, 2 and 3 and write ~/golden/report.md: per
+video the approved values next to Hermes' (title, subtitle, start, end,
+fixes, cover frame) and a side by side compare.mp4. If something is off,
+change only skills/mama-video-auto/SKILL.md and run again.
 ```
 
-**Check:** open `~/golden/report.md`. For each video you would accept the decided title and cuts. 3 of 3.
+**Check:** open `~/golden/report.md` and the three `compare.mp4`. For each video: would you send Hermes' version to mom as it is? 3 of 3.
 
 ---
 
-## Phase 3: worker, checks, notifications
+## Phase 3: Factory, jobs run, are checked and sent by themselves
 
 ### Block 3.1: Queue and stages
 
 | | |
 |---|---|
+| Step | **8 of 19** |
 | Where | ProBook over SSH |
 | Who | Agent |
 | Time | 2 evenings |
@@ -269,46 +293,52 @@ and run again.
 **Agent prompt:**
 
 ```
-Build the SQLite queue, the stage runner and mamactl status, jobs, show,
-retry, enqueue (docs/ARCHITECTURE.md sections 4, 5, 12).
+Build the SQLite queue, the stage runner (prepare, analyze, candidates, then
+the Hermes edit stage) and mamactl status, jobs, show, retry, enqueue
+(docs/ARCHITECTURE.md sections 4, 5, 12).
 ```
 
 **Check**
 
 ```bash
 mamactl enqueue ~/golden/1
-mamactl status                        # job moves through the stages
+mamactl status                        # job moves: prepare, analyze, candidates, edit
 ```
 
-While it renders, stop the worker with Ctrl+C, start it again: it continues from the stage where it stopped. At the end `/data/jobs/<id>/out.mp4` exists.
+While Whisper runs, stop the worker with Ctrl+C and start it again: the job continues. Do the same while Hermes renders. At the end `/data/jobs/<id>/out.mp4` exists.
 
-### Block 3.2: Checks
+### Block 3.2: The gate
 
 | | |
 |---|---|
+| Step | **9 of 19** |
 | Where | ProBook over SSH |
 | Who | Agent |
 | Time | 1 to 2 evenings |
 
+The gate is what lets you trust Hermes without watching: Hermes can only send through `mamactl submit`, and submit only sends what passes.
+
 **Agent prompt:**
 
 ```
-Build precheck and postcheck from docs/ARCHITECTURE.md section 7. Then make
-a broken copy of ~/golden/2 with half of skripta.txt missing from the
-recording and show that it gets held with a readable reason.
+Build mamactl submit and mamactl hold with the gate from
+docs/ARCHITECTURE.md section 7, including the one second chance for Hermes.
+Then make a broken copy of ~/golden/2 with half of skripta.txt missing from
+the recording and show that it gets held with a readable reason.
 ```
 
 **Check**
 
 ```bash
-mamactl show <good job>               # every check passes
+mamactl show <good job>               # every gate check passes
 mamactl show <broken job>             # held, reason script_coverage
 ```
 
-### Block 3.3: Delivery and alerts
+### Block 3.3: Sending and alerts
 
 | | |
 |---|---|
+| Step | **10 of 19** |
 | Where | ProBook over SSH |
 | Who | You make the accounts, the agent builds |
 | Time | 1 evening |
@@ -318,8 +348,9 @@ mamactl show <broken job>             # held, reason script_coverage
 **Agent prompt:**
 
 ```
-Build the deliver stage, Telegram notices and mamactl test-mail,
-test-telegram, test-llm (docs/ARCHITECTURE.md sections 8, 9).
+Make a passed mamactl submit send the mail and the Telegram notice, and add
+mamactl test-mail, test-telegram, test-llm (docs/ARCHITECTURE.md sections
+8, 9).
 ```
 
 **Check**
@@ -329,12 +360,13 @@ mamactl test-mail && mamactl test-telegram && mamactl test-llm
 mamactl enqueue ~/golden/3
 ```
 
-The finished golden video arrives in **your** inbox (shadow mode) and Telegram says it is done.
+The video Hermes edited arrives in **your** inbox (shadow mode) and Telegram says it is done.
 
 ### Block 3.4: Runs by itself
 
 | | |
 |---|---|
+| Step | **11 of 19** |
 | Where | ProBook over SSH |
 | Who | Agent |
 | Time | 1 evening |
@@ -344,9 +376,8 @@ This is the "set once" block. After it, nothing on the server needs you to start
 **Agent prompt:**
 
 ```
-Make inbox and worker start on boot and restart after a crash (Docker
-Compose with restart: unless-stopped), add the daily retention and disk
-space timer, and the Healthchecks ping.
+Write server/deploy/ (systemd units, maintenance timer, install.sh) per
+docs/ARCHITECTURE.md section 11, add the Healthchecks ping, and install it.
 ```
 
 **Check**
@@ -361,19 +392,19 @@ ssh laptopzaucenje2 "mamactl enqueue ~/golden/1"
 A mail arrives. Then stop the worker: within about 15 minutes Healthchecks mails you. Start it again:
 
 ```bash
-cd ~/mama-video-pipeline/server
-docker compose stop worker      # wait for the Healthchecks mail
-docker compose start worker
+sudo systemctl stop mama-worker      # wait for the Healthchecks mail
+sudo systemctl start mama-worker
 ```
 
 ---
 
-## Phase 4: inbox API
+## Phase 4: Door, uploads and the weekly self test
 
 ### Block 4.1: Upload
 
 | | |
 |---|---|
+| Step | **12 of 19** |
 | Where | ProBook, then your Windows laptop |
 | Who | You set up Tailscale, the agent builds |
 | Time | 1 to 2 evenings |
@@ -396,14 +427,42 @@ python client\dev_upload.py C:\path\to\golden-2-clips
 
 Halfway through, turn WiFi off for 30 seconds and on again: the upload continues. A job starts on the server and the video arrives by mail.
 
+### Block 4.2: Weekly self test
+
+| | |
+|---|---|
+| Step | **13 of 19** |
+| Where | ProBook over SSH |
+| Who | Agent |
+| Time | 1 evening |
+
+Why: things break silently (an app password expires, Nebius renames a model, a Hermes update changes a flag). The self test finds it on a Sunday morning, before mom records on Monday.
+
+**Agent prompt:**
+
+```
+Build mamactl e2e and the weekly mama-e2e.timer from docs/ARCHITECTURE.md
+sections 9 and 12. Self test jobs must only ever mail Jure.
+```
+
+**Check**
+
+```bash
+mamactl e2e                              # PASS, with the time of every stage
+sudo systemctl list-timers mama-e2e.timer
+```
+
+Then put a wrong model name in `.env`, run `mamactl e2e` again: FAIL, with a reason that names the model. Put it back.
+
 ---
 
-## Phase 5: Windows client
+## Phase 5: App, mom's Windows app
 
 ### Block 5.1: Core without UI
 
 | | |
 |---|---|
+| Step | **14 of 19** |
 | Where | Windows laptop |
 | Who | Agent |
 | Time | 2 evenings |
@@ -424,6 +483,7 @@ without UI, as a console program. Test it with my USB stick.
 
 | | |
 |---|---|
+| Step | **15 of 19** |
 | Where | Windows laptop |
 | Who | Agent |
 | Time | 2 evenings |
@@ -441,6 +501,7 @@ the GitHub Actions build of MamaUploader.exe and install.ps1.
 
 | | |
 |---|---|
+| Step | **16 of 19** |
 | Where | Windows laptop |
 | Who | You record, the agent adjusts |
 | Time | 1 evening |
@@ -462,6 +523,7 @@ and run the full flow.
 
 | | |
 |---|---|
+| Step | **17 of 19** |
 | Where | ProBook over SSH, then your Windows laptop |
 | Who | Agent |
 | Time | 1 to 2 evenings |
@@ -486,12 +548,13 @@ Change the version number, build a new exe, `mamactl client publish` it, restart
 
 ---
 
-## Phase 6: install at mom's
+## Phase 6: Mom, install at mom's (Christmas trip)
 
 ### Block 6.1: Install at mom's
 
 | | |
 |---|---|
+| Step | **18 of 19** |
 | Where | Mom's laptop, in Croatia |
 | Who | You |
 | Time | 1 hour plus her first try |
@@ -502,17 +565,18 @@ Follow [SETUP sections 4 to 6](SETUP.md#4-moms-laptop-at-her-place-about-45-min)
 
 ---
 
-## Phase 7: shadow to auto
+## Phase 7: Live, shadow to auto
 
 ### Block 7.1: Go live
 
 | | |
 |---|---|
+| Step | **19 of 19** |
 | Where | anywhere (Telegram, mail, SSH) |
 | Who | You |
 | Time | the next 5 real videos |
 
-Each real video arrives to you first. If it is good, forward it to mom. If not, tell the agent what was wrong; it changes only `skills/mama-video-auto/SKILL.md`, then `mamactl retry <job> --from decide`.
+Each real video arrives to you first. If it is good, forward it to mom. If not, tell the agent what was wrong; it changes only `skills/mama-video-auto/SKILL.md`, then `mamactl retry <job> --from edit`.
 
 After 5 videos in a row that needed no change:
 

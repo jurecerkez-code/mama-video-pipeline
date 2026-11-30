@@ -4,38 +4,43 @@ Rules for this plan:
 - Work in **blocks**. A block has 1 to 3 tasks and fits one evening. Never start a block before the previous one is done.
 - Every block ends with a test you can see. A block is done when its "Done when" check passes **and** every scenario in `features/` tagged with that block passes (decision D11).
 - Each phase is useful on its own, so stopping halfway never leaves nothing.
-- Deadline that matters: install at mom's during the Christmas trip to Croatia. Phases 0 to 5 before, phase 6 there.
+- Deadline that matters: install at mom's during the Christmas trip to Croatia.
 
-Progress: tick the boxes in this file and commit. `python tools/next.py` reads them and prints the next block. How to do each block: [BUILD_GUIDE.md](BUILD_GUIDE.md). Acceptance criteria per block: [features/](../features/README.md).
+Progress: tick the boxes in this file and commit. `python tools/next.py` reads them and prints the next block. How to do each block: [BUILD_GUIDE.md](BUILD_GUIDE.md). The whole route on one page: [ROADMAP.md](ROADMAP.md). Acceptance criteria per block: [features/](../features/README.md).
+
+The eight phases in one sentence: **make it Safe, teach the Editor, give it a Brain, build the Factory, open the Door, ship the App, visit Mom, go Live.**
 
 ## Schedule
 
-18 blocks, about 24 evenings. Today is 30 November 2026; the install window is the Christmas trip.
+19 blocks, about 25 evenings. Today is 30 November 2026; the install window is the Christmas trip.
 
 | Week | Phases | Blocks | Result at the end of the week |
 |---|---|---|---|
-| 1 to 7 Dec | 0, 1 | 0.1 to 1.3 | ProBook safe and fixed (or MacBook bridge), editor renders old videos on the server |
-| 8 to 14 Dec | 2, 3 | 2.1 to 3.2 | AI decides edits as well as you, jobs run and are checked |
-| 15 to 21 Dec | 3, 4, 5 | 3.3 to 5.2 | videos arrive by mail, survive reboots, the Windows app works with a USB stick |
-| before the trip | 5 | 5.3, 5.4 | real Pocket 3 to mail; remote updates work |
-| Christmas trip | 6 | 6.1 | mom does it alone at home |
-| January | 7 | 7.1 | auto mode |
+| 1 to 7 Dec | Safe, Editor | 0.1 to 1.3 | ProBook safe and fixed (or MacBook bridge), editor renders old videos on the server |
+| 8 to 14 Dec | Brain, Factory | 2.1 to 3.2 | Hermes edits old videos as well as you, jobs run through the gate |
+| 15 to 21 Dec | Factory, Door, App | 3.3 to 5.1 | videos arrive by mail, survive reboots, test themselves weekly |
+| before the trip | App | 5.2 to 5.4 | real Pocket 3 to mail; remote updates work |
+| Christmas trip | Mom | 6.1 | mom does it alone at home |
+| January | Live | 7.1 | auto mode |
 
-If the camera is already at mom's, do Block 5.3 at her place right before 6.1. If the schedule slips, Phase 6 can also happen remotely later: everything in 6.1 except watching her can be done by phone and the remote update path.
+This is tight. If it slips, nothing breaks: with Block 5.4 done, Phase 6 can also happen remotely (you set up Tailscale and the app with mom on a call, and fix anything later by remote update). If the camera is already at mom's, do Block 5.3 at her place right before 6.1.
 
 ## Testing
+
+How each part is tested and how it fits the whole: [TESTING.md](TESTING.md).
 
 | Level | What | Where | Runs |
 |---|---|---|---|
 | Docs | plan, guide, features, contracts, links agree | `tests/test_docs_consistency.py` | every push (GitHub Actions) |
-| Unit | each module (upload offsets, hashing, state machine, stage runner, schema mapping) | `tests/unit/` | every push |
-| Acceptance | every non manual scenario in `features/` | `tests/acceptance/` (pytest-bdd) | every push where possible; server scenarios that need ffmpeg and Whisper run on the server with `pytest -m server` |
-| Golden | 3 old approved videos decided and rendered again | `~/golden/` on the server, report in `~/golden/report.md` | Blocks 2.2 and 7.1, and after any change to the skill or editor |
+| Unit | each module (upload offsets, hashing, state machine, stage runner, gate checks) | `tests/unit/` | every push |
+| Acceptance | every non manual scenario in `features/` | `tests/acceptance/` (pytest-bdd) | every push where possible; server scenarios that need ffmpeg, Whisper or Hermes run on the server with `pytest -m server` |
+| Golden | 3 old approved videos edited again by Hermes | `~/golden/` on the server, report in `~/golden/report.md` | Blocks 2.2 and 7.1, and after any change to the skill or editor |
+| End to end | E2E 1 to E2E 6 from TESTING.md | server, your laptop, mom's laptop | the block that owns each; E2E 6 every week forever |
 | Manual | `@manual` scenarios | Jure, logged in BUILD_LOG.md | the block that owns them |
 
 ---
 
-## Phase 0: server ready
+## Phase 0: Safe, server backed up and fixed
 
 **Block 0.1 Save the data**
 - [ ] `sudo smartctl -a /dev/sda` on the ProBook, note attributes 5, 197, 198, 199
@@ -51,7 +56,7 @@ Done when: backups exist on the external disk and one restore test worked.
 
 Done when: no new errors for 48 hours. Bridge meanwhile: MacBook (see SETUP section 3b).
 
-## Phase 1: the editor runs headless on the server
+## Phase 1: Editor, renders on the server
 
 **Block 1.1 Install on the server**
 - [ ] Clone this repo on the server; install ffmpeg, Inter fonts, Python deps (`server/editor/README.md`)
@@ -74,53 +79,53 @@ Done when: the render looks like the approved final.
 
 Done when: golden video 1 renders under 17 MB and looks the same.
 
-## Phase 2: the decide step
+## Phase 2: Brain, Hermes edits a video
 
-**Block 2.1 First decision**
-- [ ] `server/pipeline/decide.py`: builds the prompt from `skills/mama-video-auto/SKILL.md` plus job inputs, calls Nebius, validates against `contracts/edit_decision.schema.json`
-- [ ] LLM smoke test confirms both model names in `.env` answer (becomes `mamactl test-llm` in Block 3.3)
-- [ ] Run decide on golden video 1
+**Block 2.1 Hermes edits one video**
+- [ ] Hermes profile `mama` on the server: a Nebius model that can see images, the `mama-video-auto` skill, terminal limited to the job folder, no mail or Telegram tools
+- [ ] `server/pipeline/hermes_edit.py`: writes the task for one job folder and runs `hermes chat -q` with the skill and a time limit
+- [ ] Run it on golden video 1
 
-Done when: a valid `decision.json` exists and maps to a `config.json` that `plan` accepts.
+Done when: Hermes, started by the script with nobody typing, produced a valid `decision.json` and `out.mp4` for golden video 1.
 
 **Block 2.2 Golden comparison**
-- [ ] Run decide on all 3 golden videos
-- [ ] Compare title, start, end, fixes with the approved versions; adjust only the skill text, not code
+- [ ] Let Hermes edit all 3 golden videos
+- [ ] Compare title, cuts and cover with the approved versions; change only the skill text, not code
 - [ ] Save the comparison in `golden/report.md`
 
-Done when: 3 of 3 decisions are ones you would accept.
+Done when: 3 of 3 Hermes edits are ones you would send to mom.
 
-## Phase 3: worker, checks, notifications
+## Phase 3: Factory, jobs run, are checked and sent by themselves
 
 **Block 3.1 Queue and stages**
-- [ ] SQLite queue, stage runner with resume, one job at a time
+- [ ] SQLite queue and stage runner: prepare, analyze, candidates, then hand the job to Hermes; resume after a crash
 - [ ] `mamactl status | jobs | show | retry | enqueue`
-- [ ] Kill the worker mid render, restart, it continues
+- [ ] Kill the worker during analyze and Hermes during render, restart, the job continues
 
-Done when: `mamactl enqueue golden/1/package` becomes `out.mp4` without help, even after a forced restart.
+Done when: `mamactl enqueue ~/golden/1` ends with Hermes' `out.mp4`, even after a forced restart.
 
-**Block 3.2 Checks**
-- [ ] Precheck rules and VLM checks (ARCHITECTURE section 7)
-- [ ] Postcheck: ffprobe, loudness, lip sync, size
+**Block 3.2 The gate**
+- [ ] `mamactl submit <job>`: validates `decision.json`, runs the rule and image checks, measures loudness, lip sync and size (ARCHITECTURE section 7)
+- [ ] A failed submit returns the reasons to Hermes for one fix; a second failure holds the job
 - [ ] Break one golden package on purpose (cut script lines) and see it held
 
-Done when: good packages pass, the broken one is held with a readable reason.
+Done when: good jobs pass the gate, the broken one is held with a readable reason.
 
-**Block 3.3 Delivery and alerts**
-- [ ] SMTP deliver in shadow mode (to Jure), Telegram on done, held, failed
+**Block 3.3 Sending and alerts**
+- [ ] A passed submit sends the mail (shadow mode: to Jure); Telegram on done, held, failed
+- [ ] `mamactl test-mail`, `test-telegram`, `test-llm`
 - [ ] Optional Healthchecks ping
-- [ ] `mamactl test-mail`, `test-telegram`
 
-Done when: you get the golden video by mail and a Telegram message.
+Done when: Hermes' golden video arrives in your mail and Telegram says done.
 
 **Block 3.4 Runs by itself**
-- [ ] `inbox` and `worker` start on boot and restart after a crash (Docker Compose `restart: unless-stopped`, or systemd on the MacBook bridge)
+- [ ] `server/deploy/install.sh` installs `mama-inbox` and `mama-worker` as systemd services that start on boot and restart after a crash (launchd on the MacBook bridge)
 - [ ] Daily timer: raw package retention and disk space check
 - [ ] Reboot the server, log in only over SSH, enqueue a golden package
 
 Done when: after a reboot, with nothing started by hand, a golden package becomes a mail; stopping the worker makes Healthchecks mail you.
 
-## Phase 4: inbox API
+## Phase 4: Door, uploads and the weekly self test
 
 **Block 4.1 Upload**
 - [ ] FastAPI inbox per ARCHITECTURE section 3, bound to the Tailscale IP
@@ -129,7 +134,14 @@ Done when: after a reboot, with nothing started by hand, a golden package become
 
 Done when: a folder from your Windows laptop becomes a job and a mail, with one forced network drop on the way.
 
-## Phase 5: Windows client
+**Block 4.2 Weekly self test**
+- [ ] `mamactl e2e`: uploads golden video 1 through the inbox as device `selftest`, waits for Hermes and the gate, prints pass or fail with timings; self test jobs only ever mail Jure
+- [ ] Weekly timer (Sunday 06:00) runs it and posts the result on Telegram
+- [ ] Break something on purpose (wrong model name in `.env`) and see the self test fail with a clear reason
+
+Done when: `mamactl e2e` passes, the broken run fails with a clear reason, and the timer has posted once on Telegram.
+
+## Phase 5: App, mom's Windows app
 
 **Block 5.1 Core without UI**
 - [ ] Drive detection, copy, verify, state files, pending queue
@@ -159,7 +171,7 @@ Done when: a real Pocket 3 recording reaches your inbox as a finished video.
 
 Done when: your Windows laptop updated itself to a new version without you touching it, and `mamactl devices` shows its report.
 
-## Phase 6: install at mom's (Christmas trip)
+## Phase 6: Mom, install at mom's (Christmas trip)
 
 **Block 6.1 Install at mom's**
 - [ ] Tailscale on her laptop, tag `mama-laptop`, key expiry off, ACL check (she cannot reach anything else)
@@ -168,7 +180,7 @@ Done when: your Windows laptop updated itself to a new version without you touch
 
 Done when: she did it alone and the video arrived (in shadow mode it arrives to you).
 
-## Phase 7: shadow to auto
+## Phase 7: Live, shadow to auto
 
 **Block 7.1 Go live**
 - [ ] Collect 5 real shadow jobs; fix only the skill text when something is off

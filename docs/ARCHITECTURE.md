@@ -14,11 +14,14 @@ flowchart LR
   subgraph Srv["Server: HP ProBook Linux (bridge: MacBook)"]
     IN[inbox API] --> Q[("SQLite job queue")]
     Q --> W[worker]
-    W --> ED[mama_video.py editor]
+    W -- "prepared job" --> HE["Hermes, profile mama"]
+    HE --> ED[mama_video.py editor]
+    HE -- "mamactl submit" --> G{gate}
     W --> DATA[("/data/jobs")]
   end
-  W -- "transcript, stills" --> NB["Nebius Token Factory: LLM + VLM"]
-  W -- SMTP --> GM["Gmail sender account"] --> MOM["Mom's inbox"]
+  HE -- "thinks and looks" --> NB["Nebius Token Factory: vision model"]
+  G -- "independent image checks" --> NB
+  G -- "pass: SMTP" --> GM["Gmail sender account"] --> MOM["Mom's inbox"]
   W -- Bot API --> TG[Telegram to Jure]
   W -- ping --> HC["Healthchecks.io (optional)"]
 ```
@@ -28,10 +31,11 @@ Three parts, one contract between each:
 | Part | Runs on | Talks to | Contract |
 |---|---|---|---|
 | Client | Mom's laptop | Inbox API | [`contracts/manifest.schema.json`](../contracts/manifest.schema.json) and the upload API below |
-| Server (inbox + worker) | Jure's server | Nebius, Gmail, Telegram | job states below |
-| Editor | Server, called by worker | files only | `config.json` = [`contracts/edit_decision.schema.json`](../contracts/edit_decision.schema.json) |
+| Server (inbox + worker + gate) | Jure's server | Hermes, Nebius, Gmail, Telegram | job states below |
+| Hermes (profile `mama`) | Jure's server, started by the worker | editor, `mamactl submit` | [`skills/mama-video-auto`](../skills/mama-video-auto/SKILL.md), `decision.json` = [`contracts/edit_decision.schema.json`](../contracts/edit_decision.schema.json) |
+| Editor | Server, called by Hermes | files only | `config.json` |
 
-Design rule: the worker is a fixed, deterministic pipeline. AI is used in exactly two places (decide, check), each with a JSON schema for its output. No free running agent in the loop. Hermes may observe and operate the pipeline through `mamactl` (see `skills/mama-pipeline-ops`), but it does not drive it.
+Design rule (decision D3): **Hermes edits, code guards.** The worker does the heavy work that is always the same (join, transcribe, find smiling frames). Hermes then edits the video like Claude does today with the `mama-video` skill: it decides title and cuts, looks at the frames, renders, and sends by calling `mamactl submit`. That command is the gate: it sends the mail only when the code checks pass. Hermes can never mail anyone in another way.
 
 ## 2. Client: Mama Uploader
 
@@ -114,10 +118,12 @@ Errors: `401` bad token, `409` manifest differs from an existing package id, `42
     package/                   clips, skripta.txt, manifest.json
     src.mp4                    joined source (editor `join`)
     work/                      editor artefacts (tr.json, regions.json, sheets, subs.ass ...)
-    decision.json              validated LLM output
-    config.json                editor config derived from decision.json
-    checks.json                results of every QC check
+    task.md                    what the worker asked Hermes to do
+    decision.json              Hermes' decision, validated by the gate
+    config.json                editor config written by Hermes
+    checks.json                results of every gate check
     out.mp4                    final video
+    hermes.log                 Hermes' full session output
     job.log
   queue.sqlite
   finals/<date>_<slug>.mp4     copy of each delivered video
@@ -133,77 +139,79 @@ Errors: `401` bad token, `409` manifest differs from an existing package id, `42
 | `stages` | `job_id`, `name`, `status` (`pending`, `running`, `done`, `failed`), `attempts`, `started_at`, `finished_at`, `error` |
 | `settings` | `key`, `value` (for example `mode`) |
 
-## 5. Job pipeline (worker)
+## 5. Job pipeline
 
-One worker process, one job at a time (the editor must never run Whisper and a render at the same time). Each stage writes its outputs, then marks itself done in SQLite, so a crash resumes at the next stage.
+One job at a time (the editor must never run Whisper and a render at the same time). Each stage writes its outputs, then marks itself done in SQLite, so a crash resumes at the stage that was running.
 
 ```mermaid
 flowchart TD
   R[received] --> P["prepare: join clips, probe streams"]
   P --> A["analyze: whisper, regions, contact sheets"]
   A --> C["candidates: face scan, smile frames"]
-  C --> D["decide: LLM + VLM, writes decision.json"]
-  D --> PL["plan: first_frame.png, preview.png"]
-  PL --> PRE["precheck: rules + VLM on stills"]
-  PRE -->|pass| REN[render]
-  PRE -->|fail twice| H["held: needs Jure"]
-  REN --> POST["postcheck: ffprobe, loudness, lip sync, size"]
-  POST -->|pass| DEL["deliver: mail"]
-  POST -->|fail| H
+  C --> E["edit: Hermes decides, looks, renders"]
+  E -->|mamactl submit| G{"gate: rules, image checks, measurements"}
+  G -->|pass| DEL["send: mail, Telegram, finals"]
+  G -->|fail, first time| E
+  G -->|fail again| H["held: needs Jure"]
+  E -->|no submit in 60 min, or mamactl hold| H
   DEL --> DONE[done]
   H --> N["Telegram to Jure; in auto mode mail mom: video kasni"]
 ```
 
-| Stage | Does | Writes | Typical time on ProBook |
-|---|---|---|---|
-| prepare | copy package into the job folder, `ffprobe` every clip (fails with `stream_format` if not 1080x1920), `mama_video.py join` in recording order | `src.mp4` | < 1 min |
-| analyze | `mama_video.py analyze src.mp4` (faster whisper, int8, CPU) | `work/tr.json`, `work/regions.json`, `work/sheet_*.png` | 3 to 6 min for 1 to 2 min of speech |
-| candidates | writes a provisional `config.json` (`start` 0, `end` = duration), runs `mama_video.py candidates` | `work/candidates.png` | 1 min |
-| decide | Nebius chat completion with the skill as system prompt, JSON schema validation, one repair try; if `segments` is set, `mama_video.py assemble` | `decision.json`, `config.json` | < 1 min |
-| plan | `mama_video.py plan config.json` | `work/plan.json`, `work/first_frame.png`, `work/preview.png` | < 1 min |
-| precheck | rules and VLM questions below | `checks.json` | < 1 min |
-| render | `mama_video.py render config.json` | `out.mp4` | about 10 min |
-| postcheck | measurements below | `checks.json` | < 1 min |
-| deliver | mail, Telegram, copy to `finals/` | | < 1 min |
+| Stage | Who | Does | Writes | Typical time on ProBook |
+|---|---|---|---|---|
+| prepare | worker | copy package into the job folder, `ffprobe` every clip (held with `stream_format` if not 1080x1920), `mama_video.py join` in recording order | `src.mp4` | < 1 min |
+| analyze | worker | `mama_video.py analyze src.mp4` (faster whisper, int8, CPU) | `work/tr.json`, `work/regions.json`, `work/sheet_*.png` | 3 to 6 min for 1 to 2 min of speech |
+| candidates | worker | provisional `config.json` (`start` 0, `end` = duration), `mama_video.py candidates` | `work/candidates.png` | 1 min |
+| edit | Hermes | follows `skills/mama-video-auto`: writes `decision.json` and `config.json`, runs `assemble` if needed, `plan`, looks at `first_frame.png` and `preview.png`, fixes, `render`, then `mamactl submit` | `decision.json`, `config.json`, `out.mp4`, `hermes.log` | 15 to 25 min including the render |
+| gate | `mamactl submit` | schema, rules, independent image checks, measurements (section 7) | `checks.json` | < 1 min |
+| send | `mamactl submit` after a pass | mail, Telegram, copy to `finals/` | | < 1 min |
 
-Retries: each stage up to 2 retries with backoff. After that the job is `held`.
+Retries: worker stages up to 2 retries with backoff. Hermes gets one second chance after a failed gate, with the reasons in its task. After that the job is `held`.
 
-Modes (`mamactl mode shadow|auto`): in `shadow`, deliver sends to Jure only, and Jure forwards. In `auto`, deliver sends to mom and a copy notice to Jure.
+Modes (`mamactl mode shadow|auto`): in `shadow`, a passed submit mails Jure only, and Jure forwards. In `auto`, it mails mom and sends a notice to Jure. Self test jobs (device `selftest`) mail Jure in both modes.
 
-## 6. Decide step (the only creative AI step)
+## 6. Edit step: Hermes
 
-Input to the model, all text plus a few images:
-- transcript with word timings and probabilities (`work/tr.json`), speech regions and pauses
-- mom's script and instructions (`skripta.txt`), may be empty
-- `work/sheet_start.png`, `work/sheet_end.png` (camera handling)
-- `work/candidates.png` (smiling frame candidates with timestamps)
+The worker starts Hermes headless, once per job, in the job folder:
 
-Rules come from [`skills/mama-video-auto/SKILL.md`](../skills/mama-video-auto/SKILL.md); the worker uses that file as the system prompt, so the skill is the single source of truth for both Hermes and the worker.
+```bash
+hermes chat -q "$(cat task.md)" -s mama-video-auto --max-turns 80
+```
 
-Output: JSON valid against `contracts/edit_decision.schema.json`. The worker validates it, then maps it 1:1 to the editor `config.json`. Invalid JSON gets one repair attempt, then the stage fails.
+(the exact flags, and how the `mama` profile is selected, are confirmed against `hermes chat --help` in Block 2.1)
 
-Models (names in `.env`, confirmed at setup against the Nebius model list):
-- `LLM_TEXT_MODEL`: strongest instruct model available on Token Factory
-- `LLM_VISION_MODEL`: a VLM such as Qwen2.5-VL-72B-Instruct
+- `task.md` is written by `server/pipeline/hermes_edit.py`: job id, paths of the inputs, the mode, and, on a second chance, the gate's reasons.
+- **Profile `mama`**: its own config and memory, separate from Alfred. Model: a Nebius Token Factory model that can see images (for example Qwen2.5-VL-72B-Instruct, confirmed in Block 2.1), so Hermes can look at frames the way the `mama-video` skill requires. Tools: terminal in the job folder and the editor, `mamactl submit` and `mamactl hold`. No mail, messaging or web tools.
+- **Time limit**: 60 minutes per attempt. The worker kills Hermes after that and holds the job.
+- Hermes never asks questions: nobody is there. When unsure it holds the job with `mamactl hold <job> "<reason in Croatian>"` (rules in the skill).
+- The skill is the single source of truth for how mom's videos look and how decisions are made. Improving the edits means improving `skills/mama-video-auto/SKILL.md`, then rerunning the golden set.
 
-## 7. Quality checks
+What Hermes reads: `work/tr.json`, `work/regions.json`, `package/skripta.txt`, `work/sheet_start.png`, `work/sheet_end.png`, `work/candidates.png`, then its own `work/first_frame.png` and `work/preview.png` after `plan`.
 
-### Precheck (before render)
+## 7. The gate (`mamactl submit`)
+
+Hermes checks its own work, and the gate checks it again independently: different code, and image questions sent straight to the vision model without Hermes' reasoning. A video reaches mom only if both agree.
+
+### Rules and image checks
 | Check | How | Fail action |
 |---|---|---|
+| decision valid | `decision.json` passes the JSON schema; `config.json` matches it | back to Hermes |
 | speech present | at least 5 s of speech regions | held |
 | script coverage | share of script words found in transcript (normalised); below 0.70 means mom skipped lines | held |
-| cover frame | YuNet finds one face at `start`; VLM answers "smiling, eyes open, looking at camera" yes | pick next candidate, then held |
-| title length | hook fits 2 lines (editor already shrinks font; check font size >= 80) | ask LLM for a shorter title once |
-| overlays clear of face | VLM on `first_frame.png` and `preview.png`: text over face or mouth? | held |
-| camera handling at edges | VLM on `sheet_start.png`, `sheet_end.png`: arm reaching for camera inside the kept range? | move start or end, replan once |
+| cover frame | YuNet finds one face at `start`; VLM answers "smiling, eyes open, looking at camera" yes | back to Hermes |
+| title length | hook fits 2 lines (editor already shrinks font; check font size >= 80) | back to Hermes |
+| overlays clear of face | VLM on `first_frame.png` and `preview.png`: text over face or mouth? | back to Hermes |
+| camera handling at edges | VLM on `sheet_start.png`, `sheet_end.png`: arm reaching for camera inside the kept range? | back to Hermes |
+
+"Back to Hermes" happens once per job; the second failure holds the job. "Held" is immediate because Hermes cannot fix it (mom skipped lines, no speech).
 
 VLM questions are asked one image at a time and must be answered with JSON `{"answer": "yes" | "no", "why": "..."}`:
 - cover: "Is the woman in this image smiling at the camera with her mouth and eyes, looking into the lens, with her face not blurred?"
 - overlays: "Does any text or coloured box in this image cover the woman's face or mouth?"
 - handling: "In any of these frames, is a hand or arm reaching towards the camera, or is the picture shaking as if the camera is being started or stopped? Give the frame timestamps." 
 
-### Postcheck (after render)
+### Measurements on `out.mp4`
 | Check | Threshold |
 |---|---|
 | streams | 1 video 1080x1920 30 fps, 1 audio AAC |
@@ -212,6 +220,8 @@ VLM questions are asked one image at a time and must be answered with JSON `{"an
 | lip sync | envelope correlation lag within 35 ms (method from the skill, Verify step) |
 | size | at most `MAX_MAIL_MB` (17) |
 | no silent hole | no gap above 1.0 s without speech or music inside the video |
+
+A failed measurement goes back to Hermes once, like the checks above.
 
 ## 8. Delivery
 
@@ -223,6 +233,7 @@ VLM questions are asked one image at a time and must be answered with JSON `{"an
 
 - Telegram Bot API message to Jure on `done`, `held`, `failed`, with job id, title and the command to retry. Use a dedicated bot or Alfred's bot token.
 - Optional: the worker pings a Healthchecks.io check every 5 min; if the server dies, Healthchecks mails Jure. This is the only way to learn about a dead server without mom noticing first.
+- Weekly self test (Block 4.2): every Sunday 06:00 `mamactl e2e` uploads golden video 1 through the inbox as device `selftest`, lets Hermes edit it, runs the gate and mails Jure. The Telegram result says pass or fail and how long each stage took. It catches what breaks silently: an expired app password, a renamed model, a full disk, a Hermes update.
 
 ## 10. Security
 
@@ -230,18 +241,21 @@ VLM questions are asked one image at a time and must be answered with JSON `{"an
 - Key expiry disabled for `tag:mama-laptop` and `tag:video-server` devices.
 - Device token per client in `client.toml`; server stores only its hash.
 - Secrets live in `/etc/mama-pipeline/.env` (server) with mode 600, never in git. See `.env.example`.
-- Data sent to Nebius: transcript text, script text, up to 4 still images per job. No video.
+- Data sent to Nebius: transcript text, script text and still images (contact sheets, candidate frames, cover and preview frames). No video.
+- Hermes profile `mama` cannot send mail or messages and works only inside the job folder; the only way out is `mamactl submit`, which runs the gate first.
 - Retention: raw packages on the server deleted 30 days after `done`; finals kept.
 
 ## 11. Deployment
 
-- Linux (target): Docker Compose file `server/docker-compose.yml` with two services built from one image (`server/Dockerfile`: Python 3.12, ffmpeg, Inter fonts, faster whisper and the models prefetched, the editor):
-  - `inbox`: `uvicorn inbox.app:app`, published only on the Tailscale IP, `restart: unless-stopped`
-  - `worker`: `python -m pipeline.worker`, `restart: unless-stopped`, CPU limited to leave room for Hermes and Honcho
-  - volumes: `/data` and `/etc/mama-pipeline/.env` (read only); `mamactl` runs as `docker compose exec worker mamactl ...` behind a small wrapper script in `/usr/local/bin/mamactl`
-  - a daily systemd timer runs `mamactl maintenance` (retention, disk check, device report age)
-- MacBook (bridge only): run both services natively with `uv` under `launchd`; `WHISPER_THREADS=2`, `WHISPER_MODEL=medium` to limit heat; `caffeinate` style sleep prevention; battery charge capped at 80 %.
-- Moving server = copy `/data` and `.env`, start compose, update the Tailscale tag. The client does not change because it talks to the tailnet name `video-server`.
+- Linux (target): systemd services on the host, because the worker starts Hermes, which already lives on the host (`~/.hermes`). Files in `server/deploy/`:
+  - `mama-inbox.service`: `uvicorn inbox.app:app` from the repo's venv, bound to the Tailscale IP, `Restart=always`
+  - `mama-worker.service`: `python -m pipeline.worker`, `Restart=always`, `Nice=10` and `CPUQuota` to leave room for Hermes' other work and Honcho
+  - `mama-maintenance.timer`: daily `mamactl maintenance` (retention, disk check, device report age)
+  - `mama-e2e.timer`: weekly `mamactl e2e`, Sunday 06:00
+  - `mamactl` is a console script in the venv, linked to `/usr/local/bin/mamactl`
+  - install and update: `server/deploy/install.sh` (idempotent: venv, deps, prefetch models, copy units, `systemctl enable --now`)
+- MacBook (bridge only): the same two services under `launchd` instead of systemd; `WHISPER_THREADS=2`, `WHISPER_MODEL=medium` to limit heat; `caffeinate` style sleep prevention; battery charge capped at 80 %.
+- Moving server = copy `/data` and `.env`, run `install.sh`, move the Tailscale tag and name. The client does not change because it talks to the tailnet name `video-server`.
 
 ## 12. CLI: mamactl
 
@@ -251,7 +265,10 @@ mamactl jobs [--last 20]       list jobs with state
 mamactl show <job>             stages, checks.json, log tail
 mamactl retry <job> [--from S] rerun from a stage
 mamactl resend <job> [--to jure|mom]
+mamactl submit <job>           (Hermes) run the gate; on pass send the video
+mamactl hold <job> <reason>    (Hermes) stop the job and alert Jure
 mamactl approve <job>          send a held job's render to mom (if it was rendered)
+mamactl e2e                    full self test through the inbox, mails Jure only
 mamactl mode shadow|auto
 mamactl device add <name>       create a device token for a client
 mamactl enqueue <folder>       turn a local folder into a job (tests, golden set)

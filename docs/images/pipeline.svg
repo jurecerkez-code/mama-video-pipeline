@@ -51,8 +51,8 @@
     <circle cx="22" cy="-27" r="4" fill="#3e8e41"/><circle cx="22" cy="0" r="4" fill="#3e8e41"/><circle cx="22" cy="27" r="4" fill="#3e8e41"/>
     <rect x="-26" y="-29" width="30" height="4" rx="2" fill="#57606a"/><rect x="-26" y="-2" width="30" height="4" rx="2" fill="#57606a"/><rect x="-26" y="25" width="30" height="4" rx="2" fill="#57606a"/>
     <text x="0" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Server</text>
-    <text x="0" y="120" text-anchor="middle" font-size="15" fill="#57606a">transcribe, AI decides,</text>
-    <text x="0" y="140" text-anchor="middle" font-size="15" fill="#57606a">render, quality checks</text>
+    <text x="0" y="120" text-anchor="middle" font-size="15" fill="#57606a">Hermes edits and renders,</text>
+    <text x="0" y="140" text-anchor="middle" font-size="15" fill="#57606a">the gate checks it</text>
   </g>
 
   <line x1="925" y1="150" x2="1018" y2="150" stroke="#8c959f" stroke-width="3" marker-end="url(#arr)"/>

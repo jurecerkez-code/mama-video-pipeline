@@ -54,7 +54,7 @@ Mom's clips are safe while the server is down: they stay on her laptop and on th
 
 | Symptom | Fix |
 |---|---|
-| Weak or wrong title, bad cut | Change only `skills/mama-video-auto/SKILL.md`, then `mamactl retry <job> --from decide` |
+| Weak or wrong title, bad cut | Read `hermes.log` in the job folder to see why Hermes chose it; change only `skills/mama-video-auto/SKILL.md`, then `mamactl retry <job> --from edit` |
 | Washed out colours | Camera is in D-Log M or HLG: set normal colour ([D9](DECISIONS.md#d9-camera-settings-)) |
 | Landscape or black bars | Camera is in 16:9: set 9:16 ([D9](DECISIONS.md#d9-camera-settings-)) |
 | Voice too quiet | Mic off or flat battery; the editor normalises loudness but cannot invent a voice |

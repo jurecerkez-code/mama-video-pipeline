@@ -37,7 +37,11 @@ Each row: what can go wrong, how we notice, what the system does.
 | R21 | Camera handling visible at start, end or clip joins | VLM on contact sheets | move cut, replan once, else held |
 | R22 | Mom skipped script lines | coverage below 0.70 | held, Jure decides (record rest, end card, or end early) |
 | R23 | LLM returns invalid JSON | schema validation | one repair attempt, else stage fails |
-| R24 | Nebius model renamed or removed | test-llm at setup, stage failure | model names in `.env`, swap without code change |
+| R24 | Nebius model renamed or removed | test-llm at setup, weekly self test | model names in `.env`, swap without code change |
+| R29 | Hermes gets stuck or loops | no submit after 60 min | Hermes stopped, job held, Telegram |
+| R30 | Hermes does something outside the job | profile limited to the job folder, no mail or message tools | the only way out is `mamactl submit` through the gate |
+| R31 | A Hermes update changes flags or behaviour | weekly self test | Telegram on Sunday; pin the Hermes version on the server if needed |
+| R32 | Hermes' model cannot see images | Block 2.1 check | choose a vision model; the gate's own image checks still run |
 
 ## Delivery
 | # | Failure | Detection | Handling |

@@ -8,18 +8,18 @@ server/
   pipeline/
     config.py        reads /etc/mama-pipeline/.env
     db.py            SQLite queue: jobs, stages, devices
-    stages.py        prepare, analyze, candidates, decide, plan, precheck, render, postcheck, deliver
-    decide.py        prompt from skills/mama-video-auto/SKILL.md + Nebius call + schema validation
-    checks.py        precheck and postcheck (ARCHITECTURE section 7)
-    deliver.py       SMTP mail, Telegram notice
+    stages.py        prepare, analyze, candidates, then the edit stage (hermes_edit.py)
+    hermes_edit.py   writes task.md, starts Hermes (profile mama, skill mama-video-auto), time limit
+    gate.py          mamactl submit: schema, rules, independent image checks, measurements (ARCHITECTURE section 7)
+    deliver.py       SMTP mail, Telegram notice, called only by a passed gate
     worker.py        loop: one job at a time, resume, retries, heartbeat
     devices.py       device tokens, reports, client releases (Block 5.4)
   inbox/
     app.py           FastAPI upload API, reports, client download (ARCHITECTURE section 3)
   mamactl.py         CLI (ARCHITECTURE section 12)
   Dockerfile
-  docker-compose.yml
+  deploy/            systemd units, timers and install.sh (ARCHITECTURE section 11)
   pyproject.toml
 ```
 
-Job states: `received → prepare → analyze → candidates → decide → plan → precheck → render → postcheck → deliver → done`, side states `held`, `failed`.
+Job states: `received → prepare → analyze → candidates → edit (Hermes) → gate → sent → done`, side states `held`, `failed`.

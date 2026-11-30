@@ -41,12 +41,12 @@ Your tailnet today probably uses the default policy, which lets every device rea
 gh repo clone jurecerkez-code/mama-video-pipeline ~/mama-video-pipeline && cd ~/mama-video-pipeline
 sudo mkdir -p /etc/mama-pipeline /data && sudo cp .env.example /etc/mama-pipeline/.env && sudo chmod 600 /etc/mama-pipeline/.env
 sudoedit /etc/mama-pipeline/.env
-cd server && docker compose up -d --build     # once Phase 3 exists (Block 3.4)
+sudo server/deploy/install.sh                 # once Block 3.4 exists
 mamactl test-mail && mamactl test-telegram && mamactl test-llm
 ```
 
-- [ ] Hermes skills: `ln -s ~/mama-video-pipeline/skills/mama-pipeline-ops ~/.hermes/skills/` (Block 7.1). The `mama-video-auto` skill is read by the worker from the repo; link it too if you want Hermes to redo decisions by hand.
-- [ ] Updates of the server later: `cd ~/mama-video-pipeline && git pull && cd server && docker compose up -d --build`.
+- [ ] Hermes profile `mama` with a Nebius vision model and the skill `skills/mama-video-auto` (Block 2.1). Alfred keeps his own profile; link `skills/mama-pipeline-ops` into it so you can ask him about mom's videos (Block 7.1).
+- [ ] Updates of the server later: `cd ~/mama-video-pipeline && git pull && sudo server/deploy/install.sh`.
 
 - [ ] Lid close must not suspend: `HandleLidSwitch=ignore` in `/etc/systemd/logind.conf` (already the case if it runs closed today).
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "edit_decision.schema.json",
-  "title": "Edit decision (output of the decide step)",
-  "description": "Produced by the LLM following skills/mama-video-auto/SKILL.md. The worker maps it to the editor config.json. All times are seconds in src (after join, or after assemble when segments is set).",
+  "title": "Edit decision (written by Hermes in the edit step, validated by the gate)",
+  "description": "Written by Hermes following skills/mama-video-auto/SKILL.md, together with the editor config.json. mamactl submit validates it. All times are seconds in src (after join, or after assemble when segments is set).",
   "type": "object",
   "required": ["hold", "title", "subtitle", "start", "end", "until_word", "intro_y", "card_from_word", "fixes", "keep_pauses", "segments", "notes_for_jure"],
   "additionalProperties": false,

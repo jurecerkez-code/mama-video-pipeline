@@ -1,22 +1,50 @@
 @server
-Feature: The server edits the video in the approved style
-  The edit follows the rules in skills/mama-video-auto/SKILL.md and the approved
-  editor. Nobody approves the edit before it is sent (except in shadow mode),
-  so every video passes automatic checks first.
+Feature: Hermes edits the video in the approved style and sends it
+  Hermes follows skills/mama-video-auto/SKILL.md and uses the approved editor.
+  Nobody approves the edit before it is sent (except in shadow mode), so every
+  video passes the gate first: Hermes can only send through mamactl submit.
 
   Background:
     Given the server confirmed a package with clips and a script
 
   @block-3.1
-  Scenario: One job at a time, in fixed stages
-    Then the job goes through prepare, analyze, candidates, decide, plan, precheck, render, postcheck and deliver
+  Scenario: One job at a time, prepared for Hermes
+    Then the worker runs prepare, analyze and candidates
+    And then starts Hermes with the mama profile and the mama-video-auto skill in the job folder
     And a second package waits in the queue until the first job is finished
+
+  @block-2.1
+  Scenario: Hermes edits without anyone typing
+    Given the job folder has the transcript, the contact sheets and the smile candidates
+    When the worker starts Hermes
+    Then Hermes writes decision.json and config.json
+    And Hermes looks at the cover frame and the preview frame before rendering
+    And Hermes renders out.mp4
+    And nobody answered a question during the edit
+
+  @block-3.2
+  Scenario: Hermes sends only through the gate
+    Given Hermes finished the render
+    When Hermes runs mamactl submit for the job
+    Then the gate checks the decision, the frames and the measurements
+    And only when every check passes the video is sent
+
+  @block-3.2
+  Scenario: The gate gives Hermes one second chance
+    Given the gate finds text over her face
+    Then Hermes gets the reason and edits again
+    And when the second submit fails too the job is held
+
+  @block-3.2
+  Scenario: Hermes is stuck
+    Given Hermes has not submitted the job after 60 minutes
+    Then Hermes is stopped and the job is held with reason hermes_timeout
 
   @block-3.1
   Scenario: The server crashes in the middle of a job
-    Given the job is in the render stage
+    Given the job is in the edit stage
     When the worker is restarted
-    Then the job continues from the render stage and nothing done before is repeated
+    Then Hermes starts the edit again and the transcription is not repeated
 
   @block-1.2 @block-3.2
   Scenario: The finished video has the approved look

@@ -59,6 +59,8 @@ def parse(text=None):
         for b in p["blocks"]:
             b["done"] = bool(b["tasks"]) and all(t[0] for t in b["tasks"])
             b["guide"] = "docs/BUILD_GUIDE.md#" + anchor(f"Block {b['id']}: {b['title']}")
+    for step, b in enumerate((b for p in phases for b in p["blocks"]), 1):
+        b["step"] = step
     return phases
 
 
@@ -89,16 +91,16 @@ def main(argv):
     for p in phases:
         n = sum(b["done"] for b in p["blocks"])
         mark = "✅" if n == len(p["blocks"]) else ("🔨" if n or any(any(t[0] for t in b["tasks"]) for b in p["blocks"]) else "⬜")
-        print(f"  {mark} Phase {p['id']}: {p['title']:<44} {n}/{len(p['blocks'])}")
+        print(f"  {mark} Phase {p['id']}: {p['title']:<60} {n}/{len(p['blocks'])}")
         if "--all" in argv:
             for b in p["blocks"]:
-                print(f"       {'[x]' if b['done'] else '[ ]'} Block {b['id']} {b['title']}")
+                print(f"       {'[x]' if b['done'] else '[ ]'} {b['step']:>2}. Block {b['id']} {b['title']}")
     nxt = next((b for b in blocks if not b["done"]), None)
     print()
     if nxt is None:
         print("All blocks done. The pipeline is live; see 'After go live' in docs/BUILD_GUIDE.md.")
         return 0
-    print(f"Next: Block {nxt['id']} {nxt['title']}")
+    print(f"Next: step {nxt['step']} of {len(blocks)} · Block {nxt['id']} {nxt['title']}")
     for ok, t in nxt["tasks"]:
         print(f"  [{'x' if ok else ' '}] {t}")
     print(f"\n  Done when: {nxt['done_when']}")

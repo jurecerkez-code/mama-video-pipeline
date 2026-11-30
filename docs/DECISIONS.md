@@ -6,7 +6,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 |---|---|---|
 | D1 | Several videos in one camera connection | ❓ |
 | D2 | Wipe camera only after server receipt | ✅ |
-| D3 | Deterministic pipeline, AI only in decide and check | ✅ |
+| D3 | Hermes edits, code guards | ✅ |
 | D4 | Mail attachment only, 17 MB target | ✅ 🔁 |
 | D5 | Shadow mode first, then auto | ✅ |
 | D6 | Credentials line on the cover | ❓ |
@@ -26,8 +26,9 @@ Default if Jure does not decide: B. The manifest already supports several videos
 ## D2 Wipe only after server receipt ✅
 The camera is the last copy to go. Order: copy to mom's disk, verify, upload, server verifies hashes, receipt, wipe. If the upload fails, the camera keeps the clips and the next connection wipes whatever the server confirmed meanwhile.
 
-## D3 Deterministic pipeline ✅
-Fully automatic publishing without approval means surprises must be rare. A fixed sequence of stages with JSON schema outputs is testable and restartable; an agent loop is not. Hermes operates the pipeline (status, retry), it does not run it.
+## D3 Hermes edits, code guards ✅
+Jure's choice (30 Nov 2026): Hermes edits the video and sends it to mom, the way Claude edits mom's videos today with the `mama-video` skill.
+To keep surprises rare without anyone approving: the heavy, always identical work (join, transcribe, find smiling frames) is code; Hermes does the judgement (title, cuts, cover, looking at frames) and the render; Hermes can send only through `mamactl submit`, a code gate with independent checks. A failed gate gives Hermes one second chance, then holds the job for Jure. An earlier version of this decision had no agent in the loop; it was replaced because Hermes, guarded by the gate, gives the same safety and lets the edit improve through the skill.
 
 ## D4 Attachment only, 17 MB ✅ 🔁
 Gmail limits a message to 25 MB including base64 overhead. 17 MB file is safe. For a 60 s video that is about 2.2 Mbit/s total, enough for phone viewing (platforms re encode anyway). Revisit if mom's videos get longer than about 90 s: then add a private link (Tailscale Funnel or Google Drive).

@@ -20,6 +20,14 @@ Feature: Set up once, then it runs by itself
     Then Jure receives an alarm email
     And mom's clips wait safely on her laptop and on the camera
 
+  @block-4.2
+  Scenario: The weekly self test finds a problem before mom does
+    Given it is Sunday 06:00
+    Then golden video 1 is uploaded through the inbox as device selftest
+    And Hermes edits it and the gate checks it
+    And Jure gets a Telegram message saying pass or fail with the time of every stage
+    And mom never receives a self test video
+
   @block-3.4
   Scenario: Old uploads are cleaned up
     Given a raw package finished more than 30 days ago

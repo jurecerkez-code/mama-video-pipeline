@@ -169,3 +169,30 @@ def test_readme_success_scenario_is_copied_exactly():
     feature = read("features/00_success.feature")
     for line in block.strip().splitlines():
         assert line.strip() in feature, f"README success scenario differs from 00_success.feature: {line.strip()}"
+
+
+def test_roadmap_route_card_matches_the_plan():
+    roadmap = read("docs/ROADMAP.md")
+    blocks = [b for p in nextstep.parse() for b in p["blocks"]]
+    for b in blocks:
+        row = f"| {b['step']} | [{b['id']} {b['title']}](BUILD_GUIDE.md#{b['guide'].split('#')[1]}) |"
+        assert row in roadmap, f"ROADMAP route card lacks or misnumbers: {row}"
+    guide = read("docs/BUILD_GUIDE.md")
+    for b in blocks:
+        assert f"| Step | **{b['step']} of {len(blocks)}** |" in guide, f"BUILD_GUIDE step number wrong for Block {b['id']}"
+
+
+def test_figures_are_up_to_date():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("figs", ROOT / "docs/images/make_figures.py")
+    figs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(figs)
+    for name in ("roadmap", "setup_map", "test_map", "mama_card"):
+        on_disk = read(f"docs/images/{name}.svg")
+        assert getattr(figs, name)() == on_disk, f"docs/images/{name}.svg is stale: run python docs/images/make_figures.py"
+
+
+def test_hermes_can_only_send_through_the_gate():
+    arch, skill = read("docs/ARCHITECTURE.md"), read("skills/mama-video-auto/SKILL.md")
+    assert "mamactl submit" in skill and "Send mail or messages in any other way" in skill
+    assert re.search(r"^mamactl submit ", arch, re.M) and re.search(r"^mamactl hold ", arch, re.M)

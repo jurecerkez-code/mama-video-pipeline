@@ -37,3 +37,16 @@ Surprises: _anything that did not go as the guide says; if the guide was wrong, 
 What changed: PRD, architecture, implementation plan, build guide, setup guide, decisions, risks, UX texts, JSON contracts, the approved editor copied from the `mama-video` skill, two Hermes skills, Gherkin acceptance criteria tagged per block.
 
 Review pass the same evening found and closed these gaps: no remote update or health report for mom's laptop (new Block 5.4), Tailscale rule that would have let mom's laptop reach the whole tailnet under the default policy, private repo release that mom's laptop could not download, `candidates` needing a provisional config before decide, missing database schema, API error codes, client retry numbers, exact VLM questions, schedule and test strategy.
+
+### 2026-12-01 · Hermes edits, visual guides
+
+| | |
+|---|---|
+| Commit | see git log for this date |
+| Machine | none |
+| Check | `pytest -q tests`: 19 passed; figures regenerated and viewed |
+| Result | pass |
+
+What changed: Jure decided that Hermes edits and sends mom's videos (D3 rewritten: Hermes edits, code guards through `mamactl submit`). Phases got memorable names (Safe, Editor, Brain, Factory, Door, App, Mom, Live) and steps 1 to 19. New Block 4.2 weekly self test. New pages: ROADMAP, SETUP_MAP, TESTING, MAMA_KARTICA with generated figures. Server runs as systemd services because Hermes lives on the host.
+
+Surprises: none.

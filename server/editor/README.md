@@ -1,6 +1,6 @@
 # Editor: mama_video.py
 
-Source: copied verbatim from Jure's `mama-video` skill (version of 2026-11-30). This is the style mom and Jure already approved. The pipeline calls it as a command line tool; the worker never imports it.
+Source: copied verbatim from Jure's `mama-video` skill (version of 2026-11-30). This is the style mom and Jure already approved. The worker (prepare, analyze, candidates) and Hermes (assemble, plan, render) call it as a command line tool; nothing imports it.
 
 ## Commands used by the pipeline
 | Stage | Command |
@@ -14,7 +14,7 @@ Source: copied verbatim from Jure's `mama-video` skill (version of 2026-11-30). 
 
 All commands run with the job folder as working directory (the editor writes to `./work/`).
 
-`candidates` needs a config with `src`, `start` and `end`: before the decide step the worker writes a provisional `config.json` with `start` 0 and `end` = source duration, and overwrites it after decide.
+`candidates` needs a config with `src`, `start` and `end`: before Hermes starts, the worker writes a provisional `config.json` with `start` 0 and `end` = source duration; Hermes overwrites it with its own.
 
 ## Dependencies
 - ffmpeg with libx264, libass, ebur128
