@@ -87,7 +87,7 @@ def analyze(src):
     print(f"\nduration {dur:.2f}s  noise floor {p10:.1f} dB  threshold {th} dB")
     print(f"speech from {reg[0][0]:.2f} to {reg[-1][1]:.2f}  (check clicks: a lone short region before speech is not a word)")
     print("pauses > 0.3 s:", gaps)
-    label = os.path.join("work", "label.ttf")
+    label = "work/label.ttf"  # forward slash: a Windows backslash breaks ffmpeg's filter parser
     if not os.path.exists(label):
         import shutil
         shutil.copy(os.path.join(FONTS, "Inter-Bold.ttf"), label)
