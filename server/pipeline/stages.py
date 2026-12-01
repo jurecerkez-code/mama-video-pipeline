@@ -30,11 +30,18 @@ def editor_python() -> str:
     return sys.executable
 
 
+def clean_env() -> dict:
+    """Child processes must not inherit this laptop's Hermes site-packages (they shadow numpy, PIL)."""
+    e = dict(os.environ)
+    e.pop("PYTHONPATH", None)
+    return e
+
+
 def run_editor(job: Path, *args: str, log: Path | None = None, timeout: int = 1800) -> str:
     cmd = [editor_python(), str(EDITOR), *args]
     line = "$ " + " ".join(cmd) + "\n"
     print(line, flush=True)
-    r = subprocess.run(cmd, cwd=job, capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(cmd, cwd=job, capture_output=True, text=True, timeout=timeout, env=clean_env())
     out = line + (r.stdout or "") + (r.stderr or "")
     if log:
         with open(log, "a", encoding="utf-8") as f:

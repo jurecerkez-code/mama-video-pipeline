@@ -8,6 +8,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# This machine's Hermes runtime puts its own site-packages on PYTHONPATH; those copies (rpds, PIL)
+# shadow the server venv's and break jsonschema. Drop them before importing the pipeline.
+sys.path[:] = [p for p in sys.path if not ("hermes" in p.lower() and "site-packages" in p.lower())]
+
 from pipeline import config, db  # noqa: E402
 
 
