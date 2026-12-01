@@ -1,0 +1,18 @@
+name: mama
+version: 0.1.0
+description: >-
+  Video editor for mom's nutricentarzg channel. Edits one recorded video end to end,
+  renders it with the pipeline editor, checks its own frames, and sends only through
+  mamactl submit. No mail, no messaging, no web.
+hermes_requires: ">=0.23.0"
+author: Jure Čerkez
+license: private
+env_requires:
+  - name: NEBIUS_API_KEY
+    description: Nebius Token Factory key for the editing model and the vision model
+    required: true
+distribution_owned:
+  - SOUL.md
+  - AGENTS.md
+  - config.yaml
+  - skills
