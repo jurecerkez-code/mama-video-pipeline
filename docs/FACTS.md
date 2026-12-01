@@ -82,7 +82,7 @@ Rule for agents (AGENTS.md): never rely on an outside tool's behaviour that is n
 | W2 | pywebview 5 and later give the full absolute path of a dropped file in `event['dataTransfer']['files'][i]['pywebviewFullPath']`, on the Python side only | ✅ | [pywebview 5 release notes](https://sources.debian.org/src/python-pywebview/6.1%2Bdfsg-1/docs/blog/pywebview5.md), [drag and drop example](https://sources.debian.org/src/python-pywebview/6.1%2Bdfsg-1/examples/drag_drop.py) | Dropping a Word file into a text field |
 | W3 | `window.create_file_dialog(...)` opens the system Open dialog, with `allow_multiple` and `file_types` filters such as `"Word ili tekst (*.docx;*.txt)"`; returns the chosen paths or None | ✅ | [pywebview API: create_file_dialog](https://pywebview.pages.dev/guide/api) | "Odaberi datoteku" |
 | W4 | pywebview apps are frozen on Windows with PyInstaller | ✅ | [pywebview: freezing](https://sources.debian.org/src/python-pywebview/5.0.5%2Bdfsg-2/docs/guide/freezing.md) | `MamaUploader.exe` build stays one file |
-| W5 | Google Sans is served by Google Fonts (nutricentarzg.com loads it from there); its licence for bundling in an app | ✅ served, 🔍 Block 5.2 licence | [nutricentarzg.com stylesheet link](https://nutricentarzg.com) | Bundled in `client/ui/fonts/` if the licence allows, otherwise Segoe UI, which every Windows has |
+| W5 | Google Sans (the font nutricentarzg.com loads from Google Fonts) is released under the SIL Open Font License 1.1, which allows bundling it with software | ✅ | [Fontsource package @fontsource/google-sans, OFL-1.1](https://www.npmjs.com/package/@fontsource/google-sans), licence copied to `client/ui/fonts/OFL.txt` | Bundled in `client/ui/fonts/`; Segoe UI is the fallback |
 
 ## Publishing (Later, not v1)
 

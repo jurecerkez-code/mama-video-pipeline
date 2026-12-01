@@ -21,7 +21,7 @@ nutricentarzg.com, mom's own site. Its `:root` variables and font were read from
 | `--accent-ink` | `#f5f1e8` | text and icons on accent |
 | `--leaf` | `#4f9a3a` | the one italic word ("mama"), progress fill, done check, focus ring |
 | radius | 22 px fields and cards, 999 px pills and circles | |
-| font | Google Sans 400 and 600 (italic for the accent word), fallback Segoe UI (FACTS W5) | |
+| font | Google Sans 400 and 600 (italic for the accent word), bundled in `fonts/` (OFL), fallback Segoe UI (FACTS W5) | |
 | headings | 600, letter spacing -0.035em | |
 
 Logo: `https://nutricentarzg.com/img/logo.png` (apple, "Nutricentar" black, "Zg" green), 26 px high, top left. Bundle it in `client/ui/`.

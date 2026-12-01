@@ -63,7 +63,7 @@ Gumbi: **Pošalji** / Natrag
 Gore: {broj} snimaka (blijedo dok se šalje)
 Naslov: **Ne vadi kameru i ne zatvaraj laptop.**
 Tekst: Javit ću ti kad bude gotovo.
-Iznad trake: Šaljem {n}. od {broj} snimaka · još oko {min} min, desno {posto} %
+Iznad trake lijevo, redom: Kopiram snimke na laptop / Šaljem {n}. od {broj} snimaka / Provjeravam da je sve stiglo; uz prva dva · još oko {min} min. Desno {posto} %
 Traka napretka koja se uvijek lagano miče
 
 ## E4 Gotovo

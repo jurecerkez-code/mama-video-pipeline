@@ -1,0 +1,216 @@
+// Mama Uploader page. Texts: docs/UX_COPY_HR.md only. Python side: mama_uploader/ui.py (Api).
+(function () {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const DOC_ICON = '<span class="doc" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>';
+  const CAM = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="M15.5 10.5l5-3v9l-5-3"/></svg>';
+  const TICK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+  const state = { start: null, fields: {}, dropField: null, current: 'start', parts: 4 };
+  let api = null;
+
+  // ---------- screens
+  function show(id) {
+    state.current = id;
+    $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+    const first = $('#' + id + ' textarea, #' + id + ' input, #' + id + ' .card');
+    if (first && id !== 'start') first.focus({ preventScroll: true });
+  }
+
+  // ---------- text fields with files (UX_COPY_HR "Polje za tekst")
+  function makeField(host, key, placeholder) {
+    host.append($('#field-tpl').content.cloneNode(true));
+    const ta = $('textarea', host);
+    ta.id = 't-' + key;
+    if (placeholder) ta.placeholder = placeholder;
+    const err = document.createElement('p');
+    err.className = 'err'; err.setAttribute('role', 'alert'); err.hidden = true;
+    host.after(err);
+    state.fields[key] = { host, ta, files: [], err };
+    $('.pick', host).addEventListener('click', async () => {
+      state.dropField = key;
+      if (api) addFiles(await api.pick_files());
+    });
+    ['dragenter', 'dragover'].forEach(t => host.addEventListener(t, e => {
+      e.preventDefault(); state.dropField = key; host.classList.add('over');
+    }));
+    ['dragleave', 'drop'].forEach(t => host.addEventListener(t, () => host.classList.remove('over')));
+    host.addEventListener('drop', e => { e.preventDefault(); state.dropField = key; });
+  }
+
+  function renderFiles(key) {
+    const f = state.fields[key];
+    const box = $('.files', f.host);
+    box.innerHTML = '';
+    if (!f.placeholder) f.placeholder = f.ta.placeholder;
+    f.ta.placeholder = f.files.length && key.startsWith('link-') ? '' : f.placeholder;
+    f.files.forEach((file, i) => {
+      const el = document.createElement('span');
+      el.className = 'file';
+      el.innerHTML = DOC_ICON + '<span></span><button type="button">' +
+        '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>';
+      el.children[1].textContent = file.name;
+      const rm = el.querySelector('button');
+      rm.setAttribute('aria-label', 'Ukloni ' + file.name);
+      rm.title = 'Ukloni';
+      rm.addEventListener('click', () => { f.files.splice(i, 1); renderFiles(key); });
+      box.append(el);
+    });
+  }
+
+  function addFiles(found) {
+    if (!found || !found.length) return;
+    const key = state.dropField && state.fields[state.dropField] ? state.dropField : defaultField();
+    const f = state.fields[key];
+    if (!f) return;
+    const bad = found.filter(x => x.error);
+    found.filter(x => !x.error).forEach(x => {
+      if (!f.files.some(y => y.path === x.path)) f.files.push(x);
+    });
+    f.err.hidden = !bad.length;
+    if (bad.length) f.err.textContent = bad[0].error;
+    renderFiles(key);
+  }
+
+  function defaultField() {
+    return { single: 'single', series: 'series', recipe: 'recipe', link: 'link-1' }[state.current];
+  }
+
+  // ---------- series
+  function setParts(n) {
+    state.parts = Math.max(2, Math.min(8, n));
+    $('#parts').value = state.parts;
+    $('#parts').textContent = state.parts;
+  }
+
+  function buildLinkScreen() {
+    const list = $('#parts-list');
+    const clips = state.start.clips || [];
+    list.innerHTML = '';
+    for (let i = 1; i <= state.parts; i++) {
+      const c = clips[i - 1];
+      const row = document.createElement('div');
+      row.className = 'part';
+      const meta = c ? 'snimljeno ' + c.time + ' · ' + mmss(c.duration_s) : '';
+      row.innerHTML = '<div><b></b><small></small></div><div class="field"></div>';
+      row.querySelector('b').textContent = 'Dio ' + i;
+      row.querySelector('small').textContent = meta;
+      list.append(row);
+      const key = 'link-' + i;
+      const keep = state.fields[key];
+      makeField(row.querySelector('.field'), key, 'Zalijepi tekst ili povuci datoteku');
+      const f = state.fields[key];
+      f.ta.setAttribute('aria-label', 'Tekst za dio ' + i);
+      $('.foot', f.host).remove();
+      const pick = document.createElement('button');
+      pick.type = 'button'; pick.className = 'pick'; pick.textContent = 'Odaberi datoteku';
+      pick.setAttribute('aria-label', 'Odaberi datoteku za dio ' + i);
+      pick.addEventListener('click', async () => { state.dropField = key; if (api) addFiles(await api.pick_files()); });
+      f.host.append(pick);
+      if (keep) { f.ta.value = keep.ta.value; f.files = keep.files; renderFiles(key); }
+    }
+  }
+
+  function mmss(s) { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+  // ---------- sending
+  function choice(kind) {
+    const f = k => state.fields[k];
+    const att = (k, part) => f(k).files.map(x => part ? { path: x.path, part } : { path: x.path });
+    if (kind === 'single') return { kind: 'single', scripts: [f('single').ta.value], attachments: att('single') };
+    if (kind === 'recipe') return { kind: 'recipe', name: $('#recipe-name').value, scripts: [f('recipe').ta.value], attachments: att('recipe') };
+    if (kind === 'series') return { kind: 'series', name: $('#series-name').value, parts: state.parts, scripts: [f('series').ta.value], scripts_combined: true, attachments: att('series') };
+    const scripts = [], attachments = [];
+    for (let i = 1; i <= state.parts; i++) { scripts.push(f('link-' + i).ta.value); attachments.push(...att('link-' + i, i)); }
+    return { kind: 'series', name: $('#series-name').value, parts: state.parts, scripts, scripts_combined: false, attachments };
+  }
+
+  async function send(kind) {
+    show('send');
+    progress({ percent: 0, status: 'Kopiram snimke na laptop', eta_min: 0 });
+    if (api) await api.send(choice(kind));
+  }
+
+  function progress(p) {
+    $('#fill').style.width = p.percent + '%';
+    $('#track').setAttribute('aria-valuenow', p.percent);
+    $('#pct').textContent = p.percent + '\u202f%';
+    $('#status').textContent = p.status + (p.eta_min ? ' · još oko ' + p.eta_min + ' min' : '');
+  }
+
+  function done() {
+    show('done');
+    chime();
+  }
+
+  function chime() {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const c = new A(), t = c.currentTime, out = c.createGain();
+    out.gain.value = 0.16; out.connect(c.destination);
+    [[659.25, 0], [987.77, 0.14]].forEach(([f, d]) => [1, 2].forEach((h, i) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = f * h;
+      g.gain.setValueAtTime(0, t + d);
+      g.gain.linearRampToValueAtTime(i ? 0.18 : 1, t + d + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d + (i ? 0.5 : 1.6));
+      o.connect(g).connect(out); o.start(t + d); o.stop(t + d + 1.7);
+    }));
+  }
+
+  // ---------- start
+  function fill(start) {
+    state.start = start;
+    $('#greet').textContent = start.greeting;
+    $('#question').textContent = start.question;
+    const label = start.clips_label + (start.total_min ? ' · ' + start.total_min + ' min' : '');
+    $$('[data-chip]').forEach(ch => {
+      const tick = ch.classList.contains('done');
+      ch.innerHTML = '<span class="dot">' + (tick ? TICK : CAM) + '</span><b></b>';
+      ch.querySelector('b').textContent = label;
+    });
+    setParts(start.parts_default || 4);
+  }
+
+  function wire() {
+    makeField($('[data-field="single"]'), 'single');
+    makeField($('[data-field="series"]'), 'series', $('[data-field="series"]').dataset.placeholder);
+    makeField($('[data-field="recipe"]'), 'recipe');
+    $$('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+    $$('[data-send]').forEach(b => b.addEventListener('click', () => send(b.dataset.send)));
+    $('#minus').addEventListener('click', () => setParts(state.parts - 1));
+    $('#plus').addEventListener('click', () => setParts(state.parts + 1));
+    $('#to-link').addEventListener('click', () => { buildLinkScreen(); show('link'); });
+    $('#ok').addEventListener('click', () => api && api.close());
+    // a file dropped outside every field goes to the screen's main field
+    document.addEventListener('dragover', e => e.preventDefault());
+    document.addEventListener('drop', e => { e.preventDefault(); if (!e.target.closest('.field')) state.dropField = defaultField(); });
+  }
+
+  // Python calls these through evaluate_js
+  window.app = { progress, done, addFiles, show, _state: state };
+
+  // Without pywebview (a browser preview or a test) a stand in answers.
+  const mockApi = {
+    async get_start() {
+      return { greeting: 'Bok', question: 'Što si danas snimila?', clips_label: '8 snimaka', total_min: 11, parts_default: 4,
+        clips: [['14:32', 130], ['14:41', 108], ['14:50', 151], ['15:02', 115]].map(([time, duration_s]) => ({ time, duration_s })), demo: true };
+    },
+    async pick_files() { return [{ name: 'Histamin.docx', path: 'C:\\Users\\mama\\Documents\\Histamin.docx', size: 18000 }]; },
+    async send() { let p = 0; const t = setInterval(() => { p += 2; progress({ percent: p, status: 'Šaljem ' + (1 + Math.floor(p / 13)) + '. od 8 snimaka', eta_min: Math.max(1, Math.round((100 - p) / 15)) }); if (p >= 100) { clearInterval(t); setTimeout(done, 300); } }, 80); return { ok: true }; },
+    close() { show('start'); }
+  };
+
+  async function boot(real) {
+    api = real || mockApi;
+    wire();
+    fill(await api.get_start());
+    const s = new URLSearchParams(location.search).get('screen');
+    if (s) { if (s === 'link') buildLinkScreen(); show(s); }
+  }
+
+  let booted = false;
+  window.addEventListener('pywebviewready', () => { if (!booted) { booted = true; boot(window.pywebview.api); } });
+  // Preview only when opened as a file or with ?preview, never inside the app (it waits for pywebviewready).
+  const preview = location.protocol === 'file:' || new URLSearchParams(location.search).has('preview');
+  if (preview) setTimeout(() => { if (!booted) { booted = true; boot(null); } }, 300);
+})();

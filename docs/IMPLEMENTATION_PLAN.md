@@ -173,7 +173,7 @@ Done when: a folder sent from the MacBook over Tailscale became a mail in your i
 
 Done when: plugging the stick produces a job and empties the stick's `DCIM` only after the receipt.
 
-**Block 5.2 UI and packaging**
+**Block 5.2 UI and packaging** (the window itself is already built in demo mode, `client/README.md`; this block connects it to Block 5.1 and packages it)
 - [ ] pywebview screens from `docs/UX_COPY_HR.md` and `client/ui/DESIGN.md` (greeting, single, series with "poveži sama", recipe, text or dropped or chosen `.docx`/`.txt`, moving progress), keep awake
 - [ ] GitHub Actions builds `MamaUploader.exe` only on version tags (Windows minutes cost more of the allowance, FACTS B6); `install.ps1` with Startup shortcut
 - [ ] Install on your Windows laptop, reboot, plug the stick, send once as each of the three kinds
