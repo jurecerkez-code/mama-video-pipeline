@@ -1,0 +1,164 @@
+"""Build the `mama` Hermes profile distribution and (re)install it on this machine.
+
+One command, run from anywhere:
+
+    python tools/profile.py
+
+What it does, in order:
+  1. copies skills/mama-video-auto/SKILL.md into the distribution, so the skill has one home
+  2. rewrites the two model names in server/hermes/profile/config.yaml from the .env
+  3. installs (or reinstalls) the profile `mama` from that folder
+  4. writes the profile's .env with the one key it is allowed to have: NEBIUS_API_KEY
+  5. verifies what landed: model, vision model, toolsets, skill
+
+The distribution lives in this repo on purpose. That is what makes the skill and the
+profile unable to drift apart, and `hermes profile install <folder>` works on any
+machine that has this repo cloned (the server included).
+
+Flags:
+  --check      verify only, change nothing
+  --no-install keep the files in sync but do not touch the installed profile
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / "server" / "hermes" / "profile"
+SKILL_SRC = ROOT / "skills" / "mama-video-auto" / "SKILL.md"
+SKILL_DST = DIST / "skills" / "mama-video-auto" / "SKILL.md"
+PROFILE = "mama"
+
+DEFAULT_TEXT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+DEFAULT_VISION_MODEL = "nvidia/Nemotron-3.5-Super-VL"
+
+
+def env_path() -> Path:
+    local = os.environ.get("LOCALAPPDATA")
+    base = Path(local) / "mama-pipeline" if local else Path.home() / ".local" / "share" / "mama-pipeline"
+    return base / ".env"
+
+
+def read_env() -> dict[str, str]:
+    path = env_path()
+    out: dict[str, str] = {}
+    if not path.is_file():
+        return out
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        out[k.strip()] = v.strip().strip('"').strip("'")
+    return out
+
+
+def profile_dir() -> Path:
+    local = os.environ.get("LOCALAPPDATA")
+    base = Path(local) / "hermes" if local else Path.home() / ".hermes"
+    return base / "profiles" / PROFILE
+
+
+def sync_files(env: dict[str, str]) -> tuple[str, str]:
+    if not SKILL_SRC.is_file():
+        raise SystemExit(f"skill missing: {SKILL_SRC}")
+    SKILL_DST.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(SKILL_SRC, SKILL_DST)
+
+    text_model = env.get("LLM_TEXT_MODEL") or DEFAULT_TEXT_MODEL
+    vision_model = env.get("LLM_VISION_MODEL") or DEFAULT_VISION_MODEL
+    cfg_path = DIST / "config.yaml"
+    cfg = cfg_path.read_text(encoding="utf-8")
+    new = re.sub(r"(?m)^(  default: ).*$", lambda m: m.group(1) + text_model, cfg, count=1)
+    new = re.sub(r"(?m)^(    model: ).*$", lambda m: m.group(1) + vision_model, new, count=1)
+    if new != cfg:
+        cfg_path.write_text(new, encoding="utf-8")
+    return text_model, vision_model
+
+
+def install() -> None:
+    cmd = ["hermes", "profile", "install", str(DIST), "--force", "-y"]
+    print("$", " ".join(cmd))
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    out = (res.stdout + res.stderr).strip()
+    if out:
+        print(out[-2000:])
+    if res.returncode != 0:
+        raise SystemExit(f"install failed with {res.returncode}")
+
+
+def write_profile_env(env: dict[str, str]) -> None:
+    key = env.get("NEBIUS_API_KEY", "").strip()
+    pdir = profile_dir()
+    pdir.mkdir(parents=True, exist_ok=True)
+    target = pdir / ".env"
+    if not key and target.is_file():
+        for line in target.read_text(encoding="utf-8").splitlines():
+            if line.startswith("NEBIUS_API_KEY="):
+                key = line.split("=", 1)[1].strip()
+    body = (
+        "# Profile mama. One key only: the editing model and the vision model both run on Nebius.\n"
+        f"NEBIUS_API_KEY={key}\n"
+    )
+    target.write_text(body, encoding="utf-8")
+    print(f"wrote {pdir / '.env'}", "(empty key, fill the pipeline .env first)" if not key else "")
+
+
+def show() -> None:
+    pdir = profile_dir()
+    print("profile dir:", pdir)
+    cfg = pdir / "config.yaml"
+    if cfg.is_file():
+        text = cfg.read_text(encoding="utf-8")
+        m = re.search(r"(?m)^  default: (.*)$", text)
+        v = re.search(r"(?m)^    model: (.*)$", text)
+        print("  text model:  ", m.group(1) if m else "?")
+        print("  vision model:", v.group(1) if v else "?")
+    skill = pdir / "skills" / "mama-video-auto" / "SKILL.md"
+    print("  skill:       ", "installed" if skill.is_file() else "MISSING")
+    denv = pdir / ".env"
+    if denv.is_file():
+        keys = [
+            line.split("=", 1)[0]
+            for line in denv.read_text(encoding="utf-8").splitlines()
+            if "=" in line and not line.strip().startswith("#")
+        ]
+        print("  .env keys:   ", keys)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--no-install", action="store_true")
+    args = ap.parse_args()
+
+    env = read_env()
+    print("pipeline env:", env_path(), "(found)" if env else "(missing)")
+
+    if args.check:
+        show()
+        return 0
+
+    text_model, vision_model = sync_files(env)
+    print("distribution synced:", DIST)
+    print("  text model:  ", text_model)
+    print("  vision model:", vision_model)
+
+    if not args.no_install:
+        install()
+        write_profile_env(env)
+
+    print()
+    show()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

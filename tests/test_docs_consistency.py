@@ -14,7 +14,9 @@ import next as nextstep  # noqa: E402
 
 DOCS = ROOT / "docs"
 read = lambda p: (ROOT / p).read_text(encoding="utf-8")
-MD_FILES = sorted(p for p in ROOT.rglob("*.md") if ".git" not in p.parts)
+# Third party docs are not ours to fix: skip every installed environment, not only git.
+_VENDORED = {".git", ".venv", "venv", "site-packages", "node_modules", ".mypy_cache", "build", "dist"}
+MD_FILES = sorted(p for p in ROOT.rglob("*.md") if not (_VENDORED & set(p.parts)))
 
 
 def test_every_plan_block_has_a_build_guide_section():

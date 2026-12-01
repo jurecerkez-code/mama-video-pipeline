@@ -91,7 +91,7 @@ Done when: golden video 1 renders under 17 MB and looks the same, and `golden/as
 ## Phase 2: Brain, Hermes edits like you would
 
 **Block 2.1 Hermes edits one video**
-- [ ] Hermes profile `mama`: Nebius tool calling model plus a Nebius vision model as `auxiliary.vision`, the `mama-video-auto` skill, `approvals.deny` list, no mail, messaging or web tools
+- [x] Hermes profile `mama`: Nebius tool calling model plus a Nebius vision model as `auxiliary.vision`, the `mama-video-auto` skill, `approvals.deny` list, no mail, messaging or web tools
 - [ ] `server/pipeline/hermes_edit.py`: writes the task for one job folder and runs `hermes chat -p mama --oneshot` with the skill and a time limit
 - [ ] Run it on golden video 1
 
