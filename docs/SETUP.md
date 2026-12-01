@@ -39,7 +39,7 @@ Your tailnet today probably uses the default policy, which lets every device rea
 ## 3a. Build machine: your Windows laptop (Block 0.2)
 
 - [ ] Python 3.12, ffmpeg, Git, `gh` with winget; the repo; Hermes on Windows with your Nebius key. Exact commands: [BUILD_GUIDE Block 0.2](BUILD_GUIDE.md#block-02-build-machine).
-- [ ] `%LOCALAPPDATA%\mama-pipeline\.env` from `.env.example`, filled step by step as the blocks need it (Nebius in Block 2.1, mail and Telegram in Block 3.3).
+- [ ] `%LOCALAPPDATA%\mama-pipeline\.env` from `.env.example`, filled once in Block 0.1 (accounts and keys); later blocks only read it.
 - [ ] Nothing Linux on the laptop: the Linux parts are proven by GitHub Actions (Blocks 3.4 and 6.1).
 - [ ] Hermes profile `mama` with a Nebius tool calling model, a Nebius vision model as `auxiliary.vision`, and the skill `skills/mama-video-auto` (Block 2.1).
 

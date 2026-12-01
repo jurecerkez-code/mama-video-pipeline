@@ -131,7 +131,7 @@ Layout of each folder:
   recipe-1\     the same
 ```
 
-`notes.md` is two or three lines from you: what mom asked for, what you changed before and after. Hermes learns most from those.
+Copy her scripts as they are (`.docx` is fine); the agent writes `skripta.txt` from them in Block 1.1. `notes.md` is two or three lines from you: what mom asked for, what you changed before and after. Hermes learns most from those.
 
 **Check**
 
@@ -162,7 +162,8 @@ from server/editor/README.md, download the Inter fonts (SIL OFL, from the
 official rsms/inter release) into server/editor/fonts/, prefetch the
 models, and do editor change E7 (fonts loaded from that folder).
 Check that every folder in ~\golden follows the layout in
-docs/BUILD_GUIDE.md Block 0.2 and tell me what is missing. Then run analyze
+docs/BUILD_GUIDE.md Block 0.2 and tell me what is missing. Where the script
+is a .docx, write its text to skripta.txt next to it (keep the .docx). Then run analyze
 on ~\golden\1.
 ```
 
