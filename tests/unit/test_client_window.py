@@ -45,7 +45,7 @@ def test_every_text_in_the_window_is_in_the_ux_copy():
                  "Recept", "Kuhanje, korak po korak.", "Tekst, ako ga imaš", "Ime serijala",
                  "Tekstovi za sve dijelove, ako ih imaš", "Želim sama povezati", "Koji tekst ide uz koji dio?",
                  "Dijelovi su poredani kako si ih snimala.", "Ime recepta", "Recept, ako ga imaš",
-                 "Ne vadi kameru i ne zatvaraj laptop.", "Javit ću ti kad bude gotovo.",
+                 "Ne vadi kameru i ne zatvaraj laptop.", "Javit ću ti kad bude gotovo. 🙏",
                  "Možeš izvaditi kameru i zatvoriti laptop. Video ćeš dobiti na mail.", "U redu",
                  "Zalijepi ili napiši tekst", "Povuci Word datoteku ovdje ili", "Odaberi datoteku", "Pošalji", "Natrag"):
         assert text in html, text

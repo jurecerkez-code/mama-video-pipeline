@@ -62,13 +62,13 @@ Gumbi: **Pošalji** / Natrag
 ## E3 Rad
 Gore: {broj} snimaka (blijedo dok se šalje)
 Naslov: **Ne vadi kameru i ne zatvaraj laptop.**
-Tekst: Javit ću ti kad bude gotovo.
+Tekst: Javit ću ti kad bude gotovo. 🙏
 Iznad trake lijevo, redom: Kopiram snimke na laptop / Šaljem {n}. od {broj} snimaka / Provjeravam da je sve stiglo; uz prva dva · još oko {min} min. Desno {posto} %
 Traka napretka koja se uvijek lagano miče
 
 ## E4 Gotovo
 Gore: {broj} snimaka sa zelenom kvačicom. Tihi zvuk, dva tona.
-Naslov: **Hvala ti, mama!** ("mama" u zelenom kurzivu)
+Naslov: **Hvala ti, mama! <3** ("mama" u zelenom kurzivu, "<3" kao srce s tipkovnice, namjerno)
 Tekst: Možeš izvaditi kameru i zatvoriti laptop. Video ćeš dobiti na mail.
 Gumb: U redu
 

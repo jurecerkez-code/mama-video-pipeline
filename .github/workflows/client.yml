@@ -1,0 +1,44 @@
+name: Client build
+# MamaUploader.exe: on a client-v* tag (becomes a GitHub release that mamactl client sync picks up)
+# or by hand from the Actions tab (artifact only). Windows minutes cost more, so never on every push (FACTS B6).
+on:
+  push:
+    tags: ["client-v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r client/requirements.txt pyinstaller
+      - name: Tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/client-v')
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path client/mama_uploader/__init__.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
+          if ("client-v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} but __version__ is $v" }
+      - name: Build
+        working-directory: client
+        run: pyinstaller --noconfirm --onefile --windowed --name MamaUploader --add-data "ui;ui" --paths . run_uploader.py
+      - name: The exe starts and finds no camera (--check)
+        working-directory: client
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/MamaUploader.exe -ArgumentList "--check" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "MamaUploader.exe --check exited with $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MamaUploader
+          path: |
+            client/dist/MamaUploader.exe
+            client/install.ps1
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/client-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create ${{ github.ref_name }} client/dist/MamaUploader.exe client/install.ps1 --title "${{ github.ref_name }}" --notes "Mama Uploader ${{ github.ref_name }}"

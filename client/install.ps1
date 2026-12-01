@@ -1,0 +1,71 @@
+# Installs Mama Uploader on mom's laptop (Block 5.2, HANDOVER, Zagreb day step 3).
+# Put MamaUploader.exe next to this file (from the GitHub release or the USB stick), then in PowerShell:
+#   powershell -ExecutionPolicy Bypass -File install.ps1 -Token <token from: mamactl device add mama-laptop>
+# What it does: copies the app to %LOCALAPPDATA%\MamaUploader, writes client.toml, makes it start with Windows
+# (hidden, it only shows its window when the camera is plugged in) and starts it now. Safe to run again.
+#   -Server http://video-server:8787   the inbox (default)
+#   -Uninstall                         stop it, remove it from Startup (the folder and its log stay)
+param([string]$Token = "", [string]$Server = "http://video-server:8787", [switch]$Uninstall)
+
+$ErrorActionPreference = "Stop"
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$dir = Join-Path $env:LOCALAPPDATA "MamaUploader"
+$exe = Join-Path $dir "MamaUploader.exe"
+$lnk = Join-Path ([Environment]::GetFolderPath("Startup")) "Mama Uploader.lnk"
+
+function Stop-Uploader {
+    Get-Process MamaUploader -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Milliseconds 500
+}
+
+if ($Uninstall) {
+    Stop-Uploader
+    if (Test-Path $lnk) { Remove-Item $lnk }
+    Write-Host "Mama Uploader stopped and no longer starts with Windows. Folder kept: $dir"
+    exit
+}
+
+$source = Join-Path $here "MamaUploader.exe"
+if (-not (Test-Path $source)) { Write-Host "MamaUploader.exe is not next to install.ps1."; exit 1 }
+
+# WebView2 draws the window (FACTS W1): part of Windows 11, installed on most Windows 10 PCs.
+$wv = $null
+foreach ($k in @("HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+                 "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+                 "HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}")) {
+    $v = (Get-ItemProperty -Path $k -Name pv -ErrorAction SilentlyContinue).pv
+    if ($v -and $v -ne "0.0.0.0") { $wv = $v; break }
+}
+$os = (Get-CimInstance Win32_OperatingSystem).Caption
+
+Stop-Uploader
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+Copy-Item $source $exe -Force
+
+$toml = Join-Path $dir "client.toml"
+if ($Token -or -not (Test-Path $toml)) {
+    @(
+        "server_url = `"$Server`"",
+        "device_token = `"$Token`"",
+        "dev_mode = false"
+    ) | Set-Content -Path $toml -Encoding UTF8
+}
+
+$shell = New-Object -ComObject WScript.Shell
+$s = $shell.CreateShortcut($lnk)
+$s.TargetPath = $exe
+$s.WorkingDirectory = $dir
+$s.Description = "Mama Uploader: opens when the camera is plugged in"
+$s.Save()
+
+Start-Process -FilePath $exe -WorkingDirectory $dir
+
+Write-Host ""
+Write-Host "Mama Uploader is installed and waiting for the camera."
+Write-Host "  App:       $exe"
+Write-Host "  Starts with Windows: $lnk"
+Write-Host "  Server:    $Server"
+Write-Host "  Token:     $(if ($Token) { 'set' } elseif ((Get-Content $toml -Raw) -match 'device_token = \"\"') { 'NOT SET, run again with -Token' } else { 'kept from before' })"
+Write-Host "  Windows:   $os"
+Write-Host "  WebView2:  $(if ($wv) { $wv } else { 'not found in the registry; fine on Windows 11, else install it from https://developer.microsoft.com/microsoft-edge/webview2' })"
+Write-Host "  Log:       $(Join-Path $dir 'mama_uploader.log')"
