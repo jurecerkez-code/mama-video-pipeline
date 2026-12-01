@@ -139,23 +139,30 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     return reasons
 
 
-def mail(job: Path, cfg: dict, env: dict) -> str:
-    """One mail with the video attached; returns the recipient."""
+def send_message(env: dict, subject: str, body: str, to: str, attachment: Path | None = None) -> str:
+    """One plain message over Gmail SMTP; raises RuntimeError with what is missing instead of failing silently."""
     need = ["SMTP_USER", "SMTP_APP_PASSWORD"]
     missing = [k for k in need if not env.get(k)]
     if missing:
         raise RuntimeError("SMTP nije podešen u .env: " + ", ".join(missing))
-    to = env.get("MAIL_JURE") if env.get("PIPELINE_MODE") != "auto" else (env.get("MAIL_MOM") or env.get("MAIL_JURE"))
     if not to:
-        raise RuntimeError("nema primatelja: MAIL_MOM i MAIL_JURE su prazni")
+        raise RuntimeError("nema primatelja: MAIL_JURE i MAIL_MOM su prazni")
     msg = EmailMessage()
-    msg["Subject"] = f"Tvoj video je gotov: {cfg['title']}"
+    msg["Subject"] = subject
     msg["From"] = env["SMTP_USER"]
     msg["To"] = to
-    msg.set_content(f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n")
-    msg.add_attachment((job / "out.mp4").read_bytes(), maintype="video", subtype="mp4", filename="video.mp4")
+    msg.set_content(body)
+    if attachment is not None:
+        msg.add_attachment(attachment.read_bytes(), maintype="video", subtype="mp4", filename="video.mp4")
     with smtplib.SMTP(env.get("SMTP_HOST", "smtp.gmail.com"), int(env.get("SMTP_PORT") or 587), timeout=60) as s:
         s.starttls()
         s.login(env["SMTP_USER"], env["SMTP_APP_PASSWORD"])
         s.send_message(msg)
     return to
+
+
+def mail(job: Path, cfg: dict, env: dict) -> str:
+    """One mail with the video attached; returns the recipient."""
+    to = env.get("MAIL_JURE") if env.get("PIPELINE_MODE") != "auto" else (env.get("MAIL_MOM") or env.get("MAIL_JURE"))
+    body = f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n"
+    return send_message(env, f"Tvoj video je gotov: {cfg['title']}", body, to, attachment=job / "out.mp4")

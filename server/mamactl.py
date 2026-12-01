@@ -35,10 +35,21 @@ def main(argv: list[str] | None = None) -> None:
     hd = sub.add_parser("hold", help="stop a job and keep it for Jure, with one Croatian sentence")
     hd.add_argument("job")
     hd.add_argument("reason")
+    tm = sub.add_parser("test-mail", help="send one plain mail so an app password can be checked before a real job")
+    tm.add_argument("--to", default="")
     args = ap.parse_args(argv)
 
     cfg = config.load()
     data = config.data_dir(cfg)
+    if args.cmd == "test-mail":
+        from pipeline import gate
+        to = args.to or cfg.get("MAIL_JURE") or cfg.get("MAIL_MOM")
+        try:
+            who = gate.send_message(cfg, "mama-pipeline: probni mail", "Ovo je probni mail iz mama-pipeline.\n", to)
+        except RuntimeError as exc:
+            print(f"test-mail nije poslan: {exc}")
+            raise SystemExit(2)
+        print(f"test-mail poslan na {who}")
     if args.cmd == "dev":
         import uvicorn
         from inbox.app import create_app
