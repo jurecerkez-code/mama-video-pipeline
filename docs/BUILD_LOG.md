@@ -104,3 +104,7 @@ What changed: five free Croatian capable models transcribed 4 of mom's raw recor
 ## 2026-12-01: reality check of the new laptop guide
 
 What changed: checked against the installer's and Hermes' own source code. The autoinstall file validates against Ubuntu's official schema. One real flaw fixed: a command Hermes runs is not a terminal Jure can type into, and Hermes stops waiting on a command after 600 s. So logins (GitHub, Tailscale) and secrets (new `secrets.sh`) move to part C, typed by Jure in a normal terminal, and `bootstrap.sh` must never wait for input; Hermes runs it in the background. FACTS U1, H10 to H13, T4 updated.
+
+## 2026-12-01: walk through the whole flow for feasibility
+
+What changed: Block 0.1 was "save the ProBook data", but the ProBook is not near Jure and would have blocked step 1. It is now "Accounts and keys" (doable today from Berlin); the ProBook backup moved into Block 6.2 as a note that applies only if D8 picks the ProBook. The golden set now names the real files in `suplementi PALO`: 3 single videos, burnout as the no script case, the fat series parts 1 to 4. No recipe has RAW footage, so mom records one now. Block 1.1 downloads the fonts into the repo instead of installing them. The schedule now says what must happen in Zagreb at Christmas even if the build is not finished. Windows builds of the app run only on version tags.

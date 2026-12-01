@@ -30,9 +30,9 @@
 $ python tools/next.py
 Mama Video Pipeline · build status · 0/22 blocks done
   ...
-Next: step 1 of 22 · Block 0.1 Save the ProBook data
-  Done when: backups exist on the external disk and one restore test worked.
-  How:       docs/BUILD_GUIDE.md#block-01-save-the-probook-data
+Next: step 1 of 22 · Block 0.1 Accounts and keys
+  Done when: a test mail from the sender account reached you, the bot sent you a Telegram message, and both model names appear in Nebius' `/v1/models` list.
+  How:       docs/BUILD_GUIDE.md#block-01-accounts-and-keys
 ```
 
 ## Contents
@@ -83,7 +83,7 @@ Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Fac
 | Server | built on your Windows laptop (Linux parts proven in GitHub Actions); runs for good on an old laptop at mom's or the ProBook (D8), Ubuntu Server 24.04, set up by Hermes with one handover prompt |
 | AI | faster whisper on the server; **Hermes** (profile `mama`) edits with Nebius models (one for tool calling, one for vision); the gate checks independently |
 | Delivery | Gmail, attachment up to 17 MB |
-| Status | planned and documented on 30 November 2026; nothing built yet. Next: [Block 0.1](docs/BUILD_GUIDE.md#block-01-save-the-probook-data) |
+| Status | planned and documented on 30 November 2026; nothing built yet. Next: [Block 0.1](docs/BUILD_GUIDE.md#block-01-accounts-and-keys) |
 
 ---
 
@@ -93,7 +93,7 @@ Each phase ends with something that works on its own. The agent updates this tab
 
 | Phase | When it is done you have | Status |
 |---|---|---|
-| 0 · Safe, your data and your build machine | your ProBook data safe, a build machine with Hermes and your old videos | ⬜ |
+| 0 · Safe, your keys and your build machine | accounts and keys ready, a build machine with Hermes and your old videos | ⬜ |
 | 1 · Editor, renders on the build machine | an old approved video rendered again, identical | ⬜ |
 | 2 · Brain, Hermes edits like you would | Hermes edits single videos, series and recipes as well as you did | ⬜ |
 | 3 · Factory, jobs run, are checked and sent by themselves | a folder of clips becomes a checked video in your mail, survives restarts | ⬜ |

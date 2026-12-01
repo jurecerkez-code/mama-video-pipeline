@@ -50,50 +50,37 @@ Croatian exactly what to check. Do not start the next block.
 
 ---
 
-## Phase 0: Safe, your data and your build machine
+## Phase 0: Safe, your keys and your build machine
 
-### Block 0.1: Save the ProBook data
+### Block 0.1: Accounts and keys
 
 | | |
 |---|---|
 | Step | **1 of 22** |
-| Where | ProBook terminal |
-| Who | You, the agent helps |
-| Time | 30 to 60 min |
-| You need | an external disk with more free space than the ProBook's data |
+| Where | any computer, then your Windows laptop |
+| Who | You |
+| Time | 45 min |
+| You need | your phone (2 Step Verification), your Nebius key |
 
-The ProBook reported a disk error. Whether or not it becomes the server, everything that exists only on it gets copied off first: the Kronike pljačke PostgreSQL database, the Honcho database (Docker), Hermes and Honcho config, projects.
+Every later block needs these, and all of them can be done today from Berlin. Details per account: [SETUP section 1](SETUP.md#1-accounts-30-min-from-any-computer).
 
-**You:** plug in the external disk, then:
+**You:**
+1. **Sender Gmail**: a new address only for this, 2 Step Verification on, an app password named `mama-pipeline`.
+2. **Telegram**: a bot from BotFather (or Alfred's token) and your chat id.
+3. **Nebius**: open the model list, pick one model with tool calling (for example Qwen3.5-397B-A17B) and one vision model (for example Qwen2.5-VL-72B-Instruct). Names change over time, so take them from the live list.
+4. **GitHub**: Settings, Billing: budget for paid Actions usage $0.
+5. Optional: a **Healthchecks.io** check, period 10 minutes.
+6. Type everything into the `.env` yourself:
 
-```bash
-lsblk -d -o NAME,MODEL,SIZE,TRAN        # sata or nvme?
-sudo apt install -y smartmontools
-sudo smartctl -a /dev/sda > ~/smart_$(date +%F).txt   # /dev/nvme0n1 if TRAN says nvme
-```
+   ```powershell
+   mkdir $env:LOCALAPPDATA\mama-pipeline -Force
+   copy $HOME\mama-video-pipeline\.env.example $env:LOCALAPPDATA\mama-pipeline\.env   # after Block 0.2 has cloned the repo
+   notepad $env:LOCALAPPDATA\mama-pipeline\.env
+   ```
 
-**Agent prompt** (Hermes on the ProBook; add to the base prompt):
+   (If the repo is not cloned yet, keep the values in your password manager and do this step at the end of Block 0.2.)
 
-```
-The external disk is mounted at /media/<you>/<disk>. Back up everything
-important to /media/<you>/<disk>/probook-backup/: pg_dump of every PostgreSQL
-database (host and Docker, including Honcho), Docker volumes (stop containers
-first, restart after), ~/.hermes, ~/.honcho, docker compose files, home
-folder projects, and ~/smart_*.txt. Verify each dump can be read and list
-what was saved with sizes.
-```
-
-**Check**
-
-```bash
-ls -lh /media/<you>/<disk>/probook-backup/
-head -5 /media/<you>/<disk>/probook-backup/*.sql     # readable SQL, not empty
-```
-
-Every database has a `.sql` file of a plausible size, and the agent restored one dump into a throwaway database and counted rows.
-
-> [!NOTE]
-> Fixing the ProBook is no longer on the critical path. If you want it as the server host (D8), read `~/smart_*.txt`: attributes 5, 197 and 198 at 0 with only 199 high means the SATA cable or connector (reseat or replace it); 5, 197 or 198 above 0 means a new SSD.
+**Check:** send yourself one mail from the sender account (Gmail web is enough), send your bot a message and get its reply, and see both model names in Nebius' model list.
 
 ### Block 0.2: Build machine
 
@@ -103,7 +90,7 @@ Every database has a `.sql` file of a plausible size, and the agent restored one
 | Where | your Windows laptop, PowerShell |
 | Who | You |
 | Time | 1 hour |
-| You need | your old mom videos: RAW clips, her scripts, the finished versions; on the laptop and on your phone or WhatsApp |
+| You need | the folder `Documents\CODE university\PROJEKTI\suplementi PALO` on this laptop |
 
 Everything is built here first, directly on Windows, where Hermes already runs. The Linux parts are proven in GitHub Actions, so nothing Linux goes on your laptop.
 
@@ -120,7 +107,20 @@ gh repo clone jurecerkez-code/mama-video-pipeline $HOME\mama-video-pipeline
 hermes chat --oneshot -q "hello"   # Hermes on Windows answers and exits
 ```
 
-**The golden set.** Copy your old mom videos into `~\golden\` (from the phone: export the WhatsApp chats or copy the files to the laptop first). One folder per finished video:
+**The golden set.** Old videos where the RAW recording, her script and the approved final all still exist. Checked on 1 December 2026 in `suplementi PALO` (the RAW files are phone recordings, HEVC, 1920x1080 stored sideways, 30 fps; the approved editor already handled them):
+
+| Golden folder | From | RAW | Script | Final |
+|---|---|---|---|---|
+| `1` | `histamin` | `VID_20261109_174737.mp4` | `Histaminska intolerancija,tekst uz video.docx` | `Ovo nije mamurluk.mp4` |
+| `2` | `eksplozija` | `VID_20261117_163434.mp4` | `Eksplozija od 4X više bolesnih od dijabetesa.docx` | `4X vise bolesnih od dijabetesa.mp4` |
+| `3` | `biljni ili zivotinjski proteini` | `VID_20261116_100949.mp4` | `Biljni ili životinjski proteini- tekst.docx` | `Biljni ili zivotinjski proteini.mp4` |
+| `4` (no script) | `burnout` | `VID_20261107_155859.mp4` | none | `burnout.mp4` |
+| `series-1` | `masnoća serijal\1` to `\4` | one `VID_...mp4` per part | one `.docx` per part | `gotovi videi\Masnoće 1 od 5 ...` to `4 od 5` |
+| `recipe-1` | none yet | no recipe RAW exists (leća, heljda, šuškavci have only finals) | | |
+
+For `recipe-1`, ask mom now to record one short recipe the way she would for a video, and to send the **original files**: Google Drive, or WhatsApp "as a document" (as a normal video WhatsApp compresses it). Until it arrives, everything except the recipe half of Block 2.3 can go ahead.
+
+Layout of each folder:
 
 ```
 ~\golden\
@@ -138,7 +138,7 @@ hermes chat --oneshot -q "hello"   # Hermes on Windows answers and exits
 ```powershell
 ffmpeg -version                      # prints a version
 cd $HOME\mama-video-pipeline; python tools\next.py
-ls ~\golden                          # at least 3 single, 1 series, 1 recipe
+ls ~\golden                          # 1, 2, 3, 4, series-1 (recipe-1 when mom's recording arrives)
 ```
 
 ---
@@ -157,9 +157,10 @@ ls ~\golden                          # at least 3 single, 1 series, 1 recipe
 **Agent prompt:**
 
 ```
-On this Windows laptop: install the Inter fonts and a Python venv with the
-editor dependencies from server/editor/README.md, prefetch the models, and
-do editor change E7 (fonts found on Windows and Linux without fc-match).
+On this Windows laptop: create a Python venv with the editor dependencies
+from server/editor/README.md, download the Inter fonts (SIL OFL, from the
+official rsms/inter release) into server/editor/fonts/, prefetch the
+models, and do editor change E7 (fonts loaded from that folder).
 Check that every folder in ~\golden follows the layout in
 docs/BUILD_GUIDE.md Block 0.2 and tell me what is missing. Then run analyze
 on ~\golden\1.
@@ -635,6 +636,9 @@ ssh video-server "mamactl e2e"           # PASS, with the time of every stage
 ssh video-server "sudo reboot"           # lid closed; wait 3 minutes
 ssh video-server "mamactl e2e"           # PASS again, nothing started by hand
 ```
+
+> [!NOTE]
+> **Only if D8 picks the ProBook:** it reported a disk error, so first copy off everything that exists only on it (the Kronike pljačke PostgreSQL database, Honcho's database in Docker, `~/.hermes`, `~/.honcho`, projects) to an external disk, and run `sudo smartctl -a /dev/sda`: attributes 5, 197 and 198 at 0 with only 199 high means the SATA cable or connector; 5, 197 or 198 above 0 means a new SSD before it can be a server. Prompt for Hermes on the ProBook: `Back up every PostgreSQL database (host and Docker, including Honcho) with pg_dump, Docker volumes (stop containers first), ~/.hermes, ~/.honcho, compose files and home projects to <disk>/probook-backup/; restore one dump into a throwaway database and count rows.`
 
 Note the times: an old laptop is slower than your build machine. Up to about an hour per video is fine for a video that arrives by mail.
 

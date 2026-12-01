@@ -17,7 +17,7 @@ Each step is one block. The full "how" for every step (machine, your part, the a
 | Step | Block | What you get | Who | The check in one line |
 |---|---|---|---|---|
 | | **0 · Safe** | | | |
-| 1 | [0.1 Save the ProBook data](BUILD_GUIDE.md#block-01-save-the-probook-data) | ProBook data on an external disk | you + agent | one dump restored |
+| 1 | [0.1 Accounts and keys](BUILD_GUIDE.md#block-01-accounts-and-keys) | sender Gmail, Telegram bot, Nebius models, GitHub budget $0 | you | test mail, bot reply, models listed |
 | 2 | [0.2 Build machine](BUILD_GUIDE.md#block-02-build-machine) | Windows ready: Python, ffmpeg, Hermes, the repo, your old videos | you | Hermes answers, golden set copied |
 | | **1 · Editor** | | | |
 | 3 | [1.1 Install the editor](BUILD_GUIDE.md#block-11-install-the-editor) | editor and Whisper on Windows | agent | transcript of golden video 1 |

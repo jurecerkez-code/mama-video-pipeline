@@ -17,7 +17,7 @@ The eight phases in one sentence: **make it Safe, teach the Editor, give it a Br
 
 | Week | Phases | Blocks | Result at the end of the week |
 |---|---|---|---|
-| 1 to 7 Dec | Safe, Editor | 0.1 to 1.3 | ProBook data safe, Windows ready, editor renders old videos on Windows |
+| 1 to 7 Dec | Safe, Editor | 0.1 to 1.3 | accounts and keys ready, Windows ready, editor renders old videos on Windows |
 | 8 to 14 Dec | Brain, Factory | 2.1 to 3.2 | Hermes edits single videos, series and recipes; jobs run through the gate |
 | 15 to 21 Dec | Factory, Door, App | 3.3 to 5.1 | videos arrive by mail, survive restarts, test themselves weekly |
 | before the trip | App | 5.2 to 5.4 | real Pocket 3 to mail; remote updates work |
@@ -25,7 +25,12 @@ The eight phases in one sentence: **make it Safe, teach the Editor, give it a Br
 | Christmas trip | Mom | 6.2, 6.3 | server host running (at mom's or the ProBook), mom does it alone |
 | January | Live | 7.1 | auto mode |
 
-This is tight. If it slips, nothing breaks: with Block 5.4 done, Phase 6 can also happen remotely, and if the server host is the ProBook, Block 6.2 can happen in Berlin as soon as it is fixed. If the camera is already at mom's, do Block 5.3 at her place right before 6.3.
+This is tight: 22 blocks in about three weeks next to studies and work will most likely not all fit. Only three things need you physically in Zagreb, so do these at Christmas whatever the state of the build:
+1. **Server laptop**: HANDOVER parts A to C (Ubuntu installs itself, Tailscale logged in, repo and secrets). Part D and every later update you run from Berlin over `ssh video-server`.
+2. **Mom's laptop**: Tailscale logged in and tagged `mama-laptop`; the app (Block 6.3) if Phase 5 is done, otherwise at the next visit or on a guided phone call (`install.ps1`, one token).
+3. **Camera**: D9 settings, and a test recording sent to you as original files.
+
+If it slips, nothing breaks: with Block 5.4 done, Phase 6 can also happen remotely, and if the server host is the ProBook, Block 6.2 can happen in Berlin as soon as it is fixed. If the camera is already at mom's, do Block 5.3 at her place right before 6.3.
 
 ## Testing
 
@@ -42,26 +47,26 @@ How each part is tested and how it fits the whole: [TESTING.md](TESTING.md).
 
 ---
 
-## Phase 0: Safe, your data and your build machine
+## Phase 0: Safe, your keys and your build machine
 
-**Block 0.1 Save the ProBook data**
-- [ ] `sudo smartctl -a /dev/sda` on the ProBook, note attributes 5, 197, 198, 199
-- [ ] Back up all PostgreSQL databases (`pg_dump`), Docker volumes, `~/.hermes`, `~/.honcho`, project folders to an external disk
-- [ ] Open one dump to confirm it is readable
+**Block 0.1 Accounts and keys**
+- [ ] Sender Gmail with 2 Step Verification and an app password; Telegram bot and your chat id; Healthchecks check (optional)
+- [ ] Nebius key; pick one tool calling model and one vision model from the live model list; GitHub Actions budget for paid usage $0
+- [ ] Write them into `%LOCALAPPDATA%\mama-pipeline\.env` (from `.env.example`), never into git or a chat
 
-Done when: backups exist on the external disk and one restore test worked.
+Done when: a test mail from the sender account reached you, the bot sent you a Telegram message, and both model names appear in Nebius' `/v1/models` list.
 
 **Block 0.2 Build machine**
 - [ ] On Windows: Python 3.12, ffmpeg, Git and `gh` (winget), this repo cloned
 - [ ] Hermes on Windows answers with your Nebius model
-- [ ] Copy the old mom videos (RAW clips, scripts, finals) from your laptop and your phone into `~\golden\`, one folder per video
+- [ ] Copy the old mom videos into `~\golden\` from `Documents\CODE university\PROJEKTI\suplementi PALO` (map in BUILD_GUIDE 0.2); ask mom to record one recipe now for `recipe-1`
 
-Done when: `hermes chat --oneshot -q "hello"` answers in PowerShell, `python tools\next.py` runs, and `~\golden\` has at least 3 single videos, 1 series and 1 recipe.
+Done when: `hermes chat --oneshot -q "hello"` answers in PowerShell, `python tools\next.py` runs, and `~\golden\` has 3 single videos, the series and the no script video (the recipe may follow until Block 2.3).
 
 ## Phase 1: Editor, renders on the build machine
 
 **Block 1.1 Install the editor**
-- [ ] Inter fonts, Python venv and deps (`server/editor/README.md`), prefetch the models; check `~\golden\` follows the layout from BUILD_GUIDE
+- [ ] Python venv and deps (`server/editor/README.md`), Inter fonts into `server/editor/fonts/`, prefetch the models; check `~\golden\` follows the layout from BUILD_GUIDE
 - [ ] E7: the editor finds fonts on Windows and Linux (no `fc-match` needed)
 - [ ] Run `analyze` on golden video 1
 
@@ -100,7 +105,7 @@ Done when: 3 of 3 Hermes edits are ones you would send to mom.
 **Block 2.3 Series and recipes**
 - [ ] Series: Hermes assigns clips to parts (by the part scripts, or by the transcript when there are none) and renders every part with its series label
 - [ ] Recipe: Hermes orders the shots, speeds up slow wordless parts and adds the amounts as notes (skill: Recipe videos)
-- [ ] Run both on the golden series and the golden recipe, add them to `golden/report.md`
+- [ ] Run both on the golden series and the golden recipe (mom's new recording from Block 0.2), add them to `golden/report.md`
 
 Done when: the golden series comes out as the right number of parts in the right order, and the golden recipe is one you would send.
 
@@ -161,7 +166,7 @@ Done when: plugging the stick produces a job and empties the stick's `DCIM` only
 
 **Block 5.2 UI and packaging**
 - [ ] tkinter screens from `docs/UX_COPY_HR.md` (single, series, recipe), keep awake
-- [ ] GitHub Actions builds `MamaUploader.exe`; `install.ps1` with Startup shortcut
+- [ ] GitHub Actions builds `MamaUploader.exe` only on version tags (Windows minutes cost more of the allowance, FACTS B6); `install.ps1` with Startup shortcut
 - [ ] Install on your Windows laptop, reboot, plug the stick, send once as each of the three kinds
 
 Done when: after a reboot the app opens by itself and all three kinds work end to end on your laptop.
@@ -190,7 +195,7 @@ Done when: your Windows laptop updated itself to a new version without you touch
 Done when: the `bootstrap` job is green on GitHub, both runs.
 
 **Block 6.2 Server host ready**
-- [ ] Decide D8 (ProBook or an old laptop at mom's); on an old laptop: install Ubuntu Server 24.04 LTS
+- [ ] Decide D8. Old laptop: Ubuntu installs itself from the USB stick (HANDOVER parts A, B). ProBook: first back up its data (BUILD_GUIDE 6.2, ProBook note)
 - [ ] Hermes runs `bootstrap.sh` through the handover prompt; tag the machine `video-server`, set the Tailscale policy
 - [ ] Copy the golden set over, `mamactl e2e`; reboot with the lid closed, `mamactl e2e` again; stop the worker and get the Healthchecks mail
 
