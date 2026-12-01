@@ -181,6 +181,7 @@
     $('#plus').addEventListener('click', () => setParts(state.parts + 1));
     $('#to-link').addEventListener('click', () => { buildLinkScreen(); show('link'); });
     $('#ok').addEventListener('click', () => api && api.close());
+    $$('[data-close]').forEach(b => b.addEventListener('click', () => api && api.close()));
     // a file dropped outside every field goes to the screen's main field
     document.addEventListener('dragover', e => e.preventDefault());
     document.addEventListener('drop', e => { e.preventDefault(); if (!e.target.closest('.field')) state.dropField = defaultField(); });
@@ -201,7 +202,9 @@
   }
 
   // Python calls these through evaluate_js
-  window.app = { progress, done, addFiles, show, reset, _state: state };
+  function offline() { show('offline'); }
+
+  window.app = { progress, done, offline, addFiles, show, reset, _state: state };
 
   // Without pywebview (a browser preview or a test) a stand in answers.
   const mockApi = {

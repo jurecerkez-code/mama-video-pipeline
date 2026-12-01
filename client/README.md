@@ -41,7 +41,34 @@ The app now starts hidden and opens its window by itself when the camera appears
 
 Ignored on purpose: a stick without `DCIM\DJI_...`, a phone, `.LRF` and `.SRT` files.
 
-## Let it start with Windows (Jure's laptop, until the exe exists)
+## Send for real to an inbox on your laptop (Block 4.1)
+
+1. The inbox (keep this PowerShell window open):
+
+   ```powershell
+   cd $HOME\mama-video-pipeline\server
+   py -3.12 -m venv .venv
+   .venv\Scripts\pip install -r requirements.txt
+   .venv\Scripts\python mamactl.py device add jure-laptop     # prints a token once
+   .venv\Scripts\python mamactl.py dev                        # inbox on http://127.0.0.1:8787
+   ```
+2. `client\client.toml` (copy of `client.toml.example`): `server_url = "http://localhost:8787"` and the token as `device_token`. Restart the app.
+3. Plug the camera or the test stick, choose, Pošalji. The clips are copied to `Videos\Nutricentar\<date_time>\` and checked, uploaded in 8 MB pieces that resume after a drop, and the server's receipt is compared with the laptop's hashes. Without a token the app still only simulates sending; with the inbox off it shows "Snimke su sigurno spremljene na laptopu".
+4. `.venv\Scripts\python mamactl.py jobs` shows the job as `received`; its folder `%LOCALAPPDATA%\mama-pipeline\data\jobs\<id>\package\` (clips, `prilozi\`, `manifest.json`, `skripta.txt`) is where the worker and Hermes take over (Blocks 2.1 and 3.1). The camera is not wiped yet: that comes with the rest of Block 5.1.
+
+## Install it like on mom's laptop (the exe)
+
+GitHub builds `MamaUploader.exe` on a `client-v*` tag (a release) or by hand (Actions, "Client build", Run workflow). To try the newest build:
+
+```powershell
+gh run download -R jurecerkez-code/mama-video-pipeline -n MamaUploader -D $HOME\Downloads\MamaUploader
+cd $HOME\Downloads\MamaUploader
+powershell -ExecutionPolicy Bypass -File client\install.ps1 -Token <token> -Server http://localhost:8787
+```
+
+`install.ps1` copies the exe to `%LOCALAPPDATA%\MamaUploader`, writes `client.toml`, puts it in Startup and starts it, hidden, waiting for the camera. It prints the Windows version and whether WebView2 is there. Run it again to update; `-Uninstall` stops it and takes it out of Startup. Only one copy runs at a time, so stop the dev copy first (`install-dev.ps1 -Remove`).
+
+## Let it start with Windows (Jure's laptop, from source)
 
 ```powershell
 cd $HOME\mama-video-pipeline\client

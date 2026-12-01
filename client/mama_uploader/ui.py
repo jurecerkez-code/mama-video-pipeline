@@ -14,7 +14,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__, config, demo, detect, files, greeting, package
+from . import __version__, config, demo, detect, files, greeting, package, upload
 from .log import log
 from .log import setup as setup_log
 
@@ -27,7 +27,8 @@ def ui_dir() -> Path:
 class Api:
     """Every public method is callable from the page as window.pywebview.api.<name>()."""
 
-    def __init__(self, clips: list[dict], demo_mode: bool):
+    def __init__(self, clips: list[dict], demo_mode: bool, cfg: config.Config | None = None):
+        self._cfg = cfg or config.Config()
         self._clips = clips
         self._demo = demo_mode  # True: fake clips; False: clips from the camera the watcher found
         self._window = None
@@ -122,20 +123,89 @@ class Api:
 
     # internal
     def _send(self, choice: dict) -> None:
-        """Until Block 5.1 copies and uploads, the package is written to Temp and sending is simulated."""
         try:
-            clips = [{"name": c["name"], "size": c["size"], "recorded_at": c["recorded_at"],
-                      "sha256": c.get("sha256") or package.sha256_file(c["path"])} for c in self._clips]
-            manifest = package.build_manifest(choice, clips, package.device_name(), __version__)
-            out = Path(tempfile.gettempdir()) / "mama-uploader-demo" / manifest["package_id"]
-            (out / "prilozi").mkdir(parents=True, exist_ok=True)
-            for a in choice.get("attachments") or []:
-                shutil.copy2(a["path"], out / "prilozi" / Path(a["path"]).name)
-            (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-            demo.simulate_send(self._clips, lambda p: self._js("progress", p))
-            self._js("done", {"package": str(out)})
+            if self._demo or not self._cfg.device_token:
+                if not self._demo:
+                    log.info("no device_token in client.toml: sending is simulated")
+                self._send_simulated(choice)
+            else:
+                self._send_real(choice)
+        except Exception:
+            log.exception("sending failed")
+            self._js("offline", {})
         finally:
             self._sending = False
+
+    def _send_simulated(self, choice: dict) -> None:
+        """Demo, or no token yet: the package goes to Temp and sending is played back."""
+        clips = [{"name": c["name"], "size": c["size"], "recorded_at": c["recorded_at"],
+                  "sha256": c.get("sha256") or package.sha256_file(c["path"])} for c in self._clips]
+        manifest = package.build_manifest(choice, clips, package.device_name(), __version__)
+        out = Path(tempfile.gettempdir()) / "mama-uploader-demo" / manifest["package_id"]
+        (out / "prilozi").mkdir(parents=True, exist_ok=True)
+        for a in choice.get("attachments") or []:
+            shutil.copy2(a["path"], out / "prilozi" / Path(a["path"]).name)
+        (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        demo.simulate_send(self._clips, lambda p: self._js("progress", p))
+        self._js("done", {"package": str(out)})
+
+    def _send_real(self, choice: dict) -> None:
+        """Copy to Videos\\Nutricentar and verify, then upload with resume, then check the server's receipt."""
+        import time
+
+        n = len(self._clips)
+        progress = _Progress(self._js)
+        stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+        dest = package.videos_dir() / stamp
+        copy_total = sum(c["size"] for c in self._clips) or 1
+        copied, done_bytes = [], 0
+        for c in self._clips:
+            def on_copy(k, _c=c):
+                nonlocal done_bytes
+                done_bytes += k
+                progress.set(round(15 * done_bytes / copy_total), "Kopiram snimke na laptop", 0)
+            digest = package.copy_verified(Path(c["path"]), dest / c["name"], on_copy)
+            copied.append({"name": c["name"], "size": c["size"], "recorded_at": c["recorded_at"], "sha256": digest})
+        log.info("copied and verified %d clips to %s", n, dest)
+
+        local_choice = dict(choice)
+        local_choice["attachments"] = []
+        for a in choice.get("attachments") or []:
+            target = dest / "prilozi" / Path(a["path"]).name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(a["path"], target)
+            local_choice["attachments"].append({**a, "path": str(target)})
+        manifest = package.build_manifest(local_choice, copied, package.device_name(), __version__)
+        (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        (dest / "skripta.txt").write_text("\n\n".join(s for s in manifest["scripts"] if s), encoding="utf-8")
+        state = dest / "state.json"
+        state.write_text(json.dumps({"state": "local_ok", "package_id": manifest["package_id"]}), encoding="utf-8")
+
+        files = {c["name"]: dest / c["name"] for c in copied}
+        files.update({Path(a["path"]).name: Path(a["path"]) for a in local_choice["attachments"]})
+        total = sum(p.stat().st_size for p in files.values()) or 1
+        cum, acc = [], 0  # where each clip ends in the byte stream, to say which clip is on its way
+        for nm in list(files)[:n]:
+            acc += files[nm].stat().st_size
+            cum.append(acc)
+        sent, start = 0, time.monotonic()
+
+        def on_bytes(k):
+            nonlocal sent
+            sent += k
+            idx = next((i + 1 for i, end in enumerate(cum) if sent < end), n)
+            rate = sent / max(0.5, time.monotonic() - start)
+            eta = max(1, round((total - sent) / rate / 60)) if 0 < sent < total else 0
+            progress.set(15 + round(80 * sent / total), f"Šaljem {idx}. {greeting.of_clips(n)}", eta)
+
+        up = upload.Uploader(self._cfg.server_url, self._cfg.device_token)
+        receipt = up.send(manifest, files, on_bytes)
+        progress.set(98, "Provjeravam da je sve stiglo", 0, force=True)
+        state.write_text(json.dumps({"state": "confirmed", "package_id": manifest["package_id"],
+                                     "receipt": receipt}), encoding="utf-8")
+        log.info("server confirmed package %s; camera wipe comes with the rest of Block 5.1", manifest["package_id"])
+        self._js("progress", {"percent": 100, "status": "Provjeravam da je sve stiglo", "eta_min": 0})
+        self._js("done", {"package": str(dest)})
 
     def on_drop(self, event: dict) -> None:
         """Dropped files: full paths come from pywebview (FACTS W2); the page knows which field."""
@@ -145,6 +215,20 @@ class Api:
             found.append(files.check(path) if path else {"name": f.get("name", ""), "error": files.UNREADABLE})
         if found:
             self._js("addFiles", found)
+
+
+class _Progress:
+    """At most about 4 updates a second to the page."""
+
+    def __init__(self, js):
+        self.js, self.last, self.status = js, 0.0, None
+
+    def set(self, percent: int, status: str, eta_min: int, force: bool = False) -> None:
+        import time
+        now = time.monotonic()
+        if force or status != self.status or now - self.last > 0.25:  # a new status line always shows
+            self.last, self.status = now, status
+            self.js("progress", {"percent": max(0, min(100, percent)), "status": status, "eta_min": eta_min})
 
 
 def keep_running_on_x(window, api: Api) -> None:
@@ -182,7 +266,7 @@ def run(demo_mode: bool = True, debug: bool = False) -> None:
 
     log.info("Mama Uploader %s starting (%s), log: %s", __version__, "demo" if demo_mode else "watch", setup_log())
     cfg = config.load()
-    api = Api(demo.fake_clips() if demo_mode else [], demo_mode)
+    api = Api(demo.fake_clips() if demo_mode else [], demo_mode, cfg)
     window = webview.create_window(
         "Nutricentar",
         str(ui_dir() / "index.html"),

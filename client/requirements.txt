@@ -1,2 +1,3 @@
 pywebview>=5.0,<7   # D13: window, dropped file paths (5.0+), Open dialog
 psutil>=5.9          # list the drives (camera detection)
+requests>=2.31       # upload to the inbox

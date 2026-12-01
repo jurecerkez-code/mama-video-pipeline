@@ -1,0 +1,131 @@
+"""Block 4.1 and the client's real sending: a real inbox on a free port, the client uploads with resume,
+the receipt matches, and the package is handed over as a job folder for the worker and Hermes."""
+import hashlib
+import json
+import socket
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "client"))
+sys.path.insert(0, str(ROOT / "server"))
+
+uvicorn = pytest.importorskip("uvicorn")
+pytest.importorskip("fastapi")
+requests = pytest.importorskip("requests")
+
+from inbox.app import create_app  # noqa: E402
+from mama_uploader import package, upload  # noqa: E402
+from pipeline import db  # noqa: E402
+
+
+@pytest.fixture
+def inbox(tmp_path):
+    data = tmp_path / "data"
+    con = db.connect(data)
+    token = db.add_device(con, "jure-laptop")
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+    server = uvicorn.Server(uvicorn.Config(create_app(data, mode="shadow"), host="127.0.0.1", port=port, log_level="error"))
+    t = threading.Thread(target=server.run, daemon=True); t.start()
+    for _ in range(100):
+        if server.started:
+            break
+        time.sleep(0.05)
+    yield {"url": f"http://127.0.0.1:{port}", "token": token, "data": data, "con": con}
+    server.should_exit = True
+    t.join(5)
+
+
+def make_package(tmp_path, sizes=(9_000_000, 1_000)):
+    files, clips = {}, []
+    for i, size in enumerate(sizes, 1):
+        name = f"DJI_2026120114{30+i:02d}00_{i:04d}_D.MP4"
+        p = tmp_path / "src" / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(bytes([i]) * size)
+        files[name] = p
+        clips.append({"name": name, "size": size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+                      "recorded_at": f"2026-12-01T14:{30+i:02d}:00"})
+    doc = tmp_path / "src" / "Histamin.docx"
+    doc.write_bytes(b"PK fake docx")
+    m = package.build_manifest({"kind": "single", "scripts": ["Ovo nije mamurluk."], "attachments": [{"path": str(doc)}]},
+                               clips, "jure-laptop", "0.1.0")
+    files["Histamin.docx"] = doc
+    return m, files
+
+
+def test_upload_finalize_and_handover(inbox, tmp_path):
+    m, files = make_package(tmp_path)
+    seen = []
+    receipt = upload.Uploader(inbox["url"], inbox["token"], waits=(0,)).send(m, files, seen.append)
+    assert set(receipt["files"]) == set(files) and sum(seen) == sum(p.stat().st_size for p in files.values())
+    job = inbox["data"] / "jobs" / m["package_id"] / "package"
+    assert (job / "manifest.json").exists() and (job / "prilozi" / "Histamin.docx").exists()
+    assert (job / "skripta.txt").read_text(encoding="utf-8") == "Ovo nije mamurluk."
+    assert db.jobs(inbox["con"])[0]["state"] == "received"
+    # finalize again: same receipt, no second job (idempotent)
+    again = upload.Uploader(inbox["url"], inbox["token"], waits=(0,)).send(m, files, lambda n: None)
+    assert again == receipt and len(db.jobs(inbox["con"])) == 1
+
+
+def test_resume_after_a_drop(inbox, tmp_path):
+    m, files = make_package(tmp_path)
+    up = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))
+    up._call("POST", "/v1/packages", json=m)
+    big = next(iter(files))
+    first = files[big].read_bytes()[: upload.CHUNK]
+    up._call("PATCH", f"/v1/packages/{m['package_id']}/files/{big}", data=first, headers={"Upload-Offset": "0"})
+    seen = []
+    up.send(m, files, seen.append)
+    assert seen[0] == upload.CHUNK  # it asked for the offset and went on from there, nothing sent twice
+
+
+def test_wrong_token_and_bad_names_are_refused(inbox, tmp_path):
+    m, files = make_package(tmp_path)
+    with pytest.raises(upload.SendFailed):
+        upload.Uploader(inbox["url"], "wrong", waits=(0,)).send(m, files, lambda n: None)
+    up = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))
+    up._call("POST", "/v1/packages", json=m)
+    r = up._call("HEAD", f"/v1/packages/{m['package_id']}/files/..%2Fsecret")
+    assert r.status_code in (400, 404)
+
+
+def test_a_corrupt_file_is_sent_again(inbox, tmp_path):
+    m, files = make_package(tmp_path)
+    up = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))
+    up._call("POST", "/v1/packages", json=m)
+    small = list(files)[1]
+    bad = b"x" * files[small].stat().st_size
+    up._call("PATCH", f"/v1/packages/{m['package_id']}/files/{small}", data=bad, headers={"Upload-Offset": "0"})
+    receipt = up.send(m, files, lambda n: None)
+    assert receipt["files"][small] == m["clips"][1]["sha256"]
+
+
+def test_no_server_means_send_failed_and_nothing_is_lost(tmp_path):
+    m, files = make_package(tmp_path)
+    with pytest.raises(upload.SendFailed):
+        upload.Uploader("http://127.0.0.1:9", "t", waits=(0,), timeout=1).send(m, files, lambda n: None)
+    assert all(p.exists() for p in files.values())
+
+
+def test_the_window_sends_for_real(inbox, tmp_path, monkeypatch):
+    from mama_uploader import config, detect, ui
+    sys.path.insert(0, str(ROOT / "tests" / "unit"))
+    from test_client_detect import POCKET3, make_drive
+    monkeypatch.setattr(package, "videos_dir", lambda: tmp_path / "Videos" / "Nutricentar")
+    cam = detect.find_camera(make_drive(tmp_path / "D", POCKET3))
+    api = ui.Api([], demo_mode=False, cfg=config.Config(server_url=inbox["url"], device_token=inbox["token"]))
+    calls = []
+    api._js = lambda name, payload: calls.append((name, payload))
+    api._clips = [c.for_window() for c in cam.clips]
+    api._send({"kind": "series", "name": "Probava", "parts": 2, "scripts": ["dio 1 i dio 2"], "scripts_combined": True})
+    assert calls[-1][0] == "done", calls[-3:]
+    local = Path(calls[-1][1]["package"])
+    assert json.loads((local / "state.json").read_text(encoding="utf-8"))["state"] == "confirmed"
+    assert any(n == "progress" and p["status"].startswith("Šaljem") for n, p in calls)
+    assert db.jobs(inbox["con"])[0]["kind"] == "series"
+    assert all(c.path.exists() for c in cam.clips)  # the camera is not wiped yet (rest of Block 5.1)

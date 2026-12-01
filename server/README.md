@@ -1,6 +1,6 @@
 # Server
 
-To be built in phases 1 to 4 (see `docs/IMPLEMENTATION_PLAN.md`).
+Built in phases 1 to 4 (see `docs/IMPLEMENTATION_PLAN.md`). Done so far: the inbox (`inbox/app.py`, Block 4.1: packages, resumable upload, finalize with receipt, handover as a job folder) and `mamactl dev | device add | devices | jobs`. Dependencies: `requirements.txt`.
 
 ```
 server/

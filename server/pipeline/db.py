@@ -1,0 +1,65 @@
+"""SQLite queue (ARCHITECTURE section 4). Only what Block 4.1 needs so far: devices, packages, jobs."""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import secrets
+import sqlite3
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS devices (name TEXT PRIMARY KEY, token_hash TEXT NOT NULL, created_at TEXT,
+                                    last_report_at TEXT, last_report_json TEXT);
+CREATE TABLE IF NOT EXISTS packages (id TEXT PRIMARY KEY, device TEXT, manifest_json TEXT, received_at TEXT,
+                                     finalized_at TEXT, receipt_json TEXT);
+CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, package_id TEXT, video_index INTEGER DEFAULT 0, state TEXT,
+                                 mode TEXT, title TEXT, hold_reason TEXT, created_at TEXT, updated_at TEXT);
+"""
+
+
+def now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def connect(data_dir: Path) -> sqlite3.Connection:
+    data_dir.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(data_dir / "queue.sqlite", timeout=30, check_same_thread=False)
+    con.row_factory = sqlite3.Row
+    con.executescript(SCHEMA)
+    return con
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def add_device(con: sqlite3.Connection, name: str) -> str:
+    """New token for a device (replaces an old one). Shown once; only its hash is stored."""
+    token = secrets.token_urlsafe(32)
+    con.execute("INSERT INTO devices(name, token_hash, created_at) VALUES(?,?,?) "
+                "ON CONFLICT(name) DO UPDATE SET token_hash=excluded.token_hash", (name, hash_token(token), now()))
+    con.commit()
+    return token
+
+
+def device_for_token(con: sqlite3.Connection, token: str) -> str | None:
+    row = con.execute("SELECT name FROM devices WHERE token_hash=?", (hash_token(token),)).fetchone()
+    return row["name"] if row else None
+
+
+def add_job(con: sqlite3.Connection, package_id: str, mode: str) -> None:
+    con.execute("INSERT OR IGNORE INTO jobs(id, package_id, state, mode, created_at, updated_at) VALUES(?,?,?,?,?,?)",
+                (package_id, package_id, "received", mode, now(), now()))
+    con.commit()
+
+
+def jobs(con: sqlite3.Connection, last: int = 20) -> list[dict]:
+    rows = con.execute("SELECT j.*, p.device, p.manifest_json FROM jobs j LEFT JOIN packages p ON p.id=j.package_id "
+                       "ORDER BY j.created_at DESC LIMIT ?", (last,)).fetchall()
+    out = []
+    for r in rows:
+        m = json.loads(r["manifest_json"] or "{}")
+        out.append({"id": r["id"], "state": r["state"], "device": r["device"], "kind": m.get("kind"),
+                    "clips": len(m.get("clips", [])), "created_at": r["created_at"]})
+    return out

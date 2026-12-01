@@ -76,3 +76,24 @@ def build_manifest(choice: dict, clips: list[dict], device: str, client_version:
 
 def device_name() -> str:
     return os.environ.get("COMPUTERNAME", "mama-laptop").lower()
+
+
+def videos_dir() -> Path:
+    """Videos\\Nutricentar on her laptop: the second copy, kept until the server confirmed it (ARCHITECTURE section 2)."""
+    return Path.home() / "Videos" / "Nutricentar"
+
+
+def copy_verified(src: Path, dest: Path, on_bytes=lambda n: None) -> str:
+    """Copy while hashing the source, then hash the copy again from disk; both must match."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    h = hashlib.sha256()
+    with open(src, "rb") as fi, open(dest, "wb") as fo:
+        for chunk in iter(lambda: fi.read(1 << 20), b""):
+            h.update(chunk)
+            fo.write(chunk)
+            on_bytes(len(chunk))
+    digest = h.hexdigest()
+    if sha256_file(dest) != digest:
+        raise OSError(f"copy of {src.name} differs from the camera")
+    return digest
+
