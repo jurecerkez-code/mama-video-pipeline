@@ -41,6 +41,8 @@ def main(argv: list[str] | None = None) -> None:
     hd.add_argument("reason")
     tm = sub.add_parser("test-mail", help="send one plain mail so an app password can be checked before a real job")
     tm.add_argument("--to", default="")
+    rp = sub.add_parser("report", help="per stage timings for one job or for all jobs")
+    rp.add_argument("job", nargs="?")
     args = ap.parse_args(argv)
 
     cfg = config.load()
@@ -62,6 +64,16 @@ def main(argv: list[str] | None = None) -> None:
         uvicorn.run(create_app(data), host=host, port=port, log_level="info")
         return
     con = db.connect(data)
+    if args.cmd == "report":
+        last_job = None
+        for row in db.stage_history(con, args.job):
+            if row["job_id"] != last_job:
+                last_job = row["job_id"]
+                job = db.get_job(con, row["job_id"]) or {}
+                print(f"\n{row['job_id']}  {job.get('state', '')}  {job.get('title') or ''}")
+            status = "ok" if row["ok"] else "FAIL"
+            print(f"  {row['stage']:10} {row['duration_ms'] / 60000:6.1f} min  {status}  {row.get('error') or ''}")
+        return
     if args.cmd == "device":
         token = db.add_device(con, args.name)
         if args.client_toml:

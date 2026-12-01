@@ -1,0 +1,35 @@
+"""Download models once, so the first received video is not blocked by the network.
+
+The Croatian HF winner (5roop/whisper-large-v3-ParlaSpeech-HR) is a Transformers model,
+not a faster-whisper repository. CTranslate2 conversion is a separate step; do not download a
+different model silently or pretend the conversion happened.
+"""
+import os
+import sys
+from pathlib import Path
+from urllib.request import urlretrieve
+
+
+def main():
+    home = Path(os.environ.get("MAMA_USER_HOME", str(Path.home())))
+    yunet = home / ".cache" / "yunet" / "yunet.onnx"
+    yunet.parent.mkdir(parents=True, exist_ok=True)
+    if not yunet.exists() or yunet.stat().st_size < 100000:
+        print(f"YuNet -> {yunet}", flush=True)
+        urlretrieve("https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/"
+                    "face_detection_yunet/face_detection_yunet_2023mar.onnx", yunet)
+    model = os.environ.get("WHISPER_MODEL", "large-v3")
+    if model == "5roop/whisper-large-v3-ParlaSpeech-HR":
+        print(f"{model} is a Transformers model, not a faster-whisper local model. "
+              "Convert it on the build machine (16 GB RAM), or copy its folder to the host. "
+              "Do not replace mum's tested Croatian model implicitly.", file=sys.stderr)
+        return 2
+    from faster_whisper.utils import download_model
+    print(f"Whisper -> {model}", flush=True)
+    path = download_model(model, local_dir=str(home / ".cache" / "whisper-model"))
+    print(f"Model ready: {path}  YuNet ready: {yunet}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

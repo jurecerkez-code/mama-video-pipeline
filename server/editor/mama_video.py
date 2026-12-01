@@ -71,7 +71,7 @@ def analyze(src):
     reg = regions(db, th)
     json.dump({"threshold": th, "noise_floor": p10, "regions": reg, "duration": dur}, open("work/regions.json", "w"))
     m = WhisperModel(os.environ.get("WHISPER_MODEL") or "large-v3", device="cpu", compute_type="int8",
-                     cpu_threads=int(os.environ.get("WHISPER_THREADS") or 2))
+                     cpu_threads=int(os.environ.get("WHISPER_THREADS") or min(10, os.cpu_count() or 2)))
     gloss = os.environ.get("WHISPER_GLOSSARY")
     prompt = (open(gloss, encoding="utf-8").read().strip() if gloss and os.path.exists(gloss)
               else "Inzulinska rezistencija, prehrana, salo, šećer, nutricentarzg.com")
@@ -425,7 +425,8 @@ def render(cfg):
     vk = int(min(6000, mb * 1e6 * 8 / DUR / 1000 - 160))
     base = ["ffmpeg", "-y", "-v", "error", "-i", "work/zoomed.mkv", "-i", "work/voice.wav", "-i", "work/music.wav"] + extra + ["-filter_complex", fc,
             "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-b:v", f"{vk}k", "-maxrate", f"{int(vk * 1.9)}k", "-bufsize", f"{vk * 3}k",
-            "-preset", "medium", "-profile:v", "high", "-r", str(FPS), "-passlogfile", "work/p2", "-t", f"{DUR:.3f}"]
+            "-preset", os.environ.get("MAMA_RENDER_PRESET") or "medium", "-profile:v", "high", "-r", str(FPS),
+            "-passlogfile", "work/p2", "-t", f"{DUR:.3f}"]
     run(base + ["-pass", "1", "-an", "-f", "null", os.devnull]); print("pass 1 done", flush=True)
     run(base + ["-pass", "2", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out])
     print(f"DONE {out} {DUR:.2f}s {os.path.getsize(out) / 1e6:.1f} MB", flush=True)
@@ -486,17 +487,51 @@ def frame(src, t):
 
 
 def face_scan(cfg, step=0.25):
-    """Every kept moment: face box + smile proxy (mouth corner width / eye distance; wider = bigger smile)."""
+    """Every kept moment: face box + smile proxy (mouth corner width / eye distance; wider = bigger smile).
+
+    The default reads all frames from one ffmpeg decode instead of spawning it for every quarter second.
+    Set MAMA_BATCH_FRAMES=0 for the old serial behaviour, kept as a fallback if a source cannot be decoded.
+    """
     cv2 = get_cv2(); det = yunet(cv2); ed = Edit(cfg); out = []
+    batch = os.environ.get("MAMA_BATCH_FRAMES", "1") != "0"
     for s, e in ed.iv:
-        for t in np.arange(s, e, step):
-            png = frame(cfg["src"], t)
-            if not png: continue
-            img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
-            det.setInputSize((img.shape[1], img.shape[0])); _, f = det.detect(img)
-            if f is None: continue
-            f = f[0]; ratio = np.linalg.norm(f[12:14] - f[10:12]) / np.linalg.norm(f[6:8] - f[4:6])
-            out.append((float(ratio), float(t), png, tuple(int(v) for v in f[:4])))
+        if batch:
+            info = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                   "stream=width,height", "-of", "csv=p=0", cfg["src"]],
+                                  capture_output=True, text=True).stdout.strip().split(",")
+            if len(info) != 2:
+                raise RuntimeError(f"cannot probe source {cfg['src']}")
+            sw, sh = map(int, info)
+            proc = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{s:.3f}", "-t", f"{e - s:.3f}",
+                                     "-i", cfg["src"], "-vf", f"fps={1 / step}", "-f", "rawvideo",
+                                     "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+            i = 0
+            while True:
+                raw = proc.stdout.read(sw * sh * 3)
+                if len(raw) < sw * sh * 3:
+                    break
+                t = s + i * step
+                img = np.frombuffer(raw, np.uint8).reshape(sh, sw, 3)[:, :, ::-1].copy()
+                det.setInputSize((sw, sh)); _, faces = det.detect(img)
+                if faces is not None:
+                    f = faces[0]
+                    ratio = np.linalg.norm(f[12:14] - f[10:12]) / np.linalg.norm(f[6:8] - f[4:6])
+                    _, encoded = cv2.imencode(".png", img)
+                    out.append((float(ratio), float(t), encoded.tobytes(), tuple(int(v) for v in f[:4])))
+                i += 1
+            proc.stdout.close()
+            proc.wait()
+            if proc.returncode:
+                raise RuntimeError(f"ffmpeg failed while extracting candidate frames ({proc.returncode})")
+        else:
+            for t in np.arange(s, e, step):
+                png = frame(cfg["src"], t)
+                if not png: continue
+                img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+                det.setInputSize((img.shape[1], img.shape[0])); _, f = det.detect(img)
+                if f is None: continue
+                f = f[0]; ratio = np.linalg.norm(f[12:14] - f[10:12]) / np.linalg.norm(f[6:8] - f[4:6])
+                out.append((float(ratio), float(t), png, tuple(int(v) for v in f[:4])))
     return out
 
 

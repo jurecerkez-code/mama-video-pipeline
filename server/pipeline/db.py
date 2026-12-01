@@ -15,6 +15,9 @@ CREATE TABLE IF NOT EXISTS packages (id TEXT PRIMARY KEY, device TEXT, manifest_
                                      finalized_at TEXT, receipt_json TEXT);
 CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, package_id TEXT, video_index INTEGER DEFAULT 0, state TEXT,
                                  mode TEXT, title TEXT, hold_reason TEXT, created_at TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS stage_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT, stage TEXT,
+                                       started_at TEXT, ended_at TEXT, duration_ms INTEGER,
+                                       ok INTEGER, error TEXT);
 """
 
 
@@ -82,3 +85,35 @@ def set_state(con: sqlite3.Connection, job_id: str, state: str, **fields) -> Non
 def get_job(con: sqlite3.Connection, job_id: str) -> dict | None:
     r = con.execute("SELECT * FROM jobs WHERE id=? OR id LIKE ?", (job_id, job_id + "%")).fetchone()
     return dict(r) if r else None
+
+
+def time_stage(con: sqlite3.Connection, job_id: str, stage: str, fn, on_error=None) -> int:
+    """Run one stage and keep its timing even when it throws, so a retry never hides the first attempt."""
+    import time
+    started = now()
+    t0 = time.perf_counter()
+    try:
+        result = fn(job_id)
+    except Exception as exc:
+        ms = int((time.perf_counter() - t0) * 1000)
+        con.execute("INSERT INTO stage_runs(job_id, stage, started_at, ended_at, duration_ms, ok, error) "
+                    "VALUES(?,?,?,?,?,?,?)", (job_id, stage, started, now(), ms, 0, str(exc)[:1000]))
+        con.commit()
+        if on_error:
+            on_error(exc)
+        raise
+    ms = int((time.perf_counter() - t0) * 1000)
+    con.execute("INSERT INTO stage_runs(job_id, stage, started_at, ended_at, duration_ms, ok) "
+                "VALUES(?,?,?,?,?,1)", (job_id, stage, started, now(), ms))
+    con.commit()
+    return result
+
+
+def stage_history(con: sqlite3.Connection, job_id: str | None = None) -> list[dict]:
+    sql = "SELECT * FROM stage_runs"
+    params: tuple = ()
+    if job_id:
+        sql += " WHERE job_id=?"
+        params = (job_id,)
+    sql += " ORDER BY id"
+    return [dict(r) for r in con.execute(sql, params)]

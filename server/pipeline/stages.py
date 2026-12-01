@@ -34,6 +34,10 @@ def clean_env() -> dict:
     """Child processes must not inherit this laptop's Hermes site-packages (they shadow numpy, PIL)."""
     e = dict(os.environ)
     e.pop("PYTHONPATH", None)
+    for key in ("WHISPER_MODEL", "WHISPER_THREADS", "WHISPER_GLOSSARY", "MAMA_RENDER_PRESET", "MAMA_BATCH_FRAMES"):
+        value = config.load().get(key)
+        if value:
+            e[key] = value
     return e
 
 
@@ -201,7 +205,9 @@ def run_stage(name: str, job: Path, con=None) -> None:
         raise SystemExit(f"unknown stage {name}; use prepare, analyze, candidates or hermes")
     if con is not None:
         db.set_state(con, job.name, name)
-    fn(job, con)
+        db.time_stage(con, job.name, name, lambda _: fn(job, con))
+    else:
+        fn(job, con)
 
 
 def open_job(data: Path, job_id: str) -> Path:
