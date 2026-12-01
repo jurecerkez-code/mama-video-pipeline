@@ -186,8 +186,22 @@
     document.addEventListener('drop', e => { e.preventDefault(); if (!e.target.closest('.field')) state.dropField = defaultField(); });
   }
 
+  // a new camera: start again from the greeting, nothing left over from last time
+  function reset(start) {
+    Object.keys(state.fields).forEach(k => {
+      const f = state.fields[k];
+      if (k.startsWith('link-')) { delete state.fields[k]; return; }
+      f.ta.value = ''; f.files = []; f.err.hidden = true; renderFiles(k);
+    });
+    $('#parts-list').innerHTML = '';
+    $('#series-name').value = ''; $('#recipe-name').value = '';
+    progress({ percent: 0, status: '', eta_min: 0 });
+    fill(start);
+    show('start');
+  }
+
   // Python calls these through evaluate_js
-  window.app = { progress, done, addFiles, show, _state: state };
+  window.app = { progress, done, addFiles, show, reset, _state: state };
 
   // Without pywebview (a browser preview or a test) a stand in answers.
   const mockApi = {

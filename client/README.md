@@ -17,13 +17,39 @@ cd client
 
 What to try: the greeting matches the time of day; drag a `.docx` from Documents onto a text field; "Odaberi datoteku" opens the normal Open dialog; a `.pdf` gives the red line; "Želim sama povezati" shows the parts with their recording times; Pošalji shows the moving bar, then "Hvala ti, mama!" with a sound. The package it would send is written to `%TEMP%\mama-uploader-demo\<id>\` (`manifest.json` and `prilozi\`). `--debug` opens the developer tools.
 
+## Try camera detection (a USB stick as the camera)
+
+The app now starts hidden and opens its window by itself when the camera appears (Block 5.1, first part). Copying to the laptop and uploading come next; until then Pošalji still simulates sending, but the package in Temp holds the real clips' hashes.
+
+1. Make a fake Pocket 3 on any USB stick (replace `E:` with the stick's letter and the source with any short `.mp4`):
+
+   ```powershell
+   mkdir E:\DCIM\DJI_001
+   copy "<any short video>.mp4" E:\DCIM\DJI_001\DJI_20261201143200_0001_D.MP4
+   copy "<another short video>.mp4" E:\DCIM\DJI_001\DJI_20261201144100_0002_D.MP4
+   ```
+
+   Named like the Pocket 3's files, the stick counts as the camera without `dev_mode`. With `dev_mode = true` in `client\client.toml` (copy it from `client.toml.example`) any `DCIM` folder with `.mp4` files counts too.
+2. Unplug the stick. Start the app without `--demo`: nothing appears.
+
+   ```powershell
+   cd $HOME\mama-video-pipeline\client
+   .venv\Scripts\python -m mama_uploader
+   ```
+3. Plug the stick in: within about 2 seconds the window opens with "2 snimke" and their real lengths; "Želim sama povezati" shows 14:32 and 14:41.
+4. Pull the stick out before sending: the window disappears. Plug it in again: it opens fresh. The window's X and "U redu" only hide it; Ctrl+C in PowerShell stops the app.
+
+Ignored on purpose: a stick without `DCIM\DJI_...`, a phone, `.LRF` and `.SRT` files.
+
 Without Windows: open `ui/index.html` in a browser; a stand in answers instead of Python (`?screen=series` jumps to a screen).
 
 ```
 client/
   mama_uploader/
     main.py          tray app, starts the watcher and UI
-    detect.py        drive polling, DJI clip discovery, D1 grouping by time gaps
+    detect.py        drive polling every 2 s, Pocket 3 by its folders (cable or card reader), clips in recording order, sidecars (done, tested)
+    mp4.py           clip length from the MP4 header, no ffmpeg needed (done, tested)
+    config.py        client.toml
     package.py       manifest (done, tested); local copy, SHA 256 verify, state.json, pending queue (Block 5.1)
     upload.py        resumable chunked upload, finalize, receipt
     wipe.py          delete camera files whose hashes are in a receipt
@@ -42,7 +68,7 @@ client/
     update.py        remote update with hash check and fallback (Block 5.4)
   dev_upload.py      CLI: upload a folder as a package (phase 4 test tool)
   install.ps1        install to %LOCALAPPDATA%\MamaUploader, Startup shortcut, write client.toml
-  client.toml.example
+  client.toml.example   server_url, device_token, dev_mode
 ```
 
 Build: GitHub Actions on `windows-latest`, PyInstaller one file `MamaUploader.exe`, attached to a GitHub release.

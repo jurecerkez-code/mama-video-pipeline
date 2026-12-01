@@ -14,7 +14,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__, demo, files, greeting, package
+from . import __version__, config, demo, detect, files, greeting, package
 
 
 def ui_dir() -> Path:
@@ -27,9 +27,24 @@ class Api:
 
     def __init__(self, clips: list[dict], demo_mode: bool):
         self._clips = clips
-        self._demo = demo_mode
+        self._demo = demo_mode  # True: fake clips; False: clips from the camera the watcher found
         self._window = None
         self._sending = False
+
+    def set_clips(self, clips: list[dict]) -> None:
+        """The watcher found a camera: show its clips and open the window."""
+        self._clips = clips
+        self._js("reset", self.get_start())
+        if self._window is not None:
+            self._window.show()
+
+    def camera_gone(self) -> None:
+        """Camera unplugged before she sent: hide and forget. While sending, Block 5.1 handles it (R4)."""
+        if self._sending:
+            return
+        self._clips = []
+        if self._window is not None:
+            self._window.hide()
 
     def _attach(self, window) -> None:
         self._window = window
@@ -70,14 +85,22 @@ class Api:
         return {"ok": True}
 
     def close(self) -> None:
-        if self._window is not None:
+        """"U redu" or the window's X. In watch mode the app keeps running, hidden, for the next camera."""
+        if self._window is None:
+            return
+        if self._demo:
             self._window.destroy()
+        else:
+            self._clips = []
+            self._window.hide()
 
     # internal
     def _send(self, choice: dict) -> None:
-        clips = [{k: c[k] for k in ("name", "size", "sha256", "recorded_at")} for c in self._clips]
-        manifest = package.build_manifest(choice, clips, package.device_name(), __version__)
-        if self._demo:
+        """Until Block 5.1 copies and uploads, the package is written to Temp and sending is simulated."""
+        try:
+            clips = [{"name": c["name"], "size": c["size"], "recorded_at": c["recorded_at"],
+                      "sha256": c.get("sha256") or package.sha256_file(c["path"])} for c in self._clips]
+            manifest = package.build_manifest(choice, clips, package.device_name(), __version__)
             out = Path(tempfile.gettempdir()) / "mama-uploader-demo" / manifest["package_id"]
             (out / "prilozi").mkdir(parents=True, exist_ok=True)
             for a in choice.get("attachments") or []:
@@ -85,9 +108,8 @@ class Api:
             (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
             demo.simulate_send(self._clips, lambda p: self._js("progress", p))
             self._js("done", {"package": str(out)})
-        else:
-            raise NotImplementedError("real copy and upload arrive in Block 5.1")
-        self._sending = False
+        finally:
+            self._sending = False
 
     def on_drop(self, event: dict) -> None:
         """Dropped files: full paths come from pywebview (FACTS W2); the page knows which field."""
@@ -100,11 +122,12 @@ class Api:
 
 
 def run(demo_mode: bool = True, debug: bool = False) -> None:
+    """demo_mode: window opens at once with fake clips. Otherwise the app starts hidden and waits for the camera."""
     import webview
     from webview.dom import DOMEventHandler
 
-    clips = demo.fake_clips() if demo_mode else []
-    api = Api(clips, demo_mode)
+    cfg = config.load()
+    api = Api(demo.fake_clips() if demo_mode else [], demo_mode)
     window = webview.create_window(
         "Nutricentar",
         str(ui_dir() / "index.html"),
@@ -112,14 +135,28 @@ def run(demo_mode: bool = True, debug: bool = False) -> None:
         width=976,
         height=679,
         resizable=False,
+        hidden=not demo_mode,
         background_color="#f5f1e8",
         text_select=True,
     )
     api._attach(window)
 
+    if not demo_mode:
+        def on_closing():
+            api.close()
+            return False  # keep running hidden; pywebview cancels the close on False
+        window.events.closing += on_closing
+
     def bind(win):
         win.events.loaded.wait()
         win.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True, debounce=500)
         win.dom.document.events.drop += DOMEventHandler(api.on_drop, True, True)
+        if not demo_mode:
+            watcher = detect.Watcher(
+                on_found=lambda cam: api.set_clips([c.for_window() for c in cam.clips]),
+                on_gone=lambda root: api.camera_gone(),
+                dev_mode=cfg.dev_mode,
+            )
+            watcher.start()
 
     webview.start(bind, window, debug=debug)

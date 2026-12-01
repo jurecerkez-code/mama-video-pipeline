@@ -1,0 +1,32 @@
+"""client.toml next to the exe (or next to the package when run from source)."""
+from __future__ import annotations
+
+import sys
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass
+class Config:
+    server_url: str = "http://video-server:8787"
+    device_token: str = ""
+    dev_mode: bool = False  # also take the fake camera stick of Block 5.1
+
+
+def app_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
+def load(path: Path | None = None) -> Config:
+    path = path or app_dir() / "client.toml"
+    if not path.exists():
+        return Config()
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    return Config(
+        server_url=str(data.get("server_url", Config.server_url)),
+        device_token=str(data.get("device_token", "")),
+        dev_mode=bool(data.get("dev_mode", False)),
+    )
