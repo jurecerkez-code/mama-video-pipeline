@@ -56,6 +56,7 @@ def test_prepare_refuses_a_package_whose_clip_is_missing(job: Path):
 def test_task_md_gives_hermes_absolute_paths_and_her_script(job: Path):
     task = stages.write_task(job).read_text(encoding="utf-8")
     assert f"editor: {stages.EDITOR}" in task
+    assert "mamactl: " in task and "mamactl.py" in task
     assert f"job_dir: {job}" in task
     assert "Popiješ jednu čašu vina" in task
     assert f"mamactl submit {job.name}" in task

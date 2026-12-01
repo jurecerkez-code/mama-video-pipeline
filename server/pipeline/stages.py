@@ -48,6 +48,11 @@ def manifest_of(job: Path) -> dict:
     return json.loads((job / "package" / "manifest.json").read_text(encoding="utf-8"))
 
 
+def mamactl_cmd() -> str:
+    """The exact command Hermes must use to submit or hold; task.md is the only source of paths."""
+    return os.environ.get("MAMA_MAMACTL") or f"{sys.executable} {ROOT / 'server' / 'mamactl.py'}"
+
+
 def write_task(job: Path, reasons: str | None = None) -> Path:
     """task.md: the source of truth Hermes reads. Paths are absolute so the profile never guesses."""
     m = manifest_of(job)
@@ -57,6 +62,7 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         f"mode: {m.get('mode', 'shadow')}",
         f"editor: {EDITOR}",
         f"editor_python: {editor_python()}",
+        f"mamactl: {mamactl_cmd()}",
         f"job_dir: {job}",
         f"kind: {m.get('kind', 'single')}",
     ]
