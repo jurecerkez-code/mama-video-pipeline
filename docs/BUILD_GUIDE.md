@@ -387,7 +387,7 @@ mamactl show <broken job>             # held, reason script_coverage
 | Who | You make the accounts, the agent builds |
 | Time | 1 evening |
 
-**You:** [SETUP section 1](SETUP.md#1-accounts-30-min-from-any-computer): sender Gmail with app password, Telegram bot and chat id, optional Healthchecks check. Type them into `/etc/mama-pipeline/.env`. Keep `PIPELINE_MODE=shadow`.
+**You:** nothing new: the accounts are from Block 0.1 and already in the Windows `.env`. Check that `PIPELINE_MODE=shadow`, so every video goes to you, not to mom.
 
 **Agent prompt:**
 
@@ -439,7 +439,7 @@ test clip, services active, worker killed and restarted, job done.
 |---|---|
 | Step | **13 of 23** |
 | Where | Build machine and Windows |
-| Who | You set up Tailscale, the agent builds |
+| Who | Agent; on `localhost` here, Tailscale comes in Block 4.3 |
 | Time | 1 to 2 evenings |
 
 Tailscale is not needed yet: the app and the inbox both run on your laptop and talk over `localhost`. The lock down for mom's laptop happens in Block 6.2.
