@@ -41,11 +41,26 @@ class Api:
         # Show first: a hidden window may not load its page until it is shown. The page asks
         # get_start() itself when it loads; reset() covers a page that was already loaded.
         self._window.show()
+        self._to_front()
         log.info("window shown with %d clips", len(clips))
         if self._window.events.loaded.wait(20):
             self._js("reset", self.get_start())
         else:
             log.error("page did not load within 20 s")
+
+    def _to_front(self) -> None:
+        """Windows keeps a background app's window behind the active one; a moment on top brings it forward."""
+        try:
+            self._window.on_top = True
+            threading.Timer(1.5, self._release_top).start()
+        except Exception:
+            log.exception("could not bring the window to the front")
+
+    def _release_top(self) -> None:
+        try:
+            self._window.on_top = False
+        except Exception:
+            pass
 
     def camera_gone(self) -> None:
         """Camera unplugged before she sent: hide and forget. While sending, Block 5.1 handles it (R4)."""
@@ -53,6 +68,7 @@ class Api:
             return
         self._clips = []
         if self._window is not None:
+            log.info("window hidden: the camera was unplugged before sending")
             self._window.hide()
 
     def _attach(self, window) -> None:
@@ -100,6 +116,7 @@ class Api:
         if self._demo:
             self._window.destroy()
         else:
+            log.info("window hidden: closed by her (X or U redu)")
             self._clips = []
             self._window.hide()
 

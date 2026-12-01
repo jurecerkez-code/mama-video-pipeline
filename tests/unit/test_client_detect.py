@@ -122,6 +122,7 @@ class FakeWindow:
     def __init__(self):
         import threading
         self.visible = False
+        self.on_top = False
         self.loaded = threading.Event()
         self.events = type("E", (), {"loaded": self.loaded})()
 
@@ -142,7 +143,7 @@ def test_window_gets_the_cameras_clips_and_hides_when_it_goes(tmp_path):
     calls = []
     api._js = lambda name, payload: calls.append((name, payload))
     api.set_clips([c.for_window() for c in cam.clips])
-    assert win.visible
+    assert win.visible and win.on_top  # brought in front of whatever she had open
     name, start = calls[-1]
     assert name == "reset" and start["clips_label"] == "2 snimke" and start["total_min"] == 5
     assert [c["time"] for c in start["clips"]] == ["14:32", "15:02"]
