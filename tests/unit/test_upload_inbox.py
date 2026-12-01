@@ -129,3 +129,24 @@ def test_the_window_sends_for_real(inbox, tmp_path, monkeypatch):
     assert any(n == "progress" and p["status"].startswith("Šaljem") for n, p in calls)
     assert db.jobs(inbox["con"])[0]["kind"] == "series"
     assert all(c.path.exists() for c in cam.clips)  # the camera is not wiped yet (rest of Block 5.1)
+
+
+def test_mamactl_writes_the_client_toml(tmp_path, monkeypatch, capsys):
+    import mamactl
+    from mama_uploader import config
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("MAMA_ENV", str(tmp_path / "none.env"))
+    toml = tmp_path / "client.toml"
+    mamactl.main(["device", "add", "jure-laptop", "--client-toml", str(toml)])
+    cfg = config.load(toml)
+    assert cfg.server_url == "http://localhost:8787" and len(cfg.device_token) > 30
+    assert cfg.device_token not in capsys.readouterr().out
+    con = db.connect(tmp_path / "data")
+    assert db.device_for_token(con, cfg.device_token) == "jure-laptop"
+
+
+def test_client_toml_with_a_bom_is_read(tmp_path):
+    from mama_uploader import config
+    p = tmp_path / "client.toml"
+    p.write_bytes("﻿server_url = \"http://x:1\"\ndevice_token = \"abc\"\n".encode("utf-8"))
+    assert config.load(p).device_token == "abc"

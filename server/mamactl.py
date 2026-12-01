@@ -18,6 +18,8 @@ def main(argv: list[str] | None = None) -> None:
     d = sub.add_parser("device", help="device tokens")
     d.add_argument("action", choices=["add"])
     d.add_argument("name")
+    d.add_argument("--client-toml", help="write server_url and the token straight into this client.toml (the token is not printed)")
+    d.add_argument("--server-url", default="http://localhost:8787")
     sub.add_parser("devices", help="known devices")
     j = sub.add_parser("jobs", help="list jobs")
     j.add_argument("--last", type=int, default=20)
@@ -35,7 +37,12 @@ def main(argv: list[str] | None = None) -> None:
     con = db.connect(data)
     if args.cmd == "device":
         token = db.add_device(con, args.name)
-        print(f"device {args.name}: token (shown once, put it in client.toml as device_token):\n{token}")
+        if args.client_toml:
+            p = Path(args.client_toml)
+            p.write_text(f'server_url = "{args.server_url}"\ndevice_token = "{token}"\ndev_mode = false\n', encoding="utf-8")
+            print(f"device {args.name}: token written to {p.resolve()} (server {args.server_url})")
+        else:
+            print(f"device {args.name}: token (shown once, put it in client.toml as device_token):\n{token}")
     elif args.cmd == "devices":
         for r in con.execute("SELECT name, created_at, last_report_at FROM devices ORDER BY name"):
             print(f"{r['name']:20} created {r['created_at']}  last report {r['last_report_at'] or 'never'}")

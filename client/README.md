@@ -49,10 +49,10 @@ Ignored on purpose: a stick without `DCIM\DJI_...`, a phone, `.LRF` and `.SRT` f
    cd $HOME\mama-video-pipeline\server
    py -3.12 -m venv .venv
    .venv\Scripts\pip install -r requirements.txt
-   .venv\Scripts\python mamactl.py device add jure-laptop     # prints a token once
+   .venv\Scripts\python mamactl.py device add jure-laptop --client-toml ..\client\client.toml   # writes the token for the app, never printed
    .venv\Scripts\python mamactl.py dev                        # inbox on http://127.0.0.1:8787
    ```
-2. `client\client.toml` (copy of `client.toml.example`): `server_url = "http://localhost:8787"` and the token as `device_token`. Restart the app.
+2. `client\client.toml` now holds the server address and the token. Restart the app.
 3. Plug the camera or the test stick, choose, Pošalji. The clips are copied to `Videos\Nutricentar\<date_time>\` and checked, uploaded in 8 MB pieces that resume after a drop, and the server's receipt is compared with the laptop's hashes. Without a token the app still only simulates sending; with the inbox off it shows "Snimke su sigurno spremljene na laptopu".
 4. `.venv\Scripts\python mamactl.py jobs` shows the job as `received`; its folder `%LOCALAPPDATA%\mama-pipeline\data\jobs\<id>\package\` (clips, `prilozi\`, `manifest.json`, `skripta.txt`) is where the worker and Hermes take over (Blocks 2.1 and 3.1). The camera is not wiped yet: that comes with the rest of Block 5.1.
 

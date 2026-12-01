@@ -24,7 +24,7 @@ def load(path: Path | None = None) -> Config:
     path = path or app_dir() / "client.toml"
     if not path.exists():
         return Config()
-    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    data = tomllib.loads(path.read_text(encoding="utf-8-sig"))  # PowerShell 5.1 writes UTF-8 with a BOM
     return Config(
         server_url=str(data.get("server_url", Config.server_url)),
         device_token=str(data.get("device_token", "")),
