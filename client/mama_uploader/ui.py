@@ -14,7 +14,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__, config, demo, detect, files, greeting, package, upload
+from . import __version__, config, demo, detect, files, greeting, package, pending, upload
 from .log import log
 from .log import setup as setup_log
 
@@ -33,6 +33,8 @@ class Api:
         self._demo = demo_mode  # True: fake clips; False: clips from the camera the watcher found
         self._window = None
         self._sending = False
+        self._lock = threading.Lock()  # one upload at a time: hers or a waiting package sent later
+        self._pending = None
 
     def set_clips(self, clips: list[dict]) -> None:
         """The watcher found a camera: show its clips and open the window."""
@@ -129,7 +131,10 @@ class Api:
                     log.info("no device_token in client.toml: sending is simulated")
                 self._send_simulated(choice)
             else:
-                self._send_real(choice)
+                with self._lock:
+                    self._send_real(choice)
+                if self._pending:
+                    self._pending.poke()  # the server answers: send anything that waited
         except Exception:
             log.exception("sending failed")
             self._js("offline", {})
@@ -298,6 +303,14 @@ def run(demo_mode: bool = True, debug: bool = False) -> None:
             )
             watcher.start()
             log.info("waiting for the camera (dev_mode=%s)", cfg.dev_mode)
+            if cfg.device_token:
+                api._pending = pending.PendingSender(
+                    package.videos_dir(),
+                    lambda: upload.Uploader(cfg.server_url, cfg.device_token, waits=(10, 30)),
+                    api._lock,
+                )
+                api._pending.start()
+                log.info("packages that wait on this laptop are sent at start and every 15 min")
         win.events.loaded.wait()
         log.info("page loaded")
         win.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True, debounce=500)

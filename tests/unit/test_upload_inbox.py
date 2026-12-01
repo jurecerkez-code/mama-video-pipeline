@@ -168,3 +168,38 @@ def test_no_server_shows_e5_at_once_and_keeps_the_copy(tmp_path, monkeypatch):
     kept = list((tmp_path / "Videos" / "Nutricentar").iterdir())[0]
     assert json.loads((kept / "state.json").read_text(encoding="utf-8"))["state"] == "local_ok"
     assert all(c.path.exists() for c in cam.clips)
+
+
+def test_a_package_left_on_the_laptop_is_sent_later(inbox, tmp_path, monkeypatch):
+    from mama_uploader import config, detect, pending, ui
+    sys.path.insert(0, str(ROOT / "tests" / "unit"))
+    from test_client_detect import POCKET3, make_drive
+    videos = tmp_path / "Videos" / "Nutricentar"
+    monkeypatch.setattr(package, "videos_dir", lambda: videos)
+    cam = detect.find_camera(make_drive(tmp_path / "D", POCKET3))
+    doc = tmp_path / "Probava.docx"; doc.write_bytes(b"PK docx")
+    # 1. server off: the package stays on the laptop as local_ok
+    off = ui.Api([], demo_mode=False, cfg=config.Config(server_url="http://127.0.0.1:9", device_token="t"))
+    off._js = lambda *a: None
+    off._clips = [c.for_window() for c in cam.clips]
+    off._send({"kind": "single", "scripts": ["tekst"], "attachments": [{"path": str(doc)}]})
+    assert [d.name for d in pending.waiting(videos)]
+    # 2. server back: the pending sender sends it with its attachment, once
+    lock = threading.Lock()
+    up = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))
+    assert pending.send_waiting(videos, up, lock) == 1
+    assert pending.waiting(videos) == [] and pending.send_waiting(videos, up, lock) == 0
+    job = db.jobs(inbox["con"])[0]
+    assert job["state"] == "received"
+    assert (inbox["data"] / "jobs" / job["id"] / "package" / "prilozi" / "Probava.docx").exists()
+
+
+def test_pending_waits_while_mom_is_sending(inbox, tmp_path):
+    from mama_uploader import pending
+    d = tmp_path / "Videos" / "pkg"
+    d.mkdir(parents=True)
+    (d / "state.json").write_text('{"state": "local_ok"}')
+    (d / "manifest.json").write_text("{}")
+    lock = threading.Lock()
+    lock.acquire()
+    assert pending.send_waiting(tmp_path / "Videos", upload.Uploader(inbox["url"], inbox["token"], waits=(0,)), lock) == 0
