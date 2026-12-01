@@ -28,6 +28,13 @@ Feature: Clips are saved, sent, confirmed, and only then removed from the camera
       | the server could not be reached             |
       | a hash on the server differs from the laptop |
 
+  @block-4.3
+  Scenario: The upload travels over Tailscale from another machine
+    Given the server runs on one machine and the upload starts on another machine in the same tailnet
+    When the clips are uploaded to the server's Tailscale name
+    Then a job starts and the video arrives by mail
+    And the server's upload port does not answer on its normal network address
+
   @block-4.1
   Scenario: The internet drops for a minute
     Given half of the clips are uploaded

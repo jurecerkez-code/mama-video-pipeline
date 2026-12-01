@@ -1,6 +1,6 @@
 # Build guide
 
-How to build the pipeline from zero to "mom gets videos by herself", one block at a time. The same 22 steps on one page, with a picture: [ROADMAP.md](ROADMAP.md). Each block says **where** you work, **who** does what, the **prompt** for the agent, the **commands** you run yourself, and the **check** that proves it is done.
+How to build the pipeline from zero to "mom gets videos by herself", one block at a time. The same 23 steps on one page, with a picture: [ROADMAP.md](ROADMAP.md). Each block says **where** you work, **who** does what, the **prompt** for the agent, the **commands** you run yourself, and the **check** that proves it is done.
 
 The task lists live in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). This guide is the "how" for each of them. To see where you are right now:
 
@@ -56,7 +56,7 @@ Croatian exactly what to check. Do not start the next block.
 
 | | |
 |---|---|
-| Step | **1 of 22** |
+| Step | **1 of 23** |
 | Where | any computer, then your Windows laptop |
 | Who | You |
 | Time | 45 min |
@@ -86,7 +86,7 @@ Every later block needs these, and all of them can be done today from Berlin. De
 
 | | |
 |---|---|
-| Step | **2 of 22** |
+| Step | **2 of 23** |
 | Where | your Windows laptop, PowerShell |
 | Who | You |
 | Time | 1 hour |
@@ -149,7 +149,7 @@ ls ~\golden                          # 1, 2, 3, 4, series-1 (recipe-1 when mom's
 
 | | |
 |---|---|
-| Step | **3 of 22** |
+| Step | **3 of 23** |
 | Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 hour |
@@ -178,7 +178,7 @@ Open `sheet_start.png`: thumbnails of the first seconds with timestamps.
 
 | | |
 |---|---|
-| Step | **4 of 22** |
+| Step | **4 of 23** |
 | Where | Build machine (Windows) |
 | Who | Agent, you judge |
 | Time | 1 hour (render about 10 min) |
@@ -197,7 +197,7 @@ subtitle, start, end, card word), run plan and render, then make
 
 | | |
 |---|---|
-| Step | **5 of 22** |
+| Step | **5 of 23** |
 | Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 to 2 hours |
@@ -222,9 +222,9 @@ for the change itself.
 
 **Check**
 
-```bash
-ls -lh ~/golden/1/*.mp4               # new render at most 17 MB
-type ~\golden\asr_report.md           # lowest word error rate wins, with minutes per video
+```powershell
+ls ~\golden\1\*.mp4                   # new render at most 17 MB (Length column)
+type ~\golden\asr_report.md            # lowest word error rate wins, with minutes per video
 ```
 
 Watch the new `compare.mp4`: looks the same as before.
@@ -237,7 +237,7 @@ Watch the new `compare.mp4`: looks the same as before.
 
 | | |
 |---|---|
-| Step | **6 of 22** |
+| Step | **6 of 23** |
 | Where | Build machine (Windows) |
 | Who | You choose the model and put the key in `.env`, the agent builds |
 | Time | 1 to 2 evenings |
@@ -245,7 +245,7 @@ Watch the new `compare.mp4`: looks the same as before.
 This is the heart of the project: Hermes doing for mom's videos what Claude does today with the `mama-video` skill, started by a script, with nobody typing.
 
 **You:**
-1. Create the `.env` from `.env.example` and fill the Nebius lines: `NEBIUS_API_KEY`, `LLM_VISION_MODEL` (a Token Factory model that can see images, for example Qwen2.5-VL-72B-Instruct).
+1. Create the `.env` from `.env.example` and fill the Nebius lines (skip if done in Block 0.1): `NEBIUS_API_KEY`, `LLM_TEXT_MODEL` (Hermes' main model, must support tool calling, for example Qwen3.5-397B-A17B) and `LLM_VISION_MODEL` (sees images, for example Qwen2.5-VL-72B-Instruct; Hermes uses it as `auxiliary.vision` and the gate asks it directly).
 
    ```powershell
    mkdir $env:LOCALAPPDATA\mama-pipeline
@@ -271,9 +271,9 @@ the installed version; if one differs, fix ARCHITECTURE and FACTS.
 
 **Check**
 
-```bash
-ls ~/golden/1/                         # decision.json, config.json, out.mp4, hermes.log
-less ~/golden/1/hermes.log             # Hermes read the skill, looked at the frames, rendered
+```powershell
+ls ~\golden\1                          # decision.json, config.json, out.mp4, hermes.log
+Get-Content ~\golden\1\hermes.log -Tail 40   # Hermes read the skill, looked at the frames, rendered
 ```
 
 Watch `out.mp4`. You typed nothing between starting the script and the finished video.
@@ -282,7 +282,7 @@ Watch `out.mp4`. You typed nothing between starting the script and the finished 
 
 | | |
 |---|---|
-| Step | **7 of 22** |
+| Step | **7 of 23** |
 | Where | Build machine (Windows) |
 | Who | Hermes edits, you judge |
 | Time | 1 evening |
@@ -302,7 +302,7 @@ change only skills/mama-video-auto/SKILL.md and run again.
 
 | | |
 |---|---|
-| Step | **8 of 22** |
+| Step | **8 of 23** |
 | Where | Build machine (Windows) |
 | Who | Hermes edits, you judge |
 | Time | 1 to 2 evenings |
@@ -329,7 +329,7 @@ without) and on ~/golden/recipe-1, and add both to ~/golden/report.md.
 
 | | |
 |---|---|
-| Step | **9 of 22** |
+| Step | **9 of 23** |
 | Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 2 evenings |
@@ -344,18 +344,18 @@ the Hermes edit stage) and mamactl status, jobs, show, retry, enqueue
 
 **Check**
 
-```bash
-mamactl enqueue ~/golden/1
+```powershell
+mamactl enqueue ~\golden\1
 mamactl status                        # job moves: prepare, analyze, candidates, edit
 ```
 
-While Whisper runs, stop the worker with Ctrl+C and start it again: the job continues. Do the same while Hermes renders. At the end `/data/jobs/<id>/out.mp4` exists.
+While Whisper runs, stop the worker with Ctrl+C and start it again: the job continues. Do the same while Hermes renders. At the end `out.mp4` exists in the job folder under `DATA_DIR` (for example `C:\mama-data\jobs\<id>\`).
 
 ### Block 3.2: The gate
 
 | | |
 |---|---|
-| Step | **10 of 22** |
+| Step | **10 of 23** |
 | Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 to 2 evenings |
@@ -373,7 +373,7 @@ the recording and show that it gets held with a readable reason.
 
 **Check**
 
-```bash
+```powershell
 mamactl show <good job>               # every gate check passes
 mamactl show <broken job>             # held, reason script_coverage
 ```
@@ -382,7 +382,7 @@ mamactl show <broken job>             # held, reason script_coverage
 
 | | |
 |---|---|
-| Step | **11 of 22** |
+| Step | **11 of 23** |
 | Where | Build machine (Windows) |
 | Who | You make the accounts, the agent builds |
 | Time | 1 evening |
@@ -399,9 +399,9 @@ mamactl test-mail, test-telegram, test-llm (docs/ARCHITECTURE.md sections
 
 **Check**
 
-```bash
-mamactl test-mail && mamactl test-telegram && mamactl test-llm
-mamactl enqueue ~/golden/3
+```powershell
+mamactl test-mail; mamactl test-telegram; mamactl test-llm
+mamactl enqueue ~\golden\3
 ```
 
 The video Hermes edited arrives in **your** inbox (shadow mode) and Telegram says it is done.
@@ -410,7 +410,7 @@ The video Hermes edited arrives in **your** inbox (shadow mode) and Telegram say
 
 | | |
 |---|---|
-| Step | **12 of 22** |
+| Step | **12 of 23** |
 | Where | Build machine (Windows), results on GitHub |
 | Who | Agent |
 | Time | 1 to 2 evenings |
@@ -437,7 +437,7 @@ test clip, services active, worker killed and restarted, job done.
 
 | | |
 |---|---|
-| Step | **13 of 22** |
+| Step | **13 of 23** |
 | Where | Build machine and Windows |
 | Who | You set up Tailscale, the agent builds |
 | Time | 1 to 2 evenings |
@@ -464,7 +464,7 @@ Halfway through, stop the inbox with Ctrl+C in its window and start it again aft
 
 | | |
 |---|---|
-| Step | **14 of 22** |
+| Step | **14 of 23** |
 | Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 evening |
@@ -480,12 +480,49 @@ sections 9 and 12. Self test jobs must only ever mail Jure.
 
 **Check**
 
-```bash
+```powershell
 mamactl e2e                              # PASS, with the time of every stage
-sudo systemctl list-timers mama-e2e.timer
 ```
 
+The weekly timer itself is Linux: the `server-install` job on GitHub checks it is installed and enabled.
+
 Then put a wrong model name in `.env`, run `mamactl e2e` again: FAIL, with a reason that names the model. Put it back.
+
+### Block 4.3: Tailscale path, rehearsed in Berlin
+
+| | |
+|---|---|
+| Step | **15 of 23** |
+| Where | your Windows laptop (server) and the MacBook (pretends to be mom's laptop) |
+| Who | You, the agent helps |
+| Time | 1 evening |
+| You need | Tailscale logged in on both, with your account; Python 3 on the MacBook |
+
+Why: in Zagreb nothing should be new. Here the upload travels over Tailscale from another machine, exactly as it will from mom's laptop, but both machines are on your desk. The Windows laptop is not tagged: it stays your device. Tags and the policy are applied in Zagreb (SETUP section 2).
+
+**You:**
+1. On Windows: Tailscale tray icon, Preferences, **Allow incoming connections** on. Note the laptop's Tailscale name (`tailscale status`).
+2. In `.env`: `INBOX_BIND=` the laptop's Tailscale IP (`tailscale ip -4`), and `MAMA_FAKE_EDITOR=1` for the first run, so this test does not wait for Hermes.
+3. `mamactl dev`. When Windows asks whether Python may accept connections, allow **private networks** only.
+
+**Agent prompt:**
+
+```
+Add --server to client/dev_upload.py (default http://video-server:8787)
+and a --device-token option. Then give me the exact commands to run on the
+MacBook: install requests, copy dev_upload.py and one golden folder, run it
+against my Windows laptop's Tailscale name.
+```
+
+**Check** (on the MacBook):
+
+```bash
+python3 dev_upload.py --server http://<windows-laptop>:8787 --device-token <token> golden/1
+# turn the MacBook's Wi-Fi off for 30 seconds in the middle, then on again: the upload resumes
+curl -m 5 http://<windows laptop's Wi-Fi IP>:8787/v1/health   # must time out: the inbox listens only on Tailscale
+```
+
+The video (with the fake editor: the clip itself) arrives in your inbox. Then set `MAMA_FAKE_EDITOR=0`, send once more and Hermes' edit arrives.
 
 ---
 
@@ -495,7 +532,7 @@ Then put a wrong model name in `.env`, run `mamactl e2e` again: FAIL, with a rea
 
 | | |
 |---|---|
-| Step | **15 of 22** |
+| Step | **16 of 23** |
 | Where | Windows laptop |
 | Who | Agent |
 | Time | 2 evenings |
@@ -516,7 +553,7 @@ without UI, as a console program. Test it with my USB stick.
 
 | | |
 |---|---|
-| Step | **16 of 22** |
+| Step | **17 of 23** |
 | Where | Windows laptop |
 | Who | Agent |
 | Time | 2 evenings |
@@ -534,7 +571,7 @@ the GitHub Actions build of MamaUploader.exe and install.ps1.
 
 | | |
 |---|---|
-| Step | **17 of 22** |
+| Step | **18 of 23** |
 | Where | Windows laptop |
 | Who | You record, the agent adjusts |
 | Time | 1 evening |
@@ -556,7 +593,7 @@ and run the full flow.
 
 | | |
 |---|---|
-| Step | **18 of 22** |
+| Step | **19 of 23** |
 | Where | Build machine, then Windows |
 | Who | Agent |
 | Time | 1 to 2 evenings |
@@ -573,7 +610,7 @@ with mamactl devices and mamactl client publish.
 
 **Check**
 
-```bash
+```powershell
 mamactl devices                          # your laptop: version, pending 0, free disk
 ```
 
@@ -587,7 +624,7 @@ Change the version number, build a new exe, `mamactl client publish` it, restart
 
 | | |
 |---|---|
-| Step | **19 of 22** |
+| Step | **20 of 23** |
 | Where | Build machine (Windows), results on GitHub |
 | Who | Agent |
 | Time | 1 to 2 evenings |
@@ -614,7 +651,7 @@ server/deploy/HANDOVER.md in step with the script.
 
 | | |
 |---|---|
-| Step | **20 of 22** |
+| Step | **21 of 23** |
 | Where | the server host: an old laptop at mom's, or the ProBook (decision D8) |
 | Who | You prepare the machine, Hermes installs everything |
 | Time | 1 evening, plus the first e2e run |
@@ -646,7 +683,7 @@ Note the times: an old laptop is slower than your build machine. Up to about an 
 
 | | |
 |---|---|
-| Step | **21 of 22** |
+| Step | **22 of 23** |
 | Where | Mom's laptop, in Croatia |
 | Who | You |
 | Time | 1 hour plus her first try |
@@ -663,7 +700,7 @@ Follow [SETUP sections 4 to 6](SETUP.md#4-moms-laptop-at-her-place-about-45-min)
 
 | | |
 |---|---|
-| Step | **22 of 22** |
+| Step | **23 of 23** |
 | Where | anywhere (Telegram, mail, SSH) |
 | Who | You |
 | Time | the next 5 real videos |

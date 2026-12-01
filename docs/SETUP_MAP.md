@@ -4,7 +4,7 @@
 
 Mom never sets anything up herself. You do everything once: your side over the coming weeks, her side in one visit (or one call). Exact commands for every line: [SETUP.md](SETUP.md).
 
-## At mom's: 4 things, 5 with the server, one visit (steps 20, 21)
+## At mom's: 4 things, 5 with the server, one visit (steps 21, 22)
 
 | # | Thing | What you set | How you know it is right |
 |---|---|---|---|
@@ -12,7 +12,7 @@ Mom never sets anything up herself. You do everything once: your side over the c
 | 2 | **The camera** | 1080p, 9:16, 30 fps, colour normal (not D-Log M, not HLG). microSD formatted in the camera. | A 10 second test clip plays upright on her laptop. |
 | 3 | **Her mail** | One test mail from the sender account, marked "not spam", sender added to contacts. | The test mail is in her inbox, not in spam. |
 | 4 | **The card** | [MAMA_KARTICA.md](MAMA_KARTICA.md) printed, next to the laptop. | She does a full run alone while you watch (E2E 5). |
-| 5 | **Old laptop as the server** (only if D8 chooses it) | Ubuntu Server 24.04, `bootstrap.sh` through [HANDOVER](../server/deploy/HANDOVER.md), on the charger, cable to the router, lid closed, battery limited or removed (step 20). | `ssh video-server "mamactl e2e"` PASS after a reboot. |
+| 5 | **Old laptop as the server** (only if D8 chooses it) | Ubuntu Server 24.04, `bootstrap.sh` through [HANDOVER](../server/deploy/HANDOVER.md), on the charger, cable to the router, lid closed, battery limited or removed (step 21). | `ssh video-server "mamactl e2e"` PASS after a reboot. |
 
 Bring with you: USB stick with `MamaUploader.exe` and `install.ps1`, the printed card, the device token (`mamactl device add mama-laptop`).
 
@@ -20,7 +20,7 @@ Bring with you: USB stick with `MamaUploader.exe` and `install.ps1`, the printed
 
 | # | Thing | What you set | Step | How you know it is right |
 |---|---|---|---|---|
-| 1 | **Server** | first the build machine (Windows, steps 2 to 18, Linux parts in GitHub Actions), then the server host from D8 with `bootstrap.sh` (steps 19, 20): repo, `/etc/mama-pipeline/.env`, services and timers, Hermes profile `mama` with the skill | 2 to 20 | `mamactl e2e` PASS after a reboot with the lid closed |
+| 1 | **Server** | first the build machine (Windows, steps 2 to 19, Linux parts in GitHub Actions), then the server host from D8 with `bootstrap.sh` (steps 20, 21): repo, `/etc/mama-pipeline/.env`, services and timers, Hermes profile `mama` with the skill | 2 to 21 | `mamactl e2e` PASS after a reboot with the lid closed |
 | 2 | **Accounts** | sender Gmail with app password; Nebius key and the two model names (tool calling, vision); Telegram bot and chat id; Healthchecks check (optional) | 6, 11 | `mamactl test-mail`, `test-telegram`, `test-llm` |
 | 3 | **Tailscale policy** | 2 tags (`video-server`, `mama-laptop`), 1 rule: mom reaches only port 8787; your devices keep full access | 20 | the policy preview; your own devices still reach each other |
 | 4 | **Your laptop** (Windows) | the build machine: Python, ffmpeg, Hermes, the server code and the app; `client.toml` with your own device token | 2 to 18 | E2E 2, 3 and 4 pass from it |

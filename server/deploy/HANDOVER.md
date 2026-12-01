@@ -19,6 +19,8 @@ Facts behind every step, with sources: [FACTS.md](../../docs/FACTS.md) rows U1 t
 2. Download **Rufus** from rufus.ie. Make the USB stick (8 GB or more, it will be erased) from the ISO. If Rufus asks ISO or DD mode, choose **ISO mode**, so the stick stays a normal drive you can copy files to.
 3. Copy [`server/deploy/autoinstall.yaml`](autoinstall.yaml) from this repo to the **root** of the stick, next to the `casper` folder. Do not edit it: it holds no password.
 
+4. Copy `MamaUploader.exe` and `install.ps1` from the latest GitHub release onto the same stick, into a folder `mama-app`. That is what you install on mom's laptop (Zagreb day step 3).
+
 What the file does: Croatian keyboard, Zagreb time zone, wipes the laptop's largest disk and puts Ubuntu on all of it, OpenSSH on, git and curl installed, security updates on. Only name, user and password are asked on screen.
 
 ## B. Ubuntu installs itself (at mom's, 20 to 30 min)

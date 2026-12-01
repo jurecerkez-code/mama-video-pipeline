@@ -12,7 +12,8 @@ The whole project in one line is [00_success.feature](00_success.feature): mom f
 | [03_send.feature](03_send.feature) | save, send, confirm, then wipe the camera; no internet; full disk |
 | [04_edit.feature](04_edit.feature) | the approved look, script driven titles, held jobs |
 | [05_delivery.feature](05_delivery.feature) | mail to mom or Jure, speed, mail account problems |
-| [06_runs_by_itself.feature](06_runs_by_itself.feature) | reboots, crashes, server down, cleanup, half a year later |
+| [06_runs_by_itself.feature](06_runs_by_itself.feature) | reboots, crashes, server down, cleanup, half a year later, each module tested alone |
+| [07_build_machine.feature](07_build_machine.feature) | accounts, the build machine and the editor on Windows, before any pipeline code |
 
 ## Tags
 

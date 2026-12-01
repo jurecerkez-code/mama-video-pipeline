@@ -72,3 +72,19 @@ Feature: Set up once, then it runs by itself
     When it reboots with the lid closed
     Then mamactl e2e passes without anyone starting anything
     And on an old laptop the battery charge is limited, or the report says it cannot be
+
+  @block-3.1 @block-5.1
+  Scenario: Each module can be tested without the ones after it
+    Given the fake editor is switched on
+    When a package is uploaded or enqueued
+    Then the job finishes within minutes without starting Hermes
+    And the result is mailed only to Jure and marked as a fake edit
+    And the weekly self test refuses to pass while the fake editor is on
+
+  @manual @block-6.2
+  Scenario: The server laptop sets itself up from the USB stick
+    Given an empty laptop, the USB stick from Berlin and a network cable
+    When Jure confirms the disk wipe and types his name, user and password
+    And he logs in to GitHub and Tailscale and types the secrets
+    And Hermes runs the bootstrap
+    Then mamactl e2e passes, and passes again after a reboot with the lid closed

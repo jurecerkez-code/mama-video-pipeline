@@ -40,10 +40,18 @@ Each one is longer than the one before. Run them in this order the first time; a
 |---|---|
 | Covers | Inbox → Worker → Hermes → Gate → Mail, from Windows |
 | Start | `python client\dev_upload.py <folder>` on your Windows laptop |
-| Also do | stop the inbox for 30 s in the middle (`sudo systemctl stop mama-inbox`, then `start`) |
+| Also do | stop the inbox for 30 s in the middle (Ctrl+C in the `mamactl dev` window, then start it again) |
 | Pass when | the upload continues where it stopped, a job starts, the video is in your inbox |
 
-### E2E 6 · Weekly self test (step 14, on the server host from step 20, then every Sunday)
+### E2E 2b · Tailscale (step 15)
+| | |
+|---|---|
+| Covers | the real network path: another machine → Tailscale → inbox on the server → mail |
+| Start | `python3 dev_upload.py --server http://<windows laptop>:8787 ...` on the MacBook |
+| Also do | Wi‑Fi off for 30 s on the MacBook in the middle; `curl` to the laptop's normal Wi‑Fi IP must time out |
+| Pass when | the upload resumes, the video is in your inbox, the inbox answers only on the Tailscale address |
+
+### E2E 6 · Weekly self test (step 14, on the server host from step 21, then every Sunday)
 | | |
 |---|---|
 | Covers | Inbox → Mail, the same way a real upload goes, as device `selftest` |
@@ -51,21 +59,21 @@ Each one is longer than the one before. Run them in this order the first time; a
 | Pass when | it prints PASS with the time of every stage and Telegram says PASS |
 | Why forever | it catches what breaks silently: expired app password, renamed model, full disk, Hermes update |
 
-### E2E 3 · Stick (step 16)
+### E2E 3 · Stick (step 17)
 | | |
 |---|---|
 | Covers | App → Mail, with a USB stick pretending to be the camera |
 | Start | reboot your Windows laptop, plug the stick (fake `DCIM` folder, `dev_mode = true`) |
 | Pass when | the app opens by itself, every screen matches UX_COPY_HR.md, one video, a series and a recipe each arrive in your inbox, the stick is emptied only after GOTOVO |
 
-### E2E 4 · Camera (step 17)
+### E2E 4 · Camera (step 18)
 | | |
 |---|---|
 | Covers | Camera → Mail, the real Pocket 3, on your laptop |
 | Start | record 2 clips of 20 s with the D9 settings, plug in, choose file transfer |
 | Pass when | the video made from your recording is in your inbox |
 
-### E2E 5 · Mom (step 21)
+### E2E 5 · Mom (step 22)
 | | |
 |---|---|
 | Covers | everything, at her place, with her |
@@ -100,8 +108,8 @@ The success criterion in [features/00_success.feature](../features/00_success.fe
 | she waits until she sees "GOTOVO" | H2 receipt, E2E 3 |
 | she unplugs the camera and closes the laptop | wipe only after receipt (`03_send.feature`), E2E 3 |
 | she receives an email with the finished video | H6, E2E 1 to 6 |
-| the video is ready to post without changes | golden comparison (steps 7 and 8), the gate (H5), 5 shadow videos (step 22) |
-| Jure did nothing in between | E2E 5 with mom, then auto mode (step 22) |
+| the video is ready to post without changes | golden comparison (steps 7 and 8), the gate (H5), 5 shadow videos (step 23) |
+| Jure did nothing in between | E2E 5 with mom, then auto mode (step 23) |
 
 ## When to run what
 

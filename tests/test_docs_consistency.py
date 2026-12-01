@@ -121,7 +121,7 @@ def test_readme_status_table_lists_every_phase():
             f"README build status lacks a row for Phase {p['id']}: {p['title']}"
 
 
-def test_feature_tags_point_to_real_blocks_and_later_blocks_have_scenarios():
+def test_feature_tags_point_to_real_blocks_and_every_block_has_scenarios():
     blocks = {b["id"]: p["id"] for p in nextstep.parse() for b in p["blocks"]}
     scs = nextstep.scenarios()
     assert scs, "no scenarios found in features/"
@@ -132,9 +132,8 @@ def test_feature_tags_point_to_real_blocks_and_later_blocks_have_scenarios():
         for i in ids:
             assert i in blocks, f"{sc['file']}: @block-{i} is not a block in the plan"
             tagged.add(i)
-    for bid, phase in blocks.items():
-        if phase >= 3:
-            assert bid in tagged, f"Block {bid} (phase {phase}) has no acceptance scenario in features/"
+    for bid in blocks:
+        assert bid in tagged, f"Block {bid} has no acceptance scenario in features/"
 
 
 def test_texts_mom_sees_match_the_ux_copy():

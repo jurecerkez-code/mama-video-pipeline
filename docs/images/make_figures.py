@@ -36,10 +36,10 @@ PHASES = [
     ("Editor", "renders old", "videos again", "3 4 5", None),
     ("Brain", "Hermes edits", "all 3 kinds", "6 7 8", None),
     ("Factory", "checked, sent,", "runs alone", "9 10 11 12", "E2E 1"),
-    ("Door", "uploads,", "weekly test", "13 14", "E2E 2 · 6"),
-    ("App", "mom's app,", "real camera", "15 16 17 18", "E2E 3 · 4"),
-    ("Mom", "server host,", "mom alone", "19 20 21", "E2E 5"),
-    ("Live", "straight", "to mom", "22", None),
+    ("Door", "uploads,", "Tailscale", "13 14 15", "E2E 2 · 6"),
+    ("App", "mom's app,", "real camera", "16 17 18 19", "E2E 3 · 4"),
+    ("Mom", "server host,", "mom alone", "20 21 22", "E2E 5"),
+    ("Live", "straight", "to mom", "23", None),
 ]
 LATER = [("Publish", "posts on", "her profiles"), ("Learn", "weekly", "report")]
 

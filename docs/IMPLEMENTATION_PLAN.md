@@ -7,25 +7,27 @@ Rules for this plan:
 - Everything is built and tested on your **build machine**: your Windows laptop, directly on Windows, where Hermes already runs. The Linux parts (services, the server install) are tested in GitHub Actions on a fresh Ubuntu 24.04 every push, so nothing Linux is needed on your laptop. The **server host** (decision D8: the ProBook, or an old laptop at mom's) is set up once, near the end, in Block 6.2, by a script (Block 6.1) and a handover prompt for Hermes.
 - Deadline that matters: install at mom's during the Christmas trip to Croatia.
 
+Modules: the build is five modules, each tested on its own before it is connected to the next (a fake editor stands in for Hermes so later modules do not wait for it). Which blocks, the one command that tests each module alone, and the Zagreb day: [ROADMAP.md](ROADMAP.md#five-modules-each-tested-alone).
+
 Progress: tick the boxes in this file and commit. `python tools/next.py` reads them and prints the next block. How to do each block: [BUILD_GUIDE.md](BUILD_GUIDE.md). The whole route on one page: [ROADMAP.md](ROADMAP.md). Acceptance criteria per block: [features/](../features/README.md).
 
 The eight phases in one sentence: **make it Safe, teach the Editor, give it a Brain, build the Factory, open the Door, ship the App, visit Mom, go Live.** Later, only if mom wants it: **Publish** and **Learn**.
 
 ## Schedule
 
-22 blocks, about 28 evenings. Today is 1 December 2026; the install window is the Christmas trip.
+23 blocks, about 29 evenings. Today is 1 December 2026; the install window is the Christmas trip.
 
 | Week | Phases | Blocks | Result at the end of the week |
 |---|---|---|---|
 | 1 to 7 Dec | Safe, Editor | 0.1 to 1.3 | accounts and keys ready, Windows ready, editor renders old videos on Windows |
 | 8 to 14 Dec | Brain, Factory | 2.1 to 3.2 | Hermes edits single videos, series and recipes; jobs run through the gate |
-| 15 to 21 Dec | Factory, Door, App | 3.3 to 5.1 | videos arrive by mail, survive restarts, test themselves weekly |
+| 15 to 21 Dec | Factory, Door, App | 3.3 to 5.1 | videos arrive by mail, survive restarts, test themselves weekly, travel over Tailscale |
 | before the trip | App | 5.2 to 5.4 | real Pocket 3 to mail; remote updates work |
 | before the trip | Mom | 6.1 | the bootstrap script turns a fresh Ubuntu into the server (proven in GitHub Actions) |
 | Christmas trip | Mom | 6.2, 6.3 | server host running (at mom's or the ProBook), mom does it alone |
 | January | Live | 7.1 | auto mode |
 
-This is tight: 22 blocks in about three weeks next to studies and work will most likely not all fit. Only three things need you physically in Zagreb, so do these at Christmas whatever the state of the build:
+This is tight: 23 blocks in about three weeks next to studies and work will most likely not all fit. Only three things need you physically in Zagreb, so do these at Christmas whatever the state of the build:
 1. **Server laptop**: HANDOVER parts A to C (Ubuntu installs itself, Tailscale logged in, repo and secrets). Part D and every later update you run from Berlin over `ssh video-server`.
 2. **Mom's laptop**: Tailscale logged in and tagged `mama-laptop`; the app (Block 6.3) if Phase 5 is done, otherwise at the next visit or on a guided phone call (`install.ps1`, one token).
 3. **Camera**: D9 settings, and a test recording sent to you as original files.
@@ -155,6 +157,13 @@ Done when: a folder from Windows becomes a job and a mail, with one forced conne
 
 Done when: `mamactl e2e` passes on your laptop and posts to Telegram, the broken run fails with a clear reason, and the timer is enabled in `server-install`.
 
+**Block 4.3 Tailscale path, rehearsed in Berlin**
+- [ ] Inbox on your Windows laptop bound to its Tailscale IP; allow it once in the Windows firewall prompt
+- [ ] From a second device on your tailnet (the MacBook), `client/dev_upload.py --server http://<windows laptop>:8787` uploads a golden folder
+- [ ] Pull the MacBook's network for 30 s in the middle; the upload resumes
+
+Done when: a folder sent from the MacBook over Tailscale became a mail in your inbox, and the inbox is not reachable on your laptop's normal Wi‑Fi address.
+
 ## Phase 5: App, mom's Windows app
 
 **Block 5.1 Core without UI**
@@ -221,7 +230,7 @@ Done when: 5 shadow videos in a row needed no change, and mode is `auto`.
 
 ## Later, only if mom wants it
 
-Not counted in the 22 steps. Each needs mom's explicit yes first, because it posts in her name.
+Not counted in the 23 steps. Each needs mom's explicit yes first, because it posts in her name.
 
 **Publish:** after the gate passes, post the video to Instagram, Facebook, TikTok and YouTube Shorts on the profiles she chooses (Nutricentar ZG, Biram zdravlje, Ružica Čerkez), with a caption Hermes writes from the script, and tell her by mail that it is online. Needs each platform's API access for her accounts; the gate and shadow mode stay in front of it.
 
