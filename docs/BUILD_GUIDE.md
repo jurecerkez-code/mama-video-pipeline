@@ -597,8 +597,11 @@ The rehearsal for the server host: the same script, on an empty Ubuntu 24.04 tha
 
 ```
 Write server/deploy/bootstrap.sh per docs/ARCHITECTURE.md section 11. It
-must be idempotent, ask for each secret, and have a --ci mode (secrets from
-environment, fake Hermes, no Tailscale login). Add the GitHub Actions job
+must be idempotent and never wait for input, so Hermes can run it in the
+background. Also write server/deploy/secrets.sh: asks for each key of
+.env.example with read -s and writes /etc/mama-pipeline/.env, mode 600 (Jure
+runs it himself, secrets never pass through Hermes). --ci mode: secrets
+from environment, fake Hermes, no Tailscale login. Add the GitHub Actions job
 bootstrap: fresh ubuntu-24.04, bootstrap.sh --ci, pytest, mamactl e2e, then
 bootstrap.sh --ci a second time with no changes and e2e again. Keep
 server/deploy/HANDOVER.md in step with the script.
@@ -621,8 +624,8 @@ Everything you built on the build machine moves to the machine that runs it for 
 **You:** follow [server/deploy/HANDOVER.md](../server/deploy/HANDOVER.md), four parts:
 1. **A, in Berlin:** USB stick with Ubuntu Server 24.04 and [autoinstall.yaml](../server/deploy/autoinstall.yaml) on it.
 2. **B, at mom's:** boot from the stick, type `yes`, enter name `video-server`, user and password. Ubuntu installs itself on the wiped disk.
-3. **C:** three commands install Hermes and connect it to Nebius.
-4. **D:** one prompt. Hermes installs GitHub CLI, clones the repo and runs `server/deploy/bootstrap.sh` (proven in GitHub Actions in Block 6.1). You type passwords and secrets and approve two logins on your phone.
+3. **C:** you log in to GitHub and Tailscale (approve both on your phone), type the secrets into `secrets.sh`, install Hermes. Nothing secret passes through Hermes.
+4. **D:** one prompt. Hermes runs `server/deploy/bootstrap.sh` (proven in GitHub Actions in Block 6.1) in the background and reports. You type only your sudo password.
 5. Then by hand: Tailscale tag, name, key expiry and policy; copy the golden set: `scp -r ~\golden video-server:golden`.
 
 **Check**

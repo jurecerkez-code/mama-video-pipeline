@@ -100,3 +100,7 @@ What changed: [HANDOVER.md](../server/deploy/HANDOVER.md) now goes from an empty
 ## 2026-12-01: transcription models measured on mom's voice
 
 What changed: five free Croatian capable models transcribed 4 of mom's raw recordings ([ASR_BENCHMARK.md](ASR_BENCHMARK.md)). The ParlaSpeech HR model won (4.6 % WER) before large-v3 (6.9 %); the two models with the best published scores were the worst on her voice. Every model invented words in silence, so `analyze` gets hallucination guards and the gate a new check. D12, FACTS A2, A6 to A8 and editor change E2 updated. All test files and models were deleted afterwards; nothing was written to Jure's laptop.
+
+## 2026-12-01: reality check of the new laptop guide
+
+What changed: checked against the installer's and Hermes' own source code. The autoinstall file validates against Ubuntu's official schema. One real flaw fixed: a command Hermes runs is not a terminal Jure can type into, and Hermes stops waiting on a command after 600 s. So logins (GitHub, Tailscale) and secrets (new `secrets.sh`) move to part C, typed by Jure in a normal terminal, and `bootstrap.sh` must never wait for input; Hermes runs it in the background. FACTS U1, H10 to H13, T4 updated.

@@ -8,10 +8,10 @@ Before you go: Block 6.1 is green on GitHub (the `bootstrap` job). That job prov
 |---|---|---|---|
 | A. USB stick | Berlin, your Windows laptop | you | 20 min |
 | B. Ubuntu installs itself | at mom's | you confirm, the installer works | 20 to 30 min |
-| C. Hermes on the laptop | at mom's | you, 3 commands | 10 min |
-| D. One prompt | at mom's | Hermes, you approve and type secrets | 1 to 2 hours |
+| C. Logins and secrets | at mom's | you, a few commands | 20 min |
+| D. One prompt | at mom's | Hermes; you approve and type your sudo password | 1 to 2 hours |
 
-Facts behind every step, with sources: [FACTS.md](../../docs/FACTS.md) rows U1 to U4 and H9, H10.
+Facts behind every step, with sources: [FACTS.md](../../docs/FACTS.md) rows U1 to U4, H9 to H12 and T4.
 
 ## A. USB stick (Berlin, 20 min)
 
@@ -31,48 +31,53 @@ What the file does: Croatian keyboard, Zagreb time zone, wipes the laptop's larg
 6. Wait. It reboots by itself. Pull out the stick when the screen goes black.
 7. While you are there: if the BIOS setup has an option like "After Power Loss: Power On", turn it on, so the server starts by itself after a power cut.
 
-## C. Hermes on the laptop (10 min)
+## C. Logins and secrets, typed by you (20 min)
 
-Log in on the laptop with your user and password, then type:
+Everything that needs you at the keyboard happens here, in a normal terminal, so no password, key or login ever passes through Hermes. Log in on the laptop with your user and password, then:
 
 ```bash
+# 1. GitHub: shows a code, you approve it on your phone
+sudo apt update && sudo apt install -y gh        # if this finds no package: follow github.com/cli/cli docs/install_linux.md
+gh auth login --web
+gh repo clone jurecerkez-code/mama-video-pipeline ~/mama-video-pipeline
+
+# 2. Tailscale: prints a link, you open it on your phone
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+
+# 3. Secrets: the script asks for each one, you type it, it lands in /etc/mama-pipeline/.env (mode 600)
+sudo ~/mama-video-pipeline/server/deploy/secrets.sh
+
+# 4. Hermes for you (not for mom's videos), connected to Nebius
 curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --skip-browser
 source ~/.bashrc
-hermes model                     # choose your Nebius endpoint and paste your Nebius key
+hermes model
 ```
 
-`--skip-browser` leaves out the browser automation a server never needs.
+Have ready for step 3: sender Gmail address and app password, mom's and your mail address, Nebius key and the two model names (tool calling and vision), Telegram bot token and chat id, Healthchecks URL (optional).
 
 ## D. One prompt (1 to 2 hours, mostly waiting)
 
-Have these ready to type when asked (never paste them into the chat): your sudo password, sender Gmail address and app password, mom's and your mail address, Nebius key and the two model names (tool calling and vision), Telegram bot token and chat id, Healthchecks URL (optional). Keep your phone at hand for two logins (GitHub and Tailscale).
-
-Start `hermes` and paste this:
+Start `hermes` in `~/mama-video-pipeline` and paste this:
 
 ```
-This laptop is the new server host of my mama video pipeline. It has a
-fresh Ubuntu Server 24.04 and nothing else. Set it up completely, in this
-order, and stop at the first error.
+This laptop is the new server host of my mama video pipeline. Ubuntu
+Server 24.04 is installed, the repo is in ~/mama-video-pipeline, Tailscale
+is logged in and /etc/mama-pipeline/.env is filled. Never read, print or
+copy that .env.
 
-1. Install the GitHub CLI exactly as its official Linux install guide says
-   (github.com/cli/cli, docs/install_linux.md, the apt repository for
-   Debian and Ubuntu). Run gh auth login with the web device flow and tell
-   me the code to enter on my phone. Then clone
-   jurecerkez-code/mama-video-pipeline to ~/mama-video-pipeline.
-2. Read AGENTS.md, docs/FACTS.md, docs/ARCHITECTURE.md section 11 and
+1. Read AGENTS.md, docs/FACTS.md, docs/ARCHITECTURE.md section 11 and
    server/deploy/bootstrap.sh. Tell me in Croatian, in at most 8 short
    lines, what bootstrap.sh will change on this machine.
-3. Run server/deploy/bootstrap.sh with sudo. When sudo asks for my
-   password, let me type it. When the script asks for a secret, tell me
-   which one; I type it into the terminal myself. Never print, store or
-   repeat a secret anywhere else. When tailscale up prints a login link,
-   show it to me and wait until I have approved it on my phone.
-4. If a step fails, show the last 30 lines of its output, explain the cause
+2. Run sudo server/deploy/bootstrap.sh. When sudo asks for my password,
+   let me type it. The script runs a long time: start it in the
+   background, check its log every few minutes and tell me where it is.
+3. If a step fails, show the last 30 lines of its output, explain the cause
    in one sentence and propose one fix. Do not try random changes.
-5. At the end give me the report from bootstrap.sh: Ubuntu, Hermes, ffmpeg
+4. At the end give me the report from bootstrap.sh: Ubuntu, Hermes, ffmpeg
    and Tailscale versions, whether the battery limit is active, the pytest
    result and the mamactl e2e result with the time of every stage.
-6. Then list what I must still do by hand, from server/deploy/HANDOVER.md
+5. Then list what I must still do by hand, from server/deploy/HANDOVER.md
    section "After the prompt".
 ```
 
@@ -84,7 +89,7 @@ Hermes asks before commands it treats as dangerous. Read what it wants to run an
 2. From Windows: `scp -r ~\golden video-server:golden`.
 3. `ssh video-server "mamactl e2e"`, then `ssh video-server "sudo reboot"` with the lid closed, wait 3 minutes, `mamactl e2e` again. Both PASS means Block 6.2 is done.
 
-The ProBook instead of an old laptop: skip parts A and B (it keeps its Ubuntu) and start at part C.
+The ProBook instead of an old laptop: skip parts A and B (it keeps its Ubuntu and Tailscale) and start at part C.
 
 ## Updating the server host later
 

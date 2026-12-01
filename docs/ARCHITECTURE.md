@@ -272,11 +272,11 @@ A failed measurement goes back to Hermes once, like the checks above.
 - **Linux proof in GitHub Actions**: job `server-install` (Block 3.4) runs `install.sh` on a fresh Ubuntu 24.04 with a fake Hermes and a synthetic test clip, checks the services, kills the worker, sees it restart, runs a job to `done`; job `bootstrap` (Block 6.1) runs `bootstrap.sh --ci` twice on a fresh Ubuntu 24.04 and ends with pytest and `mamactl e2e`.
 - **Server host** (Blocks 6.1 and 6.2, decision D8): Ubuntu Server 24.04 LTS on the ProBook or on an old laptop at mom's. `server/deploy/bootstrap.sh` turns a fresh install into the server, started by Hermes through `server/deploy/HANDOVER.md`:
   1. system updates, unattended security upgrades, firewall allowing only SSH and Tailscale
-  2. Tailscale (`tailscale up`), then Jure tags it `video-server` in the admin console and disables its key expiry by hand
+  2. checks that Tailscale is logged in (Jure ran `sudo tailscale up` himself in HANDOVER part C); Jure tags it `video-server` in the admin console and disables its key expiry by hand
   3. laptop as a server: lid close ignored (`HandleLidSwitch=ignore`), no suspend, battery charge limited to 75/80 % with TLP only if `tlp-stat -b` shows support for this laptop's vendor ([FACTS B7](FACTS.md#build-machine-server-host-ci)); otherwise the report says so and Jure removes the battery if it is removable
   4. ffmpeg, Python venv, Whisper and face models prefetched (fonts come with the repo, E7)
   5. Linux user `mamaedit` with Hermes, profile `mama` (tool calling model, `auxiliary.vision`, skill, `approvals.deny`), and the sudo rule for `mamactl submit` and `hold`
-  6. `/etc/mama-pipeline/.env`: asks for each secret, mode 600
+  6. checks that `/etc/mama-pipeline/.env` exists with mode 600 and every key filled (written before by `server/deploy/secrets.sh`, which Jure runs himself, so no secret passes through Hermes); never prints values
   7. `install.sh`: services and timers
   8. `pytest -q tests` and `mamactl e2e`, then a short report (versions, timings, battery limit yes or no)
 - Moving the server host later = run `bootstrap.sh` on the new machine, copy `/data`, move the Tailscale tag and name. The apps do not change because they talk to the tailnet name `video-server`. When the server host is at mom's, her laptop and the server are on the same home network and Tailscale connects them directly, so uploads take minutes.

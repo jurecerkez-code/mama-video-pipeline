@@ -183,7 +183,7 @@ Done when: your Windows laptop updated itself to a new version without you touch
 ## Phase 6: Mom, server host and install at mom's (Christmas trip)
 
 **Block 6.1 Bootstrap script**
-- [ ] `server/deploy/bootstrap.sh` per ARCHITECTURE section 11: turns a fresh Ubuntu 24.04 into the server host, idempotent, asks for each secret
+- [ ] `server/deploy/bootstrap.sh` per ARCHITECTURE section 11: turns a fresh Ubuntu 24.04 into the server host, idempotent, never interactive; plus `secrets.sh`, which Jure runs himself to type each secret into the `.env`
 - [ ] GitHub Actions job `bootstrap` on a fresh Ubuntu 24.04: runs it with test secrets in non interactive mode (`--ci`, fake Hermes, no Tailscale login), then `pytest` and `mamactl e2e`
 - [ ] The same job runs it a second time: nothing changes and e2e passes again
 
