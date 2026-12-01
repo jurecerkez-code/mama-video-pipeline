@@ -1,0 +1,7 @@
+# Editor dependencies (Block 1.1). Python 3.12, on Windows or Linux.
+# Installed into server/editor/.venv by server/deploy/bootstrap.sh.
+numpy
+scipy
+pillow
+faster-whisper==1.2.1
+opencv-python-headless

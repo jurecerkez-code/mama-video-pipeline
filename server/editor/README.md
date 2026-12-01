@@ -34,3 +34,18 @@ Keep output identical except for the change itself. Prove it by rendering golden
 | E5 | `prefetch` command that downloads all models once; when `WHISPER_MODEL` is a Transformers model (the D12 winner), it converts it to CTranslate2 int8 with `ct2-transformers-converter` (transformers 4.50 or newer) and copies the standard `openai/whisper-large-v3` tokenizer into the folder (FACTS A7); it needs about 16 GB RAM, so a host with less gets the converted folder copied from the build machine instead (HANDOVER, After the prompt) | new |
 | E7 | `font()` loads Inter from `server/editor/fonts/` by path, and the captions pass `fontsdir` to ffmpeg's subtitles filter, so no font install and no `fc-match` | `font`, captions |
 | E6 | Pocket 3 sources: confirm `join` handles native 1080x1920 HEVC or H.264 without rotation metadata; adjust only if the first real test shows a problem | `join` |
+
+## Windows (found on the build machine, all fixed)
+
+The approved editor came from a Mac. Four things broke on Windows and each one is a rule now:
+
+| Symptom | Cause | Rule |
+|---|---|---|
+| `fc-match` not found, no text on the cover | fonts were looked up through fontconfig | `font()` loads `fonts/Inter-<style>.ttf` by path; captions pass `fontsdir` to libass |
+| `Unable to parse filterchain` around `fontsdir=C:/...` | a drive colon is both a path and an option separator | escape it twice: `C\\:/path` (two backslashes), see `fontsdir()` |
+| `ffmpeg` crashes with no message when drawing timestamps | `os.path.join` put a backslash into `drawtext=fontfile=` | filter paths get forward slashes only, see `work/label.ttf` |
+| `Extra data: line 13` while parsing loudnorm | ffmpeg prints stats after the JSON block | `last_json()` takes the last balanced object, never `rindex("{")` |
+| pass 1 writes a file called `dev/null` | `/dev/null` is a path on Windows | `os.devnull` |
+
+Also: `PYTHONPATH` on a machine that runs Hermes points at Hermes' own site-packages, which shadow this venv. Run tests with `PYTHONPATH=` (or rely on `tests/conftest.py`), and child processes from `stages.py` get a cleaned environment.
+

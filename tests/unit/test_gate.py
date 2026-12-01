@@ -95,6 +95,11 @@ def test_invented_tail_that_a_fix_deletes_is_not_a_reason(job: Path):
     assert not any("poslije zadnjeg govora" in r for r in reasons)
 
 
+def test_a_provisional_config_from_candidates_is_refused(job: Path):
+    reasons = gate.check(job, cfg(provisional=True), dec(), {"scripts": []})
+    assert any("privremen" in r for r in reasons)
+
+
 def test_mail_refuses_without_smtp_instead_of_sending_nothing(job: Path):
     (job / "out.mp4").write_bytes(b"x")
     with pytest.raises(RuntimeError, match="SMTP"):

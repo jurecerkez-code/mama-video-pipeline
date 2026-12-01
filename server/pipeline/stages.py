@@ -159,7 +159,8 @@ def candidates(job: Path, con=None) -> None:
     if not cfg_path.exists():
         reg = json.loads((job / "work" / "regions.json").read_text())
         cfg_path.write_text(json.dumps({"src": "src.mp4", "start": 0, "end": reg["duration"],
-                                        "fixes": [], "keep_pauses": [], "card_from_word": ""},
+                                        "fixes": [], "keep_pauses": [], "card_from_word": "",
+                                        "provisional": True},
                                        indent=1, ensure_ascii=False), encoding="utf-8")
     run_editor(job, "candidates", "config.json", log=job / "work" / "stage.log", timeout=3600)
     if con is not None:
@@ -187,7 +188,10 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
     if not (job / "config.json").exists():
         raise RuntimeError("hermes wrote no config.json")
     if con is not None:
-        db.set_state(con, job.name, "edited")
+        # the session submits itself; never step on the state its submit already set
+        state = (db.get_job(con, job.name) or {}).get("state")
+        if state not in ("done", "checked", "held"):
+            db.set_state(con, job.name, "edited")
 
 
 def run_stage(name: str, job: Path, con=None) -> None:

@@ -68,6 +68,8 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     if dec.get("hold"):
         reasons.append("Hermes je poslao hold: " + (dec.get("hold_reason") or "bez razloga"))
         return reasons
+    if cfg.get("provisional"):
+        reasons.append("config.json je još privremen iz faze candidates, Hermes ga nije napisao")
     try:
         jsonschema.validate(dec, json.loads(SCHEMA.read_text(encoding="utf-8")))
     except jsonschema.ValidationError as exc:
