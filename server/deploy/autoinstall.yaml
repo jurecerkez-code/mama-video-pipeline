@@ -1,0 +1,30 @@
+# Ubuntu Server 24.04 LTS unattended install for the server host (Block 6.2).
+# Copy this file, unchanged, to the root of the USB stick made with Rufus
+# (the folder that contains "casper"). See server/deploy/HANDOVER.md, part A.
+#
+# WARNING: wipes the laptop's largest disk. Unplug every other USB drive.
+# The installer still asks "Continue with autoinstall? (yes|no)" before it
+# touches the disk; type yes only on the right laptop.
+# No password lives in this file: the installer asks for name, user and
+# password on screen (interactive-sections: identity).
+autoinstall:
+  version: 1
+  interactive-sections:
+    - identity
+  locale: en_US.UTF-8
+  keyboard:
+    layout: hr
+  timezone: Europe/Zagreb
+  storage:
+    layout:
+      name: direct
+  ssh:
+    install-server: true
+    allow-pw: true
+  packages:
+    - git
+    - curl
+    - xz-utils
+    - ca-certificates
+  updates: security
+  shutdown: reboot

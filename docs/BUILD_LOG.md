@@ -92,3 +92,7 @@ Still to confirm on real hardware: DJI file names, Pocket 3 USB ids and the file
 ## 2026-12-01: Croatian transcription must be right
 
 What changed: new decision D12. Captions show every word mom says, so the transcript is checked in four layers: the best model for her voice (large-v3 against two Croatian fine tuned models, measured on 3 golden videos against a transcript Jure corrects by hand, Block 1.3), her script, Hermes proofreading every caption sentence, and a new gate check that rejects any uncertain caption word that is not fixed or confirmed (new optional field `checked_words` in `edit_decision.schema.json`). The DJI Mic 2 from the Creator Combo is tested in Block 5.3. All candidates are free, local and run on CPU.
+
+## 2026-12-01: new server laptop from zero
+
+What changed: [HANDOVER.md](../server/deploy/HANDOVER.md) now goes from an empty laptop to a running pipeline in four parts: a USB stick made in Berlin with [autoinstall.yaml](../server/deploy/autoinstall.yaml) (Ubuntu Server 24.04 installs itself on the wiped disk after one "yes"; name, user and password typed on screen, so no password in git), three commands for Hermes, and one prompt in which Hermes installs GitHub CLI, clones the repo and runs `bootstrap.sh`. Jure only plugs in, confirms, types passwords and approves two logins on his phone. Facts U1 to U4, H9 and H10 added; a test checks the autoinstall file is valid and holds no password.

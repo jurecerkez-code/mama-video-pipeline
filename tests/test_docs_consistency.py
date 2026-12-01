@@ -196,3 +196,14 @@ def test_hermes_can_only_send_through_the_gate():
     arch, skill = read("docs/ARCHITECTURE.md"), read("skills/mama-video-auto/SKILL.md")
     assert "mamactl submit" in skill and "Send mail or messages in any other way" in skill
     assert re.search(r"^mamactl submit ", arch, re.M) and re.search(r"^mamactl hold ", arch, re.M)
+
+
+def test_autoinstall_is_valid_and_holds_no_password():
+    import yaml
+    text = read("server/deploy/autoinstall.yaml")
+    data = yaml.safe_load(text)["autoinstall"]
+    assert data["version"] == 1
+    assert "identity" in data["interactive-sections"]
+    code = [l for l in text.splitlines() if not l.strip().startswith("#")]
+    assert "identity" not in data and not any("password" in l for l in code)
+    assert data["storage"]["layout"]["name"] == "direct"

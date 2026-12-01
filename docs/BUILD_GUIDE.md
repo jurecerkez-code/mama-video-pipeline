@@ -614,24 +614,16 @@ server/deploy/HANDOVER.md in step with the script.
 | Where | the server host: an old laptop at mom's, or the ProBook (decision D8) |
 | Who | You prepare the machine, Hermes installs everything |
 | Time | 1 evening, plus the first e2e run |
-| You need | the machine on its charger and on the home network (cable if possible), a USB stick with Ubuntu Server 24.04 LTS, your secrets ready to type |
+| You need | the machine on its charger and on a network cable, a USB stick made in Berlin (HANDOVER part A), your phone, your secrets ready to type |
 
 Everything you built on the build machine moves to the machine that runs it for good. One script does it, started by Hermes, so it is the same every time.
 
-**You:**
-1. Old laptop: install **Ubuntu Server 24.04 LTS** from the USB stick (no desktop; OpenSSH on; your user). ProBook: keep its Ubuntu.
-2. Log in and run only this:
-
-   ```bash
-   sudo apt update && sudo apt install -y git gh
-   gh auth login && gh repo clone jurecerkez-code/mama-video-pipeline ~/mama-video-pipeline
-   curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash
-   hermes model                     # your Nebius endpoint and key
-   ```
-
-3. Start Hermes and give it the handover prompt from [server/deploy/HANDOVER.md](../server/deploy/HANDOVER.md). It runs `server/deploy/bootstrap.sh` (proven in GitHub Actions in Block 6.1), which asks you for each secret, and reports at the end.
-4. Tailscale: tag the machine `video-server` and set the policy ([SETUP section 2](SETUP.md#2-tailscale-15-min)).
-5. Copy the golden set over from Windows: `scp -r ~\golden video-server:golden`.
+**You:** follow [server/deploy/HANDOVER.md](../server/deploy/HANDOVER.md), four parts:
+1. **A, in Berlin:** USB stick with Ubuntu Server 24.04 and [autoinstall.yaml](../server/deploy/autoinstall.yaml) on it.
+2. **B, at mom's:** boot from the stick, type `yes`, enter name `video-server`, user and password. Ubuntu installs itself on the wiped disk.
+3. **C:** three commands install Hermes and connect it to Nebius.
+4. **D:** one prompt. Hermes installs GitHub CLI, clones the repo and runs `server/deploy/bootstrap.sh` (proven in GitHub Actions in Block 6.1). You type passwords and secrets and approve two logins on your phone.
+5. Then by hand: Tailscale tag, name, key expiry and policy; copy the golden set: `scp -r ~\golden video-server:golden`.
 
 **Check**
 

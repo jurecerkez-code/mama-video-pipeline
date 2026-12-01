@@ -47,7 +47,7 @@ Your tailnet today probably uses the default policy, which lets every device rea
 
 Either an old laptop at mom's or the ProBook. Same procedure for both: [server/deploy/HANDOVER.md](../server/deploy/HANDOVER.md).
 
-- [ ] Ubuntu Server 24.04 LTS, on the charger, on the home network.
+- [ ] Ubuntu Server 24.04 LTS installed by itself from a USB stick with [autoinstall.yaml](../server/deploy/autoinstall.yaml) (HANDOVER parts A and B), on the charger, on a network cable.
 - [ ] `bootstrap.sh` through the handover prompt: Tailscale, laptop as server (lid, no suspend, battery limit where supported), dependencies, Hermes profile `mama`, secrets, services, tests.
 - [ ] Tag `video-server` and the policy from section 2.
 - [ ] Alfred keeps his own Hermes profile on your machines; link `skills/mama-pipeline-ops` there so you can ask him about mom's videos (Block 7.1).
