@@ -90,6 +90,20 @@ def test_worker_never_touches_a_finished_job(job: Path, tmp_path: Path, monkeypa
     assert db.get_job(con, "01JOB")["state"] == "done"
 
 
+def test_a_word_file_becomes_plain_text_next_to_it(tmp_path: Path):
+    import zipfile
+    pril = tmp_path / "package" / "prilozi"
+    pril.mkdir(parents=True)
+    d = pril / "skripta.docx"
+    with zipfile.ZipFile(d, "w") as z:
+        z.writestr("word/document.xml",
+                   "<w:document><w:p><w:r><w:t>Kokosovo ulje je mast.</w:t></w:r></w:p>"
+                   "<w:p><w:r><w:t>Druga rečenica.</w:t></w:r></w:p></w:document>")
+    texts = stages.attachments_text(tmp_path / "package")
+    assert texts == ["Kokosovo ulje je mast.\nDruga rečenica."]
+    assert (pril / "skripta.txt").read_text(encoding="utf-8").startswith("Kokosovo ulje je mast.")
+
+
 def test_every_job_starts_its_own_hermes_session_with_its_own_limits(job: Path, tmp_path: Path, monkeypatch):
     con = db.connect(tmp_path)
     seen: dict = {}

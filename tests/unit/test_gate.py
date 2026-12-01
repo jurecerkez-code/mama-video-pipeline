@@ -83,6 +83,18 @@ def test_words_after_the_last_speech_are_invented(job: Path):
     assert any("poslije zadnjeg govora" in r for r in reasons)
 
 
+def test_invented_tail_that_a_fix_deletes_is_not_a_reason(job: Path):
+    tr = json.loads((job / "work" / "tr.json").read_text())
+    tr[0]["words"] += [{"w": "Hvala", "s": 6.3, "e": 6.4, "p": 0.9},
+                       {"w": "što", "s": 6.4, "e": 6.5, "p": 0.9},
+                       {"w": "pratite", "s": 6.5, "e": 6.6, "p": 0.9},
+                       {"w": "kanal.", "s": 6.6, "e": 6.7, "p": 0.9}]
+    (job / "work" / "tr.json").write_text(json.dumps(tr))
+    fix = [{"from": ["Hvala", "što", "pratite", "kanal."], "to": []}]
+    reasons = gate.check(job, cfg(end=6.8, fixes=fix), dec(end=6.8, fixes=fix), {"scripts": []})
+    assert not any("poslije zadnjeg govora" in r for r in reasons)
+
+
 def test_mail_refuses_without_smtp_instead_of_sending_nothing(job: Path):
     (job / "out.mp4").write_bytes(b"x")
     with pytest.raises(RuntimeError, match="SMTP"):

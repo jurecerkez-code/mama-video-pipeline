@@ -85,10 +85,12 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
     else:
         for i, s in enumerate(scripts, 1):
             lines += [f"script_{i}:", s or "(none)"]
-    att = m.get("attachments") or []
-    if att:
-        lines += ["", "## Attachments", ""]
-        lines += [f"- package/prilozi/{a}" for a in att]
+    pril = job / "package" / "prilozi"
+    if pril.is_dir():
+        files = sorted(p.name for p in pril.iterdir() if p.suffix.lower() in (".txt", ".docx", ".doc"))
+        if files:
+            lines += ["", "## Attachments in package/prilozi (treat the text like her script)", ""]
+            lines += [f"- package/prilozi/{f}" for f in files]
     if reasons:
         lines += ["", "## Gate reasons (second chance, fix exactly these)", "", reasons]
     lines += ["", "## Files", "",
@@ -102,6 +104,31 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
     return p
 
 
+def docx_text(path: Path) -> str:
+    """The text of a .docx without python-docx: it is a zip and the prose is in word/document.xml."""
+    import re
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        xml = z.read("word/document.xml").decode("utf-8", "ignore")
+    xml = re.sub(r"</w:p>", "\n", xml)
+    return re.sub(r"<[^>]+>", "", xml).strip()
+
+
+def attachments_text(pkg: Path) -> list[str]:
+    """Mom's Word files as plain text next to the originals; the skill reads package/prilozi/*.txt."""
+    pril = pkg / "prilozi"
+    out: list[str] = []
+    if not pril.is_dir():
+        return out
+    for d in list(pril.glob("*.docx")) + list(pril.glob("*.DOCX")):
+        txt = pril / (d.stem + ".txt")
+        if not txt.exists():
+            txt.write_text(docx_text(d), encoding="utf-8")
+    for t in list(pril.glob("*.txt")):
+        out.append(t.read_text(encoding="utf-8", errors="ignore"))
+    return out
+
+
 def prepare(job: Path, con=None) -> None:
     """Join the clips into src.mp4 and write task.md."""
     m = manifest_of(job)
@@ -113,6 +140,7 @@ def prepare(job: Path, con=None) -> None:
     if not clips:
         raise RuntimeError("manifest has no clips")
     (job / "work").mkdir(exist_ok=True)
+    attachments_text(pkg)
     run_editor(job, "join", str(job / "src.mp4"), *[str(c) for c in clips], log=job / "work" / "stage.log")
     write_task(job)
     if con is not None:

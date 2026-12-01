@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> None:
         cfg = json.loads((job / "decision.json").parent.joinpath("config.json").read_text(encoding="utf-8"))
         dec = json.loads((job / "decision.json").read_text(encoding="utf-8"))
         env = dict(config.load())
-        env["scripts"] = manifest.get("scripts") or []
+        env["scripts"] = list(manifest.get("scripts") or [])
         reasons = gate.check(job, cfg, dec, env)
         (job / "work").mkdir(exist_ok=True)
         (job / "work" / "gate_reasons.json").write_text(json.dumps(reasons, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -37,18 +37,26 @@ def keep_words(cfg: dict, tw: list[dict]) -> list[dict]:
     return out
 
 
-def apply_fixes(tokens: list[dict], fixes: list[dict]) -> list[str]:
-    """Replace a run of tokens with new words so the caption check reads what the viewer reads."""
-    seq = [t["w"] for t in tokens]
+def apply_fixes(tokens: list[dict], fixes: list[dict]) -> list[dict]:
+    """The tokens as the viewer sees them: a fix replaces a run, timings spread over the new words.
+
+    A fix with an empty `to` deletes, which is how Whisper's invented "Hvala što pratite kanal" goes away.
+    """
+    seq = [dict(t) for t in tokens]
     for f in fixes:
         src, dst = f.get("from") or [], f.get("to") or []
         if not src:
             continue
         i = 0
         while i <= len(seq) - len(src):
-            if [s.strip("\"„“.,:;?!") for s in seq[i:i + len(src)]] == [s.strip("\"„“.,:;?!") for s in src]:
-                seq[i:i + len(src)] = dst
-                i += len(dst)
+            same = [s["w"].strip("\"„“.,:;?!") for s in seq[i:i + len(src)]]
+            if same == [s.strip("\"„“.,:;?!") for s in src]:
+                s0, e0 = seq[i]["s"], seq[i + len(src) - 1]["e"]
+                n = max(1, len(dst))
+                step = (e0 - s0) / n
+                seq[i:i + len(src)] = [{"w": w, "s": s0 + j * step, "e": s0 + (j + 1) * step, "p": 1.0}
+                                       for j, w in enumerate(dst)]
+                i += n
             else:
                 i += 1
     return seq
@@ -83,9 +91,10 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
         reasons.append("zadnja riječ pada poslije end")
 
     script = " ".join((env.get("scripts") or []))
+    shown = apply_fixes(tokens, cfg.get("fixes") or [])
     if script.strip():
         want = set(words_of(script))
-        got = set(words_of(" ".join(apply_fixes(tokens, cfg.get("fixes") or []))))
+        got = set(words_of(" ".join(t["w"] for t in shown)))
         share = len(want & got) / max(1, len(want))
         if share < 0.70:
             reasons.append(f"pokrivenost skripte je {share:.0%} (mama je preskočila rečenice)")
@@ -93,19 +102,19 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     fixed = {s.strip("\"„“.,:;?!").lower() for f in cfg.get("fixes") or [] for s in f.get("from") or []}
     checked = {w.lower() for w in dec.get("checked_words") or []}
     script_words = set(words_of(script))
-    for t in tokens:
+    for t in shown:
         if t["p"] < 0.5:
             w = t["w"].strip("\"„“.,:;?!").lower()
             if w not in fixed and w not in checked and w not in script_words:
                 reasons.append(f"nesigurna riječ na ekranu: {t['w']} (p {t['p']:.2f})")
 
-    flat = [w.strip("\"„“.,:;?!").lower() for w in apply_fixes(tokens, cfg.get("fixes") or [])]
+    flat = [t["w"].strip("\"„“.,:;?!").lower() for t in shown]
     for i in range(len(flat) - 5):
         if flat[i:i + 3] == flat[i + 3:i + 6]:
             reasons.append("ponavlja se isti izraz tri puta: " + " ".join(flat[i:i + 3]))
             break
     last_speech = max(e for _s, e in reg)
-    late = [t["w"] for t in tw if t["s"] > last_speech + 0.05]
+    late = [t["w"] for t in shown if t["s"] > last_speech + 0.05]
     if late:
         reasons.append("riječi poslije zadnjeg govora: " + " ".join(late[:8]))
 
