@@ -276,7 +276,7 @@ A failed measurement goes back to Hermes once, like the checks above.
   2. checks that Tailscale is logged in (Jure ran `sudo tailscale up` himself in HANDOVER part C); Jure tags it `video-server` in the admin console and disables its key expiry by hand
   3. laptop as a server: lid close ignored (`HandleLidSwitch=ignore`), no suspend, battery charge limited to 75/80 % with TLP only if `tlp-stat -b` shows support for this laptop's vendor ([FACTS B7](FACTS.md#build-machine-server-host-ci)); otherwise the report says so and Jure removes the battery if it is removable
   4. ffmpeg, Python venv, Whisper and face models prefetched (fonts come with the repo, E7)
-  5. Linux user `mamaedit` with Hermes, profile `mama` (tool calling model, `auxiliary.vision`, skill, `approvals.deny`), and the sudo rule for `mamactl submit` and `hold`
+  5. Linux user `mamaedit` with Hermes, profile `mama` (tool calling model, `auxiliary.vision`, skill, `approvals.deny`), and the sudo rule for `mamactl submit` and `hold`; only `NEBIUS_API_KEY` and the two model names are copied from `/etc/mama-pipeline/.env` into `mamaedit`'s Hermes settings
   6. checks that `/etc/mama-pipeline/.env` exists with mode 600 and every key filled (written before by `server/deploy/secrets.sh`, which Jure runs himself, so no secret passes through Hermes); never prints values
   7. `install.sh`: services and timers
   8. `pytest -q tests` and `mamactl e2e`, then a short report (versions, timings, battery limit yes or no)

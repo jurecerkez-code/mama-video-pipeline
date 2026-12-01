@@ -47,8 +47,8 @@ gh repo clone jurecerkez-code/mama-video-pipeline ~/mama-video-pipeline
 curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up
 
-# 3. Secrets: the script asks for each one, you type it, it lands in /etc/mama-pipeline/.env (mode 600)
-sudo ~/mama-video-pipeline/server/deploy/secrets.sh
+# 3. Secrets: take them from the .env you used in Berlin (see "The secrets" below)
+sudo ~/mama-video-pipeline/server/deploy/secrets.sh --from ~/mama.env
 
 # 4. Hermes for you (not for mom's videos), connected to Nebius
 curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --skip-browser
@@ -56,7 +56,27 @@ source ~/.bashrc
 hermes model
 ```
 
-Have ready for step 3: sender Gmail address and app password, mom's and your mail address, Nebius key and the two model names (tool calling and vision), Telegram bot token and chat id, Healthchecks URL (optional).
+### The secrets
+
+They are the same values your Windows laptop has used since Block 0.1, so in Zagreb you copy them instead of typing them. Right before step 3, on your **Windows laptop** (Tailscale on, the server already logged in after step 2):
+
+```powershell
+scp $env:LOCALAPPDATA\mama-pipeline\.env <your user>@video-server:mama.env
+```
+
+`secrets.sh --from ~/mama.env` then takes only the secret lines, sets the server lines itself (data folder, shadow mode, the Tailscale address), writes `/etc/mama-pipeline/.env` readable only by root, and deletes `mama.env`. It prints the names it filled, never a value. Anything missing it asks for, and you type it without it showing on screen.
+
+| Secret | From | If it ever leaks |
+|---|---|---|
+| Sender Gmail address and app password | Block 0.1 | delete the app password in the Google account, make a new one |
+| Mom's and your mail address | you | not secret, just needed |
+| Nebius key, tool calling model, vision model | Block 0.1 | revoke the key in Nebius, make a new one |
+| Telegram bot token and your chat id | Block 0.1 | BotFather, revoke token |
+| Healthchecks URL (optional) | Block 0.1 | make a new check |
+
+Not in this file, typed by you where asked: your Ubuntu user password (part B), the GitHub and Tailscale logins (approved on your phone), the Nebius key once more in `hermes model` (your own Hermes, step 4), and mom's device token, which the server makes in Zagreb day step 3 (`mamactl device add mama-laptop`) and you paste into `install.ps1` on her laptop.
+
+Hermes' profile `mama` (the one that edits videos) gets only the Nebius key, copied by `bootstrap.sh` into the `mamaedit` user's Hermes settings. It never sees the mail password or the Telegram token.
 
 ## D. One prompt (1 to 2 hours, mostly waiting)
 

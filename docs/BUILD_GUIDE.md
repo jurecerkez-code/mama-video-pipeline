@@ -636,9 +636,15 @@ The rehearsal for the server host: the same script, on an empty Ubuntu 24.04 tha
 ```
 Write server/deploy/bootstrap.sh per docs/ARCHITECTURE.md section 11. It
 must be idempotent and never wait for input, so Hermes can run it in the
-background. Also write server/deploy/secrets.sh: asks for each key of
-.env.example with read -s and writes /etc/mama-pipeline/.env, mode 600 (Jure
-runs it himself, secrets never pass through Hermes). --ci mode: secrets
+background. Also write server/deploy/secrets.sh (Jure runs it himself, secrets never
+pass through Hermes): with --from FILE it takes only the secret keys
+(NEBIUS_API_KEY, LLM_TEXT_MODEL, LLM_VISION_MODEL, SMTP_USER,
+SMTP_APP_PASSWORD, MAIL_MOM, MAIL_JURE, TELEGRAM_BOT_TOKEN,
+TELEGRAM_CHAT_ID, HEALTHCHECK_URL) from the Windows .env, ignores the
+Windows only lines, asks with read -s for any that are missing, sets the
+server lines itself (DATA_DIR=/data, PIPELINE_MODE=shadow, INBOX_BIND = this
+machine's Tailscale IP), writes /etc/mama-pipeline/.env with mode 600,
+deletes FILE, and prints only the key names it filled, never a value. --ci mode: secrets
 from environment, fake Hermes, no Tailscale login. Add the GitHub Actions job
 bootstrap: fresh ubuntu-24.04, bootstrap.sh --ci, pytest, mamactl e2e, then
 bootstrap.sh --ci a second time with no changes and e2e again. Keep

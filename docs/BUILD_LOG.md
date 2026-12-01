@@ -112,3 +112,7 @@ What changed: Block 0.1 was "save the ProBook data", but the ProBook is not near
 ## 2026-12-01: five modules, each tested alone; Tailscale rehearsed in Berlin
 
 What changed: the build is now five modules (M1 Hermes edits, M2 check and send, M3 upload and app, M4 Tailscale path, M5 server from zero), each with one command that tests it alone, joined only through the contracts ([ROADMAP](ROADMAP.md#five-modules-each-tested-alone)). A fake editor (`MAMA_FAKE_EDITOR=1`) stands in for Hermes so the upload, app and Tailscale tests take minutes. New Block 4.3 rehearses the Tailscale path in Berlin with the MacBook playing mom's laptop, so the Zagreb day only does what needs the place and the people (23 steps now). Audit fixes: Linux commands in Windows blocks (systemctl, less, `/data`), `.env.example` (Tailscale bind, transcription model, fake editor), the app goes on the same USB stick as Ubuntu, and every block now has at least one Gherkin scenario (new `07_build_machine.feature`; the test enforces it).
+
+## 2026-12-01: secrets in Zagreb are copied, not retyped
+
+What changed: `secrets.sh --from` takes the secret lines from the `.env` Jure has used in Berlin since Block 0.1 (copied with `scp` over Tailscale), sets the server lines itself and deletes the copy. HANDOVER part C now lists every secret, where it comes from and how to revoke it, and which passwords are typed elsewhere. Hermes' editing profile gets only the Nebius key.
