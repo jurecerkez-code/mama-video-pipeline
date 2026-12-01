@@ -80,6 +80,16 @@ def test_a_failed_stage_leaves_the_job_failed_and_the_worker_alive(job: Path, tm
     assert row["state"] == "failed" and "editor join failed" in row["hold_reason"]
 
 
+def test_worker_never_touches_a_finished_job(job: Path, tmp_path: Path, monkeypatch):
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "done", title="GOTOVO")
+    called: list = []
+    monkeypatch.setattr(stages, "advance", lambda j, c: called.append(j))
+    stages.worker(tmp_path, con, once=True)
+    assert called == []
+    assert db.get_job(con, "01JOB")["state"] == "done"
+
+
 def test_every_job_starts_its_own_hermes_session_with_its_own_limits(job: Path, tmp_path: Path, monkeypatch):
     con = db.connect(tmp_path)
     seen: dict = {}

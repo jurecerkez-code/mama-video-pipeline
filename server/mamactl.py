@@ -30,8 +30,8 @@ def main(argv: list[str] | None = None) -> None:
     r = sub.add_parser("run", help="run one stage of a job (prepare, analyze, candidates, hermes)")
     r.add_argument("job")
     r.add_argument("--stage", choices=["prepare", "analyze", "candidates", "hermes"])
-    s = sub.add_parser("status", help="one job: state and the files it has")
-    s.add_argument("job")
+    s = sub.add_parser("status", help="one job: state and the files it has; without a job: every job at a glance")
+    s.add_argument("job", nargs="?")
     w = sub.add_parser("worker", help="advance every received job as far as it can go (Block 3.1)")
     w.add_argument("--once", action="store_true", help="one pass and exit instead of looping")
     sb = sub.add_parser("submit", help="run the gate on a job and mail the video (Block 3.2)")
@@ -79,6 +79,20 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd in ("run", "status", "worker"):
         from pipeline import stages
         if args.cmd == "status":
+            if not args.job:
+                rows = con.execute("SELECT id, state, mode, title, hold_reason, created_at FROM jobs "
+                                   "ORDER BY created_at DESC").fetchall()
+                if not rows:
+                    print("nema poslova")
+                    return
+                print(f"{'posao':26} {'stanje':11} {'video':3} {'cover':5} {'odluka':6} {'gotovo':6}  naslov / razlog")
+                for r in rows:
+                    job = data / "jobs" / r["id"]
+                    mark = lambda rel: "da" if (job / rel).exists() else "ne"
+                    note = r["title"] or (r["hold_reason"] or "")[:60]
+                    print(f"{r['id'][:26]:26} {r['state'] or '':11} {mark('src.mp4'):3} {mark('work/first_frame.png'):5} "
+                          f"{mark('decision.json'):6} {mark('out.mp4'):6}  {note}")
+                return
             job = stages.open_job(data, args.job)
             row = db.get_job(con, job.name) or {}
             print(f"job {job.name}  state {row.get('state')}")

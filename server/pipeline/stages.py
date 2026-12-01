@@ -215,7 +215,7 @@ def worker(data: Path, con, once: bool = False, every: int = 60) -> None:
     """Advance every job that is not finished yet. --once is one pass, used by tests and by hand."""
     import time
     while True:
-        rows = con.execute("SELECT id FROM jobs WHERE state IN ('received','prepared','analyzed','candidates','edited') "
+        rows = con.execute("SELECT id FROM jobs WHERE state IN ('received','prepared','analyzed','candidates') "
                            "ORDER BY created_at").fetchall()
         progressed = False
         for r in rows:
