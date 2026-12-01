@@ -575,7 +575,12 @@ the GitHub Actions build of MamaUploader.exe and install.ps1.
 | Where | Windows laptop |
 | Who | You record, the agent adjusts |
 | Time | 1 evening |
-| You need | the Pocket 3 with the microSD card |
+| You need | the Pocket 3 (a gift for mom: everything is prepared here so she gets it ready to use), a microSD card, your phone with the DJI Mimo app |
+
+**You, once, before anything else:**
+1. **microSD card**: the Pocket 3 has no internal storage and the Creator Combo box list has no card. Use a 128 GB card from DJI's recommended list for the Pocket 3, put it in, format it in the camera.
+2. **Activate** the camera with the DJI Mimo app on **your** phone (one time; the camera locks itself after a few skipped prompts) and install any **firmware update** it offers. Updates only work through the app, so later ones are yours too, never mom's.
+3. **Mic 2**: link the transmitter to the camera once; after that it connects by itself when switched on.
 
 **You:** set the camera per [decision D9](DECISIONS.md#d9-camera-settings-) (1080p, 9:16, 30 fps, normal colour). Record two clips of 20 seconds talking into the camera. Plug in, choose the file transfer option on the camera screen. Take a photo of that camera screen for screen E1.
 

@@ -116,3 +116,7 @@ What changed: the build is now five modules (M1 Hermes edits, M2 check and send,
 ## 2026-12-01: secrets in Zagreb are copied, not retyped
 
 What changed: `secrets.sh --from` takes the secret lines from the `.env` Jure has used in Berlin since Block 0.1 (copied with `scp` over Tailscale), sets the server lines itself and deletes the copy. HANDOVER part C now lists every secret, where it comes from and how to revoke it, and which passwords are typed elsewhere. Hermes' editing profile gets only the Nebius key.
+
+## 2026-12-01: the camera is a gift, prepared in Berlin
+
+What changed: the Pocket 3 arrives to Jure and goes to mom as a gift with the pipeline, so Block 5.3 now starts with what only Jure can do in Berlin: a microSD card (none in the box), one time activation and firmware update through DJI Mimo on his phone, and linking the Mic 2. FACTS D9 to D11.
