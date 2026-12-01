@@ -23,6 +23,18 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("devices", help="known devices")
     j = sub.add_parser("jobs", help="list jobs")
     j.add_argument("--last", type=int, default=20)
+    r = sub.add_parser("run", help="run one stage of a job (prepare, analyze, candidates, hermes)")
+    r.add_argument("job")
+    r.add_argument("--stage", choices=["prepare", "analyze", "candidates", "hermes"])
+    s = sub.add_parser("status", help="one job: state and the files it has")
+    s.add_argument("job")
+    w = sub.add_parser("worker", help="advance every received job as far as it can go (Block 3.1)")
+    w.add_argument("--once", action="store_true", help="one pass and exit instead of looping")
+    sb = sub.add_parser("submit", help="run the gate on a job and mail the video (Block 3.2)")
+    sb.add_argument("job")
+    hd = sub.add_parser("hold", help="stop a job and keep it for Jure, with one Croatian sentence")
+    hd.add_argument("job")
+    hd.add_argument("reason")
     args = ap.parse_args(argv)
 
     cfg = config.load()
@@ -49,6 +61,53 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "jobs":
         for jrow in db.jobs(con, args.last):
             print(json.dumps(jrow, ensure_ascii=False))
+    elif args.cmd in ("run", "status", "worker"):
+        from pipeline import stages
+        if args.cmd == "status":
+            job = stages.open_job(data, args.job)
+            row = db.get_job(con, job.name) or {}
+            print(f"job {job.name}  state {row.get('state')}")
+            for rel in ("src.mp4", "task.md", "decision.json", "config.json", "out.mp4",
+                        "work/tr.json", "work/regions.json", "work/candidates.png",
+                        "work/first_frame.png", "work/preview.png"):
+                p = job / rel
+                print(f"  {'yes' if p.exists() else 'no ':3} {rel}" + (f"  {p.stat().st_size / 1e6:.1f} MB" if p.exists() and p.is_file() else ""))
+            return
+        if args.cmd == "run":
+            job = stages.open_job(data, args.job)
+            stages.run_stage(args.stage or "prepare", job, con)
+            print(f"{job.name}: done {args.stage or 'prepare'}")
+            return
+        stages.worker(data, con, once=args.once)
+    elif args.cmd in ("submit", "hold"):
+        from pipeline import gate, stages
+        job = stages.open_job(data, args.job)
+        if args.cmd == "hold":
+            db.set_state(con, job.name, "held", hold_reason=args.reason)
+            print(f"{job.name}: held, {args.reason}")
+            return
+        manifest = stages.manifest_of(job)
+        cfg = json.loads((job / "decision.json").parent.joinpath("config.json").read_text(encoding="utf-8"))
+        dec = json.loads((job / "decision.json").read_text(encoding="utf-8"))
+        env = dict(config.load())
+        env["scripts"] = manifest.get("scripts") or []
+        reasons = gate.check(job, cfg, dec, env)
+        (job / "work").mkdir(exist_ok=True)
+        (job / "work" / "gate_reasons.json").write_text(json.dumps(reasons, ensure_ascii=False, indent=1), encoding="utf-8")
+        if reasons:
+            db.set_state(con, job.name, "needs_fix", hold_reason="; ".join(reasons)[:500])
+            print(f"{job.name}: gate odbio, {len(reasons)} razlog(a):")
+            for r in reasons:
+                print("  -", r)
+            raise SystemExit(1)
+        try:
+            to = gate.mail(job, cfg, env)
+        except RuntimeError as exc:
+            db.set_state(con, job.name, "checked")
+            print(f"{job.name}: gate prošao, mail nije poslan: {exc}")
+            raise SystemExit(2)
+        db.set_state(con, job.name, "done", title=cfg.get("title"))
+        print(f"{job.name}: poslano na {to}")
 
 
 if __name__ == "__main__":

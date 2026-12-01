@@ -63,3 +63,22 @@ def jobs(con: sqlite3.Connection, last: int = 20) -> list[dict]:
         out.append({"id": r["id"], "state": r["state"], "device": r["device"], "kind": m.get("kind"),
                     "clips": len(m.get("clips", [])), "created_at": r["created_at"]})
     return out
+
+
+def set_state(con: sqlite3.Connection, job_id: str, state: str, **fields) -> None:
+    """Move a job to a new state; title and hold_reason are the only extra columns for now."""
+    con.execute("INSERT OR IGNORE INTO jobs(id, package_id, state, mode, created_at, updated_at) VALUES(?,?,?,?,?,?)",
+                (job_id, job_id, state, "shadow", now(), now()))
+    sets = ["state=?", "updated_at=?"]
+    vals: list = [state, now()]
+    for k in ("title", "hold_reason"):
+        if k in fields:
+            sets.append(f"{k}=?")
+            vals.append(fields[k])
+    con.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE id=?", (*vals, job_id))
+    con.commit()
+
+
+def get_job(con: sqlite3.Connection, job_id: str) -> dict | None:
+    r = con.execute("SELECT * FROM jobs WHERE id=? OR id LIKE ?", (job_id, job_id + "%")).fetchone()
+    return dict(r) if r else None

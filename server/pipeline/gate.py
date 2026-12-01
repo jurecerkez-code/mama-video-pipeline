@@ -1,0 +1,161 @@
+"""The gate (ARCHITECTURE section 7). `mamactl submit <job>` runs these checks instead of trusting Hermes.
+
+Rule and measurement checks are here. The image questions for the vision model come next (they need
+NEBIUS_API_KEY in the .env); until then submit refuses to mail a job rather than mailing it unchecked.
+"""
+from __future__ import annotations
+
+import json
+import re
+import smtplib
+import subprocess
+from email.message import EmailMessage
+from pathlib import Path
+
+import jsonschema
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA = ROOT / "contracts" / "edit_decision.schema.json"
+
+
+def words_of(text: str) -> list[str]:
+    return [w for w in re.findall(r"[\wčćžšđČĆŽŠĐ]+", text.lower()) if w]
+
+
+def transcript_words(job: Path) -> list[dict]:
+    return [w for seg in json.loads((job / "work" / "tr.json").read_text(encoding="utf-8")) for w in seg["words"]]
+
+
+def keep_words(cfg: dict, tw: list[dict]) -> list[dict]:
+    """The words actually on screen: between start and end after the fixes are applied."""
+    out = []
+    fixes = cfg.get("fixes") or []
+    for w in tw:
+        if not (cfg["start"] <= w["s"] <= cfg["end"]):
+            continue
+        out.append(w)
+    return out
+
+
+def apply_fixes(tokens: list[dict], fixes: list[dict]) -> list[str]:
+    """Replace a run of tokens with new words so the caption check reads what the viewer reads."""
+    seq = [t["w"] for t in tokens]
+    for f in fixes:
+        src, dst = f.get("from") or [], f.get("to") or []
+        if not src:
+            continue
+        i = 0
+        while i <= len(seq) - len(src):
+            if [s.strip("\"„“.,:;?!") for s in seq[i:i + len(src)]] == [s.strip("\"„“.,:;?!") for s in src]:
+                seq[i:i + len(src)] = dst
+                i += len(dst)
+            else:
+                i += 1
+    return seq
+
+
+def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
+    """Every reason the video must not go out; an empty list means the rules pass."""
+    reasons: list[str] = []
+    if dec.get("hold"):
+        reasons.append("Hermes je poslao hold: " + (dec.get("hold_reason") or "bez razloga"))
+        return reasons
+    try:
+        jsonschema.validate(dec, json.loads(SCHEMA.read_text(encoding="utf-8")))
+    except jsonschema.ValidationError as exc:
+        reasons.append(f"decision.json ne prolazi shemu: {exc.message} ({'/'.join(map(str, exc.path))})")
+    if not cfg.get("title"):
+        reasons.append("config.json nema naslov")
+    if dec.get("title") != cfg.get("title") or dec.get("subtitle") != cfg.get("subtitle"):
+        reasons.append("config.json i decision.json se ne slažu u naslovu ili podnaslovu")
+
+    reg = json.loads((job / "work" / "regions.json").read_text(encoding="utf-8"))["regions"]
+    speech = sum(e - s for s, e in reg if cfg["start"] <= s <= cfg["end"])
+    if speech < 5:
+        reasons.append(f"u videu ima samo {speech:.1f} s govora")
+
+    tw = transcript_words(job)
+    tokens = keep_words(cfg, tw)
+    if not tokens:
+        reasons.append("nijedna riječ iz transkripta nije unutar start i end")
+        return reasons
+    if tokens[-1]["e"] > cfg["end"] + 0.01:
+        reasons.append("zadnja riječ pada poslije end")
+
+    script = " ".join((env.get("scripts") or []))
+    if script.strip():
+        want = set(words_of(script))
+        got = set(words_of(" ".join(apply_fixes(tokens, cfg.get("fixes") or []))))
+        share = len(want & got) / max(1, len(want))
+        if share < 0.70:
+            reasons.append(f"pokrivenost skripte je {share:.0%} (mama je preskočila rečenice)")
+
+    fixed = {s.strip("\"„“.,:;?!").lower() for f in cfg.get("fixes") or [] for s in f.get("from") or []}
+    checked = {w.lower() for w in dec.get("checked_words") or []}
+    script_words = set(words_of(script))
+    for t in tokens:
+        if t["p"] < 0.5:
+            w = t["w"].strip("\"„“.,:;?!").lower()
+            if w not in fixed and w not in checked and w not in script_words:
+                reasons.append(f"nesigurna riječ na ekranu: {t['w']} (p {t['p']:.2f})")
+
+    flat = [w.strip("\"„“.,:;?!").lower() for w in apply_fixes(tokens, cfg.get("fixes") or [])]
+    for i in range(len(flat) - 5):
+        if flat[i:i + 3] == flat[i + 3:i + 6]:
+            reasons.append("ponavlja se isti izraz tri puta: " + " ".join(flat[i:i + 3]))
+            break
+    last_speech = max(e for _s, e in reg)
+    late = [t["w"] for t in tw if t["s"] > last_speech + 0.05]
+    if late:
+        reasons.append("riječi poslije zadnjeg govora: " + " ".join(late[:8]))
+
+    out = job / "out.mp4"
+    if not out.exists():
+        reasons.append("out.mp4 ne postoji")
+        return reasons
+    mb = out.stat().st_size / 1e6
+    limit = float(env.get("MAX_MAIL_MB") or 17)
+    if mb > limit:
+        reasons.append(f"out.mp4 ima {mb:.1f} MB, više od {limit:.0f} MB")
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                            "stream=codec_type,width,height,r_frame_rate:format=duration",
+                            "-of", "json", str(out)], capture_output=True, text=True)
+    info = json.loads(probe.stdout or "{}")
+    streams = info.get("streams") or []
+    v = [s for s in streams if s.get("codec_type") == "video"]
+    a = [s for s in streams if s.get("codec_type") == "audio"]
+    if not v or (v[0].get("width"), v[0].get("height")) != (1080, 1920):
+        reasons.append("video nije 1080x1920")
+    if not a:
+        reasons.append("nema zvuka")
+    dur = float((info.get("format") or {}).get("duration") or 0)
+    if abs(dur - (cfg["end"] - cfg["start"])) > 20:
+        reasons.append(f"trajanje {dur:.1f} s ne odgovara rezu")
+    loud = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(out), "-af", "ebur128", "-f", "null", "-"],
+                          capture_output=True, text=True).stderr
+    got = re.findall(r"I:\s*(-?\d+\.\d+)\s*LUFS", loud)
+    if got and abs(float(got[-1]) + 14) > 1.5:
+        reasons.append(f"glasnoća je {got[-1]} LUFS, cilj je -14")
+    return reasons
+
+
+def mail(job: Path, cfg: dict, env: dict) -> str:
+    """One mail with the video attached; returns the recipient."""
+    need = ["SMTP_USER", "SMTP_APP_PASSWORD"]
+    missing = [k for k in need if not env.get(k)]
+    if missing:
+        raise RuntimeError("SMTP nije podešen u .env: " + ", ".join(missing))
+    to = env.get("MAIL_JURE") if env.get("PIPELINE_MODE") != "auto" else (env.get("MAIL_MOM") or env.get("MAIL_JURE"))
+    if not to:
+        raise RuntimeError("nema primatelja: MAIL_MOM i MAIL_JURE su prazni")
+    msg = EmailMessage()
+    msg["Subject"] = f"Tvoj video je gotov: {cfg['title']}"
+    msg["From"] = env["SMTP_USER"]
+    msg["To"] = to
+    msg.set_content(f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n")
+    msg.add_attachment((job / "out.mp4").read_bytes(), maintype="video", subtype="mp4", filename="video.mp4")
+    with smtplib.SMTP(env.get("SMTP_HOST", "smtp.gmail.com"), int(env.get("SMTP_PORT") or 587), timeout=60) as s:
+        s.starttls()
+        s.login(env["SMTP_USER"], env["SMTP_APP_PASSWORD"])
+        s.send_message(msg)
+    return to

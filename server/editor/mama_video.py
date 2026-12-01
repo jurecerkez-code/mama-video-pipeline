@@ -22,6 +22,20 @@ def run(cmd):
     return r.stderr
 
 
+def last_json(text):
+    """The last complete JSON object in ffmpeg's stderr (loudnorm prints one, then stats lines follow)."""
+    i = text.rindex("{")
+    depth = 0
+    for k in range(i, len(text)):
+        if text[k] == "{":
+            depth += 1
+        elif text[k] == "}":
+            depth -= 1
+            if depth == 0:
+                return json.loads(text[i:k + 1])
+    raise ValueError("no JSON object in ffmpeg output")
+
+
 def pcm(src, ss=None, t=None, af=None):
     cmd = ["ffmpeg", "-v", "error"] + (["-ss", str(ss)] if ss is not None else []) + (["-t", str(t)] if t else []) + ["-i", src]
     cmd += (["-af", af] if af else []) + ["-ar", "16000", "-ac", "1", "-f", "f32le", "-"]
@@ -56,11 +70,14 @@ def analyze(src):
     db = envelope(src); p10 = float(np.percentile(db, 10)); th = round(p10 + 11)
     reg = regions(db, th)
     json.dump({"threshold": th, "noise_floor": p10, "regions": reg, "duration": dur}, open("work/regions.json", "w"))
-    m = WhisperModel("large-v3", device="cpu", compute_type="int8", cpu_threads=2)
+    m = WhisperModel(os.environ.get("WHISPER_MODEL") or "large-v3", device="cpu", compute_type="int8",
+                     cpu_threads=int(os.environ.get("WHISPER_THREADS") or 2))
+    gloss = os.environ.get("WHISPER_GLOSSARY")
+    prompt = (open(gloss, encoding="utf-8").read().strip() if gloss and os.path.exists(gloss)
+              else "Inzulinska rezistencija, prehrana, salo, šećer, nutricentarzg.com")
     # feed a numpy array: passing a path breaks on this PyAV version
     segs, _ = m.transcribe(pcm(src, af="loudnorm"), language="hr", word_timestamps=True, beam_size=5,
-                           condition_on_previous_text=False,
-                           initial_prompt="Inzulinska rezistencija, prehrana, salo, šećer, nutricentarzg.com")
+                           condition_on_previous_text=False, initial_prompt=prompt)
     out = []
     for s in segs:
         out.append({"text": s.text, "words": [{"w": w.word.strip(), "s": w.start, "e": w.end, "p": w.probability} for w in s.words]})
@@ -70,9 +87,14 @@ def analyze(src):
     print(f"\nduration {dur:.2f}s  noise floor {p10:.1f} dB  threshold {th} dB")
     print(f"speech from {reg[0][0]:.2f} to {reg[-1][1]:.2f}  (check clicks: a lone short region before speech is not a word)")
     print("pauses > 0.3 s:", gaps)
+    label = os.path.join("work", "label.ttf")
+    if not os.path.exists(label):
+        import shutil
+        shutil.copy(os.path.join(FONTS, "Inter-Bold.ttf"), label)
     for name, ss, t in [("start", 0, 4), ("end", max(0, dur - 5), 5)]:
         run(["ffmpeg", "-v", "error", "-y", "-ss", str(ss), "-t", str(t), "-i", src, "-vf",
-             "fps=5,scale=120:-1,drawtext=text='%{pts\\:hms}':x=3:y=3:fontsize=13:fontcolor=yellow:box=1:boxcolor=black,tile=10x2",
+             f"fps=5,scale=120:-1,drawtext=text='%{{pts\\:hms}}':x=3:y=3:fontsize=13:fontcolor=yellow:fontfile={label}:"
+             "box=1:boxcolor=black,tile=10x2",
              "-frames:v", "1", f"work/sheet_{name}.png"])
     print("contact sheets: work/sheet_start.png work/sheet_end.png (pts relative to sheet start)")
 
@@ -357,7 +379,7 @@ def render(cfg):
     nf = round(json.load(open("work/regions.json"))["noise_floor"])
     pre = f"highpass=f=80,afftdn=nf={max(-80, nf)}:nr=10,acompressor=threshold=-26dB:ratio=2.5:attack=8:release=150:makeup=1"
     m = run(["ffmpeg", "-hide_banner", "-i", "work/voice_raw.wav", "-af", pre + ",loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json", "-f", "null", "-"])
-    j = json.loads(m[m.rindex("{"):])
+    j = last_json(m)
     ln = (f"loudnorm=I=-14:TP=-1.5:LRA=9:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
           f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
     run(["ffmpeg", "-y", "-v", "error", "-i", "work/voice_raw.wav", "-af", pre + "," + ln + ",aresample=48000", "-ac", "2", "work/voice.wav"])
@@ -390,20 +412,21 @@ def render(cfg):
     fc = (f"[2:a]aresample=48000,atrim=0:{DUR:.3f},volume={gain:.2f}dB,afade=t=in:d=0.4,afade=t=out:st={DUR - 1.5:.3f}:d=1.5[mus];"
           f"[1:a]asplit[vo][sc];[mus][sc]sidechaincompress=threshold=0.04:ratio=3:attack=40:release=450[duck];"
           f"[vo][duck]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.89:level=false,afade=t=out:st={fo:.3f}:d=0.3[aout];"
-          f"[0:v]unsharp=5:5:0.45:5:5:0,ass=work/subs.ass,fade=t=out:st={fo:.3f}:d=0.3,format=yuv420p[vout]")
+          f"[0:v]unsharp=5:5:0.45:5:5:0,{assfilter()},fade=t=out:st={fo:.3f}:d=0.3,format=yuv420p[vout]")
     extra = []
     if cfg.get("intro"):
         T = ed.intro_T; intro_png(cfg, "work/intro.png")
-        fc = fc.replace(f"ass=work/subs.ass,fade=t=out", f"ass=work/subs.ass[vs];[3:v]format=rgba,fade=t=out:st={T - 0.35:.3f}:d=0.35:alpha=1[ov];"
+        fc = fc.replace(f"{assfilter()},fade=t=out", f"{assfilter()}[vs];[3:v]format=rgba,fade=t=out:st={T - 0.35:.3f}:d=0.35:alpha=1[ov];"
                         f"[vs][ov]overlay=0:0:enable='lte(t,{T:.3f})',fade=t=out")
         extra = ["-loop", "1", "-t", f"{DUR:.3f}", "-i", "work/intro.png"]
     out = cfg.get("out", "out.mp4")
-    # two pass at a bitrate that lands under 28.5 MB (SendUserFile limit 30 MB; crf retries on long videos took 3 slow passes)
-    vk = int(min(6000, 28.5e6 * 8 / DUR / 1000 - 160))
+    # two pass at a bitrate that lands under max_mb (E1: SendUserFile limit; pipeline passes 17)
+    mb = float(cfg.get("max_mb", 28.5))
+    vk = int(min(6000, mb * 1e6 * 8 / DUR / 1000 - 160))
     base = ["ffmpeg", "-y", "-v", "error", "-i", "work/zoomed.mkv", "-i", "work/voice.wav", "-i", "work/music.wav"] + extra + ["-filter_complex", fc,
             "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-b:v", f"{vk}k", "-maxrate", f"{int(vk * 1.9)}k", "-bufsize", f"{vk * 3}k",
             "-preset", "medium", "-profile:v", "high", "-r", str(FPS), "-passlogfile", "work/p2", "-t", f"{DUR:.3f}"]
-    run(base + ["-pass", "1", "-an", "-f", "null", "/dev/null"]); print("pass 1 done", flush=True)
+    run(base + ["-pass", "1", "-an", "-f", "null", os.devnull]); print("pass 1 done", flush=True)
     run(base + ["-pass", "2", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out])
     print(f"DONE {out} {DUR:.2f}s {os.path.getsize(out) / 1e6:.1f} MB", flush=True)
 
@@ -424,7 +447,25 @@ def get_cv2():
     return cv2
 
 
+FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+
+
+def fontsdir():
+    """The fonts folder as an ffmpeg filter option value; a Windows drive colon needs two backslash escapes."""
+    p = FONTS.replace("\\", "/")
+    return p[:1] + "\\\\:" + p[2:] if len(p) > 1 and p[1] == ":" else p
+
+
+def assfilter():
+    """Captions with the bundled Inter; fontsdir lets libass find it without a system font install."""
+    return f"ass=work/subs.ass:fontsdir={fontsdir()}"
+
+
 def font(style):
+    """E7: Inter ships in server/editor/fonts, so Windows needs no fc-match and Linux no font install."""
+    local = os.path.join(FONTS, f"Inter-{style}.ttf")
+    if os.path.exists(local):
+        return local
     return subprocess.run(["fc-match", f"Inter:style={style}", "-f", "%{file}"], capture_output=True, text=True).stdout
 
 
@@ -433,8 +474,9 @@ def yunet(cv2):
     p = os.path.expanduser("~/.cache/yunet/yunet.onnx")
     if not os.path.exists(p) or os.path.getsize(p) < 100000:
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        subprocess.run(["curl", "-sSL", "-o", p, "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/"
-                        "face_detection_yunet/face_detection_yunet_2023mar.onnx"], check=True)
+        import urllib.request
+        urllib.request.urlretrieve("https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/"
+                                   "face_detection_yunet/face_detection_yunet_2023mar.onnx", p)
     return cv2.FaceDetectorYN.create(p, "", (320, 320), 0.8)
 
 
@@ -558,7 +600,7 @@ def plan(cfg):
     # preview: a source frame near the card time with all overlays
     t_src = next((s + (card - ed.remap(s)) for s, e in ed.iv if ed.remap(s) <= card <= ed.remap(e)), cfg["start"])
     run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t_src + 0.5:.2f}", "-i", cfg["src"], "-frames:v", "1", "-vf",
-         f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setpts=PTS-STARTPTS+{card + 0.5:.2f}/TB,ass=work/subs.ass,scale=360:-1", "work/preview.png"])
+         f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setpts=PTS-STARTPTS+{card + 0.5:.2f}/TB,{assfilter()},scale=360:-1", "work/preview.png"])
     print("preview: work/preview.png")
     if cfg.get("intro"):   # first frame = what platforms show as the cover
         intro_png(cfg, "work/intro.png")
