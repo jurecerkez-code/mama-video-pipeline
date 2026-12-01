@@ -20,7 +20,7 @@ You are building the mama video pipeline for Jure. Jure builds with AI agents an
 - Contracts in `contracts/` are the interface between client, server and editor. Change them only with Jure's yes, and update every side in the same commit.
 - `server/editor/mama_video.py` is the approved editor. Change it only for the listed editor changes (E1, E2, ...) in `server/editor/README.md`; keep its output identical otherwise. Render golden video 1 before and after to prove it.
 - `skills/mama-video-auto/SKILL.md` is Hermes' editing skill (profile `mama`). The pipeline passes it to Hermes from the repo; never copy its rules into code. Hermes sends only through `mamactl submit` (the gate); never give the `mama` profile mail, messaging or web tools.
-- Python 3.12. Server: FastAPI, SQLite (stdlib `sqlite3`), `jsonschema`, `openai` client for Nebius. Client: tkinter, `psutil`, `requests`, PyInstaller. Tests: `pytest`, `pytest-bdd` (acceptance), unit tests in `tests/unit/`. Keep dependencies minimal; ask before adding a new one.
+- Python 3.12. Server: FastAPI, SQLite (stdlib `sqlite3`), `jsonschema`, `openai` client for Nebius. Client: `pywebview` (decision D13), `psutil`, `requests`, PyInstaller. Server also uses `python-docx` for scripts mom attaches as Word files. Tests: `pytest`, `pytest-bdd` (acceptance), unit tests in `tests/unit/`. Keep dependencies minimal; ask before adding a new one.
 - Every stage and every client step must be idempotent and safe to repeat.
 - Never delete footage except: the client wiping camera files whose hashes are in a server receipt, and the server retention job for raw packages.
 

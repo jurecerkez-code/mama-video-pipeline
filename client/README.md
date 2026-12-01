@@ -10,7 +10,11 @@ client/
     package.py       local copy, SHA 256 verify, manifest, state.json, pending queue
     upload.py        resumable chunked upload, finalize, receipt
     wipe.py          delete camera files whose hashes are in a receipt
-    ui.py            tkinter screens E1 to E6
+    ui.py            pywebview window, JS API (pick file, send, progress)
+  ui/
+    index.html       screens E1 to E6 as one page (DESIGN.md, UX_COPY_HR.md)
+    DESIGN.md        tokens and layout, from nutricentarzg.com
+    fonts/           Google Sans, bundled (licence checked in Block 5.2, FACTS W5)
     awake.py         SetThreadExecutionState keep awake
     report.py        report to the server at start and hourly (Block 5.4)
     update.py        remote update with hash check and fallback (Block 5.4)

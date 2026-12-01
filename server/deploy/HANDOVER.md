@@ -108,7 +108,7 @@ Hermes asks before commands it treats as dangerous. Read what it wants to run an
 ## After the prompt (you, 15 min)
 
 1. Tailscale admin console: tag the machine `video-server`, rename it `video-server`, disable key expiry by hand (tagging does not do it), set the policy ([SETUP section 2](../../docs/SETUP.md#2-tailscale-15-min)).
-2. From Windows: `scp -r ~\golden video-server:golden`.
+2. From Windows: `scp -r ~\golden video-server:golden`. If the report says the Croatian model was not converted (less than 16 GB RAM), copy the one your Windows laptop converted in Block 1.3: `scp -r <its folder from WHISPER_MODEL in your Windows .env> video-server:/tmp/whisper-hr`, then `ssh video-server "sudo server/deploy/install.sh --whisper-from /tmp/whisper-hr"`.
 3. `ssh video-server "mamactl e2e"`, then `ssh video-server "sudo reboot"` with the lid closed, wait 3 minutes, `mamactl e2e` again. Both PASS means Block 6.2 is done.
 
 The ProBook instead of an old laptop: skip parts A and B (it keeps its Ubuntu and Tailscale) and start at part C.

@@ -15,6 +15,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D9 | Camera settings | ✅ |
 | D10 | No prop tags in v1 | ✅ |
 | D11 | Acceptance criteria in Gherkin (BDD) | ✅ |
+| D13 | Mom's app: small branded window, text or files in every field | ✅ |
 
 ## D1 Three kinds: one video, series, recipe ✅
 Jure's decision (1 Dec 2026). When mom connects the camera the app asks **"Što šalješ?"**:
@@ -92,3 +93,13 @@ Captions show every word mom says, so the transcript must be right. No speech mo
 4. **The gate** rejects a video while any uncertain caption word is unconfirmed, or while the transcript has a repeated phrase or words after her last speech (models invent "hvala" in silence) (ARCHITECTURE section 7). Shadow mode lets Jure read the first videos before mom gets them.
 
 Audio quality matters as much as the model: the Creator Combo's DJI Mic 2 connects straight to the Pocket 3 ([FACTS D8](FACTS.md#dji-osmo-pocket-3)). Block 5.3 records the same text with and without it; if the mic clearly lowers errors, it goes on mom's card.
+
+## D13 Mom's app: small branded window, text or files in every field ✅
+Jure's decision (1 Dec 2026, design session on the canvas "Mama Uploader: ekrani za mamu").
+- **Look:** nutricentarzg.com's own colours, Google Sans and card style ([client/ui/DESIGN.md](../client/ui/DESIGN.md)), her logo top left. No stock UI look.
+- **Greeting:** "Dobro jutro, mama", "Bok, mama" or "Dobra večer, mama" by the laptop clock, and a question that changes once a day from a fixed list. Plain rules, no AI in the app.
+- **Text or files:** every text field takes typed or pasted text, a dropped Word or text file, or one chosen in the normal Windows Open dialog. A series takes all texts at once by default and Hermes matches them to the parts; "Želim sama povezati" lets her link one text per part.
+- **Sending:** "Ne vadi kameru i ne zatvaraj laptop." with a bar that always moves, the clip being sent, percent and minutes left. Then "Hvala ti, mama!" with a soft sound.
+- **Technology:** `pywebview` instead of tkinter, because tkinter has no file drop without an extra package and cannot show this design; pywebview gives the full path of a dropped file and the native Open dialog, and draws with WebView2, which Windows 11 includes (FACTS W1 to W4). The server adds `python-docx` to read Word files, so the client stays small.
+- Later (not v1): publishing and a schedule, see IMPLEMENTATION_PLAN "Later".
+

@@ -50,7 +50,46 @@
       "items": {
         "type": "string"
       },
-      "description": "single and recipe: one entry (may be empty); series: one entry per part (each may be empty, Hermes then works from the transcript)"
+      "description": "single and recipe: one entry (may be empty); series: one entry per part when she linked texts to parts herself (screen E2d), or one entry holding all texts when scripts_combined is true (Hermes splits and matches them by the transcript). Text she typed or pasted; text inside attached files is in attachments"
+    },
+    "scripts_combined": {
+      "type": "boolean",
+      "default": false,
+      "description": "series only: true when scripts has one entry with the texts for all parts (the default on screen E2b), false when she linked one text per part (E2d)"
+    },
+    "attachments": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "files she dropped or chose (.docx or .txt), uploaded unchanged in the package folder prilozi/; the server extracts their text (decision D13). part is set when she attached a file to one part of a series on E2d",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "size",
+          "sha256"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[^/\\\\]+\\.(docx|txt)$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000000
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "part": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          }
+        }
+      }
     },
     "clips": {
       "type": "array",

@@ -64,7 +64,7 @@ Each one is longer than the one before. Run them in this order the first time; a
 |---|---|
 | Covers | App → Mail, with a USB stick pretending to be the camera |
 | Start | reboot your Windows laptop, plug the stick (fake `DCIM` folder, `dev_mode = true`) |
-| Pass when | the app opens by itself, every screen matches UX_COPY_HR.md, one video, a series and a recipe each arrive in your inbox, the stick is emptied only after GOTOVO |
+| Pass when | the app opens by itself, every screen matches UX_COPY_HR.md, one video, a series and a recipe each arrive in your inbox, the stick is emptied only after "Hvala ti, mama!" |
 
 ### E2E 4 · Camera (step 18)
 | | |
@@ -105,7 +105,7 @@ The success criterion in [features/00_success.feature](../features/00_success.fe
 |---|---|
 | she connects the camera and chooses file transfer | H1, E2E 4 |
 | she clicks "Jedan video", pastes her script and clicks "Pošalji" | E2E 3, scenarios in `02_script.feature` |
-| she waits until she sees "GOTOVO" | H2 receipt, E2E 3 |
+| she waits until she sees "Hvala ti, mama!" | H2 receipt, E2E 3 |
 | she unplugs the camera and closes the laptop | wipe only after receipt (`03_send.feature`), E2E 3 |
 | she receives an email with the finished video | H6, E2E 1 to 6 |
 | the video is ready to post without changes | golden comparison (steps 7 and 8), the gate (H5), 5 shadow videos (step 23) |

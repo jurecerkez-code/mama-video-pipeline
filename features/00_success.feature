@@ -11,7 +11,7 @@ Feature: Mom records and gets the finished video by mail
     And she chooses file transfer on the camera screen
     And she clicks "Jedan video"
     And she pastes her script and clicks "Pošalji"
-    And she waits until she sees "GOTOVO"
+    And she waits until she sees "Hvala ti, mama!"
     And she unplugs the camera and closes the laptop
     Then Jure receives the finished video by email
     And nobody helped her at any step
@@ -23,7 +23,7 @@ Feature: Mom records and gets the finished video by mail
     When she connects the camera to her laptop and chooses file transfer
     And she clicks "Jedan video"
     And she pastes her script and clicks "Pošalji"
-    And she waits until she sees "GOTOVO"
+    And she waits until she sees "Hvala ti, mama!"
     And she unplugs the camera and closes the laptop
     Then she receives an email "Tvoj video je gotov: {naslov videa}"
     And the attached video is ready to post without changes

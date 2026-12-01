@@ -39,7 +39,11 @@ Design rule (decision D3): **Hermes edits, code guards.** The worker does the he
 
 ## 2. Client: Mama Uploader
 
-- Python 3.12, tkinter UI, `psutil`, `requests`. Packaged to one `MamaUploader.exe` with PyInstaller by GitHub Actions (`windows-latest`).
+- Python 3.12, `pywebview` window, `psutil`, `requests`. Packaged to one `MamaUploader.exe` with PyInstaller by GitHub Actions (`windows-latest`). Decision D13.
+- **Window:** a small window (about 960 x 640) that opens by itself when the camera is detected. Its screens are one local HTML page in `client/ui/`, drawn by Microsoft Edge WebView2, which is part of Windows 11 ([FACTS W1](FACTS.md#moms-app-window)); Python and the page talk through pywebview's JS API. Look and tokens: [`client/ui/DESIGN.md`](../client/ui/DESIGN.md), taken from nutricentarzg.com. Texts: only from [UX_COPY_HR.md](UX_COPY_HR.md).
+- **Greeting:** by the laptop clock ("Dobro jutro, mama" 05 to 11, "Bok, mama" 11 to 18, "Dobra večer, mama" 18 to 05); the question under it changes once a day from a fixed list (UX_COPY_HR E2). No model, no network.
+- **Text or files:** every text field takes typed or pasted text, a dropped file, or a file chosen in the normal Windows Open dialog ([FACTS W2, W3](FACTS.md#moms-app-window)). Accepted: `.docx` and `.txt`. Files travel in the package unchanged (`attachments` in the manifest); the server turns `.docx` into text with `python-docx`, so the client needs no document library.
+- **Progress:** one bar that always moves (a light sweep runs along the filled part even while a chunk is waiting), the clip being sent ("Šaljem 5. od 8 snimaka"), percent and minutes left.
 - Installed by `install.ps1` into `%LOCALAPPDATA%\MamaUploader\`, shortcut in the Startup folder. Config `client.toml` (server URL, device token) next to the exe.
 - Detection, every 2 s:
   - **camera on USB:** a USB device from DJI is present (Windows PnP list; DJI's USB vendor id `2CA3` appears in DJI's Windows driver lists; the Pocket 3's own ids are recorded in Block 5.3, [FACTS D6](FACTS.md#dji-osmo-pocket-3)). Present but no drive for 20 s means mom picked Webcam or Cancel: screen E1.
@@ -70,7 +74,7 @@ stateDiagram-v2
   Done --> Idle
 ```
 
-Package on disk: `Videos\Nutricentar\2026-12-27_1830\` with the clips, `skripta.txt`, `manifest.json`, `state.json` (client side status: `local_ok`, `uploaded`, `confirmed`).
+Package on disk: `Videos\Nutricentar\2026-12-27_1830\` with the clips, `skripta.txt`, `prilozi\` (files she attached, unchanged), `manifest.json`, `state.json` (client side status: `local_ok`, `uploaded`, `confirmed`).
 
 On every start, and every 15 minutes while running, the client uploads packages that are not `confirmed`. On the next camera connection, any clip on the camera whose hash is in a confirmed package is wiped without asking.
 
@@ -161,7 +165,7 @@ flowchart TD
 
 | Stage | Who | Does | Writes | Typical time (build machine; an old laptop can take 2 to 3 times longer) |
 |---|---|---|---|---|
-| prepare | worker | copy package into the job folder, `ffprobe` every clip (held with `stream_format` if not 1080x1920), `mama_video.py join` in recording order | `src.mp4` | < 1 min |
+| prepare | worker | copy package into the job folder, write the text of each attached `.docx` or `.txt` to `package/prilozi/<name>.txt` (`python-docx`; an unreadable file holds the job with `attachment_unreadable`), `ffprobe` every clip (held with `stream_format` if not 1080x1920), `mama_video.py join` in recording order | `src.mp4`, `prilozi/*.txt` | < 1 min |
 | analyze | worker | `mama_video.py analyze src.mp4` (faster whisper, int8, CPU) | `work/tr.json`, `work/regions.json`, `work/sheet_*.png` | 3 to 6 min for 1 to 2 min of speech |
 | candidates | worker | provisional `config.json` (`start` 0, `end` = duration), `mama_video.py candidates` | `work/candidates.png` | 1 min |
 | edit | Hermes | follows `skills/mama-video-auto`: writes `decision.json` and `config.json`, runs `assemble` if needed, `plan`, looks at `first_frame.png` and `preview.png`, fixes, `render`, then `mamactl submit` | `decision.json`, `config.json`, `out.mp4`, `hermes.log` | 15 to 25 min including the render |
@@ -268,14 +272,14 @@ A failed measurement goes back to Hermes once, like the checks above.
   - `mama-maintenance.timer`: daily `mamactl maintenance` (retention, disk check, device report age)
   - `mama-e2e.timer`: weekly `mamactl e2e`, Sunday 06:00
   - `mamactl` is a console script in the venv, linked to `/usr/local/bin/mamactl`
-  - install and update: `server/deploy/install.sh` (idempotent: venv, deps, prefetch models, copy units, `systemctl enable --now`)
+  - install and update: `server/deploy/install.sh` (idempotent: venv, deps, prefetch models, copy units, `systemctl enable --now`; `--whisper-from <folder>` installs a Croatian model already converted on the build machine)
 - **Build machine** (Phases 0 to 5): Jure's Windows laptop, directly. Inbox and worker run in two terminals (`mamactl dev` starts both); the app reaches the inbox as `localhost:8787`. From Block 4.3 the inbox binds to the laptop's Tailscale IP and a second device (the MacBook) uploads over Tailscale, the same path mom's laptop uses later; Windows asks once whether Python may accept connections (allow private networks only). Server code is written to run on Windows and Linux.
 - **Linux proof in GitHub Actions**: job `server-install` (Block 3.4) runs `install.sh` on a fresh Ubuntu 24.04 with a fake Hermes and a synthetic test clip, checks the services, kills the worker, sees it restart, runs a job to `done`; job `bootstrap` (Block 6.1) runs `bootstrap.sh --ci` twice on a fresh Ubuntu 24.04 and ends with pytest and `mamactl e2e`.
 - **Server host** (Blocks 6.1 and 6.2, decision D8): Ubuntu Server 24.04 LTS on the ProBook or on an old laptop at mom's. `server/deploy/bootstrap.sh` turns a fresh install into the server, started by Hermes through `server/deploy/HANDOVER.md`:
   1. system updates, unattended security upgrades, firewall allowing only SSH and Tailscale
   2. checks that Tailscale is logged in (Jure ran `sudo tailscale up` himself in HANDOVER part C); Jure tags it `video-server` in the admin console and disables its key expiry by hand
   3. laptop as a server: lid close ignored (`HandleLidSwitch=ignore`), no suspend, battery charge limited to 75/80 % with TLP only if `tlp-stat -b` shows support for this laptop's vendor ([FACTS B7](FACTS.md#build-machine-server-host-ci)); otherwise the report says so and Jure removes the battery if it is removable
-  4. ffmpeg, Python venv, Whisper and face models prefetched (fonts come with the repo, E7)
+  4. ffmpeg, Python venv (with `python-docx`), Whisper and face models prefetched (fonts come with the repo, E7); the Croatian model is converted by `prefetch` (E5) or, on a host with less than 16 GB RAM, taken from the copy made on the build machine
   5. Linux user `mamaedit` with Hermes, profile `mama` (tool calling model, `auxiliary.vision`, skill, `approvals.deny`), and the sudo rule for `mamactl submit` and `hold`; only `NEBIUS_API_KEY` and the two model names are copied from `/etc/mama-pipeline/.env` into `mamaedit`'s Hermes settings
   6. checks that `/etc/mama-pipeline/.env` exists with mode 600 and every key filled (written before by `server/deploy/secrets.sh`, which Jure runs himself, so no secret passes through Hermes); never prints values
   7. `install.sh`: services and timers

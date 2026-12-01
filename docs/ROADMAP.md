@@ -38,7 +38,7 @@ Each step is one block. The full "how" for every step (machine, your part, the a
 | 15 | [4.3 Tailscale path, rehearsed in Berlin](BUILD_GUIDE.md#block-43-tailscale-path-rehearsed-in-berlin) | an upload from another machine over Tailscale | you + agent | **E2E 2b**: MacBook to mail, resumes |
 | | **5 · App** | | | |
 | 16 | [5.1 Core without UI](BUILD_GUIDE.md#block-51-core-without-ui) | copy, upload, wipe after receipt | agent | stick emptied only after receipt |
-| 17 | [5.2 UI and packaging](BUILD_GUIDE.md#block-52-ui-and-packaging) | the app: one video, series, recipe | agent | **E2E 3**: reboot, plug stick, GOTOVO |
+| 17 | [5.2 UI and packaging](BUILD_GUIDE.md#block-52-ui-and-packaging) | the app: one video, series, recipe | agent | **E2E 3**: reboot, plug stick, "Hvala ti, mama!" |
 | 18 | [5.3 Real camera](BUILD_GUIDE.md#block-53-real-camera) | works with the Pocket 3 | you + agent | **E2E 4**: real recording in your inbox |
 | 19 | [5.4 Remote updates and reports](BUILD_GUIDE.md#block-54-remote-updates-and-reports) | fix mom's app remotely | agent | your laptop updated itself |
 | | **6 · Mom** | | | |
@@ -68,9 +68,9 @@ Everything before this is done and tested in Berlin. In Zagreb (about one day):
 
 1. **Server laptop** (morning): HANDOVER parts B to D with the USB stick from Berlin. Ubuntu installs itself, you log in to GitHub and Tailscale, type the secrets, Hermes runs the bootstrap. Then `mamactl e2e` PASS twice, once after a reboot with the lid closed.
 2. **Tailscale** (15 min): tag the server `video-server` and mom's laptop `mama-laptop`, key expiry off, the policy from [SETUP section 2](SETUP.md#2-tailscale-15-min). From mom's laptop only port 8787 on the server answers.
-3. **Mom's laptop** (30 min): the app from the USB stick (`install.ps1`, one device token), one reboot to see it start by itself.
+3. **Mom's laptop** (30 min): Tailscale for Windows, logged in with your Tailscale account, then tagged `mama-laptop` (step 2); the app from the USB stick (`install.ps1`, one device token; it checks WebView2 and records the Windows version); one reboot to see it start by itself.
 4. **Camera** (10 min): D9 settings, the card from [MAMA_KARTICA.md](MAMA_KARTICA.md) next to the laptop.
-5. **Mom** (afternoon): she records, plugs in, chooses, sends, and unplugs at GOTOVO. You watch without helping. The video arrives (in shadow mode to you first). That is step 22.
+5. **Mom** (afternoon): she records, plugs in, chooses, sends, and unplugs at "Hvala ti, mama!". You watch without helping. The video arrives (in shadow mode to you first). That is step 22.
 
 ## The three other pages you need
 

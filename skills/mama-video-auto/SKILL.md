@@ -11,7 +11,8 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 
 ## Inputs in the job folder
 - `task.md`: job id, mode, editor path, the **kind** (`single`, `series` with name and number of parts, `recipe` with name), and on a second chance the gate's reasons
-- `package/manifest.json`: kind, name, parts and mom's scripts (one per part for a series)
+- `package/manifest.json`: kind, name, parts and mom's scripts (for a series either one per part, or one text with all parts when `scripts_combined` is true)
+- `package/prilozi/*.txt`: the text of every Word or text file she attached, made by the prepare stage; treat it exactly like a script (the manifest's `attachments` says which part a file belongs to, if she chose one)
 - `work/tr.json`: transcript, words with `s`, `e` (seconds) and `p` (probability; low means uncertain)
 - `work/regions.json`: speech regions and pauses
 - `work/sheet_start.png`, `work/sheet_end.png`: 5 fps contact sheets of the first 4 s and last 5 s
@@ -89,7 +90,7 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 **missing_script_lines**: script sentences that are not in the transcript.
 
 ## Series (kind `series`)
-- The task gives the series name, the number of parts N and a script per part (some or all may be empty).
+- The task gives the series name, the number of parts N and the scripts: one per part (some or all may be empty), or, when `scripts_combined` is true, one text holding all parts. Split a combined text into parts first (headings like "Dio 1" or "1.", or where the topic changes), then match each part's text to the clips by the transcript. If the texts and the recording do not line up into N parts, hold and say what you found.
 - The clips are usually consecutive paragraphs recorded in order, not retakes: join them in recording order.
 - Assign the clips to parts. With scripts: match each clip's transcript to the part scripts. Without: split where the topic changes in the transcript and where the pause between recordings is longer. Parts keep recording order. If you cannot find N parts that make sense, hold and say what you found.
 - Each part is its own video: its own smiling start frame, hook, banner and card, and `series_label` like "PROBAVA 2/4" (uppercase name, part, total). On the cover, add an intro tag with the same text above the hook: `{"text": "PROBAVA 2/4", "x": 540, "y": <intro_y minus 110>, "color": "black", "size": 40}`.

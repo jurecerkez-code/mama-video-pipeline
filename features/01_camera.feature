@@ -8,7 +8,26 @@ Feature: The app notices the camera by itself
   @block-5.2
   Scenario: Camera connected in file transfer mode
     When she connects the camera and chooses file transfer on the camera screen
-    Then within 5 seconds she sees "Novi video je spreman za slanje"
+    Then within 5 seconds the window opens with the greeting for the time of day and the question of the day
+    And she sees "Jedan video", "Serijal" and "Recept"
+
+  @block-5.2
+  Scenario Outline: The greeting follows the laptop clock
+    Given the laptop clock shows <time>
+    When the window opens
+    Then the title is "<greeting>, mama"
+
+    Examples:
+      | time  | greeting    |
+      | 08:30 | Dobro jutro |
+      | 14:00 | Bok         |
+      | 21:15 | Dobra večer |
+
+  @block-5.2
+  Scenario: The question changes once a day
+    Given the window opened twice on the same day
+    Then both times the question under the title is the same
+    And on the next day it is the next question from UX_COPY_HR E2
 
   @block-5.2
   Scenario: Camera connected but the wrong option chosen on the camera
@@ -21,7 +40,7 @@ Feature: The app notices the camera by itself
     Given every clip on the camera is in a package the server confirmed
     When she connects the camera and chooses file transfer
     Then those clips are deleted from the camera
-    And she sees "GOTOVO"
+    And she sees "Hvala ti, mama!"
 
   @block-5.1
   Scenario: Only video clips are taken

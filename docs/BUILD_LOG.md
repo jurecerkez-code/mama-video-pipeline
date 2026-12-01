@@ -120,3 +120,8 @@ What changed: `secrets.sh --from` takes the secret lines from the `.env` Jure ha
 ## 2026-12-01: the camera is a gift, prepared in Berlin
 
 What changed: the Pocket 3 arrives to Jure and goes to mom as a gift with the pipeline, so Block 5.3 now starts with what only Jure can do in Berlin: a microSD card (none in the box), one time activation and firmware update through DJI Mimo on his phone, and linking the Mic 2. FACTS D9 to D11.
+
+## 2026-12-01 · Mom's app design (D13), text or files, Later: publish and learn
+
+What changed: the app's look and flow are decided on Jure's design canvas and written down as decision D13 and [client/ui/DESIGN.md](../client/ui/DESIGN.md): nutricentarzg.com's own colours and Google Sans, her logo, "Bok, mama" by the clock with a question of the day, three cards, every text field takes pasted text, a dropped Word file or one chosen in the Windows Open dialog, series texts all at once (Hermes matches them) or linked by her ("Želim sama povezati", new screen E2d), a progress bar that always moves, and "Hvala ti, mama!" with a soft sound. The client moves from tkinter to pywebview (WebView2 is part of Windows 11, pywebview gives dropped file paths and the native dialog: FACTS W1 to W5). The manifest gains `attachments` and `scripts_combined`; the prepare stage turns `.docx` into text with `python-docx`; the skill reads `package/prilozi/*.txt`. Gherkin for the greeting, drop, choose, bad file, combined series and self linking. Later section: publishing and weekly numbers with what each platform allows (FACTS P1 to P5; TikTok cannot post publicly from our own tool).
+

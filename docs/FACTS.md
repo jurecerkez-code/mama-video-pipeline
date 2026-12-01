@@ -74,6 +74,26 @@ Rule for agents (AGENTS.md): never rely on an outside tool's behaviour that is n
 | G1 | Telegram Bot API: `POST https://api.telegram.org/bot<token>/sendMessage` with `chat_id` and `text` | ✅ | [sendMessage](https://core.telegram.org/bots/api#sendmessage) | Notices to Jure; plain HTTPS from Python, no library needed |
 | C1 | Healthchecks.io Hobbyist plan: free, 20 checks, email and Telegram alerts | ✅ | [Pricing](https://healthchecks.io/pricing), [Capterra](https://www.capterra.com/p/249957/Healthchecksio/) | Dead server alarm at no cost |
 
+## Mom's app window
+
+| # | Fact | Status | Source | What it means for us |
+|---|---|---|---|---|
+| W1 | The Evergreen WebView2 Runtime is preinstalled on all Windows 11 devices; Microsoft also rolled it out to eligible Windows 10 devices, and still advises apps to install it for the edge cases where it is missing | ✅ | [WebView2: Evergreen vs fixed version](https://learn.microsoft.com/microsoft-edge/webview2/concepts/evergreen-vs-fixed-version), [Distribution](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution) | `install.ps1` checks for it and runs Microsoft's bootstrapper only if it is missing (Block 5.2); mom's Windows version is recorded at the install |
+| W2 | pywebview 5 and later give the full absolute path of a dropped file in `event['dataTransfer']['files'][i]['pywebviewFullPath']`, on the Python side only | ✅ | [pywebview 5 release notes](https://sources.debian.org/src/python-pywebview/6.1%2Bdfsg-1/docs/blog/pywebview5.md), [drag and drop example](https://sources.debian.org/src/python-pywebview/6.1%2Bdfsg-1/examples/drag_drop.py) | Dropping a Word file into a text field |
+| W3 | `window.create_file_dialog(...)` opens the system Open dialog, with `allow_multiple` and `file_types` filters such as `"Word ili tekst (*.docx;*.txt)"`; returns the chosen paths or None | ✅ | [pywebview API: create_file_dialog](https://pywebview.pages.dev/guide/api) | "Odaberi datoteku" |
+| W4 | pywebview apps are frozen on Windows with PyInstaller | ✅ | [pywebview: freezing](https://sources.debian.org/src/python-pywebview/5.0.5%2Bdfsg-2/docs/guide/freezing.md) | `MamaUploader.exe` build stays one file |
+| W5 | Google Sans is served by Google Fonts (nutricentarzg.com loads it from there); its licence for bundling in an app | ✅ served, 🔍 Block 5.2 licence | [nutricentarzg.com stylesheet link](https://nutricentarzg.com) | Bundled in `client/ui/fonts/` if the licence allows, otherwise Segoe UI, which every Windows has |
+
+## Publishing (Later, not v1)
+
+| # | Fact | Status | Source | What it means for us |
+|---|---|---|---|---|
+| P1 | YouTube `videos.insert`: the current reference says videos from unverified API projects are not restricted to private; older pages say they are. Upload costs 1 unit of a 100 per day upload bucket; `status.publishAt` schedules | ⚠️ docs disagree, test first | [videos.insert reference, updated 2026-11-23](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert) | Shorts |
+| P2 | Instagram: an app that serves only accounts you own or manage needs Standard Access and no App Review; Reels can be uploaded from a local file with the resumable upload on `rupload.facebook.com`; needs a professional (Creator or Business) account | ✅ | [App Review for Instagram](https://developers.facebook.com/documentation/instagram-platform/app-review), [Content publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing) | Reels from the server, no public link needed |
+| P3 | Facebook Page Reels API: upload session on `rupload.facebook.com`, at most 30 API published reels per 24 hours | ✅ | [Reels Publishing API](https://developers.facebook.com/docs/video-api/guides/reels-publishing) | Nutricentar ZG page |
+| P4 | TikTok: unaudited apps post only as private (SELF_ONLY) to private accounts; TikTok's guidelines list "a utility tool to help upload contents to the account(s) you or your team manages" as not acceptable; the Upload mode sends a draft to the creator's inbox and needs the `video.upload` scope approved | ✅ | [Direct Post reference](https://developers.tiktok.com/doc/content-posting-api-reference-direct-post), [Content sharing guidelines](https://developers.tiktok.com/doc/content-sharing-guidelines), [Upload](https://developers.tiktok.com/doc/content-posting-api-get-started-upload-content/) | TikTok stays manual or inbox draft |
+| P5 | TikTok follower, like and video counts need the `user.info.stats` scope | ✅ | [TikTok scopes](https://developers.tiktok.com/docs/en/tiktok-api-scopes) | Weekly numbers |
+
 ## Build machine, server host, CI
 
 | # | Fact | Status | Source | What it means for us |

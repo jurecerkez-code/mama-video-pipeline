@@ -156,8 +156,8 @@ def mama_card():
     steps = [
         ("Snimi video", ["Kao i uvijek, s kamerom."]),
         ("Spoji kameru u laptop", ["Kabel u kameru i u laptop.", "Na kameri dodirni: Prijenos datoteka."]),
-        ("Odaberi i pošalji", ["Jedan video, Serijal ili Recept.", "Skripta ako je imaš, pa Pošalji."]),
-        ("Čekaj GOTOVO", ["Dok piše NE VADI KAMERU, ne diraj ništa.", "Kad piše GOTOVO: izvadi kameru,", "zatvori laptop. Video stiže na mail."]),
+        ("Odaberi i pošalji", ["Jedan video, Serijal ili Recept.", "Tekst ili Word datoteka ako je imaš,", "pa Pošalji."]),
+        ("Čekaj „Hvala ti, mama!”", ["Dok piše Ne vadi kameru, ne diraj ništa.", "Kad piše Hvala ti, mama: izvadi kameru,", "zatvori laptop. Video stiže na mail."]),
     ]
     b = [f'<rect x="0" y="0" width="{w}" height="150" rx="18" fill="{GREEN}"/>',
          text(w / 2, 82, "Novi video u 4 koraka", 46, 800, "#ffffff"),

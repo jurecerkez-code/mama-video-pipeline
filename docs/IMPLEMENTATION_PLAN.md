@@ -174,7 +174,7 @@ Done when: a folder sent from the MacBook over Tailscale became a mail in your i
 Done when: plugging the stick produces a job and empties the stick's `DCIM` only after the receipt.
 
 **Block 5.2 UI and packaging**
-- [ ] tkinter screens from `docs/UX_COPY_HR.md` (single, series, recipe), keep awake
+- [ ] pywebview screens from `docs/UX_COPY_HR.md` and `client/ui/DESIGN.md` (greeting, single, series with "poveži sama", recipe, text or dropped or chosen `.docx`/`.txt`, moving progress), keep awake
 - [ ] GitHub Actions builds `MamaUploader.exe` only on version tags (Windows minutes cost more of the allowance, FACTS B6); `install.ps1` with Startup shortcut
 - [ ] Install on your Windows laptop, reboot, plug the stick, send once as each of the three kinds
 
@@ -232,9 +232,9 @@ Done when: 5 shadow videos in a row needed no change, and mode is `auto`.
 
 Not counted in the 23 steps. Each needs mom's explicit yes first, because it posts in her name.
 
-**Publish:** after the gate passes, post the video to Instagram, Facebook, TikTok and YouTube Shorts on the profiles she chooses (Nutricentar ZG, Biram zdravlje, Ružica Čerkez), with a caption Hermes writes from the script, and tell her by mail that it is online. Needs each platform's API access for her accounts; the gate and shadow mode stay in front of it.
+**Publish:** after the gate passes, the server posts the video to Instagram Reels, the Facebook page and YouTube Shorts on the profiles she chooses (Nutricentar ZG, Biram zdravlje, Ružica Čerkez), with a caption Hermes writes from the script, at the times she chose when sending (for a series: every day, every other day, or dates she picks). The server's own scheduler publishes at the hour, so no platform scheduling is needed. She gets one mail: "Zakazano: utorak, četvrtak, subota u 18 h". What the platforms allow ([FACTS P1 to P4](FACTS.md#publishing-later-not-v1)): Instagram and Facebook work for her own accounts without App Review; YouTube must be tested first because its docs disagree; TikTok cannot post publicly from our own tool, so TikTok stays manual (she posts the mailed video) or goes to her TikTok inbox as a draft if TikTok approves the upload scope. The gate and shadow mode stay in front of every post, and nothing is posted before she has seen the video (she approves it in the app or by mail; decided when this starts).
 
-**Learn:** a weekly report by mail: views, watch time, comments and audience per video, and Hermes' reading of why some videos worked better. What it learns goes back into the skill as proposals for Jure, never applied by itself.
+**Learn:** every Sunday evening a Telegram message to Jure: new followers and views per platform, each new video against the previous ones ([FACTS P5](FACTS.md#publishing-later-not-v1) for TikTok). Later Hermes' reading of why some videos worked better goes back into the skill as proposals for Jure, never applied by itself.
 
 ## v2 backlog (not now)
 - Prop tags on the cover (D10)

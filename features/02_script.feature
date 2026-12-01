@@ -5,10 +5,10 @@ Feature: Mom says what she sends: one video, a series, or a recipe
 
   Background:
     Given the camera is connected in file transfer mode
-    And she sees "Novi video je spreman za slanje"
+    And she sees "Jedan video", "Serijal" and "Recept"
 
   @block-5.2
-  Scenario: One video with a script
+  Scenario: One video with pasted text
     When she clicks "Jedan video"
     And she pastes her script into the text field
     And she clicks "Pošalji"
@@ -16,34 +16,65 @@ Feature: Mom says what she sends: one video, a series, or a recipe
     And sending starts
 
   @block-5.2
-  Scenario: One video without a script
+  Scenario: One video without text
     When she clicks "Jedan video"
-    And she clicks "Pošalji bez skripte"
+    And she clicks "Pošalji" with the text field empty
     Then the package is of kind single with an empty script
     And sending starts
 
   @block-5.2
-  Scenario: A series
+  Scenario: She drops a Word file into the text field
+    When she clicks "Jedan video"
+    And she drags "Histamin.docx" from her Documents folder onto the text field
+    Then the field shows "Histamin.docx" with "Ukloni"
+    When she clicks "Pošalji"
+    Then the package carries "Histamin.docx" unchanged as an attachment
+    And the server writes its text to prilozi/Histamin.docx.txt before Hermes starts
+
+  @block-5.2
+  Scenario: She chooses the file in the Windows Open dialog
+    When she clicks "Jedan video"
+    And she clicks "Odaberi datoteku"
+    Then the normal Windows Open dialog opens, showing Word and text files
+    When she picks a .docx file and confirms
+    Then the field shows its name with "Ukloni"
+
+  @block-5.2
+  Scenario: A file the app cannot read
+    When she drops a .pdf or a photo onto the text field
+    Then she sees "Ovu datoteku ne mogu pročitati. Dodaj Word datoteku ili zalijepi tekst."
+    And nothing is added to the package
+
+  @block-5.2
+  Scenario: A series with all texts at once
     When she clicks "Serijal"
     And she types the series name "Probava" and chooses 4 parts
-    And she pastes scripts for some of the parts and leaves the others empty
-    And she clicks "Pošalji serijal"
-    Then the package is of kind series with the name, 4 parts and the scripts she gave
+    And she pastes the texts for all parts into the one field
+    And she clicks "Pošalji"
+    Then the package is of kind series with the name, 4 parts, one script and scripts_combined true
     And sending starts
+
+  @block-5.2
+  Scenario: A series where she links the texts herself
+    When she clicks "Serijal"
+    And she clicks "Želim sama povezati"
+    Then she sees "Koji tekst ide uz koji dio?" and the parts in recording order with their recording time
+    When she puts a text or a file next to some parts and clicks "Pošalji"
+    Then the package has one script per part, empty where she gave none, and each file marked with its part
 
   @block-5.2
   Scenario: A recipe
     When she clicks "Recept"
     And she types the recipe name "Leća s povrćem"
-    And she clicks "Pošalji recept"
-    Then the package is of kind recipe with the name and the recipe text if she gave one
+    And she clicks "Pošalji"
+    Then the package is of kind recipe with the name and the recipe text or file if she gave one
     And sending starts
 
   @block-5.2
   Scenario: She changes her mind
     When she clicks "Serijal"
     And she clicks "Natrag"
-    Then she sees "Novi video je spreman za slanje" again and nothing was sent
+    Then she sees "Jedan video", "Serijal" and "Recept" again and nothing was sent
 
   @block-5.2
   Scenario: She closes the window without choosing
@@ -63,6 +94,13 @@ Feature: Mom says what she sends: one video, a series, or a recipe
     Given a series package with a script for every part
     When Hermes edits it
     Then every part follows its own script, in the order of the scripts
+
+  @block-2.3
+  Scenario: A series with all texts in one
+    Given a series package with 4 parts and one combined text for all of them
+    When Hermes edits it
+    Then Hermes splits the text into 4 parts and matches each to its clips by the transcript
+    And when the texts and the recording do not line up into 4 parts, the job is held with what Hermes found
 
   @block-2.3
   Scenario: A recipe

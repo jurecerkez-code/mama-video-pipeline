@@ -2,7 +2,7 @@
 
 Isprintaj i stavi pored laptopa. Četiri koraka, ništa više.
 
-<img src="images/mama_card.svg" alt="Novi video u 4 koraka. 1 Snimi video. 2 Spoji kameru u laptop, na kameri dodirni Prijenos datoteka. 3 Zalijepi skriptu i klikni Pošalji, ili Pošalji bez skripte. 4 Čekaj GOTOVO, izvadi kameru, zatvori laptop, video stiže na mail. Ako nešto ne radi, javi Juri." width="420">
+<img src="images/mama_card.svg" alt="Novi video u 4 koraka. 1 Snimi video. 2 Spoji kameru u laptop, na kameri dodirni Prijenos datoteka. 3 Odaberi Jedan video, Serijal ili Recept, dodaj tekst ako ga imaš, klikni Pošalji. 4 Čekaj Hvala ti, mama, izvadi kameru, zatvori laptop, video stiže na mail. Ako nešto ne radi, javi Juri." width="420">
 
 Print: otvori [`images/mama_card.svg`](images/mama_card.svg) u pregledniku i ispiši na A4 (ili A5).
 

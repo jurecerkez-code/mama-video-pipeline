@@ -59,7 +59,7 @@ Scenario: Recording to inbox with nobody in between
   When she connects the camera to her laptop and chooses file transfer
   And she clicks "Jedan video"
   And she pastes her script and clicks "Pošalji"
-  And she waits until she sees "GOTOVO"
+  And she waits until she sees "Hvala ti, mama!"
   And she unplugs the camera and closes the laptop
   Then she receives an email "Tvoj video je gotov: {naslov videa}"
   And the attached video is ready to post without changes
@@ -73,7 +73,7 @@ Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Fac
 | records with the Pocket 3 | copies the clips to her disk and checks every copy |
 | plugs it into her laptop, taps "file transfer" on the camera | uploads to Jure's server over a private network |
 | chooses one video, a series or a recipe, pastes the script (or sends without one) | wipes the camera only after the server confirmed every file |
-| waits for **GOTOVO**, unplugs, closes the laptop | transcribes, then **Hermes** edits like Claude does today: title, cuts, cover, render |
+| waits for **"Hvala ti, mama!"**, unplugs, closes the laptop | transcribes, then **Hermes** edits like Claude does today: title, cuts, cover, render |
 | finds the finished video in her mail | Hermes sends it through a gate of automatic checks, Jure gets a Telegram |
 
 | | |

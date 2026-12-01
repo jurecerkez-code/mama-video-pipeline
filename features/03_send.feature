@@ -4,16 +4,16 @@ Feature: Clips are saved, sent, confirmed, and only then removed from the camera
   copies exist before anything is deleted.
 
   Background:
-    Given she clicked "Pošalji", "Pošalji bez skripte", "Pošalji serijal" or "Pošalji recept"
+    Given she clicked "Pošalji" on Jedan video, Serijal or Recept
 
   @block-5.2
   Scenario: Normal sending
-    Then she sees "NE VADI KAMERU I NE ZATVARAJ LAPTOP" with a progress bar and minutes left
+    Then she sees "Ne vadi kameru i ne zatvaraj laptop." with a progress bar that keeps moving, the clip being sent, percent and minutes left
     And the clips are copied to Videos\Nutricentar on her laptop and each copy is verified by SHA 256
     And the clips are uploaded to the server
     When the server confirms every file by its hash
     Then the clips are deleted from the camera
-    And she sees "GOTOVO"
+    And she sees "Hvala ti, mama!" and hears a soft sound
     And the text says she can unplug the camera, close the laptop, and that the video will come by mail
 
   @block-5.1
@@ -53,7 +53,7 @@ Feature: Clips are saved, sent, confirmed, and only then removed from the camera
   @block-5.2
   Scenario: The laptop stays awake while sending
     Given sending is in progress and the laptop is on battery
-    Then Windows does not go to sleep until she sees "GOTOVO" or the no internet screen
+    Then Windows does not go to sleep until she sees "Hvala ti, mama!" or the no internet screen
 
   @block-5.2
   Scenario: Laptop disk almost full

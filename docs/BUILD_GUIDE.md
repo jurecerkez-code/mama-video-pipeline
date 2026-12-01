@@ -562,11 +562,14 @@ without UI, as a console program. Test it with my USB stick.
 **Agent prompt:**
 
 ```
-Add the tkinter screens from docs/UX_COPY_HR.md, keep awake, D1 grouping,
-the GitHub Actions build of MamaUploader.exe and install.ps1.
+Add the pywebview screens from docs/UX_COPY_HR.md and client/ui/DESIGN.md
+(decision D13): greeting by the clock, text or a dropped or chosen .docx/.txt
+in every text field, series "poveži sama", the moving progress bar. Keep
+awake, D1 grouping, the GitHub Actions build of MamaUploader.exe and
+install.ps1 (which checks that WebView2 is present, FACTS W1).
 ```
 
-**Check:** install from the GitHub release with `install.ps1`, reboot, plug the stick. Without you starting anything, the window opens, asks for the script, shows "NE VADI KAMERU", then "GOTOVO". Every text matches UX_COPY_HR.md.
+**Check:** install from the GitHub release with `install.ps1`, reboot, plug the stick. Without you starting anything, the window opens with the greeting, takes a pasted text and a dragged `.docx`, shows "Ne vadi kameru i ne zatvaraj laptop." with a moving bar, then "Hvala ti, mama!". Every text matches UX_COPY_HR.md.
 
 ### Block 5.3: Real camera
 
