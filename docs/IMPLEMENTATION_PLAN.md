@@ -52,7 +52,7 @@ How each part is tested and how it fits the whole: [TESTING.md](TESTING.md).
 ## Phase 0: Safe, your keys and your build machine
 
 **Block 0.1 Accounts and keys**
-- [ ] Sender Gmail with 2 Step Verification and an app password; Telegram bot and your chat id; Healthchecks check (optional)
+- [ ] Sender Gmail (your own for now, D14) with 2 Step Verification and an app password; your Telegram bot and chat id; Healthchecks check (optional)
 - [ ] Nebius key; pick one tool calling model and one vision model from the live model list; GitHub Actions budget for paid usage $0
 - [ ] Write them into `%LOCALAPPDATA%\mama-pipeline\.env` (from `.env.example`), never into git or a chat
 
@@ -132,7 +132,7 @@ Done when: good jobs pass the gate, the broken one is held with a readable reaso
 - [ ] `mamactl test-mail`, `test-telegram`, `test-llm`
 - [ ] Optional Healthchecks ping
 
-Done when: Hermes' golden video arrives in your mail and Telegram says done.
+Done when: Hermes' golden video arrives in your mail and Telegram says done. Then the stick test: plug the test stick, send from the window, and the video arrives in your mail by itself ([HERMES_START.md](HERMES_START.md#first-milestone-stick-to-mail)).
 
 **Block 3.4 Runs by itself (Linux services, proven in GitHub Actions)**
 - [ ] `server/deploy/install.sh`: systemd services `mama-inbox` and `mama-worker` (start on boot, restart after a crash), the daily maintenance timer, the Healthchecks ping in the worker

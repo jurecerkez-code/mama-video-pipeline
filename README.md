@@ -19,6 +19,8 @@
 
 ## Start here
 
+**Agent on Jure's Windows laptop in Berlin? Start with [HERMES_START.md](docs/HERMES_START.md)** (what Jure pastes into a new Hermes session, the machine's state, what is built ahead).
+
 **New here? Open [ROADMAP.md](docs/ROADMAP.md) first:** the whole build as 23 numbered steps on one page, in five modules you can test one by one.
 
 1. **Where am I?** Run `python tools/next.py`. It prints the progress and the next block with its tasks.

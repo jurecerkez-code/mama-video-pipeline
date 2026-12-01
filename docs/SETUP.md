@@ -4,10 +4,10 @@ Everything here is done once. After that nothing needs regular care. Secrets go 
 
 ## 1. Accounts (30 min, from any computer)
 
-- [ ] **Sender Gmail account**, e.g. a new address only for this. Turn on 2 Step Verification, create an app password named `mama-pipeline`. Put address and app password in `.env`.
+- [ ] **Sender Gmail**: while building and in shadow mode, your own Gmail (decision D14); a new address only for this is optional and can replace it later. Turn on 2 Step Verification, create an app password named `mama-pipeline`. Put address and app password in `.env`. The app password opens your whole Google account ([FACTS M3](FACTS.md#mail-tailscale-monitoring)), so the `.env` stays on your laptop, and if the laptop is ever lost you remove the app password in your Google account.
 - [ ] **Nebius Token Factory API key** (your existing credits). In the model list, pick one text model with **tool calling** (for example Qwen3.5-397B-A17B) and one **vision** model (for example Qwen2.5-VL-72B-Instruct). Put names in `.env`, run `mamactl test-llm` later. Names change over time; take them from the live model list ([FACTS N1 to N4](FACTS.md#nebius-token-factory)).
 - [ ] **GitHub**: Settings, Billing: Actions budget for paid usage is $0, so the private repo can never cost money ([FACTS B6](FACTS.md#build-machine-server-host-ci)).
-- [ ] **Telegram**: create a bot with BotFather (or reuse Alfred's token), get your chat id. Put both in `.env`.
+- [ ] **Telegram**: your existing bot (or a new one from BotFather), get your chat id. Put both in `.env`.
 - [ ] Optional **Healthchecks.io** check with 10 min period; put the ping URL in `.env`.
 
 ## 2. Tailscale (15 min)

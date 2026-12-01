@@ -65,9 +65,9 @@ Croatian exactly what to check. Do not start the next block.
 Every later block needs these, and all of them can be done today from Berlin. Details per account: [SETUP section 1](SETUP.md#1-accounts-30-min-from-any-computer).
 
 **You:**
-1. **Sender Gmail**: a new address only for this, 2 Step Verification on, an app password named `mama-pipeline`.
-2. **Telegram**: a bot from BotFather (or Alfred's token) and your chat id.
-3. **Nebius**: open the model list, pick one model with tool calling (for example Qwen3.5-397B-A17B) and one vision model (for example Qwen2.5-VL-72B-Instruct). Names change over time, so take them from the live list.
+1. **Sender Gmail**: your own Gmail for now (decision D14), 2 Step Verification on, an app password named `mama-pipeline`. It opens your whole Google account, so it goes only into the `.env` on your laptop; if the laptop is ever lost, remove it at Google account, Security, App passwords.
+2. **Telegram**: your existing bot and your chat id.
+3. **Nebius**: your existing Token Factory key; open the model list, pick one model with tool calling (for example Qwen3.5-397B-A17B) and one vision model (for example Qwen2.5-VL-72B-Instruct). Names change over time, so take them from the live list.
 4. **GitHub**: Settings, Billing: budget for paid Actions usage $0.
 5. Optional: a **Healthchecks.io** check, period 10 minutes.
 6. Type everything into the `.env` yourself:
@@ -79,6 +79,8 @@ Every later block needs these, and all of them can be done today from Berlin. De
    ```
 
    (If the repo is not cloned yet, keep the values in your password manager and do this step at the end of Block 0.2.)
+
+Leave `DATA_DIR` empty: the inbox already keeps its device token and the stick test job in the default folder `%LOCALAPPDATA%\mama-pipeline\data`.
 
 **Check:** send yourself one mail from the sender account (Gmail web is enough), send your bot a message and get its reply, and see both model names in Nebius' model list.
 
@@ -350,7 +352,7 @@ mamactl enqueue ~\golden\1
 mamactl status                        # job moves: prepare, analyze, candidates, edit
 ```
 
-While Whisper runs, stop the worker with Ctrl+C and start it again: the job continues. Do the same while Hermes renders. At the end `out.mp4` exists in the job folder under `DATA_DIR` (for example `C:\mama-data\jobs\<id>\`).
+While Whisper runs, stop the worker with Ctrl+C and start it again: the job continues. Do the same while Hermes renders. At the end `out.mp4` exists in the job folder under `DATA_DIR` (on Windows by default `%LOCALAPPDATA%\mama-pipeline\data\jobs\<id>\`).
 
 ### Block 3.2: The gate
 

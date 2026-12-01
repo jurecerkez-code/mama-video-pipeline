@@ -16,6 +16,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D10 | No prop tags in v1 | ✅ |
 | D11 | Acceptance criteria in Gherkin (BDD) | ✅ |
 | D13 | Mom's app: small branded window, text or files in every field | ✅ |
+| D14 | Jure's own Gmail, Telegram bot and Nebius key while building | ✅ 🔁 |
 
 ## D1 Three kinds: one video, series, recipe ✅
 Jure's decision (1 Dec 2026). When mom connects the camera the app asks **"Što šalješ?"**:
@@ -103,3 +104,9 @@ Jure's decision (1 Dec 2026, design session on the canvas "Mama Uploader: ekrani
 - **Technology:** `pywebview` instead of tkinter, because tkinter has no file drop without an extra package and cannot show this design; pywebview gives the full path of a dropped file and the native Open dialog, and draws with WebView2, which Windows 11 includes (FACTS W1 to W4). The server adds `python-docx` to read Word files, so the client stays small.
 - Later (not v1): publishing and a schedule, see IMPLEMENTATION_PLAN "Later".
 
+## D14 Jure's own Gmail, Telegram bot and Nebius key while building ✅ 🔁
+Jure's decision (1 Dec 2026).
+- **Mail:** the pipeline sends from Jure's own Gmail with an app password named `mama-pipeline`, instead of a new address only for this. Faster to start; in shadow mode every mail goes to Jure anyway.
+- **Risk, accepted for now:** an app password gives the app access to the whole Google account, not only sending ([FACTS M3](FACTS.md#mail-tailscale-monitoring)). So the `.env` that holds it stays on Jure's laptop and later the server host (never in git, never in a chat), and Hermes' profile `mama` cannot read it on the server host (ARCHITECTURE section 6). If the laptop or the `.env` is ever lost, remove the app password in the Google account; changing the Google password also revokes it.
+- **Telegram and Nebius:** Jure's existing bot and his existing Token Factory key.
+- 🔁 **Revisit before auto mode (Block 7.1):** mails to mom then come from Jure's address. Decide then whether that stays or a dedicated sender takes over (only `SMTP_USER` and `SMTP_APP_PASSWORD` change).

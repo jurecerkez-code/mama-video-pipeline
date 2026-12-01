@@ -3,6 +3,8 @@
 You are building the mama video pipeline for Jure. Jure builds with AI agents and cares about structure, setup and security; he does not write code by hand. Explain what you did in plain words.
 
 ## Read before any work
+On Jure's Windows laptop in Berlin (the build machine), start with `docs/HERMES_START.md`: the state of the machine, what was built ahead of the plan, and the route to the first milestone.
+
 1. `docs/PRD.md`: what and why
 2. `docs/ARCHITECTURE.md`: how; contracts are binding
 3. `docs/IMPLEMENTATION_PLAN.md`: do only the current block (`python tools/next.py` prints it)
