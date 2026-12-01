@@ -41,6 +41,8 @@ The app now starts hidden and opens its window by itself when the camera appears
 
 Ignored on purpose: a stick without `DCIM\DJI_...`, a phone, `.LRF` and `.SRT` files.
 
+If nothing opens: `.venv\Scripts\python -m mama_uploader --check` prints every drive it sees and whether one is the camera, and the app writes what it does to `%LOCALAPPDATA%\MamaUploader\mama_uploader.log` (also shown in PowerShell).
+
 Without Windows: open `ui/index.html` in a browser; a stand in answers instead of Python (`?screen=series` jumps to a screen).
 
 ```
@@ -50,6 +52,7 @@ client/
     detect.py        drive polling every 2 s, Pocket 3 by its folders (cable or card reader), clips in recording order, sidecars (done, tested)
     mp4.py           clip length from the MP4 header, no ffmpeg needed (done, tested)
     config.py        client.toml
+    log.py           %LOCALAPPDATA%\MamaUploader\mama_uploader.log
     package.py       manifest (done, tested); local copy, SHA 256 verify, state.json, pending queue (Block 5.1)
     upload.py        resumable chunked upload, finalize, receipt
     wipe.py          delete camera files whose hashes are in a receipt

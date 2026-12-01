@@ -116,18 +116,47 @@ def test_watcher_reports_a_camera_once_and_its_removal(tmp_path):
     assert len(found) == 2
 
 
+class FakeWindow:
+    """Stands in for the pywebview window: a hidden window loads its page only once it is shown."""
+
+    def __init__(self):
+        import threading
+        self.visible = False
+        self.loaded = threading.Event()
+        self.events = type("E", (), {"loaded": self.loaded})()
+
+    def show(self):
+        self.visible = True
+        self.loaded.set()
+
+    def hide(self):
+        self.visible = False
+
+
 def test_window_gets_the_cameras_clips_and_hides_when_it_goes(tmp_path):
     from mama_uploader import ui
     cam = detect.find_camera(make_drive(tmp_path, POCKET3))
     api = ui.Api([], demo_mode=False)
+    win = FakeWindow()
+    api._attach(win)
     calls = []
     api._js = lambda name, payload: calls.append((name, payload))
     api.set_clips([c.for_window() for c in cam.clips])
+    assert win.visible
     name, start = calls[-1]
     assert name == "reset" and start["clips_label"] == "2 snimke" and start["total_min"] == 5
     assert [c["time"] for c in start["clips"]] == ["14:32", "15:02"]
     api.camera_gone()
-    assert api.get_start()["clips_label"] == "0 snimaka"
+    assert not win.visible and api.get_start()["clips_label"] == "0 snimaka"
+
+
+def test_check_prints_the_camera(tmp_path, monkeypatch, capsys):
+    from mama_uploader import __main__ as main
+    cam_root = make_drive(tmp_path / "D", POCKET3)
+    monkeypatch.setattr(detect, "drive_roots", lambda: [cam_root, tmp_path])
+    main.check()
+    out = capsys.readouterr().out
+    assert "CAMERA (pocket3), 2 clips" in out and "DJI_20261224143200_0001_D.MP4  14:32  130 s" in out
 
 
 def test_send_from_a_detected_camera_hashes_the_real_clips(tmp_path, monkeypatch):

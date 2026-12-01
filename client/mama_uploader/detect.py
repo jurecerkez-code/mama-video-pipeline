@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
 
+from .log import log
 from .mp4 import duration_seconds
 
 POCKET3_FOLDER = re.compile(r"^DJI_\d{3}$", re.I)
@@ -121,10 +122,14 @@ class Watcher:
         for root in sorted(now - self.known):
             cam = find_camera(root, self.dev_mode)
             if cam:
+                log.info("camera on %s (%s): %d clips", root, cam.kind, len(cam.clips))
                 self.cameras[root] = cam
                 self.on_found(cam)
+            else:
+                log.info("drive %s is not the camera, ignored", root)
         for root in sorted(self.known - now):
             if self.cameras.pop(root, None):
+                log.info("camera on %s is gone", root)
                 self.on_gone(root)
         self.known = now
 
@@ -133,7 +138,7 @@ class Watcher:
             try:
                 self.tick()
             except Exception:  # a drive that vanishes while being read must not stop the watcher
-                pass
+                log.exception("watcher tick failed")
             self._stop.wait(self.interval)
 
     def start(self) -> threading.Thread:

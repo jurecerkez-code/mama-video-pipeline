@@ -15,6 +15,8 @@ import threading
 from pathlib import Path
 
 from . import __version__, config, demo, detect, files, greeting, package
+from .log import log
+from .log import setup as setup_log
 
 
 def ui_dir() -> Path:
@@ -34,9 +36,16 @@ class Api:
     def set_clips(self, clips: list[dict]) -> None:
         """The watcher found a camera: show its clips and open the window."""
         self._clips = clips
-        self._js("reset", self.get_start())
-        if self._window is not None:
-            self._window.show()
+        if self._window is None:
+            return
+        # Show first: a hidden window may not load its page until it is shown. The page asks
+        # get_start() itself when it loads; reset() covers a page that was already loaded.
+        self._window.show()
+        log.info("window shown with %d clips", len(clips))
+        if self._window.events.loaded.wait(20):
+            self._js("reset", self.get_start())
+        else:
+            log.error("page did not load within 20 s")
 
     def camera_gone(self) -> None:
         """Camera unplugged before she sent: hide and forget. While sending, Block 5.1 handles it (R4)."""
@@ -126,6 +135,7 @@ def run(demo_mode: bool = True, debug: bool = False) -> None:
     import webview
     from webview.dom import DOMEventHandler
 
+    log.info("Mama Uploader %s starting (%s), log: %s", __version__, "demo" if demo_mode else "watch", setup_log())
     cfg = config.load()
     api = Api(demo.fake_clips() if demo_mode else [], demo_mode)
     window = webview.create_window(
@@ -148,9 +158,7 @@ def run(demo_mode: bool = True, debug: bool = False) -> None:
         window.events.closing += on_closing
 
     def bind(win):
-        win.events.loaded.wait()
-        win.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True, debounce=500)
-        win.dom.document.events.drop += DOMEventHandler(api.on_drop, True, True)
+        # The watcher starts at once, not after the page loads: a hidden window may never load it.
         if not demo_mode:
             watcher = detect.Watcher(
                 on_found=lambda cam: api.set_clips([c.for_window() for c in cam.clips]),
@@ -158,5 +166,10 @@ def run(demo_mode: bool = True, debug: bool = False) -> None:
                 dev_mode=cfg.dev_mode,
             )
             watcher.start()
+            log.info("waiting for the camera (dev_mode=%s)", cfg.dev_mode)
+        win.events.loaded.wait()
+        log.info("page loaded")
+        win.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True, debounce=500)
+        win.dom.document.events.drop += DOMEventHandler(api.on_drop, True, True)
 
     webview.start(bind, window, debug=debug)
