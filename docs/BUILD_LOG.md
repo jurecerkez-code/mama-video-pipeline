@@ -96,3 +96,7 @@ What changed: new decision D12. Captions show every word mom says, so the transc
 ## 2026-12-01: new server laptop from zero
 
 What changed: [HANDOVER.md](../server/deploy/HANDOVER.md) now goes from an empty laptop to a running pipeline in four parts: a USB stick made in Berlin with [autoinstall.yaml](../server/deploy/autoinstall.yaml) (Ubuntu Server 24.04 installs itself on the wiped disk after one "yes"; name, user and password typed on screen, so no password in git), three commands for Hermes, and one prompt in which Hermes installs GitHub CLI, clones the repo and runs `bootstrap.sh`. Jure only plugs in, confirms, types passwords and approves two logins on his phone. Facts U1 to U4, H9 and H10 added; a test checks the autoinstall file is valid and holds no password.
+
+## 2026-12-01: transcription models measured on mom's voice
+
+What changed: five free Croatian capable models transcribed 4 of mom's raw recordings ([ASR_BENCHMARK.md](ASR_BENCHMARK.md)). The ParlaSpeech HR model won (4.6 % WER) before large-v3 (6.9 %); the two models with the best published scores were the worst on her voice. Every model invented words in silence, so `analyze` gets hallucination guards and the gate a new check. D12, FACTS A2, A6 to A8 and editor change E2 updated. All test files and models were deleted afterwards; nothing was written to Jure's laptop.

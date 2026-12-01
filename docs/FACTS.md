@@ -46,11 +46,13 @@ Rule for agents (AGENTS.md): never rely on an outside tool's behaviour that is n
 | # | Fact | Status | Source | What it means for us |
 |---|---|---|---|---|
 | A1 | Whisper large-v3 on Croatian FLEURS: about 14.5 % WER (ElevenLabs' benchmark page) and 5.11 % CER (BuzzASR card); large-v3-turbo 12.73 % WER | ✅ | [ElevenLabs Croatian benchmark](https://elevenlabs.io/nl/speech-to-text/croatian), [BuzzASR card](https://huggingface.co/BuzzASR/croatian), [GoranS card](https://huggingface.co/GoranS/whisper-large-v3-turbo-hr-parla) | Good, not perfect: about 1 word in 7 wrong on read speech without help |
-| A2 | `GoranS/whisper-large-v3-turbo-hr-parla`: fine tuned large-v3 on ParlaSpeech HR plus a 400 h private set; 8.66 % WER on FLEURS hr, 3.52 % on parliament speech; Apache 2.0 | ✅ | [model card](https://huggingface.co/GoranS/whisper-large-v3-turbo-hr-parla) | Candidate in D12 |
+| A2 | `GoranS/whisper-large-v3-turbo-hr-parla`: fine tuned on ParlaSpeech HR plus a 400 h private set; 8.66 % WER on FLEURS hr, 3.52 % on parliament speech; Apache 2.0. The card says large-v3, but its `config.json` has 4 decoder layers, so it is a turbo model | ✅ | [model card](https://huggingface.co/GoranS/whisper-large-v3-turbo-hr-parla) | Candidate in D12 |
 | A3 | `BuzzASR/croatian`: fine tuned large-v3, 10.6 % WER and 3.35 % CER on FLEURS, about 1.7 times lower CER than large-v3; MIT; Transformers format | ✅ | [model card](https://huggingface.co/BuzzASR/croatian) | Candidate in D12 |
 | A4 | faster whisper converts user fine tuned Transformers Whisper models with `ct2-transformers-converter`; `word_timestamps=True` gives per word start and end | ✅ | [faster whisper README](https://github.com/SYSTRAN/faster-whisper) | Fine tuned models run in the same editor code, on CPU |
 | A5 | Word timings of a fine tuned model stay accurate enough for captions | 🔍 Block 1.3 | | Rendered and watched before a model is chosen |
-| A6 | Error rate of each candidate on mom's own voice | 🔍 Block 1.3 | | The only number that decides D12 |
+| A6 | On 4 of mom's raw recordings (7.4 min, phone audio): ParlaSpeech HR model 4.6 % WER, large-v3 6.9 %, large-v3-turbo 11.1 %, GoranS 12.5 %, BuzzASR 15.4 % | ✅ measured 2026-12-01, 🔍 Block 1.3 with references Jure checks by ear | [ASR_BENCHMARK.md](ASR_BENCHMARK.md) | Default model changes to the ParlaSpeech HR model (D12) |
+| A7 | `5roop/whisper-large-v3-ParlaSpeech-HR`: large-v3 fine tuned on ParlaSpeech HR, CC BY SA 4.0, no published scores; its repository lacks a usable `tokenizer.json` | ✅ | [model card](https://huggingface.co/5roop/whisper-large-v3-ParlaSpeech-HR) | The conversion copies the standard large-v3 tokenizer |
+| A8 | Every model sometimes invents words in silence ("hvala", a repeated last sentence, loops) | ✅ measured | [ASR_BENCHMARK.md](ASR_BENCHMARK.md) | VAD and hallucination guards in `analyze`, plus a gate check |
 
 ## Mail, Tailscale, monitoring
 

@@ -73,7 +73,7 @@ Tags with grams and kcal need exact positions on objects; a wrong position is vi
 ## D11 Acceptance criteria in Gherkin ✅
 Behaviour is specified as BDD scenarios in `features/*.feature`, one tag per block (`@block-X.Y`). A block is done when its "Done when" check passes and its scenarios pass: automated ones through `pytest-bdd` step definitions in `tests/acceptance/`, `@manual` ones checked by Jure and logged in BUILD_LOG.md. English keywords so the tooling runs them; mom's texts quoted exactly from UX_COPY_HR.md.
 
-## D12 Croatian transcription ✅ approach, model chosen by measurement in Block 1.3
+## D12 Croatian transcription ✅ ParlaSpeech HR model by measurement, confirmed in Block 1.3
 Captions show every word mom says, so the transcript must be right. No speech model is error free, so correctness comes from four layers:
 
 1. **The best model for her voice, measured, not assumed.** Candidates, all free, local, CPU, Croatian ([FACTS A1 to A4](FACTS.md#croatian-transcription)):
@@ -84,9 +84,11 @@ Captions show every word mom says, so the transcript must be right. No speech mo
    | `GoranS/whisper-large-v3-turbo-hr-parla` (fine tuned on Croatian parliament speech plus 400 h) | Apache 2.0 | 8.7 % WER on FLEURS |
    | `BuzzASR/croatian` (fine tuned large-v3, EMNLP 2026) | MIT | 10.6 % WER, 3.4 % CER on FLEURS |
 
-   Published numbers are read speech from other people. Block 1.3 measures each one on 3 golden videos of mom against a transcript Jure corrected by hand; the lowest word error rate wins, if its word timings keep the captions in sync. Cloud services were left out: they cost money or send her voice to a third party.
+   | `5roop/whisper-large-v3-ParlaSpeech-HR` (large-v3 fine tuned on Croatian parliament speech) | CC BY SA 4.0 | none published |
+
+   Published numbers are read speech from other people. **Measured on 4 of mom's own recordings on 2026-12-01 ([ASR_BENCHMARK.md](ASR_BENCHMARK.md)): the ParlaSpeech HR model 4.6 % WER, large-v3 6.9 %, the other three 11 to 15 %.** Default: the ParlaSpeech HR model, large-v3 as fallback. Block 1.3 confirms it with references Jure checks by ear and checks that its word timings keep the captions in sync. Cloud services were left out: they cost money or send her voice to a third party.
 2. **Her script** fixes every sentence she wrote down (skill rule, already in place).
 3. **Hermes proofreads** every caption sentence as Croatian and must fix or explicitly confirm every word the model was unsure about.
-4. **The gate** rejects a video while any uncertain caption word is unconfirmed (ARCHITECTURE section 7). Shadow mode lets Jure read the first videos before mom gets them.
+4. **The gate** rejects a video while any uncertain caption word is unconfirmed, or while the transcript has a repeated phrase or words after her last speech (models invent "hvala" in silence) (ARCHITECTURE section 7). Shadow mode lets Jure read the first videos before mom gets them.
 
 Audio quality matters as much as the model: the Creator Combo's DJI Mic 2 connects straight to the Pocket 3 ([FACTS D8](FACTS.md#dji-osmo-pocket-3)). Block 5.3 records the same text with and without it; if the mic clearly lowers errors, it goes on mom's card.

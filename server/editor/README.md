@@ -28,7 +28,7 @@ Keep output identical except for the change itself. Prove it by rendering golden
 | Id | Change | Where (current code) |
 |---|---|---|
 | E1 | `max_mb` config key, default 28.5; pipeline passes `MAX_MAIL_MB` (17) | `render`: `vk = int(min(6000, 28.5e6 * 8 / DUR / 1000 - 160))` |
-| E2 | Whisper model, threads and glossary from env `WHISPER_MODEL` (a model name or a folder with a converted CTranslate2 model; default the D12 winner), `WHISPER_THREADS` (default 2) and `WHISPER_GLOSSARY` (file with her recurring terms, passed as `initial_prompt` instead of the hard coded line) | `analyze`: `WhisperModel("large-v3", ..., cpu_threads=2)`, `initial_prompt=` |
+| E2 | Whisper model, threads and glossary from env `WHISPER_MODEL` (a model name or a folder with a converted CTranslate2 model; default the D12 winner `5roop/whisper-large-v3-ParlaSpeech-HR`, converted to int8 with the large-v3 tokenizer, fallback `large-v3`), with `vad_filter=True`, `condition_on_previous_text=False` and `hallucination_silence_threshold` against invented words in silence, `WHISPER_THREADS` (default 2) and `WHISPER_GLOSSARY` (file with her recurring terms, passed as `initial_prompt` instead of the hard coded line) | `analyze`: `WhisperModel("large-v3", ..., cpu_threads=2)`, `initial_prompt=` |
 | E3 | `intro.credentials`: small white line under the green subtitle pill on the cover; nothing drawn when empty | `intro_png` |
 | E4 | `plan` also writes `work/plan.json` (duration, cut count, card time, intro end, camera noise log) so the worker reads facts instead of parsing stdout | `plan` |
 | E5 | `prefetch` command that downloads all models once | new |

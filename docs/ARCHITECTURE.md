@@ -210,6 +210,7 @@ Hermes checks its own work, and the gate checks it again independently: differen
 | speech present | at least 5 s of speech regions | held |
 | script coverage | share of script words found in transcript (normalised); below 0.70 means mom skipped lines | held |
 | every caption word confirmed | each word with p below 0.5 that stays on screen is in the script, in `fixes` or in `checked_words` | back to Hermes |
+| no invented words | no phrase of 3 or more words repeated back to back, and no caption word that starts after her last speech region (models add "hvala" in silence) | back to Hermes |
 | cover frame | YuNet finds one face at `start`; VLM answers "smiling, eyes open, looking at camera" yes | back to Hermes |
 | title length | hook fits 2 lines (editor already shrinks font; check font size >= 80) | back to Hermes |
 | overlays clear of face | VLM on `first_frame.png` and `preview.png`: text over face or mouth? | back to Hermes |

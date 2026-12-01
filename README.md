@@ -184,6 +184,7 @@ mama-video-pipeline/
 │   ├── PRD.md                what and why
 │   ├── ARCHITECTURE.md       how: API, stages, checks, security, deployment
 │   ├── FACTS.md              every outside fact the build relies on, with its source
+│   ├── ASR_BENCHMARK.md      which transcription model hears mom best, measured
 │   ├── DECISIONS.md          decided and open questions
 │   ├── RISKS.md              34 failure modes and how each is handled
 │   ├── TROUBLESHOOTING.md    symptom, check, fix
