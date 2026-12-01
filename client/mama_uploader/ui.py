@@ -198,7 +198,13 @@ class Api:
             eta = max(1, round((total - sent) / rate / 60)) if 0 < sent < total else 0
             progress.set(15 + round(80 * sent / total), f"Šaljem {idx}. {greeting.of_clips(n)}", eta)
 
-        up = upload.Uploader(self._cfg.server_url, self._cfg.device_token)
+        up = upload.Uploader(self._cfg.server_url, self._cfg.device_token,
+                             on_wait=lambda s: progress.set(progress.percent, "Veza je prekinuta. Čekam i nastavljam sama.", 0, force=True))
+        if not up.health():  # no server at all: tell her now that the clips are safe, not after minutes of retries
+            log.warning("server %s does not answer: package kept in %s", self._cfg.server_url, dest)
+            self._js("offline", {})
+            return
+        progress.set(15, f"Šaljem 1. {greeting.of_clips(n)}", 0, force=True)
         receipt = up.send(manifest, files, on_bytes)
         progress.set(98, "Provjeravam da je sve stiglo", 0, force=True)
         state.write_text(json.dumps({"state": "confirmed", "package_id": manifest["package_id"],
@@ -221,11 +227,12 @@ class _Progress:
     """At most about 4 updates a second to the page."""
 
     def __init__(self, js):
-        self.js, self.last, self.status = js, 0.0, None
+        self.js, self.last, self.status, self.percent = js, 0.0, None, 0
 
     def set(self, percent: int, status: str, eta_min: int, force: bool = False) -> None:
         import time
         now = time.monotonic()
+        self.percent = percent
         if force or status != self.status or now - self.last > 0.25:  # a new status line always shows
             self.last, self.status = now, status
             self.js("progress", {"percent": max(0, min(100, percent)), "status": status, "eta_min": eta_min})

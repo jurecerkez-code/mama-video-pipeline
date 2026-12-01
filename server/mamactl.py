@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("action", choices=["add"])
     d.add_argument("name")
     d.add_argument("--client-toml", help="write server_url and the token straight into this client.toml (the token is not printed)")
-    d.add_argument("--server-url", default="http://localhost:8787")
+    d.add_argument("--server-url", default="http://127.0.0.1:8787")
     sub.add_parser("devices", help="known devices")
     j = sub.add_parser("jobs", help="list jobs")
     j.add_argument("--last", type=int, default=20)

@@ -19,8 +19,10 @@ class SendFailed(Exception):
 
 
 class Uploader:
-    def __init__(self, server_url: str, token: str, waits: tuple = RETRY_WAITS, timeout: float = 60):
+    def __init__(self, server_url: str, token: str, waits: tuple = RETRY_WAITS, timeout: float = 60,
+                 on_wait=lambda seconds: None):
         self.base = server_url.rstrip("/")
+        self.on_wait = on_wait  # tells the window that the connection dropped and it waits
         self.s = requests.Session()
         self.s.headers["Authorization"] = f"Bearer {token}"
         self.waits, self.timeout = waits, timeout
@@ -34,6 +36,7 @@ class Uploader:
                 if attempt == len(self.waits):
                     raise SendFailed(f"{method} {path}: {e}") from e
                 log.warning("%s %s failed (%s), retrying in %s s", method, path, e, self.waits[attempt])
+                self.on_wait(self.waits[attempt])
                 time.sleep(self.waits[attempt])
         raise SendFailed("unreachable")
 

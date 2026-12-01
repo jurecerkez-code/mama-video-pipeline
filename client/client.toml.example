@@ -1,4 +1,4 @@
 # Copy to client.toml next to MamaUploader.exe (install.ps1 writes it on mom's laptop).
-server_url = "http://video-server:8787"
+server_url = "http://video-server:8787"   # on Jure's laptop while building: http://127.0.0.1:8787
 device_token = ""          # from `mamactl device add mama-laptop`, never in git
 dev_mode = false           # true only on Jure's laptop: also takes the fake camera stick (Block 5.1)

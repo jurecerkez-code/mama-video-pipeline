@@ -64,6 +64,8 @@ Gore: {broj} snimaka (blijedo dok se šalje)
 Naslov: **Ne vadi kameru i ne zatvaraj laptop.**
 Tekst: Javit ću ti kad bude gotovo. 🙏
 Iznad trake lijevo, redom: Kopiram snimke na laptop / Šaljem {n}. od {broj} snimaka / Provjeravam da je sve stiglo; uz prva dva · još oko {min} min. Desno {posto} %
+Ako veza pukne usred slanja: Veza je prekinuta. Čekam i nastavljam sama.
+Ako server uopće ne odgovara kad slanje počne: odmah E5 (snimke su na laptopu i na kameri).
 Traka napretka koja se uvijek lagano miče
 
 ## E4 Gotovo

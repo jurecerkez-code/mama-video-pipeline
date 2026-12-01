@@ -139,7 +139,7 @@ def test_mamactl_writes_the_client_toml(tmp_path, monkeypatch, capsys):
     toml = tmp_path / "client.toml"
     mamactl.main(["device", "add", "jure-laptop", "--client-toml", str(toml)])
     cfg = config.load(toml)
-    assert cfg.server_url == "http://localhost:8787" and len(cfg.device_token) > 30
+    assert cfg.server_url == "http://127.0.0.1:8787" and len(cfg.device_token) > 30
     assert cfg.device_token not in capsys.readouterr().out
     con = db.connect(tmp_path / "data")
     assert db.device_for_token(con, cfg.device_token) == "jure-laptop"
@@ -150,3 +150,21 @@ def test_client_toml_with_a_bom_is_read(tmp_path):
     p = tmp_path / "client.toml"
     p.write_bytes("﻿server_url = \"http://x:1\"\ndevice_token = \"abc\"\n".encode("utf-8"))
     assert config.load(p).device_token == "abc"
+
+
+def test_no_server_shows_e5_at_once_and_keeps_the_copy(tmp_path, monkeypatch):
+    from mama_uploader import config, detect, ui
+    sys.path.insert(0, str(ROOT / "tests" / "unit"))
+    from test_client_detect import POCKET3, make_drive
+    monkeypatch.setattr(package, "videos_dir", lambda: tmp_path / "Videos" / "Nutricentar")
+    cam = detect.find_camera(make_drive(tmp_path / "D", POCKET3))
+    api = ui.Api([], demo_mode=False, cfg=config.Config(server_url="http://127.0.0.1:9", device_token="t"))
+    calls = []
+    api._js = lambda name, payload: calls.append((name, payload))
+    api._clips = [c.for_window() for c in cam.clips]
+    t0 = time.monotonic()
+    api._send({"kind": "single", "scripts": [""]})
+    assert calls[-1][0] == "offline" and time.monotonic() - t0 < 15
+    kept = list((tmp_path / "Videos" / "Nutricentar").iterdir())[0]
+    assert json.loads((kept / "state.json").read_text(encoding="utf-8"))["state"] == "local_ok"
+    assert all(c.path.exists() for c in cam.clips)

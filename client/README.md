@@ -63,7 +63,7 @@ GitHub builds `MamaUploader.exe` on a `client-v*` tag (a release) or by hand (Ac
 ```powershell
 gh run download -R jurecerkez-code/mama-video-pipeline -n MamaUploader -D $HOME\Downloads\MamaUploader
 cd $HOME\Downloads\MamaUploader
-powershell -ExecutionPolicy Bypass -File client\install.ps1 -Token <token> -Server http://localhost:8787
+powershell -ExecutionPolicy Bypass -File client\install.ps1 -Token <token> -Server http://127.0.0.1:8787
 ```
 
 `install.ps1` copies the exe to `%LOCALAPPDATA%\MamaUploader`, writes `client.toml`, puts it in Startup and starts it, hidden, waiting for the camera. It prints the Windows version and whether WebView2 is there. Run it again to update; `-Uninstall` stops it and takes it out of Startup. Only one copy runs at a time, so stop the dev copy first (`install-dev.ps1 -Remove`).
