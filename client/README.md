@@ -41,6 +41,15 @@ The app now starts hidden and opens its window by itself when the camera appears
 
 Ignored on purpose: a stick without `DCIM\DJI_...`, a phone, `.LRF` and `.SRT` files.
 
+## Let it start with Windows (Jure's laptop, until the exe exists)
+
+```powershell
+cd $HOME\mama-video-pipeline\client
+powershell -ExecutionPolicy Bypass -File install-dev.ps1
+```
+
+It puts "Mama Uploader (dev)" in your Startup folder and starts it now, without a console. From then on plugging in the camera or the test stick opens the window, also after a reboot. Only one copy runs at a time. `-Stop` stops it, `-Remove` stops it and removes it from Startup. On mom's laptop the same job is done by `install.ps1` with the exe (Block 5.2).
+
 If nothing opens: `.venv\Scripts\python -m mama_uploader --check` prints every drive it sees and whether one is the camera, and the app writes what it does to `%LOCALAPPDATA%\MamaUploader\mama_uploader.log` (also shown in PowerShell).
 
 Without Windows: open `ui/index.html` in a browser; a stand in answers instead of Python (`?screen=series` jumps to a screen).
@@ -53,6 +62,7 @@ client/
     mp4.py           clip length from the MP4 header, no ffmpeg needed (done, tested)
     config.py        client.toml
     log.py           %LOCALAPPDATA%\MamaUploader\mama_uploader.log
+    single.py        only one watching copy at a time (Windows named mutex)
     package.py       manifest (done, tested); local copy, SHA 256 verify, state.json, pending queue (Block 5.1)
     upload.py        resumable chunked upload, finalize, receipt
     wipe.py          delete camera files whose hashes are in a receipt
@@ -70,6 +80,7 @@ client/
     report.py        report to the server at start and hourly (Block 5.4)
     update.py        remote update with hash check and fallback (Block 5.4)
   dev_upload.py      CLI: upload a folder as a package (phase 4 test tool)
+  install-dev.ps1    Jure's laptop now: start with Windows from the venv, -Stop, -Remove
   install.ps1        install to %LOCALAPPDATA%\MamaUploader, Startup shortcut, write client.toml
   client.toml.example   server_url, device_token, dev_mode
 ```

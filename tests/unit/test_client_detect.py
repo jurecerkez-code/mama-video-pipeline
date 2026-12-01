@@ -174,3 +174,8 @@ def test_send_from_a_detected_camera_hashes_the_real_clips(tmp_path, monkeypatch
     m = json.loads((Path(calls[-1][1]["package"]) / "manifest.json").read_text(encoding="utf-8"))
     assert m["clips"][0]["sha256"] == hashlib.sha256(cam.clips[0].path.read_bytes()).hexdigest()
     assert not api._sending
+
+
+def test_single_instance_is_harmless_off_windows():
+    from mama_uploader import single
+    assert single.first_instance() is True

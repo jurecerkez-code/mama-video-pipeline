@@ -28,6 +28,11 @@ def main() -> None:
     if args.check:
         check()
         return
+    if not args.demo:
+        from .single import first_instance
+        if not first_instance():
+            print("Mama Uploader is already running and waiting for the camera.")
+            return
     from .ui import run
     run(demo_mode=args.demo, debug=args.debug)
 
