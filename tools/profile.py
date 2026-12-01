@@ -94,6 +94,22 @@ def install() -> None:
         raise SystemExit(f"install failed with {res.returncode}")
 
 
+def prune_skills() -> None:
+    """The profile carries one skill. Install copies the bundled set in; drop it again so the
+    prompt index stays tiny and nothing else competes with the editing rules."""
+    sdir = profile_dir() / "skills"
+    if not sdir.is_dir():
+        return
+    for child in sdir.iterdir():
+        if child.name in {"mama-video-auto", "DESCRIPTION.md"}:
+            continue
+        if child.is_dir():
+            shutil.rmtree(child, ignore_errors=True)
+        else:
+            child.unlink(missing_ok=True)
+    print("skills in profile:", [p.name for p in sdir.iterdir()])
+
+
 def write_profile_env(env: dict[str, str]) -> None:
     key = env.get("NEBIUS_API_KEY", "").strip()
     pdir = profile_dir()
@@ -153,6 +169,7 @@ def main() -> int:
 
     if not args.no_install:
         install()
+        prune_skills()
         write_profile_env(env)
 
     print()
