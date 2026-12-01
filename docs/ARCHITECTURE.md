@@ -48,7 +48,8 @@ Design rule (decision D3): **Hermes edits, code guards.** The worker does the he
 - Detection, every 2 s:
   - **camera on USB:** a USB device from DJI is present (Windows PnP list; DJI's USB vendor id `2CA3` appears in DJI's Windows driver lists; the Pocket 3's own ids are recorded in Block 5.3, [FACTS D6](FACTS.md#dji-osmo-pocket-3)). Present but no drive for 20 s means mom picked Webcam or Cancel: screen E1.
   - **camera as a drive:** a removable drive with `DCIM\**\*.MP4`. The exact folder and file names of the Pocket 3 are confirmed in Block 5.3 and then hard coded.
-- Ignores any drive that is not the camera (USB sticks, phones), except in developer mode (`dev_mode = true` in `client.toml`, used for the fake camera stick in Block 5.1).
+- **Which drive counts as the camera:** a removable drive whose folders and file names are the Pocket 3's (`DCIM\DJI_...`, `DJI_..._D.MP4`, exact names fixed in Block 5.3). That covers the camera on its USB cable and its microSD card in a card reader (the fallback in R2), and ignores everything else: other USB sticks, phones, other cameras. Developer mode (`dev_mode = true` in `client.toml`) also takes the fake camera stick of Block 5.1.
+- **Always running:** `install.ps1` puts a shortcut in her Startup folder, so the app starts with Windows, hidden, and only shows its window when the camera appears. One instance at a time.
 - Keeps the PC awake while busy: `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`.
 - Only `.MP4` clips are copied. Sidecar files (for example `.LRF` proxies, if present) are deleted together with their clip during the wipe and never uploaded.
 
@@ -93,7 +94,10 @@ On every start, and every 15 minutes while running, the client uploads packages 
 
 Jure is in Berlin and mom's laptop is in Croatia, so the client must never need a visit after installation.
 - **Report:** the client posts its version, pending packages, free disk space and its last 50 log lines. `mamactl devices` shows them; if mom's laptop has not reported for 7 days, Jure gets a Telegram notice.
-- **Update:** `mamactl client publish MamaUploader.exe` stores a new build on the server with its SHA 256. At start the client compares versions, downloads the new exe over Tailscale, verifies the hash, and swaps it in on the next start. A failed start of the new version falls back to the previous exe.
+- **Update, without touching her laptop:**
+  1. Jure pushes a tag `client-v0.3.0`. GitHub Actions builds `MamaUploader.exe` and attaches it to that GitHub release (only on these tags, FACTS B6).
+  2. The server's daily `mamactl maintenance` runs `mamactl client sync`: it downloads the exe of the newest client release with `gh release download --pattern MamaUploader.exe` ([FACTS B8](FACTS.md#build-machine-server-host-ci)), which is already logged in since HANDOVER part C, and publishes it with its SHA 256. `mamactl client publish <exe>` does the same by hand, for an immediate update.
+  3. The client asks `/v1/client/latest` at start and every hour while it is idle. A newer version is downloaded over Tailscale, its hash checked, and the app restarts into it only while idle: no window open, nothing being copied or sent. A new version that fails to start falls back to the previous exe, and the report says so.
 
 ## 3. Upload API (inbox)
 
@@ -269,7 +273,7 @@ A failed measurement goes back to Hermes once, like the checks above.
 - Linux (target): systemd services on the host, because the worker starts Hermes, which already lives on the host (`~/.hermes`). Files in `server/deploy/`:
   - `mama-inbox.service`: `uvicorn inbox.app:app` from the repo's venv, bound to the Tailscale IP, `Restart=always`
   - `mama-worker.service`: `python -m pipeline.worker`, `Restart=always`, `Nice=10` and `CPUQuota` to leave room for Hermes' other work and Honcho
-  - `mama-maintenance.timer`: daily `mamactl maintenance` (retention, disk check, device report age)
+  - `mama-maintenance.timer`: daily `mamactl maintenance` (retention, disk check, device report age, `mamactl client sync`)
   - `mama-e2e.timer`: weekly `mamactl e2e`, Sunday 06:00
   - `mamactl` is a console script in the venv, linked to `/usr/local/bin/mamactl`
   - install and update: `server/deploy/install.sh` (idempotent: venv, deps, prefetch models, copy units, `systemctl enable --now`; `--whisper-from <folder>` installs a Croatian model already converted on the build machine)
@@ -304,6 +308,7 @@ mamactl device add <name>       create a device token for a client
 mamactl enqueue <folder>       turn a local folder into a job (tests, golden set)
 mamactl devices                 last report of every client (version, pending, free disk, errors)
 mamactl client publish <exe>    make a new client version available for remote update
-mamactl maintenance             retention, disk space and device report checks (daily timer)
+mamactl client sync             publish the exe of the newest client-v* GitHub release (daily, inside maintenance)
+mamactl maintenance             retention, disk space, device report checks and client sync (daily timer)
 mamactl test-mail | test-telegram | test-llm
 ```

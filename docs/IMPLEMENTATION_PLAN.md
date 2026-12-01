@@ -189,7 +189,7 @@ Done when: a real Pocket 3 recording reaches your inbox as a finished video.
 
 **Block 5.4 Remote updates and reports**
 - [ ] `/v1/devices/report` and `mamactl devices`; Telegram notice when a client has not reported for 7 days
-- [ ] `mamactl client publish` and the client's update check with hash check and fallback
+- [ ] `mamactl client publish` and `client sync` (newest `client-v*` GitHub release), the client's update check at start and hourly when idle, hash check and fallback
 - [ ] Publish a new version, restart the client on your laptop, it updates itself
 
 Done when: your Windows laptop updated itself to a new version without you touching it, and `mamactl devices` shows its report.

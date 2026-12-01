@@ -614,7 +614,7 @@ Why: after Christmas you are in Berlin and mom's laptop is in Croatia. A bug in 
 ```
 Build the device report and the remote client update from
 docs/ARCHITECTURE.md section 2 (Report and remote update) and section 3,
-with mamactl devices and mamactl client publish.
+with mamactl devices, mamactl client publish and mamactl client sync.
 ```
 
 **Check**
@@ -623,7 +623,7 @@ with mamactl devices and mamactl client publish.
 mamactl devices                          # your laptop: version, pending 0, free disk
 ```
 
-Change the version number, build a new exe, `mamactl client publish` it, restart the app on your laptop: it comes back as the new version without you copying anything. Then publish a broken exe on purpose: the app falls back to the previous one.
+Change the version number and push a tag `client-v0.2.0`. GitHub builds the exe, `mamactl client sync` picks it up, and within the hour the app on your laptop restarts as the new version without you copying anything. Then publish a broken exe on purpose: the app falls back to the previous one.
 
 ---
 

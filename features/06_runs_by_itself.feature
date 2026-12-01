@@ -46,11 +46,18 @@ Feature: Set up once, then it runs by itself
 
   @block-5.4
   Scenario: A bug in mom's app is fixed from Berlin
-    Given a new MamaUploader version was published on the server
-    When mom's laptop starts
-    Then the app downloads the new version over Tailscale and checks its hash
-    And the new version runs from the next start, without anyone at her laptop
-    But if the new version does not start, the previous version runs instead
+    Given Jure pushed the tag client-v0.3.0 and GitHub built MamaUploader.exe for that release
+    When the server's daily maintenance has run mamactl client sync
+    And mom's app is idle, with no window open and nothing being sent
+    Then within the hour the app downloads the new version over Tailscale and checks its hash
+    And it restarts as the new version, without anyone at her laptop
+    But if the new version does not start, the previous version runs instead and the report says so
+
+  @block-5.4
+  Scenario: An update never interrupts her
+    Given mom is choosing what to send or her clips are being sent
+    When a new version is available
+    Then the app waits until it is idle again before it restarts
 
   @block-5.4
   Scenario: Jure sees that mom's laptop is fine

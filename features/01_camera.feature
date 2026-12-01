@@ -56,3 +56,11 @@ Feature: The app notices the camera by itself
     When the camera is connected and file transfer is chosen
     Then the app finds both clips
     And the finished video arrives by email
+
+  @block-5.1
+  Scenario: Only the Pocket 3 counts, on its cable or as a card in a reader
+    When a removable drive appears
+    Then the app takes it only when its folders and file names are the Pocket 3's
+    And the camera's microSD card in a card reader works the same as the camera on its cable
+    And other USB sticks, phones and cameras are ignored
+
