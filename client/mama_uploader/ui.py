@@ -147,6 +147,34 @@ class Api:
             self._js("addFiles", found)
 
 
+def keep_running_on_x(window, api: Api) -> None:
+    """Her click on X only hides the window. Every other close (Ctrl+C, Windows shutting down or logging off) goes through.
+
+    Done on the native WinForms form because only its FormClosing event says why the window closes (CloseReason).
+    Cancelling pywebview's own closing event instead also cancelled Ctrl+C and would have blocked a Windows shutdown.
+    """
+    import time
+
+    for _ in range(100):
+        if getattr(window, "native", None) is not None:
+            break
+        time.sleep(0.1)
+    form = window.native
+    if form is None:
+        log.error("no native window: X will quit the app")
+        return
+    from System.Windows.Forms import CloseReason  # pythonnet, part of pywebview on Windows
+
+    def on_form_closing(sender, args):
+        if args.CloseReason == CloseReason.UserClosing:
+            args.Cancel = True
+            api.close()
+        else:
+            log.info("closing: %s", args.CloseReason)
+
+    form.FormClosing += on_form_closing
+
+
 def run(demo_mode: bool = True, debug: bool = False) -> None:
     """demo_mode: window opens at once with fake clips. Otherwise the app starts hidden and waits for the camera."""
     import webview
@@ -168,15 +196,10 @@ def run(demo_mode: bool = True, debug: bool = False) -> None:
     )
     api._attach(window)
 
-    if not demo_mode:
-        def on_closing():
-            api.close()
-            return False  # keep running hidden; pywebview cancels the close on False
-        window.events.closing += on_closing
-
     def bind(win):
         # The watcher starts at once, not after the page loads: a hidden window may never load it.
         if not demo_mode:
+            keep_running_on_x(win, api)
             watcher = detect.Watcher(
                 on_found=lambda cam: api.set_clips([c.for_window() for c in cam.clips]),
                 on_gone=lambda root: api.camera_gone(),
