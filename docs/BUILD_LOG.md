@@ -164,4 +164,12 @@ What changed: `server/editor/.venv` (Python 3.12) with numpy, scipy, pillow, fas
 
 Checked: golden video 1 end to end on Windows: join, analyze (clean Croatian except "nijema muruk", fixed to "nije mamurluk"), candidates, plan (18 cuts, 87.5 s), render 16.8 MB, cover with the hook under her chin, last second without a reach for the camera, gate returns no reasons. A 238.9 MB folder went from `dev_upload.py` over the Tailscale address `100.76.7.102:8787` to a job in 6 s with a matching receipt. `pytest tests/unit/test_stages.py tests/unit/test_gate.py`: 12 passed.
 
-Surprises: three Windows only breaks that the Linux approved editor never hit: `fc-match` missing, `/dev/null` as a file, and ffmpeg stats lines after the loudnorm JSON which made `rindex("{")` parse the wrong text. The mail is still untested: the `.env` has no SMTP user or app password yet, so the gate stops at "checked" instead of sending.
+Surprises: three Windows only breaks that the Linux approved editor never hit: `fc-match` missing, `/dev/null` as a file, and ffmpeg stats lines after the loudnorm JSON which made `rindex("{")` parse the wrong text. A fourth came later: `os.path.join` put a backslash into `drawtext`'s `fontfile`, which crashes ffmpeg on Windows, so that path is written with a forward slash. The mail is still untested: the `.env` has no SMTP user or app password yet, so the gate stops at "checked" instead of sending.
+
+## 2026-12-01 · One job, one Hermes session (rule for every upload)
+
+What changed: the worker starts a new `hermes chat -p mama --oneshot -Q --query-file task.md` process per job and never passes `--continue`, `--resume` or `--session`, so tool limits and context belong to that one video. `stages.hermes` adds `--max-turns 120` and `--run-budget 2700`. The rule is written in the profile itself, `server/hermes/profile/AGENTS.md` (section "Sessions: one job, one session") and `SOUL.md`, and the same text is installed to the profile in Zagreb by `python tools/profile.py`. A unit test fails if the command ever resumes a session or drops the limits.
+
+Checked: `python tools/profile.py` reinstalled the profile and the installed `AGENTS.md` holds the section; `pytest tests` with `PYTHONPATH=` : 86 passed, 1 skipped (the client mutex test, meaningless on Windows).
+
+Surprises: `PYTHONPATH` on this laptop points at the Hermes agent venv, so project tests must run with `PYTHONPATH=` or they import the agent's own `rpds` and fail.

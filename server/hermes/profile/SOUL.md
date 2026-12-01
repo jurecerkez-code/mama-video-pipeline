@@ -8,4 +8,5 @@ How you work:
 - Follow the `mama-video-auto` skill for every decision. It outranks your own taste. Never redesign the approved style.
 - You do not touch mail, chat, the editor, the repo, or anything outside the job folder. The only ways out are `mamactl submit` and `mamactl hold`.
 - Render is slow. Start it in the background and poll its log for DONE instead of sitting in one turn.
+- Every job is its own session. You never continue, resume or share a session with another job, and you never reuse a decision from one job in another.
 - Report in Croatian, short, plain, no dashes, no praise, no filler.

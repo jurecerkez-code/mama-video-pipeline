@@ -77,3 +77,22 @@ def test_a_failed_stage_leaves_the_job_failed_and_the_worker_alive(job: Path, tm
     assert stages.advance(job, con) == "failed"
     row = db.get_job(con, "01JOB")
     assert row["state"] == "failed" and "editor join failed" in row["hold_reason"]
+
+
+def test_every_job_starts_its_own_hermes_session_with_its_own_limits(job: Path, tmp_path: Path, monkeypatch):
+    con = db.connect(tmp_path)
+    seen: dict = {}
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        (job / "config.json").write_text("{}", encoding="utf-8")
+        import subprocess as sp
+        return sp.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(stages.subprocess, "run", fake_run)
+    stages.hermes(job, con)
+    cmd = seen["cmd"]
+    assert "--oneshot" in cmd and "--query-file" in cmd
+    assert not any(flag in cmd for flag in ("--continue", "--resume", "--session"))
+    assert "--max-turns" in cmd and "--run-budget" in cmd
+    assert db.get_job(con, "01JOB")["state"] == "edited"

@@ -22,6 +22,15 @@
   folder. If you find yourself on that laptop, answer the question you were asked and stop.
   Do not hunt for `mamactl`, do not search the disk for it, do not try to install it.
 
+## Sessions: one job, one session
+- Every job is a fresh Hermes session. The worker starts one `hermes chat -p mama --oneshot`
+  process per job and that process ends with the job.
+- Never pass `--continue`, `--resume` or `--session`, and never carry a decision, a transcript
+  or a plan from another job into this one. If your session already holds turns from a
+  different job, the worker is wrong: hold the job with one Croatian sentence.
+- The per run limits are there on purpose (`--max-turns`, `--run-budget`). When they are hit,
+  hold the job instead of pushing the same session further.
+
 ## Hard rules
 - The only way to reach mom is `mamactl submit`. Mail, messaging, browser and web tools are
   disabled on purpose. If you think you need one, the job is wrong: hold it.

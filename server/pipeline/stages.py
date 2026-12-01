@@ -125,15 +125,21 @@ def candidates(job: Path, con=None) -> None:
         db.set_state(con, job.name, "candidates")
 
 
-def hermes(job: Path, con=None, timeout: int = 3600) -> None:
-    """Hand the job to Hermes profile mama; it writes decision.json and config.json."""
+def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budget: int = 2700) -> None:
+    """Hand the job to a fresh Hermes profile mama session; it writes decision.json and config.json.
+
+    One job, one session: a new `hermes chat --oneshot` process per job, never --continue or
+    --resume, so tool limits and context belong to this video only.
+    """
     exe = os.environ.get("MAMA_HERMES") or "hermes"
     task = job / "task.md"
     if not task.exists():
         write_task(job)
-    cmd = [exe, "chat", "-p", "mama", "--oneshot", "-Q", "--query-file", str(task)]
+    cmd = [exe, "chat", "-p", "mama", "--oneshot", "-Q", "--query-file", str(task),
+           "--max-turns", str(max_turns), "--run-budget", str(budget)]
     print("$ " + " ".join(cmd), flush=True)
     with open(job / "work" / "hermes.log", "a", encoding="utf-8") as log:
+        log.write(f"=== job {job.name} ===\n")
         r = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
     if r.returncode != 0:
         raise RuntimeError(f"hermes exited {r.returncode}, see work/hermes.log")

@@ -177,6 +177,7 @@ def test_send_from_a_detected_camera_hashes_the_real_clips(tmp_path, monkeypatch
     assert not api._sending
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="on Windows the named mutex is a real second instance")
 def test_single_instance_is_harmless_off_windows():
     from mama_uploader import single
     assert single.first_instance() is True
