@@ -38,6 +38,8 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
    A series has one `decision_<n>.json` and one `config_<n>.json` per part.
 
 6. If `segments` is not empty: `python3 <editor> assemble . asm '<segments>'`, then use `asm/src.mov` with `start` 0.
+   - `assemble` writes the shifted transcript to `asm/work/*.json`, but every later command reads `work/*.json` in the job folder. Copy `asm/work/tr.json` and `asm/work/regions.json` over `work/` (keep the analyse output as `work/tr_src.json` first) or the cuts land 10 to 15 s off.
+   - Never run `assemble` twice without restoring the untouched transcript: the second run shifts an already shifted transcript and every word slides again.
 7. `python3 <editor> plan config.json`. Every printed region line must read as a sensible phrase.
 8. **Look** at `work/first_frame.png` (this is the cover: she smiles, hook readable, nothing over her face) and `work/preview.png` (card at the bottom, captions clear of her face). Fix `config.json` and plan again if needed, at most 3 times.
 9. `python3 <editor> render config.json` (about 10 minutes; run it in the background and poll the log for `DONE`).
@@ -101,10 +103,12 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 ## Recipe videos (kind `recipe`)
 - Mostly overhead shots of the steps; mom talks into the camera at the start and the end. The talking intro is often recorded last: put it first anyway (it carries the smiling cover), then the steps in recording order, then her closing words.
 - Compare her recipe text (if any) with the footage step by step. If a step has no footage, hold and name the step and the clip times on both sides. Never write that a part was cut when it was never recorded.
-- Slow wordless parts (mixing, taking bread out of the mould, slicing): speed up 3x (video `setpts=PTS/3`, audio `atempo=2,atempo=1.5` at volume 0.2 to 0.6) and give the sped up part one region so the silence cutter keeps it whole. Record each in `speedups`.
-- Amounts, temperatures and storage she does not say: `notes` (orange boxes under the banner) while that step is on screen. When she says the numbers herself, no note.
-- Keep the natural pauses while she pours or adds ingredients (`keep_pauses`), and the close ups after her closing line.
+- **Fill `notes` on every recipe.** The amounts, the oven temperature and the times are almost never spoken, so each step gets an orange Note box under the banner: `{"t": <src seconds of that step>, "dur": <output seconds>, "text": "200 g bademovog brašna\\N3 jušne žlice psilijuma"}`. Separate lines with `\N`, never with a real newline: a newline breaks the ASS file and the box disappears.
+- **The hook is usually her first sentence.** For a recipe take her opening line as it is spoken, uppercase, punctuation kept ("TKO KAŽE DA NE SMIJEMO PIZZU?"), and put the concrete angle in the subtitle ("Verzija s prebioticima").
+- `speedups` is in the schema but the editor ignores it: there is no 3x speed yet. Do not plan on speeding up mixing; the silence cutter cuts those parts, so keep them short and put what matters about the step into a `notes` box.
+- Slow wordless parts that must stay visible: keep them only if they carry a spoken word, otherwise they are cut. Do not invent `keep_pauses` for long silent gaps, it only brings dead air back.
 - A word that makes no sense for what is on screen ("lišće" while she pours seeds) is misheard: do not guess; if it matters for the recipe, hold and ask for her exact words in the reason.
+- Whisper likes to invent a last word after she stops ("Mmmmm"). If it sits beyond `end`, it still reaches the captions. Removing it with a fix whose `to` is `[]` crashes `plan` (division by zero); delete that one word from `work/tr.json` and run `plan` again.
 
 ## When to hold
 
