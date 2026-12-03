@@ -14,7 +14,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__, config, demo, detect, files, greeting, package, pending, upload
+from . import __version__, config, demo, detect, files, greeting, package, pending, upload, wipe
 from .log import log
 from .log import setup as setup_log
 
@@ -214,9 +214,32 @@ class Api:
         progress.set(98, "Provjeravam da je sve stiglo", 0, force=True)
         state.write_text(json.dumps({"state": "confirmed", "package_id": manifest["package_id"],
                                      "receipt": receipt}), encoding="utf-8")
-        log.info("server confirmed package %s; camera wipe comes with the rest of Block 5.1", manifest["package_id"])
-        self._js("progress", {"percent": 100, "status": "Provjeravam da je sve stiglo", "eta_min": 0})
-        self._js("done", {"package": str(dest)})
+        # The card is wiped only after the server has begun; until then she keeps the camera plugged in.
+        started = self._wait_started(up, manifest["package_id"], receipt)
+        if started:
+            wipe.wipe(self._clips)
+            progress.set(100, "Snimke su na serveru", 0, force=True)
+            log.info("package %s is being processed; camera wiped", manifest["package_id"])
+        else:
+            log.warning("package %s confirmed but the server has not started; camera left alone", manifest["package_id"])
+        self._js("done", {"package": str(dest), "unplug": started})
+
+    def _wait_started(self, up, pid: str, receipt: dict, seconds: int = 240) -> bool:
+        """True once the server is working on it: a job past 'received', or a duplicate of one already there."""
+        if receipt.get("duplicate_of"):
+            return True
+        import time
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < seconds:
+            try:
+                st = up.job_state(pid).get("state") or ""
+            except Exception as e:  # a flaky tailnet must not cost her the wipe
+                log.warning("job state: %s", e)
+                st = ""
+            if st and st != "received":
+                return True
+            time.sleep(5)
+        return False
 
     def on_drop(self, event: dict) -> None:
         """Dropped files: full paths come from pywebview (FACTS W2); the page knows which field."""

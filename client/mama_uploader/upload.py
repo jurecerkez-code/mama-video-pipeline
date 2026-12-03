@@ -46,6 +46,18 @@ class Uploader:
         except requests.RequestException:
             return False
 
+    def job_state(self, pid: str) -> dict:
+        """The job the server made from this package, so the window knows when work really started.
+
+        Empty while the server has no job for it yet; the caller decides how long to wait.
+        """
+        r = self._call("GET", f"/v1/jobs/{pid}")
+        if r.status_code == 404:
+            return {}
+        if not r.ok:
+            raise SendFailed(f"GET /v1/jobs/{pid}: HTTP {r.status_code}")
+        return r.json()
+
     def _file(self, pid: str, name: str, path: Path, on_bytes: Callable[[int], None]) -> None:
         url = f"/v1/packages/{pid}/files/{name}"
         size = path.stat().st_size

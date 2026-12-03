@@ -74,6 +74,15 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
     def health():
         return {"ok": True, "version": VERSION}
 
+    @app.get("/v1/jobs/{pid}")
+    def job_state(pid: str, authorization: str | None = Header(None)):
+        """How far the job made from this package is; the window wipes the card only once it moved."""
+        device(authorization)
+        row = con.execute("SELECT id, state, hold_reason FROM jobs WHERE id=?", (pid,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "no such job")
+        return {"id": row["id"], "state": row["state"], "hold_reason": row["hold_reason"]}
+
     @app.post("/v1/packages")
     async def create_package(request: Request, authorization: str | None = Header(None)):
         dev = device(authorization)

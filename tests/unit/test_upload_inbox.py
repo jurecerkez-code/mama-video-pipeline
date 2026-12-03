@@ -213,3 +213,15 @@ def test_pending_waits_while_mom_is_sending(inbox, tmp_path):
     lock = threading.Lock()
     lock.acquire()
     assert pending.send_waiting(tmp_path / "Videos", upload.Uploader(inbox["url"], inbox["token"], waits=(0,)), lock) == 0
+
+
+def test_job_state_endpoint_the_window_waits_on(inbox):
+    """The uploader wipes the card only when the job moves past 'received' (Block 5.1)."""
+    auth = {"Authorization": "Bearer " + inbox["token"]}
+    assert requests.get(inbox["url"] + "/v1/jobs/nope", headers=auth, timeout=10).status_code == 404
+    jid = "01JOBSTATE00000000000000"
+    db.set_state(inbox["con"], jid, "prepared")
+    r = requests.get(f"{inbox['url']}/v1/jobs/{jid}", headers=auth, timeout=10)
+    assert r.ok, r.text
+    assert r.json()["state"] == "prepared"
+    assert requests.get(f"{inbox['url']}/v1/jobs/{jid}", timeout=10).status_code in (401, 403)
