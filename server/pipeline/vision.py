@@ -44,7 +44,7 @@ def answer(path: Path, question: str, env: dict) -> dict:
     }
     base = (env.get("NEBIUS_BASE_URL") or "https://api.tokenfactory.nebius.com/v1/").rstrip("/")
     last = None
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             r = requests.post(base + "/chat/completions", json=body,
                               headers={"Authorization": "Bearer " + key}, timeout=60)
