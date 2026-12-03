@@ -29,6 +29,14 @@ def sha256_file(p: Path) -> str:
     return h.hexdigest()
 
 
+def signature_of(m: dict) -> tuple:
+    """The content identity, independent of a new ULID from a resend: raw clips, scripts and attachments."""
+    files = tuple(sorted((c["sha256"], c["size"]) for c in m["clips"]))
+    attachments = tuple(sorted(a["sha256"] for a in m.get("attachments", [])))
+    scripts = tuple(s.strip() for s in m.get("scripts", []))
+    return files, attachments, scripts, m.get("kind")
+
+
 def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI:
     cfg = config.load()
     data = data_dir or config.data_dir(cfg)
@@ -132,6 +140,15 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
                 raise HTTPException(422, detail={"file": name})
             receipt[name] = digest
         result = {"package_id": pid, "files": receipt}
+        signature = signature_of(m)
+        for prev in con.execute("SELECT id, manifest_json FROM packages WHERE receipt_json IS NOT NULL AND id<>?", (pid,)):
+            if signature == signature_of(json.loads(prev["manifest_json"])):
+                result["duplicate_of"] = prev["id"]
+                (inbox / pid / "receipt.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+                con.execute("UPDATE packages SET finalized_at=?, receipt_json=? WHERE id=?",
+                            (db.now(), json.dumps(result), pid))
+                con.commit()
+                return result
         # Handover: the package becomes a job folder the worker and Hermes take over (ARCHITECTURE sections 4 and 5)
         job_pkg = jobs_dir / pid / "package"
         job_pkg.mkdir(parents=True, exist_ok=True)

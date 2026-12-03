@@ -43,6 +43,7 @@ def main(argv: list[str] | None = None) -> None:
     tm.add_argument("--to", default="")
     rp = sub.add_parser("report", help="per stage timings for one job or for all jobs")
     rp.add_argument("job", nargs="?")
+    sub.add_parser("test-telegram", help="prove the Telegram bot sends Jure a notice")
     args = ap.parse_args(argv)
 
     cfg = config.load()
@@ -56,6 +57,17 @@ def main(argv: list[str] | None = None) -> None:
             print(f"test-mail nije poslan: {exc}")
             raise SystemExit(2)
         print(f"test-mail poslan na {who}")
+    if args.cmd == "test-telegram":
+        from pipeline.notify import job_notice, telegram
+        try:
+            ok = telegram(cfg, "mama-pipeline: probna Telegram obavijest")
+        except Exception as exc:
+            print(f"test-telegram nije poslan: {exc}")
+            raise SystemExit(2)
+        if not ok:
+            print("test-telegram nije poslan: TELEGRAM_BOT_TOKEN i TELEGRAM_CHAT_ID nisu postavljeni")
+            raise SystemExit(2)
+        print("test-telegram poslan")
     if args.cmd == "dev":
         import uvicorn
         from inbox.app import create_app
@@ -136,8 +148,10 @@ def main(argv: list[str] | None = None) -> None:
         (job / "work").mkdir(exist_ok=True)
         (job / "work" / "gate_reasons.json").write_text(json.dumps(reasons, ensure_ascii=False, indent=1), encoding="utf-8")
         if reasons:
-            db.set_state(con, job.name, "needs_fix", hold_reason="; ".join(reasons)[:500])
-            print(f"{job.name}: gate odbio, {len(reasons)} razlog(a):")
+            previous = db.get_job(con, job.name) or {}
+            next_state = "held" if previous.get("state") == "needs_fix" else "needs_fix"
+            db.set_state(con, job.name, next_state, hold_reason="; ".join(reasons)[:500])
+            print(f"{job.name}: {next_state}, {len(reasons)} razlog(a):")
             for r in reasons:
                 print("  -", r)
             raise SystemExit(1)

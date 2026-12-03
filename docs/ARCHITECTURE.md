@@ -293,8 +293,11 @@ A failed measurement goes back to Hermes once, like the checks above.
 ## 12. CLI: mamactl
 
 ```
-mamactl status                 queue, current job, mode, disk space
+mamactl status                 every job at a glance; with an id: state and artifacts
 mamactl jobs [--last 20]       list jobs with state
+mamactl report [job]            timing and failure reason per stage, from stage_runs
+mamactl run <job> --stage S     run prepare, analyze, candidates or hermes (one new session)
+mamactl worker [--once]         advance unfinished jobs, one new Hermes process per job
 mamactl show <job>             stages, checks.json, log tail
 mamactl retry <job> [--from S] rerun from a stage
 mamactl resend <job> [--to jure|mom]

@@ -187,6 +187,12 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
     with open(job / "work" / "hermes.log", "a", encoding="utf-8") as log:
         log.write(f"=== job {job.name} ===\n")
         r = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
+        fallback = config.load().get("LLM_FALLBACK_MODEL")
+        if r.returncode != 0 and fallback and not (job / "decision.json").exists():
+            # Retry this same job as a new session with an independent model when the primary fails.
+            # It is one job's retry, never another job's context: a wholly new process and budget.
+            log.write(f"\n=== FALLBACK {fallback}: first exit {r.returncode} ===\n")
+            r = subprocess.run(cmd + ["-m", fallback], cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
     if r.returncode != 0:
         raise RuntimeError(f"hermes exited {r.returncode}, see work/hermes.log")
     if not (job / "config.json").exists():
@@ -233,6 +239,18 @@ def next_stage(job: Path) -> str | None:
 
 def advance(job: Path, con) -> str | None:
     """Run stages until the job waits for a human decision (after Hermes) or fails."""
+    state = (db.get_job(con, job.name) or {}).get("state")
+    if state == "needs_fix":
+        # Exactly one repair attempt gets the original gate reasons in its task.md.
+        reasons_path = job / "work" / "gate_reasons.json"
+        reasons = "\n".join(json.loads(reasons_path.read_text(encoding="utf-8"))) if reasons_path.exists() else ""
+        try:
+            write_task(job, reasons)
+            hermes(job, con)
+        except Exception as exc:
+            db.set_state(con, job.name, "failed", hold_reason=str(exc)[:500])
+            return "failed"
+        return (db.get_job(con, job.name) or {}).get("state", "edited")
     while True:
         stage = next_stage(job)
         if stage is None:
@@ -253,7 +271,7 @@ def worker(data: Path, con, once: bool = False, every: int = 60) -> None:
     """Advance every job that is not finished yet. --once is one pass, used by tests and by hand."""
     import time
     while True:
-        rows = con.execute("SELECT id FROM jobs WHERE state IN ('received','prepared','analyzed','candidates') "
+        rows = con.execute("SELECT id FROM jobs WHERE state IN ('received','prepared','analyzed','candidates','needs_fix') "
                            "ORDER BY created_at").fetchall()
         progressed = False
         for r in rows:
