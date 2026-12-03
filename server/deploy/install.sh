@@ -17,11 +17,6 @@ if ! [[ "$EUID" -eq 0 ]]; then
     echo "Run: sudo $ROOT/server/deploy/install.sh" >&2
     exit 1
 fi
-if ! id "$OWNER" >/dev/null 2>&1; then
-    owner_home="$(getent passwd "$OWNER" | cut -d: -f6)"
-else
-    owner_home="/home/$OWNER"
-fi
 run_as() {
     if [[ "$EUID" -eq 0 ]]; then
         runuser -u "$1" -- "$@"
@@ -38,7 +33,7 @@ if [[ ! -x "$VENV/bin/python" ]]; then
     run_as "$OWNER" "$PYTHON" -m venv "$VENV"
 fi
 run_as "$OWNER" "$VENV/bin/python" -m pip install -q --upgrade pip
-run_as "$OWNER" "$VENV/bin/python" -m pip install -q -r "$ROOT/server/requirements.txt" -r "$ROOT/server/editor/requirements.txt" pytest pyyaml requests
+run_as "$OWNER" "$VENV/bin/python" -m pip install -q -r "$ROOT/server/requirements.txt" -r "$ROOT/server/editor/requirements.txt" pytest pytest-bdd pyyaml requests
 
 # One command for Jure and Hermes; no editing of shell profiles or secrets is needed.
 cat > /usr/local/bin/mamactl <<EOF

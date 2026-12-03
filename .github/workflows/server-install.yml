@@ -1,0 +1,28 @@
+name: Server install
+on:
+  workflow_dispatch:
+  push:
+    paths: ["server/**", "client/**", "contracts/**", "tools/**", ".github/**"]
+  pull_request:
+    paths: ["server/**", "client/**", "contracts/**", "tools/**", ".github/**"]
+jobs:
+  ubuntu-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n server/deploy/*.sh
+      # Fake settings and no Hermes or model downloads: this proves bootstrap works from zero
+      # without using any actual key. A real upload/Hermes edit cannot be faked by this step.
+      - name: Bootstrap once with CI test settings
+        run: sudo env MAMA_ADMIN_USER="$USER" DATA_DIR="$RUNNER_TEMP/mama-data" bash server/deploy/bootstrap.sh --ci
+      - name: Bootstrap again to prove idempotency
+        run: sudo env MAMA_ADMIN_USER="$USER" DATA_DIR="$RUNNER_TEMP/mama-data" bash server/deploy/bootstrap.sh --ci
+      - name: Three-second editor render, including bundled fonts
+        run: PYTHONPATH= server/.venv/bin/python tools/smoke_editor.py "$RUNNER_TEMP/editor-smoke"
+      - name: Inbox health and queue
+        run: |
+          PYTHONPATH= python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8787/v1/health').read().decode())"
+          mamactl status
+          mamactl test-mail --to test@example.com || test $? -eq 2
+          test "$(systemctl is-active mama-inbox)" = active
+          test "$(systemctl is-active mama-worker)" = active
