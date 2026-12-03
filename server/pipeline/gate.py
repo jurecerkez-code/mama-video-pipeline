@@ -147,7 +147,45 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     got = re.findall(r"I:\s*(-?\d+\.\d+)\s*LUFS", loud)
     if got and abs(float(got[-1]) + 14) > 1.5:
         reasons.append(f"glasnoća je {got[-1]} LUFS, cilj je -14")
+    if not reasons and env.get("MAMA_VLM_GATE") == "1":
+        reasons.extend(visual_reasons(job, env))
     return reasons
+
+
+def visual_reasons(job: Path, env: dict) -> list[str]:
+    """One picture per question, just as ARCHITECTURE 7 says. Fail closed when the model cannot answer."""
+    from . import vision
+    checks = [
+        ("work/first_frame.png",
+         'Is the woman smiling at the camera with her mouth and eyes, looking into the lens, without blur?',
+         "yes", "cover nema jasan smiješak u kameru"),
+        ("work/first_frame.png", "Does any text or coloured box cover the woman's face or mouth?",
+         "no", "tekst prekriva lice na coveru"),
+        ("work/preview.png", "Does any text or coloured box cover the woman's face or mouth?",
+         "no", "tekst prekriva lice kod kartice"),
+        ("work/sheet_start.png",
+         "Is anyone reaching toward the camera lens to touch, adjust, stop or cover the recording, "
+         "or is the camera shaking? Holding or showing food to the viewer does not count.",
+         "no", "posezanje za kamerom na početku"),
+        ("work/sheet_end.png",
+         "Is anyone reaching toward the camera lens to touch, adjust, stop or cover the recording, "
+         "or is the camera shaking? Holding or showing food to the viewer does not count.",
+         "no", "posezanje za kamerom na završetku"),
+    ]
+    out = []
+    for rel, question, expected, fail in checks:
+        path = job / rel
+        if not path.exists():
+            out.append(f"nedostaje slika za provjeru: {rel}")
+            continue
+        try:
+            result = vision.answer(path, question, env)
+        except Exception as exc:
+            out.append(f"{rel}: {exc}")
+            continue
+        if result.get("answer") != expected:
+            out.append(f"{fail}: {result.get('why', '')}")
+    return out
 
 
 def send_message(env: dict, subject: str, body: str, to: str, attachment: Path | None = None) -> str:
