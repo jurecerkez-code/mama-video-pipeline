@@ -72,6 +72,16 @@ def test_upload_finalize_and_handover(inbox, tmp_path):
     assert again == receipt and len(db.jobs(inbox["con"])) == 1
 
 
+def test_identical_package_resend_does_not_duplicate_job(inbox, tmp_path):
+    m1, files = make_package(tmp_path)
+    upload.Uploader(inbox["url"], inbox["token"], waits=(0,)).send(m1, files, lambda n: None)
+    m2, files2 = make_package(tmp_path)
+    assert m2["package_id"] != m1["package_id"]
+    receipt = upload.Uploader(inbox["url"], inbox["token"], waits=(0,)).send(m2, files2, lambda n: None)
+    assert receipt["duplicate_of"] == m1["package_id"]
+    assert len(db.jobs(inbox["con"])) == 1
+
+
 def test_resume_after_a_drop(inbox, tmp_path):
     m, files = make_package(tmp_path)
     up = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))
