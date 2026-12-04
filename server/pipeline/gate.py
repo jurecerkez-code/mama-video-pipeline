@@ -155,11 +155,18 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
 def visual_reasons(job: Path, env: dict) -> list[str]:
     """One picture per question, just as ARCHITECTURE 7 says. Fail closed when the model cannot answer."""
     from . import vision
+    # The cover is the video's first frame, so judge that frame: a still built from the source differs
+    # by sharpening and colour and the model reads a different face.
+    cover = job / "work" / "cover.png"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", "0", "-i", str(job / "out.mp4"),
+                    "-frames:v", "1", "-vf", "scale=540:-1", str(cover)], check=False)
+    if not cover.exists() and (job / "work" / "first_frame.png").exists():
+        cover.write_bytes((job / "work" / "first_frame.png").read_bytes())  # no video yet: judge the still
     checks = [
-        ("work/first_frame.png",
+        ("work/cover.png",
          'Is the woman smiling at the camera with her mouth and eyes, looking into the lens, without blur?',
          "yes", "cover nema jasan smiješak u kameru"),
-        ("work/first_frame.png", "Does any text or coloured box cover the woman's face or mouth?",
+        ("work/cover.png", "Does any text or coloured box cover the woman's face or mouth?",
          "no", "tekst prekriva lice na coveru"),
         ("work/preview.png", "Does any text or coloured box cover the woman's face or mouth?",
          "no", "tekst prekriva lice kod kartice"),
