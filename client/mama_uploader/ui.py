@@ -29,25 +29,51 @@ class Api:
 
     def __init__(self, clips: list[dict], demo_mode: bool, cfg: config.Config | None = None):
         self._cfg = cfg or config.Config()
-        self._clips = clips
+        self._clips = clips  # dicts for the page (Clip.for_window)
+        self._cam_clips: list = []  # the same clips as detect.Clip objects: the only thing the wipe may touch
         self._demo = demo_mode  # True: fake clips; False: clips from the camera the watcher found
         self._window = None
         self._sending = False
         self._lock = threading.Lock()  # one upload at a time: hers or a waiting package sent later
         self._pending = None
 
+    def _use_camera(self, cam_clips: list) -> None:
+        """Remember the camera's clips twice: as objects for the wipe and as dicts for the page."""
+        self._cam_clips = list(cam_clips)
+        self._clips = [c.for_window() for c in self._cam_clips]
+
+    def camera_found(self, cam_clips: list) -> None:
+        """The watcher found the camera. Clips the server already confirmed are deleted first (decision D2,
+        a package that waited on the laptop was sent later); only new clips reach the window."""
+        clips = list(cam_clips)
+        if self._cfg.wipe_camera:
+            old = wipe.already_sent(clips, wipe.confirmed(package.videos_dir()))
+            if old:
+                log.info("%d clips on the camera are already on the server: deleting them", len(old))
+                wipe.wipe(old)
+                clips = [c for c in clips if c not in old]
+                if not clips:
+                    self._cam_clips, self._clips = [], []
+                    self._show(lambda: self._js("done", {"package": "", "unplug": True}))
+                    return
+        self._use_camera(clips)
+        self._show(lambda: self._js("reset", self.get_start()))
+
     def set_clips(self, clips: list[dict]) -> None:
-        """The watcher found a camera: show its clips and open the window."""
+        """Show these clips (dicts) and open the window; demo mode and tests use it without a camera."""
         self._clips = clips
+        self._show(lambda: self._js("reset", self.get_start()))
+
+    def _show(self, fill) -> None:
         if self._window is None:
             return
         # Show first: a hidden window may not load its page until it is shown. The page asks
         # get_start() itself when it loads; reset() covers a page that was already loaded.
         self._window.show()
         self._to_front()
-        log.info("window shown with %d clips", len(clips))
+        log.info("window shown with %d clips", len(self._clips))
         if self._window.events.loaded.wait(20):
-            self._js("reset", self.get_start())
+            fill()
         else:
             log.error("page did not load within 20 s")
 
@@ -69,7 +95,7 @@ class Api:
         """Camera unplugged before she sent: hide and forget. While sending, Block 5.1 handles it (R4)."""
         if self._sending:
             return
-        self._clips = []
+        self._clips, self._cam_clips = [], []
         if self._window is not None:
             log.info("window hidden: the camera was unplugged before sending")
             self._window.hide()
@@ -120,7 +146,7 @@ class Api:
             self._window.destroy()
         else:
             log.info("window hidden: closed by her (X or U redu)")
-            self._clips = []
+            self._clips, self._cam_clips = [], []
             self._window.hide()
 
     # internal
@@ -214,32 +240,15 @@ class Api:
         progress.set(98, "Provjeravam da je sve stiglo", 0, force=True)
         state.write_text(json.dumps({"state": "confirmed", "package_id": manifest["package_id"],
                                      "receipt": receipt}), encoding="utf-8")
-        # The card is wiped only after the server has begun; until then she keeps the camera plugged in.
-        started = self._wait_started(up, manifest["package_id"], receipt)
-        if started:
-            wipe.wipe(self._clips)
-            progress.set(100, "Snimke su na serveru", 0, force=True)
-            log.info("package %s is being processed; camera wiped", manifest["package_id"])
+        # Decision D2: the receipt names every file with the hash this laptop computed, and a verified copy
+        # stays in Videos\Nutricentar, so the camera is no longer the last copy. Only the clips of this
+        # package are deleted, and only where wipe_camera is on (mom's laptop, set by install.ps1).
+        if self._cfg.wipe_camera:
+            sent_names = {c["name"] for c in copied}
+            wipe.wipe([c for c in self._cam_clips if c.name in sent_names])
         else:
-            log.warning("package %s confirmed but the server has not started; camera left alone", manifest["package_id"])
-        self._js("done", {"package": str(dest), "unplug": started})
-
-    def _wait_started(self, up, pid: str, receipt: dict, seconds: int = 240) -> bool:
-        """True once the server is working on it: a job past 'received', or a duplicate of one already there."""
-        if receipt.get("duplicate_of"):
-            return True
-        import time
-        t0 = time.monotonic()
-        while time.monotonic() - t0 < seconds:
-            try:
-                st = up.job_state(pid).get("state") or ""
-            except Exception as e:  # a flaky tailnet must not cost her the wipe
-                log.warning("job state: %s", e)
-                st = ""
-            if st and st != "received":
-                return True
-            time.sleep(5)
-        return False
+            log.info("wipe_camera is off in client.toml: the camera keeps its clips")
+        self._js("done", {"package": str(dest), "unplug": True})
 
     def on_drop(self, event: dict) -> None:
         """Dropped files: full paths come from pywebview (FACTS W2); the page knows which field."""
@@ -320,7 +329,7 @@ def run(demo_mode: bool = True, debug: bool = False) -> None:
         if not demo_mode:
             keep_running_on_x(win, api)
             watcher = detect.Watcher(
-                on_found=lambda cam: api.set_clips([c.for_window() for c in cam.clips]),
+                on_found=lambda cam: api.camera_found(cam.clips),
                 on_gone=lambda root: api.camera_gone(),
                 dev_mode=cfg.dev_mode,
             )

@@ -54,7 +54,7 @@ Ignored on purpose: a stick without `DCIM\DJI_...`, a phone, `.LRF` and `.SRT` f
    ```
 2. `client\client.toml` now holds the server address and the token. Restart the app.
 3. Plug the camera or the test stick, choose, Pošalji. The clips are copied to `Videos\Nutricentar\<date_time>\` and checked, uploaded in 8 MB pieces that resume after a drop, and the server's receipt is compared with the laptop's hashes. Without a token the app still only simulates sending; with the inbox off it shows "Snimke su sigurno spremljene na laptopu".
-4. `.venv\Scripts\python mamactl.py jobs` shows the job as `received`; its folder `%LOCALAPPDATA%\mama-pipeline\data\jobs\<id>\package\` (clips, `prilozi\`, `manifest.json`, `skripta.txt`) is where the worker and Hermes take over (Blocks 2.1 and 3.1). The camera is not wiped yet: that comes with the rest of Block 5.1.
+4. `.venv\Scripts\python mamactl.py jobs` shows the job as `received`; its folder `%LOCALAPPDATA%\mama-pipeline\data\jobs\<id>\package\` (clips, `prilozi\`, `manifest.json`, `skripta.txt`) is where the worker and Hermes take over (Blocks 2.1 and 3.1). The camera is wiped after the receipt only when `client.toml` has `wipe_camera = true` (decision D2); it is off unless set, so the test stick stays as it is.
 
 ## Install it like on mom's laptop (the exe)
 
@@ -103,13 +103,13 @@ client/
     DESIGN.md        tokens and layout, from nutricentarzg.com
     fonts/           Google Sans, bundled (SIL Open Font License, FACTS W5)
   requirements.txt pywebview
-    awake.py         SetThreadExecutionState keep awake
+    awake.py         SetThreadExecutionState keep awake (not built yet, Block 5.2)
     report.py        report to the server at start and hourly (Block 5.4)
     update.py        remote update with hash check and fallback (Block 5.4)
   dev_upload.py      CLI: upload a folder as a package (phase 4 test tool)
   install-dev.ps1    Jure's laptop now: start with Windows from the venv, -Stop, -Remove
   install.ps1        install to %LOCALAPPDATA%\MamaUploader, Startup shortcut, write client.toml
-  client.toml.example   server_url, device_token, dev_mode
+  client.toml.example   server_url, device_token, dev_mode, wipe_camera
 ```
 
 Build: GitHub Actions on `windows-latest`, PyInstaller one file `MamaUploader.exe`, attached to a GitHub release.

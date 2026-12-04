@@ -47,7 +47,8 @@ if ($Token -or -not (Test-Path $toml)) {
     @(
         "server_url = `"$Server`"",
         "device_token = `"$Token`"",
-        "dev_mode = false"
+        "dev_mode = false",
+        "wipe_camera = true"
     ) | Set-Content -Path $toml -Encoding UTF8
 }
 

@@ -12,6 +12,9 @@ class Config:
     server_url: str = "http://video-server:8787"
     device_token: str = ""
     dev_mode: bool = False  # also take the fake camera stick of Block 5.1
+    # Delete sent clips from the camera after the server's receipt (decision D2). Off unless client.toml says
+    # so: install.ps1 turns it on for mom's laptop, so a test stick on Jure's laptop is never emptied by surprise.
+    wipe_camera: bool = False
 
 
 def app_dir() -> Path:
@@ -29,4 +32,5 @@ def load(path: Path | None = None) -> Config:
         server_url=str(data.get("server_url", Config.server_url)),
         device_token=str(data.get("device_token", "")),
         dev_mode=bool(data.get("dev_mode", False)),
+        wipe_camera=bool(data.get("wipe_camera", False)),
     )

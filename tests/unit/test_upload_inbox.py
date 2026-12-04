@@ -131,14 +131,66 @@ def test_the_window_sends_for_real(inbox, tmp_path, monkeypatch):
     api = ui.Api([], demo_mode=False, cfg=config.Config(server_url=inbox["url"], device_token=inbox["token"]))
     calls = []
     api._js = lambda name, payload: calls.append((name, payload))
-    api._clips = [c.for_window() for c in cam.clips]
+    api._use_camera(cam.clips)
+    t0 = time.monotonic()
     api._send({"kind": "series", "name": "Probava", "parts": 2, "scripts": ["dio 1 i dio 2"], "scripts_combined": True})
     assert calls[-1][0] == "done", calls[-3:]
+    assert time.monotonic() - t0 < 30, "the window must not wait for the worker before saying thanks"
     local = Path(calls[-1][1]["package"])
     assert json.loads((local / "state.json").read_text(encoding="utf-8"))["state"] == "confirmed"
     assert any(n == "progress" and p["status"].startswith("Šaljem") for n, p in calls)
     assert db.jobs(inbox["con"])[0]["kind"] == "series"
-    assert all(c.path.exists() for c in cam.clips)  # the camera is not wiped yet (rest of Block 5.1)
+    assert all(c.path.exists() for c in cam.clips), "wipe_camera is off by default: a test stick is never emptied"
+
+
+def test_after_the_receipt_the_sent_clips_leave_the_camera(inbox, tmp_path, monkeypatch):
+    """Decision D2 on mom's laptop (wipe_camera = true): the receipt matches, the clips and sidecars go,
+    the window says thanks. This is the path that crashed on 3 Dec (the wipe got the page's dicts)."""
+    from mama_uploader import config, detect, ui
+    sys.path.insert(0, str(ROOT / "tests" / "unit"))
+    from test_client_detect import POCKET3, make_drive
+    monkeypatch.setattr(package, "videos_dir", lambda: tmp_path / "Videos" / "Nutricentar")
+    root = make_drive(tmp_path / "D", POCKET3)
+    cam = detect.find_camera(root)
+    foreign = root / "DCIM" / "notes.txt"; foreign.write_text("not a clip")
+    api = ui.Api([], demo_mode=False, cfg=config.Config(server_url=inbox["url"], device_token=inbox["token"],
+                                                        wipe_camera=True))
+    calls = []
+    api._js = lambda name, payload: calls.append((name, payload))
+    api._use_camera(cam.clips)
+    api._send({"kind": "single", "scripts": ["tekst"]})
+    assert calls[-1][0] == "done", calls[-3:]
+    assert not any(c.path.exists() for c in cam.clips)
+    assert not any(s.exists() for c in cam.clips for s in c.sidecars)
+    assert foreign.exists(), "only the files of the package are deleted"
+    local = Path(calls[-1][1]["package"])
+    assert all((local / c.name).exists() for c in cam.clips), "the verified laptop copy stays"
+
+
+def test_clips_the_server_already_has_are_deleted_on_the_next_connection(inbox, tmp_path, monkeypatch):
+    """A package that waited on the laptop and was sent later: its clips go when the camera comes back."""
+    from mama_uploader import config, detect, ui
+    sys.path.insert(0, str(ROOT / "tests" / "unit"))
+    from test_client_detect import POCKET3, make_drive
+    videos = tmp_path / "Videos" / "Nutricentar"
+    monkeypatch.setattr(package, "videos_dir", lambda: videos)
+    root = make_drive(tmp_path / "D", POCKET3)
+    cam = detect.find_camera(root)
+    off = ui.Api([], demo_mode=False, cfg=config.Config(server_url=inbox["url"], device_token=inbox["token"]))
+    off._js = lambda *a: None
+    off._use_camera(cam.clips)
+    off._send({"kind": "single", "scripts": [""]})  # confirmed, camera kept (wipe off on this laptop)
+    assert all(c.path.exists() for c in cam.clips)
+    on = ui.Api([], demo_mode=False, cfg=config.Config(server_url=inbox["url"], device_token=inbox["token"],
+                                                       wipe_camera=True))
+    shown = []
+    on._show = lambda fill: shown.append(fill)
+    on._js = lambda name, payload: shown.append((name, payload))
+    on.camera_found(detect.find_camera(root).clips)
+    assert not any(c.path.exists() for c in cam.clips)
+    assert on._clips == [] and shown, "the window opens on the thanks screen"
+    shown[0]()
+    assert shown[-1][0] == "done"
 
 
 def test_mamactl_writes_the_client_toml(tmp_path, monkeypatch, capsys):
@@ -216,7 +268,7 @@ def test_pending_waits_while_mom_is_sending(inbox, tmp_path):
 
 
 def test_job_state_endpoint_the_window_waits_on(inbox):
-    """The uploader wipes the card only when the job moves past 'received' (Block 5.1)."""
+    """How far the job of a package has come; for Jure's tools, the wipe does not wait on it (decision D2)."""
     auth = {"Authorization": "Bearer " + inbox["token"]}
     assert requests.get(inbox["url"] + "/v1/jobs/nope", headers=auth, timeout=10).status_code == 404
     jid = "01JOBSTATE00000000000000"

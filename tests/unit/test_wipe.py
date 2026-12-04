@@ -45,3 +45,22 @@ def test_a_missing_file_is_not_a_failure(tmp_path):
     deleted, problems = wipe.wipe([clip(tmp_path / "gone.MP4", 10)])
 
     assert deleted == 0 and not problems
+
+
+def test_the_page_dicts_never_crash_the_wipe(tmp_path):
+    """3 Dec: the window passed its dicts and the wipe raised after a good upload."""
+    a = tmp_path / "DJI_0001.MP4"
+    a.write_bytes(b"x" * 10)
+    deleted, problems = wipe.wipe([{"name": a.name, "size": 10, "path": str(a)}])
+    assert deleted == 0 and problems and a.exists()
+
+
+def test_already_sent_needs_the_same_hash(tmp_path):
+    import hashlib
+    a = tmp_path / "DJI_0001.MP4"
+    a.write_bytes(b"x" * 10)
+    digest = hashlib.sha256(b"x" * 10).hexdigest()
+    c = SimpleNamespace(path=a, size=10, sidecars=[], name=a.name)
+    assert wipe.already_sent([c], {a.name: (10, digest)}) == [c]
+    assert wipe.already_sent([c], {a.name: (10, "0" * 64)}) == []
+    assert wipe.already_sent([c], {a.name: (11, digest)}) == []

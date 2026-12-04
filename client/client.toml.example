@@ -2,3 +2,4 @@
 server_url = "http://video-server:8787"   # on Jure's laptop while building: http://127.0.0.1:8787
 device_token = ""          # from `mamactl device add mama-laptop`, never in git
 dev_mode = false           # true only on Jure's laptop: also takes the fake camera stick (Block 5.1)
+wipe_camera = true         # delete sent clips from the camera after the server's receipt; false on Jure's laptop with the test stick

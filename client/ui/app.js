@@ -140,9 +140,7 @@
 
   function done(p) {
     const lead = $('#done-lead');
-    if (lead) lead.textContent = (p && p.unplug === false)
-      ? 'Snimke su na serveru, ali obrada još nije počela. Kameru ostavi u laptopu dok ne dobiješ potvrdu.'
-      : 'Možeš izvaditi kameru i zatvoriti laptop. Video ćeš dobiti na mail.';
+    if (lead) lead.textContent = 'Možeš izvaditi kameru i zatvoriti laptop. Video ćeš dobiti na mail.';
     show('done');
     chime();
   }
