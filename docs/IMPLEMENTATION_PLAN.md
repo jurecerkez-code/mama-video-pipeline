@@ -15,7 +15,7 @@ The eight phases in one sentence: **make it Safe, teach the Editor, give it a Br
 
 ## Schedule
 
-23 blocks, about 29 evenings. Today is 1 December 2026; the install window is the Christmas trip.
+23 blocks, about 29 evenings. Planned on 1 December 2026; on 4 December the plan was matched to what was already built (BUILD_LOG). The install window is the Christmas trip.
 
 | Week | Phases | Blocks | Result at the end of the week |
 |---|---|---|---|
@@ -59,46 +59,46 @@ How each part is tested and how it fits the whole: [TESTING.md](TESTING.md).
 Done when: a test mail from the sender account reached you, the bot sent you a Telegram message, and both model names appear in Nebius' `/v1/models` list.
 
 **Block 0.2 Build machine**
-- [ ] On Windows: Python 3.12, ffmpeg, Git and `gh` (winget), this repo cloned
-- [ ] Hermes on Windows answers with your Nebius model
-- [ ] Copy the old mom videos into `~\golden\` from `Documents\CODE university\PROJEKTI\suplementi PALO` (map in BUILD_GUIDE 0.2); ask mom to record one recipe now for `recipe-1`
+- [x] On Windows: Python 3.12, ffmpeg, Git and `gh` (winget), this repo cloned
+- [x] Hermes on Windows answers with your Nebius model
+- [x] Copy the old mom videos into `~\golden\` from `Documents\CODE university\PROJEKTI\suplementi PALO` (map in BUILD_GUIDE 0.2); ask mom to record one recipe now for `recipe-1`
 
 Done when: `hermes chat --oneshot -q "hello"` answers in PowerShell, `python tools\next.py` runs, and `~\golden\` has 3 single videos, the series and the no script video (the recipe may follow until Block 2.3).
 
 ## Phase 1: Editor, renders on the build machine
 
 **Block 1.1 Install the editor**
-- [ ] Python venv and deps (`server/editor/README.md`), Inter fonts into `server/editor/fonts/`, prefetch the models; check `~\golden\` follows the layout from BUILD_GUIDE
-- [ ] E7: the editor finds fonts on Windows and Linux (no `fc-match` needed)
-- [ ] Run `analyze` on golden video 1
+- [x] Python venv and deps (`server/editor/README.md`), Inter fonts into `server/editor/fonts/`, prefetch the models; check `~\golden\` follows the layout from BUILD_GUIDE
+- [x] E7: the editor finds fonts on Windows and Linux (no `fc-match` needed)
+- [x] Run `analyze` on golden video 1
 
 Done when: `work/tr.json` and contact sheets exist for golden video 1.
 
 **Block 1.2 Reproduce a known video**
-- [ ] Write its `config.json` by hand (from the old chat or by looking at the final)
-- [ ] `plan`, then `render`
+- [x] Write its `config.json` by hand (from the old chat or by looking at the final)
+- [x] `plan`, then `render`
 - [ ] Compare side by side with the delivered final
 
 Done when: the render looks like the approved final.
 
 **Block 1.3 Editor changes** (see `server/editor/README.md`)
-- [ ] E1 `max_mb` config key (default 28.5, pipeline uses 17)
+- [x] E1 `max_mb` config key (default 28.5, pipeline uses 17)
 - [ ] E2 Whisper model, threads and glossary from environment; measure the Croatian candidates on mom's golden videos and set the winner as default (D12)
-- [ ] E3 `intro.credentials` line under the subtitle (draws nothing when empty)
+- [ ] E3 `intro.credentials` line under the subtitle (draws nothing when empty); E4 `plan.json` and `captions.json`; E8 to E12 (empty fixes, assemble, speedups, faster zoom, sheets from any video), each with the skill's workaround deleted
 
-Done when: golden video 1 renders under 17 MB and looks the same, and `golden/asr_report.md` shows the chosen model has the lowest word error rate on her voice.
+Done when: golden video 1 renders under 17 MB and looks the same (SSIM 0.98 or more after E11, and faster), and `golden/asr_report.md` shows the chosen model has the lowest word error rate on her voice.
 
 ## Phase 2: Brain, Hermes edits like you would
 
 **Block 2.1 Hermes edits one video**
 - [x] Hermes profile `mama`: Nebius tool calling model plus a Nebius vision model as `auxiliary.vision`, the `mama-video-auto` skill, `approvals.deny` list, no mail, messaging or web tools
-- [ ] `server/pipeline/hermes_edit.py`: writes the task for one job folder and runs `hermes chat -p mama --oneshot` with the skill and a time limit
+- [ ] Decide stage (decision D3): the worker starts `hermes -p mama chat --oneshot -s mama-video-auto` with `task.md` and no secret in its environment (done 4 Dec); Hermes writes `decision.json` and `config.json`, runs `plan`, looks, and ends without rendering or sending; the skill loses render, submit and the interactive lessons; `tools/profile.py` copies the whole skill folder
 - [ ] Run it on golden video 1
 
-Done when: Hermes, started by the script with nobody typing, produced a valid `decision.json` and `out.mp4` for golden video 1.
+Done when: Hermes, started by the worker with nobody typing, produced a valid `decision.json` and `config.json` for golden video 1 and ended without rendering, and the worker's render of it is one you would send.
 
 **Block 2.2 Golden comparison**
-- [ ] Let Hermes edit the 3 golden single videos
+- [ ] Let Hermes edit the 3 golden single videos, with the main model and with one other tool calling model
 - [ ] Compare title, cuts and cover with the approved versions; change only the skill text, not code
 - [ ] Save the comparison in `golden/report.md`
 
@@ -114,28 +114,28 @@ Done when: the golden series comes out as the right number of parts in the right
 ## Phase 3: Factory, jobs run, are checked and sent by themselves
 
 **Block 3.1 Queue and stages**
-- [ ] SQLite queue and stage runner: prepare, analyze, candidates, then hand the job to Hermes; resume after a crash
-- [ ] `mamactl status | jobs | show | retry | enqueue`
+- [ ] SQLite queue and stage runner: prepare, analyze, candidates, Hermes, then check and render by the worker (decision D3); resume after a crash (done 4 Dec: running states picked up again, atomic `src.mp4`, 2 retries with a wait, Telegram on held and failed)
+- [ ] `mamactl status | jobs | show | retry | enqueue` (all but `enqueue` done 4 Dec)
 - [ ] Kill the worker during analyze and Hermes during render, restart, the job continues
 
 Done when: `mamactl enqueue ~/golden/1` ends with Hermes' `out.mp4`, even after a forced restart.
 
 **Block 3.2 The gate**
-- [ ] `mamactl submit <job>`: validates every `decision.json`, runs the rule and image checks, measures loudness, lip sync and size (ARCHITECTURE section 7)
-- [ ] A failed submit returns the reasons to Hermes for one fix; a second failure holds the job
+- [ ] `mamactl submit <job>`: validates every `decision.json`, runs the rule and image checks before the render and on frames cut from `out.mp4` after it, measures loudness, lip sync, size and duration against `plan.json`, reads its limits only from the `.env` file, and moves a job whose vision model gave no answer to `gate_retry` (ARCHITECTURE section 7)
+- [ ] A failed submit returns the reasons to a new Hermes session for one fix; a second failure holds the job
 - [ ] Break one golden package on purpose (cut script lines) and see it held
 
 Done when: good jobs pass the gate, the broken one is held with a readable reason.
 
 **Block 3.3 Sending and alerts**
 - [ ] A passed submit sends the mail, one per video (shadow mode: to Jure); Telegram on done, held, failed
-- [ ] `mamactl test-mail`, `test-telegram`, `test-llm`
+- [ ] `mamactl test-mail`, `test-telegram` (both exist), `test-llm`, `resend`, `approve`
 - [ ] Optional Healthchecks ping
 
 Done when: Hermes' golden video arrives in your mail and Telegram says done. Then the stick test: plug the test stick, send from the window, and the video arrives in your mail by itself ([HERMES_START.md](HERMES_START.md#first-milestone-stick-to-mail)).
 
 **Block 3.4 Runs by itself (Linux services, proven in GitHub Actions)**
-- [ ] `server/deploy/install.sh`: systemd services `mama-inbox` and `mama-worker` (start on boot, restart after a crash), the daily maintenance timer, the Healthchecks ping in the worker
+- [ ] `server/deploy/install.sh`: systemd services `mama-inbox` and `mama-worker` as user `mama` (start on boot, `Restart=always`), the `.env` readable for group `mama` only (640), the daily maintenance timer with retention, the Healthchecks ping in the worker
 - [ ] GitHub Actions job `server-install` on a fresh Ubuntu 24.04: runs `install.sh` with test settings, a fake Hermes and a 10 second synthetic test clip; checks both services are active. Runs only when `server/` changes or by hand, to stay inside the free Actions allowance (FACTS B6)
 - [ ] In that job: kill the worker and see systemd restart it; enqueue the test clip and see the job reach `done`
 
@@ -144,14 +144,14 @@ Done when: the `server-install` job is green on GitHub.
 ## Phase 4: Door, uploads and the weekly self test
 
 **Block 4.1 Upload**
-- [ ] FastAPI inbox per ARCHITECTURE section 3
-- [ ] Device tokens, finalize with hash receipt, idempotent
+- [x] FastAPI inbox per ARCHITECTURE section 3
+- [x] Device tokens, finalize with hash receipt, idempotent
 - [ ] `client/dev_upload.py` uploads a folder to the inbox running on your laptop; stop the inbox mid upload, start it again, the upload resumes
 
 Done when: a folder from Windows becomes a job and a mail, with one forced connection drop on the way.
 
 **Block 4.2 Weekly self test**
-- [ ] `mamactl e2e`: uploads golden video 1 through the inbox as device `selftest`, waits for Hermes and the gate, prints pass or fail with timings; self test jobs only ever mail Jure
+- [ ] `mamactl e2e`: uploads golden video 1 through the inbox as device `selftest`, waits for Hermes and the gate, prints pass or fail with timings; self test jobs only ever mail Jure; the fake editor (`MAMA_FAKE_EDITOR=1`) for the module tests
 - [ ] Weekly timer (Sunday 06:00) that runs it and posts the result on Telegram; `server-install` checks it is installed and enabled
 - [ ] Break something on purpose (wrong model name in `.env`) and see the self test fail with a clear reason
 
@@ -167,15 +167,15 @@ Done when: a folder sent from the MacBook over Tailscale became a mail in your i
 ## Phase 5: App, mom's Windows app
 
 **Block 5.1 Core without UI**
-- [ ] Drive detection, copy, verify, state files, pending queue
-- [ ] Upload with the same code as `dev_upload.py`, wipe only confirmed hashes
-- [ ] Test with a USB stick that has a fake `DCIM` folder
+- [x] Drive detection, copy, verify, state files, pending queue
+- [x] Upload with the same code as `dev_upload.py`, wipe only confirmed hashes (after the receipt, and confirmed leftovers on the next connection; only with `wipe_camera = true`)
+- [ ] Test with a second USB stick that has a fake `DCIM` folder and `wipe_camera = true` (never the read only test stick); free space check before copying
 
 Done when: plugging the stick produces a job and empties the stick's `DCIM` only after the receipt.
 
 **Block 5.2 UI and packaging** (the window itself is already built in demo mode, `client/README.md`; this block connects it to Block 5.1 and packages it)
 - [ ] pywebview screens from `docs/UX_COPY_HR.md` and `client/ui/DESIGN.md` (greeting, single, series with "poveži sama", recipe, text or dropped or chosen `.docx`/`.txt`, moving progress), keep awake
-- [ ] GitHub Actions builds `MamaUploader.exe` only on version tags (Windows minutes cost more of the allowance, FACTS B6); `install.ps1` with Startup shortcut
+- [x] GitHub Actions builds `MamaUploader.exe` only on version tags (Windows minutes cost more of the allowance, FACTS B6); `install.ps1` with Startup shortcut
 - [ ] Install on your Windows laptop, reboot, plug the stick, send once as each of the three kinds
 
 Done when: after a reboot the app opens by itself and all three kinds work end to end on your laptop.
@@ -197,7 +197,7 @@ Done when: your Windows laptop updated itself to a new version without you touch
 ## Phase 6: Mom, server host and install at mom's (Christmas trip)
 
 **Block 6.1 Bootstrap script**
-- [ ] `server/deploy/bootstrap.sh` per ARCHITECTURE section 11: turns a fresh Ubuntu 24.04 into the server host, idempotent, never interactive; plus `secrets.sh`, which Jure runs himself to type each secret into the `.env`
+- [ ] `server/deploy/bootstrap.sh` per ARCHITECTURE section 11: turns a fresh Ubuntu 24.04 into the server host, idempotent, never interactive (users `mama` and `mamaedit`, Hermes started as `mamaedit` without secrets, the converted Whisper folder copied from the build machine); plus `secrets.sh`, which Jure runs himself to type each secret into the `.env`
 - [ ] GitHub Actions job `bootstrap` on a fresh Ubuntu 24.04: runs it with test secrets in non interactive mode (`--ci`, fake Hermes, no Tailscale login), then `pytest` and `mamactl e2e`
 - [ ] The same job runs it a second time: nothing changes and e2e passes again
 

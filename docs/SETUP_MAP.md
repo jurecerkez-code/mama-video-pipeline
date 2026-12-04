@@ -30,6 +30,6 @@ Bring with you: USB stick with `MamaUploader.exe` and `install.ps1`, the printed
 
 | Secret | Where | Never |
 |---|---|---|
-| Gmail app password, Nebius key, Telegram token, Healthchecks URL | the `.env`: `%LOCALAPPDATA%\mama-pipeline\.env` on Windows, `/etc/mama-pipeline/.env` (mode 600) on the server host | in git, in an agent chat |
+| Gmail app password, Nebius key, Telegram token, Healthchecks URL | the `.env`: `%LOCALAPPDATA%\mama-pipeline\.env` on Windows, `/etc/mama-pipeline/.env` (owner `root:mama`, mode 640) on the server host | in git, in an agent chat |
 | Device tokens | hashed in `queue.sqlite`; the plain token only in each laptop's `client.toml` | in git |
 | Tailscale | your Tailscale account | shared with mom |

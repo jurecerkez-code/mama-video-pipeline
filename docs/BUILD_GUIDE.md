@@ -44,7 +44,7 @@ Croatian exactly what to check. Do not start the next block.
 | **Windows laptop** | the same laptop, Windows side: builds and tests mom's app |
 | **Mom's laptop** | Windows, in Croatia, gets the app in Block 6.3 |
 | `~/mama-video-pipeline` | this repo, cloned on Windows (and later on the server host) |
-| `.env` | all secrets and settings: `%LOCALAPPDATA%\mama-pipeline\.env` on Windows, `/etc/mama-pipeline/.env` (mode 600) on the server host |
+| `.env` | all secrets and settings: `%LOCALAPPDATA%\mama-pipeline\.env` on Windows, `/etc/mama-pipeline/.env` (owner `root:mama`, mode 640) on the server host |
 | `/data` | jobs, queue, finished videos |
 | `~/golden` | old approved mom videos used as tests (single, series, recipe), never in git |
 
@@ -211,8 +211,11 @@ subtitle, start, end, card word), run plan and render, then make
 
 ```
 Read docs/DECISIONS.md D12 and the "Croatian transcription" rows of
-docs/FACTS.md. Implement editor changes E1, E2 and E3 from
-server/editor/README.md. For E2: write ~/golden/1..3/reference.txt from the
+docs/FACTS.md. Implement editor changes E2, E3, E4 and E8 to E12 from
+server/editor/README.md (E1 is done). For every change the skill works
+around today (skills/mama-video-auto: empty fixes, assemble, speedups,
+sheets from src.mp4), delete the workaround from the skill in the same
+commit. For E2: write ~/golden/1..3/reference.txt from the
 current transcript and stop until Jure has corrected them. Then convert each
 candidate model from D12 to CTranslate2 int8 with ct2-transformers-converter,
 transcribe golden 1..3 with the same settings, and write golden/asr_report.md:
@@ -245,7 +248,7 @@ Watch the new `compare.mp4`: looks the same as before.
 | Who | You choose the model and put the key in `.env`, the agent builds |
 | Time | 1 to 2 evenings |
 
-This is the heart of the project: Hermes doing for mom's videos what Claude does today with the `mama-video` skill, started by a script, with nobody typing.
+This is the heart of the project: Hermes doing for mom's videos what Claude does today with the `mama-video` skill, started by the worker, with nobody typing. Decision D3: Hermes decides (title, cuts, cover, `plan`, looking at the frames) and ends; the worker renders and the gate sends.
 
 **You:**
 1. Create the `.env` from `.env.example` and fill the Nebius lines (skip if done in Block 0.1): `NEBIUS_API_KEY`, `LLM_TEXT_MODEL` (Hermes' main model, must support tool calling, for example Qwen3.5-397B-A17B) and `LLM_VISION_MODEL` (sees images, for example Qwen2.5-VL-72B-Instruct; Hermes uses it as `auxiliary.vision` and the gate asks it directly).
@@ -266,20 +269,27 @@ profile "mama" (own config and memory, not Alfred's): main model = the
 Nebius tool calling model from the .env, auxiliary.vision = the Nebius
 vision model from the .env, skill skills/mama-video-auto from this repo,
 toolsets terminal, file, vision and skills only, approvals.deny list per
-docs/ARCHITECTURE.md section 6. Then build server/pipeline/hermes_edit.py
-per section 6 (hermes chat -p mama --oneshot -Q --query-file task.md ...)
-and run it on ~/golden/1. Check every flag against hermes chat --help on
-the installed version; if one differs, fix ARCHITECTURE and FACTS.
+docs/ARCHITECTURE.md section 6 (the profile exists: server/hermes/profile).
+Then finish the decide stage in server/pipeline/stages.py per section 6
+(hermes -p mama chat --oneshot -Q --query-file task.md -s mama-video-auto):
+Hermes writes decision.json and config.json, runs plan, looks, and ends; it
+holds through "hold": true in decision.json. Remove render, submit, "if Jure
+asks" and MAX_MAIL_MB from the skill, make tools/profile.py copy the whole
+skill folder (references, scripts), and let scripts/gate_probe.py take its
+paths from task.md. Run it on ~/golden/1 and render the decision with the
+worker. Check every flag against hermes chat --help on the installed
+version (FACTS H14: --run-budget is not in the CLI reference); if one
+differs, fix ARCHITECTURE and FACTS.
 ```
 
 **Check**
 
 ```powershell
-ls ~\golden\1                          # decision.json, config.json, out.mp4, hermes.log
-Get-Content ~\golden\1\hermes.log -Tail 40   # Hermes read the skill, looked at the frames, rendered
+ls ~\golden\1                          # decision.json, config.json, work\hermes.log, then out.mp4 from the worker
+Get-Content ~\golden\1\work\hermes.log -Tail 40   # Hermes read the skill, looked at the frames, ended without rendering
 ```
 
-Watch `out.mp4`. You typed nothing between starting the script and the finished video.
+Watch `out.mp4`. You typed nothing between starting the worker and the finished video.
 
 ### Block 2.2: Golden comparison
 
@@ -293,10 +303,13 @@ Watch `out.mp4`. You typed nothing between starting the script and the finished 
 **Agent prompt:**
 
 ```
-Run hermes_edit.py on ~/golden/1, 2 and 3 and write ~/golden/report.md: per
-video the approved values next to Hermes' (title, subtitle, start, end,
-fixes, cover frame) and a side by side compare.mp4. If something is off,
-change only skills/mama-video-auto/SKILL.md and run again.
+Run the decide stage and the worker's render on ~/golden/1, 2 and 3, once
+with the main model from the .env and once with a second tool calling model
+from the live Nebius list, and write ~/golden/report.md: per video the
+approved values next to each model's (title, subtitle, start, end, fixes,
+cover frame), minutes per session, and a side by side compare.mp4. If
+something is off, change only skills/mama-video-auto/SKILL.md and run again.
+Keep the better model as LLM_TEXT_MODEL.
 ```
 
 **Check:** open `~/golden/report.md` and the three `compare.mp4`. For each video: would you send Hermes' version to mom as it is? 3 of 3.
@@ -315,7 +328,8 @@ Mom sends one of three kinds (decision D1): a single video, a series (several pa
 **Agent prompt:**
 
 ```
-Extend hermes_edit.py and the task for the kinds series and recipe from
+Extend the decide stage, task.md and the worker's render (one out_<n>.mp4
+per part, sent only when every part passes) for the kinds series and recipe from
 docs/ARCHITECTURE.md section 6 and the skill sections "Series" and "Recipe
 videos". Run Hermes on ~/golden/series-1 (once with the part scripts, once
 without) and on ~/golden/recipe-1, and add both to ~/golden/report.md.
@@ -340,19 +354,20 @@ without) and on ~/golden/recipe-1, and add both to ~/golden/report.md.
 **Agent prompt:**
 
 ```
-Build the SQLite queue, the stage runner (prepare, analyze, candidates, then
-the Hermes edit stage) and mamactl status, jobs, show, retry, enqueue
-(docs/ARCHITECTURE.md sections 4, 5, 12).
+The queue, the stage runner and mamactl status, jobs, show and retry exist
+(BUILD_LOG 4 Dec). Add the stages check and render to the worker per
+docs/ARCHITECTURE.md section 5 (decision D3: the worker renders, Hermes only
+decides), the job states table there, and mamactl enqueue (section 12).
 ```
 
 **Check**
 
 ```powershell
 mamactl enqueue ~\golden\1
-mamactl status                        # job moves: prepare, analyze, candidates, edit
+mamactl status                        # job moves: prepare, analyze, candidates, hermes, check, render
 ```
 
-While Whisper runs, stop the worker with Ctrl+C and start it again: the job continues. Do the same while Hermes renders. At the end `out.mp4` exists in the job folder under `DATA_DIR` (on Windows by default `%LOCALAPPDATA%\mama-pipeline\data\jobs\<id>\`).
+While Whisper runs, stop the worker with Ctrl+C and start it again: the job continues. Do the same while the worker renders. At the end `out.mp4` exists in the job folder under `DATA_DIR` (on Windows by default `%LOCALAPPDATA%\mama-pipeline\data\jobs\<id>\`).
 
 ### Block 3.2: The gate
 
@@ -363,13 +378,17 @@ While Whisper runs, stop the worker with Ctrl+C and start it again: the job cont
 | Who | Agent |
 | Time | 1 to 2 evenings |
 
-The gate is what lets you trust Hermes without watching: Hermes can only send through `mamactl submit`, and submit only sends what passes.
+The gate is what lets you trust Hermes without watching: Hermes cannot send at all, the worker runs `mamactl submit`, and submit only sends what passes, judged on frames that code made.
 
 **Agent prompt:**
 
 ```
-Build mamactl submit and mamactl hold with the gate from
-docs/ARCHITECTURE.md section 7, including the one second chance for Hermes.
+Finish mamactl submit and the gate from docs/ARCHITECTURE.md section 7: the
+checks before the render on the worker's own plan, the checks after it on
+frames cut from out.mp4 (E12), limits read only from the .env file, the
+gate_retry state for a vision model without an answer, the duration against
+plan.json, lip sync and silent holes, and the one second chance for Hermes
+(a new session with the reasons).
 Then make a broken copy of ~/golden/2 with half of skripta.txt missing from
 the recording and show that it gets held with a readable reason.
 ```
@@ -541,16 +560,19 @@ The video (with the fake editor: the clip itself) arrives in your inbox. Then se
 | Time | 2 evenings |
 | You need | a USB stick |
 
-**You:** make a fake camera: on the USB stick create `DCIM\DJI_001\` and copy 2 short clips from a golden video into it. Set `dev_mode = true` in `client.toml`, because the real client ignores drives that are not a DJI camera.
+Already built (BUILD_LOG 1 and 4 Dec): detection, copy and verify, upload with resume, the pending queue, and the wipe after the receipt plus the wipe of already confirmed clips on the next connection. What is left is the check with a stick you may empty.
+
+**You:** make a fake camera on a **second** USB stick, never on the read only test stick: create `DCIM\DJI_001\` and copy 2 short clips from a golden video into it. In `client.toml` set `dev_mode = true` (the client ignores drives that are not a DJI camera) and `wipe_camera = true` (off by default, so the test stick is never emptied). Set `wipe_camera = false` again when you are done.
 
 **Agent prompt:**
 
 ```
-Build the client core from client/README.md (detect, package, upload, wipe)
-without UI, as a console program. Test it with my USB stick.
+Read client/README.md. Check the client core (detect, package, upload, wipe)
+against Block 5.1 with my second stick and wipe_camera = true, and add the
+free space check from docs/ARCHITECTURE.md "Client numbers".
 ```
 
-**Check:** plug the stick in. The console shows copy, verify, upload, receipt. Only after the receipt the clips disappear from the stick. A job runs on the server.
+**Check:** plug the stick in and send. The window shows copy, verify, upload and "Hvala ti, mama!". Only after the receipt the clips disappear from the stick, and the copy stays in `Videos\Nutricentar`. A job runs on the server.
 
 ### Block 5.2: UI and packaging
 
@@ -654,7 +676,7 @@ SMTP_APP_PASSWORD, MAIL_MOM, MAIL_JURE, TELEGRAM_BOT_TOKEN,
 TELEGRAM_CHAT_ID, HEALTHCHECK_URL) from the Windows .env, ignores the
 Windows only lines, asks with read -s for any that are missing, sets the
 server lines itself (DATA_DIR=/data, PIPELINE_MODE=shadow, INBOX_BIND = this
-machine's Tailscale IP), writes /etc/mama-pipeline/.env with mode 600,
+machine's Tailscale IP), writes /etc/mama-pipeline/.env (owner root:mama, mode 640),
 deletes FILE, and prints only the key names it filled, never a value. --ci mode: secrets
 from environment, fake Hermes, no Tailscale login. Add the GitHub Actions job
 bootstrap: fresh ubuntu-24.04, bootstrap.sh --ci, pytest, mamactl e2e, then

@@ -75,8 +75,8 @@ Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Fac
 | records with the Pocket 3 | copies the clips to her disk and checks every copy |
 | plugs it into her laptop, taps "file transfer" on the camera | uploads to Jure's server over a private network |
 | chooses one video, a series or a recipe, pastes the script (or sends without one) | wipes the camera only after the server confirmed every file |
-| waits for **"Hvala ti, mama!"**, unplugs, closes the laptop | transcribes, then **Hermes** edits like Claude does today: title, cuts, cover, render |
-| finds the finished video in her mail | Hermes sends it through a gate of automatic checks, Jure gets a Telegram |
+| waits for **"Hvala ti, mama!"**, unplugs, closes the laptop | transcribes, then **Hermes** decides like Claude does today: title, cuts, cover; the server renders it |
+| finds the finished video in her mail | the server sends it through a gate of automatic checks, Jure gets a Telegram |
 
 | | |
 |---|---|
@@ -85,7 +85,7 @@ Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Fac
 | Server | built on your Windows laptop (Linux parts proven in GitHub Actions); runs for good on an old laptop at mom's or the ProBook (D8), Ubuntu Server 24.04, set up by Hermes with one handover prompt |
 | AI | faster whisper on the server; **Hermes** (profile `mama`) edits with Nebius models (one for tool calling, one for vision); the gate checks independently |
 | Delivery | Gmail, attachment up to 17 MB |
-| Status | planned and documented on 30 November 2026; nothing built yet. Next: [Block 0.1](docs/BUILD_GUIDE.md#block-01-accounts-and-keys) |
+| Status | planned on 30 November 2026; on 4 December mom's app, the upload, the inbox, the worker, the gate, the mail and the Hermes profile exist and are tested, and the plan is matched to that. Next: `python tools/next.py` |
 
 ---
 
@@ -95,13 +95,13 @@ Each phase ends with something that works on its own. The agent updates this tab
 
 | Phase | When it is done you have | Status |
 |---|---|---|
-| 0 · Safe, your keys and your build machine | accounts and keys ready, a build machine with Hermes and your old videos | ⬜ |
-| 1 · Editor, renders on the build machine | an old approved video rendered again, identical | ⬜ |
-| 2 · Brain, Hermes edits like you would | Hermes edits single videos, series and recipes as well as you did | ⬜ |
-| 3 · Factory, jobs run, are checked and sent by themselves | a folder of clips becomes a checked video in your mail, survives restarts | ⬜ |
-| 4 · Door, uploads and the weekly self test | Windows uploads to the server; every Sunday the whole chain tests itself | ⬜ |
-| 5 · App, mom's Windows app | plug in the real Pocket 3, the video arrives by mail; the app updates itself remotely | ⬜ |
-| 6 · Mom, server host and install at mom's (Christmas trip) | the server host running for good, and mom doing it alone at home | ⬜ |
+| 0 · Safe, your keys and your build machine | accounts and keys ready, a build machine with Hermes and your old videos | 🔨 |
+| 1 · Editor, renders on the build machine | an old approved video rendered again, identical | 🔨 |
+| 2 · Brain, Hermes edits like you would | Hermes edits single videos, series and recipes as well as you did | 🔨 |
+| 3 · Factory, jobs run, are checked and sent by themselves | a folder of clips becomes a checked video in your mail, survives restarts | 🔨 |
+| 4 · Door, uploads and the weekly self test | Windows uploads to the server; every Sunday the whole chain tests itself | 🔨 |
+| 5 · App, mom's Windows app | plug in the real Pocket 3, the video arrives by mail; the app updates itself remotely | 🔨 |
+| 6 · Mom, server host and install at mom's (Christmas trip) | the server host running for good, and mom doing it alone at home | 🔨 |
 | 7 · Live, shadow to auto | videos go straight to mom | ⬜ |
 
 **Make it Safe, teach the Editor, give it a Brain, build the Factory, open the Door, ship the App, visit Mom, go Live.** The whole route on one page: [ROADMAP.md](docs/ROADMAP.md).
@@ -115,11 +115,11 @@ Each phase ends with something that works on its own. The agent updates this tab
 1. **Client** on mom's laptop sees the camera as a drive, asks for the script, copies and verifies the clips, uploads them in chunks that survive a dropped connection, and wipes the camera only after the server's receipt.
 2. **Inbox** on the server accepts uploads only over Tailscale and only with a device token, checks every file's hash and queues a job.
 3. **Worker** does the heavy, always identical part: join clips, transcribe, find frames where mom smiles. A crash resumes where it stopped.
-4. **Hermes** edits: it reads the transcript and mom's script, follows [skills/mama-video-auto](skills/mama-video-auto/SKILL.md), decides title, cuts and cover, looks at the frames, and renders with the approved [`mama_video.py`](server/editor/mama_video.py).
-5. **The gate:** Hermes sends with `mamactl submit`, which sends only if independent checks pass (schema, script coverage, smile on the cover, no text over the face, loudness, lip sync, size). One second chance for Hermes, then Jure gets a Telegram.
+4. **Hermes** decides: it reads the transcript and mom's script, follows [skills/mama-video-auto](skills/mama-video-auto/SKILL.md), decides title, cuts and cover, looks at the frames, and ends. The worker renders with the approved [`mama_video.py`](server/editor/mama_video.py).
+5. **The gate:** the worker runs `mamactl submit`, which sends only if independent checks pass (schema, script coverage, smile on the cover, no text over the face, loudness, lip sync, size), on frames that code made. One second chance for Hermes, then Jure gets a Telegram.
 6. **Shadow mode** sends the first videos to Jure only. After 5 good ones in a row, `mamactl mode auto` sends them to mom.
 
-Hermes edits, code guards. Full design: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Hermes decides, code renders and guards (decision D3). Full design: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 

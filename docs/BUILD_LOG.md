@@ -173,3 +173,42 @@ What changed: the worker starts a new `hermes chat -p mama --oneshot -Q --query-
 Checked: `python tools/profile.py` reinstalled the profile and the installed `AGENTS.md` holds the section; `pytest tests` with `PYTHONPATH=` : 86 passed, 1 skipped (the client mutex test, meaningless on Windows).
 
 Surprises: `PYTHONPATH` on this laptop points at the Hermes agent venv, so project tests must run with `PYTHONPATH=` or they import the agent's own `rpds` and fail.
+
+## 2026-12-01 to 03 · Work that went in without a log entry (written on 4 Dec from git log)
+
+| | |
+|---|---|
+| Commits | `2a6540a` to `d4bacb6` |
+| Machine | Windows laptop (Hermes sessions) |
+| Check | `pytest -q tests`: 107 passed on 4 Dec |
+| Result | pass, with the bugs listed under 4 Dec |
+
+What changed:
+- Editor and worker: stage timings in the database (`stage_runs`, `mamactl report`), candidate frames decoded in one ffmpeg pass (`MAMA_BATCH_FRAMES`), render preset `veryfast` (SSIM 0.982 against the old medium render on golden 1), Word attachments turned into text, a provisional `config.json` that the gate refuses.
+- Server install: `install.sh`, `bootstrap.sh`, `secrets.sh`, `prefetch.py` and the GitHub Actions job `server-install`.
+- Self check: a failed stage keeps its reason, the same content under a new package id is recognised as a duplicate, `notify.py` for Telegram (not yet called by any stage), `tools/smoke_editor.py`.
+- Gate: vision questions one image at a time (`vision.py`), a sharper camera reach question (holding food out to the viewer no longer counts), an empty model answer asked again, three times.
+- Skill: recipe lessons (notes timeline, hook from her first sentence, assemble shift, recipe text as an attachment), then the skill synced back from the profile that ran it, with `references/` and `scripts/gate_probe.py`.
+- Client: the camera wipe after the server had started the job (`/v1/jobs/{id}`).
+
+Surprises: the wipe crashed after a good upload (it got the window's dicts instead of the clips), and the window waited up to 4 minutes for the worker before saying thanks. Both fixed on 4 Dec.
+
+## 2026-12-04 · Review, decision D3 revised, fixes to what exists
+
+| | |
+|---|---|
+| Commit | branch `fix/catch-up-2026-12-04` |
+| Machine | none (cloud review), tests on Linux |
+| Check | `pytest -q tests`: 125 passed (107 before, the suite now runs in seconds instead of 4 minutes); the stalled job reproduced before the fix and moving on after it |
+| Result | pass |
+
+What changed:
+- Decisions (Jure, 4 Dec): D3 revised to "Hermes decides, code renders and guards" (ARCHITECTURE sections 5 to 7, scenarios in `04_edit.feature`); new editor changes E8 to E12 and E4 widened (`server/editor/README.md`); D15 still images to Nebius: 20 per Hermes session, 6 per gate attempt.
+- Worker: a stage that was running when the worker stopped is picked up again (before, a job left in `prepare`, `analyze` or `hermes` was never touched again); a gate refusal (`needs_fix`) is no longer overwritten with `edited`, so Hermes' second chance really happens; a session that ends without submit or hold holds the job; `src.mp4` is written under a temporary name; prepare, analyze and candidates are tried twice more with a wait (`attempts`, `next_try_at`, added to an existing `queue.sqlite` by itself).
+- Telegram: every move into done, checked, held or failed goes through `notify.transition`; before, no stage called it.
+- Hermes: `hermes -p mama chat` (global option first, as checked on 1 Dec), `-s mama-video-auto`, paths in `task.md` with forward slashes for Git Bash, no secret in its environment.
+- `mamactl show` and `mamactl retry` (outputs are moved to `retry_<time>/`, nothing is deleted); `submit` without a `decision.json` gives a reason instead of a traceback; a failed SMTP login is `checked`, not a crash.
+- Client: the wipe gets the camera's clips, runs right after the receipt (decision D2), deletes confirmed leftovers on the next connection after checking their SHA 256, and only where `client.toml` has `wipe_camera = true` (`install.ps1` sets it for mom). Two texts that were not in UX_COPY_HR are gone. The window no longer waits for the worker.
+- Plan matched to reality: finished tasks ticked, open work written into the tasks of its blocks, README status, HERMES_START, FACTS H14.
+
+Surprises: the CLI reference does not list `--run-budget`, which the worker passes; Jure checks `hermes chat --help`.

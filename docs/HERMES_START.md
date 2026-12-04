@@ -46,18 +46,20 @@ cd C:\Users\jurec\mama-video-pipeline\client; .venv\Scripts\python -m mama_uploa
 
 ## Built ahead of the plan (do not redo)
 
-Jure wanted to see mom's side first, so parts of Phases 4 and 5 exist already. They have tests in `tests/unit/` (74 pass) and an entry in [BUILD_LOG.md](BUILD_LOG.md). Their boxes stay unticked until the whole block is done.
+Jure wanted to see mom's side first, so parts of Phases 3, 4 and 5 exist already. They have tests in `tests/` and entries in [BUILD_LOG.md](BUILD_LOG.md). On 4 December the plan was matched to them: finished tasks are ticked, and what is still open is written into the tasks of their blocks.
 
 | Part | Files | Block it belongs to | What is still open in that block |
 |---|---|---|---|
 | Mom's window (every screen, greeting, text or Word files, drop, Open dialog, moving bar) | `client/ui/`, `client/mama_uploader/ui.py`, `greeting.py`, `files.py` | 5.2 | keep awake; installed exe tested after a reboot with all three kinds |
 | Camera detection (Pocket 3 folders, card reader, fake stick in `dev_mode`) | `detect.py`, `mp4.py` | 5.1 | screen E1 needs the real camera (5.3) |
-| Copy, verify, upload with resume, receipt check | `package.py`, `upload.py` | 5.1 | the camera wipe (see below) |
+| Copy, verify, upload with resume, receipt check, camera wipe after the receipt | `package.py`, `upload.py`, `wipe.py` | 5.1 | the check with a second stick and `wipe_camera = true`; free space check |
 | Packages left on the laptop are sent again at start and every 15 min | `pending.py` | 5.1 | done |
 | Inbox: device tokens, resumable upload, finalize with receipt, hand over to `jobs/<id>/package/` | `server/inbox/app.py`, `server/pipeline/db.py`, `server/mamactl.py` | 4.1 | `client/dev_upload.py`; stop and start the inbox in the middle of an upload by hand |
 | Exe build and installer | `.github/workflows/client.yml`, `client/install.ps1` | 5.2 | install it on this laptop and reboot |
+| Worker (prepare, analyze, candidates, Hermes), states that survive a restart, retries, Telegram on done, checked, held and failed, `mamactl show` and `retry` | `server/pipeline/stages.py`, `notify.py`, `server/mamactl.py` | 3.1 | check and render as worker stages (decision D3), `enqueue` |
+| The gate's rules, measurements and vision questions, mail | `server/pipeline/gate.py`, `vision.py` | 3.2, 3.3 | the two step gate of ARCHITECTURE section 7 |
 
-**Deliberately not built: the camera wipe.** The client never deletes anything from the camera or the stick. Jure wants to see the whole chain work first. Do not add it until Jure says so in the chat; then it follows decision D2 (only files whose hashes are in a server receipt).
+**The camera wipe is off on this laptop.** It follows decision D2 (only files whose hashes are in a server receipt), but only where `client.toml` says `wipe_camera = true`; `install.ps1` sets that on mom's laptop. Never set it while the read only test stick is plugged in.
 
 ## Route from here
 
@@ -67,11 +69,11 @@ Jure wanted to see mom's side first, so parts of Phases 4 and 5 exist already. T
 |---|---|---|---|
 | 1 | 0.1 Accounts and keys | his own Gmail with an app password, his Telegram bot and chat id, his Nebius key (decision D14); types them into the `.env` | nothing to build; checks the model names in Nebius' list with him |
 | 2 | 0.2 Build machine | approves winget installs | checks ffmpeg, Hermes; copies the old videos into `~\golden\` |
-| 3 to 5 | 1.1 to 1.3 Editor | looks at the renders | editor venv, fonts, renders golden video 1 identical, editor changes E1 to E3 |
-| 6 | 2.1 Hermes profile `mama` | | profile with the Nebius models and the skill, `hermes_edit.py` |
+| 3 to 5 | 1.1 to 1.3 Editor | looks at the renders | editor venv, fonts, renders golden video 1 identical, editor changes E2 to E4 and E8 to E12 |
+| 6 | 2.1 Hermes decides one video | | the decide stage of decision D3: Hermes decides and ends, the worker renders |
 | 7 | 2.2 Hermes learns on 3 old videos | compares titles, cuts and covers | Hermes edits golden 1, 2, 3; only the skill text changes; `golden/report.md` |
 | 8 | 2.3 Series and recipe | | |
-| 9 to 11 | 3.1 to 3.3 Worker, gate, mail | | the worker picks up `received` jobs from `jobs/`, then the gate and the mail |
+| 9 to 11 | 3.1 to 3.3 Worker, gate, mail | | check and render in the worker, the two step gate, `resend` and `approve` |
 
 ## First milestone: stick to mail
 

@@ -1,8 +1,9 @@
 @server
-Feature: Hermes edits the video in the approved style and sends it
-  Hermes follows skills/mama-video-auto/SKILL.md and uses the approved editor.
+Feature: Hermes decides the edit in the approved style, code renders and sends it
+  Hermes follows skills/mama-video-auto/SKILL.md and decides title, cuts and cover.
+  The worker renders with the approved editor and runs the gate (decision D3).
   Nobody approves the edit before it is sent (except in shadow mode), so every
-  video passes the gate first: Hermes can only send through mamactl submit.
+  video passes the gate first, and Hermes has no way to send anything.
 
   Background:
     Given the server confirmed a package with clips and a script
@@ -11,40 +12,77 @@ Feature: Hermes edits the video in the approved style and sends it
   Scenario: One job at a time, prepared for Hermes
     Then the worker runs prepare, analyze and candidates
     And then starts Hermes with the mama profile and the mama-video-auto skill in the job folder
+    And Hermes gets no secret in its environment
     And a second package waits in the queue until the first job is finished
 
   @block-2.1
-  Scenario: Hermes edits without anyone typing
+  Scenario: Hermes decides without anyone typing
     Given the job folder has the transcript, the contact sheets and the smile candidates
     When the worker starts Hermes
     Then Hermes writes decision.json and config.json
-    And Hermes looks at the cover frame and the preview frame before rendering
-    And Hermes renders out.mp4
+    And Hermes looks at the cover frame and the preview frame before it ends
+    And Hermes neither renders nor sends
     And nobody answered a question during the edit
 
   @block-3.2
-  Scenario: Hermes sends only through the gate
-    Given Hermes finished the render
-    When Hermes runs mamactl submit for the job
-    Then the gate checks the decision, the frames and the measurements
+  Scenario: Only the gate sends
+    Given Hermes finished its decision
+    When the worker checks the decision, renders out.mp4 and runs the gate
+    Then the gate checks the decision, frames it cut from out.mp4 and the measurements
     And only when every check passes the video is sent
 
   @block-3.2
   Scenario: The gate gives Hermes one second chance
     Given the gate finds text over her face
-    Then Hermes gets the reason and edits again
-    And when the second submit fails too the job is held
+    Then a new Hermes session gets the reason and decides again
+    And when the gate refuses the second attempt too the job is held
+
+  @block-3.2
+  Scenario: A wrong decision does not cost a render
+    Given Hermes left an uncertain caption word unconfirmed
+    When the worker checks the decision before the render
+    Then the job goes back to Hermes without rendering
+
+  @block-3.2
+  Scenario: The vision model does not answer
+    Given the vision model returns no valid answer three times
+    Then the job waits and the gate asks again 10 minutes later
+    And Hermes' second chance is not used up
 
   @block-3.2
   Scenario: Hermes is stuck
-    Given Hermes has not submitted the job after 60 minutes
+    Given Hermes has not finished its decision after 60 minutes
     Then Hermes is stopped and the job is held with reason hermes_timeout
+
+  @block-3.1
+  Scenario: Hermes ends without a result
+    Given the Hermes session ended without sending and without holding the job
+    Then the job is held with that reason
+    And Jure gets a Telegram message with the job id and the reason
+
+  @block-3.1
+  Scenario: The gate refused once and Hermes stopped
+    Given the gate refused the job once
+    And the Hermes session ended without trying again
+    Then the worker starts one new Hermes session with the gate's reasons
 
   @block-3.1
   Scenario: The server crashes in the middle of a job
     Given the job is in the edit stage
     When the worker is restarted
     Then Hermes starts the edit again and the transcription is not repeated
+
+  @block-3.1
+  Scenario: The worker stops during the transcription
+    Given the job is in the analyze stage
+    When the worker is restarted
+    Then the transcription runs again and the clips are not joined again
+
+  @block-3.1
+  Scenario: A half written source is never used
+    Given the worker stopped while it was joining the clips
+    When the worker is restarted
+    Then the clips are joined again from the start
 
   @block-1.2 @block-3.2
   Scenario: The finished video has the approved look
@@ -71,7 +109,7 @@ Feature: Hermes edits the video in the approved style and sends it
   Scenario: No uncertain word reaches mom unchecked
     Given the transcription was unsure about a word that stays in the captions
     And neither her script nor a fix by Hermes confirms it
-    When Hermes submits the video
+    When the worker checks the decision
     Then the gate sends it back to Hermes with that word
     And the video is sent only after Hermes fixed the word or confirmed it in context
 

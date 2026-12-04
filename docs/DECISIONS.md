@@ -6,7 +6,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 |---|---|---|
 | D1 | Three kinds: one video, series, recipe | ✅ |
 | D2 | Wipe camera only after server receipt | ✅ |
-| D3 | Hermes edits, code guards | ✅ |
+| D3 | Hermes decides, code renders and guards (revised 4 Dec 2026) | ✅ |
 | D4 | Mail attachment only, 17 MB target | ✅ 🔁 |
 | D5 | Shadow mode first, then auto | ✅ |
 | D6 | Credentials line on the cover | ❓ (draft ready, mom confirms) |
@@ -15,8 +15,10 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D9 | Camera settings | ✅ |
 | D10 | No prop tags in v1 | ✅ |
 | D11 | Acceptance criteria in Gherkin (BDD) | ✅ |
+| D12 | Croatian transcription chosen by measurement | ✅ |
 | D13 | Mom's app: small branded window, text or files in every field | ✅ |
 | D14 | Jure's own Gmail, Telegram bot and Nebius key while building | ✅ 🔁 |
+| D15 | Still images to Nebius: up to 20 per Hermes session, 6 per gate attempt | ✅ |
 
 ## D1 Three kinds: one video, series, recipe ✅
 Jure's decision (1 Dec 2026). When mom connects the camera the app asks **"Što šalješ?"**:
@@ -29,9 +31,16 @@ Rule for mom (on the card): one recording session, one camera connection. A seri
 ## D2 Wipe only after server receipt ✅
 The camera is the last copy to go. Order: copy to mom's disk, verify, upload, server verifies hashes, receipt, wipe. If the upload fails, the camera keeps the clips and the next connection wipes whatever the server confirmed meanwhile.
 
-## D3 Hermes edits, code guards ✅
-Jure's choice (30 Nov 2026): Hermes edits the video and sends it to mom, the way Claude edits mom's videos today with the `mama-video` skill.
-To keep surprises rare without anyone approving: the heavy, always identical work (join, transcribe, find smiling frames) is code; Hermes does the judgement (title, cuts, cover, looking at frames) and the render; Hermes can send only through `mamactl submit`, a code gate with independent checks. A failed gate gives Hermes one second chance, then holds the job for Jure. An earlier version of this decision had no agent in the loop; it was replaced because Hermes, guarded by the gate, gives the same safety and lets the edit improve through the skill.
+## D3 Hermes decides, code renders and guards ✅
+Jure's choice (30 Nov 2026, revised 4 Dec 2026): Hermes makes the editing decisions the way Claude does today with the `mama-video` skill, and code does everything that is always the same.
+
+- **Hermes** (one short session per attempt): reads the transcript, the script and the frames, writes `decision.json` and `config.json`, runs the editor's `plan`, looks at the cover and the preview, fixes them, and ends. It does not render and it does not send. When the job cannot be done right it ends with `"hold": true` and a Croatian reason in `decision.json`.
+- **The worker** (code): prepare, analyze, candidates, then after Hermes runs `plan` again itself, the gate's checks before the render, the render, the gate's checks on `out.mp4`, and the mail. Every frame the gate judges is made by code, never taken from Hermes.
+- A failed gate gives Hermes one second chance: a new session with the gate's reasons in `task.md`. A second failure holds the job for Jure. A vision model that does not answer is retried later and does not use up that chance.
+
+Why it was revised: in the first version Hermes also rendered (25 to 40 minutes inside one session) and called `mamactl submit` itself. Sessions ran into their turn and time limits, a render could outlive its session with nobody left to submit, and the gate judged pictures Hermes had made. Rendering and sending are always the same steps, so they belong to code; the judgement stays with Hermes and keeps improving through the skill.
+
+The first version (30 Nov) had no agent in the loop at all; it was replaced because Hermes, guarded by the gate, gives the same safety and lets the edit improve through the skill.
 
 ## D4 Attachment only, 17 MB ✅ 🔁
 Gmail limits a message to 25 MB including base64 overhead. 17 MB file is safe. For a 60 s video that is about 2.2 Mbit/s total, enough for phone viewing (platforms re encode anyway). Revisit if mom's videos get longer than about 90 s: then add a private link (Tailscale Funnel or Google Drive).
@@ -110,3 +119,9 @@ Jure's decision (1 Dec 2026).
 - **Risk, accepted for now:** an app password gives the app access to the whole Google account, not only sending ([FACTS M3](FACTS.md#mail-tailscale-monitoring)). So the `.env` that holds it stays on Jure's laptop and later the server host (never in git, never in a chat), and Hermes' profile `mama` cannot read it on the server host (ARCHITECTURE section 6). If the laptop or the `.env` is ever lost, remove the app password in the Google account; changing the Google password also revokes it.
 - **Telegram and Nebius:** Jure's existing bot and his existing Token Factory key.
 - 🔁 **Revisit before auto mode (Block 7.1):** mails to mom then come from Jure's address. Decide then whether that stays or a dedicated sender takes over (only `SMTP_USER` and `SMTP_APP_PASSWORD` change).
+
+## D15 Still images to Nebius ✅
+Jure's decision (4 Dec 2026). The earlier rule allowed at most 4 still images per job, but a real edit needs more: Hermes looks at the candidate sheet, both contact sheets, the cover and the preview, often two or three times while it fixes them, and the gate asks its own questions. The rule now:
+- Only transcript text, script text and still images of the job go to Nebius. Never video, never audio.
+- At most 20 still images per Hermes session (the skill tells Hermes to look on purpose, not to scan).
+- At most 6 still images per gate attempt: cover and preview before the render, then the first frame, the card frame and the start and end sheets cut from `out.mp4`. Asking again about the same image after an empty answer does not count as a new image.

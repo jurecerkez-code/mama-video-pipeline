@@ -15,8 +15,9 @@ flowchart LR
     IN[inbox API] --> Q[("SQLite job queue")]
     Q --> W[worker]
     W -- "prepared job" --> HE["Hermes, profile mama"]
-    HE --> ED[mama_video.py editor]
-    HE -- "mamactl submit" --> G{gate}
+    HE -- "decision.json, config.json" --> W
+    W -- "plan, render" --> ED[mama_video.py editor]
+    W -- "mamactl submit" --> G{gate}
     W --> DATA[("/data/jobs")]
   end
   HE -- "thinks and looks" --> NB["Nebius Token Factory: vision model"]
@@ -32,10 +33,10 @@ Three parts, one contract between each:
 |---|---|---|---|
 | Client | Mom's laptop | Inbox API | [`contracts/manifest.schema.json`](../contracts/manifest.schema.json) and the upload API below |
 | Server (inbox + worker + gate) | Jure's server | Hermes, Nebius, Gmail, Telegram | job states below |
-| Hermes (profile `mama`) | Jure's server, started by the worker | editor, `mamactl submit` | [`skills/mama-video-auto`](../skills/mama-video-auto/SKILL.md), `decision.json` = [`contracts/edit_decision.schema.json`](../contracts/edit_decision.schema.json) |
-| Editor | Server, called by Hermes | files only | `config.json` |
+| Hermes (profile `mama`) | Jure's server, started by the worker | editor `plan` only | [`skills/mama-video-auto`](../skills/mama-video-auto/SKILL.md), `decision.json` = [`contracts/edit_decision.schema.json`](../contracts/edit_decision.schema.json) |
+| Editor | Server, called by the worker (join, analyze, candidates, plan, render) and by Hermes (plan) | files only | `config.json` |
 
-Design rule (decision D3): **Hermes edits, code guards.** The worker does the heavy work that is always the same (join, transcribe, find smiling frames). Hermes then edits the video like Claude does today with the `mama-video` skill: it decides title and cuts, looks at the frames, renders, and sends by calling `mamactl submit`. That command is the gate: it sends the mail only when the code checks pass. Hermes can never mail anyone in another way.
+Design rule (decision D3, revised 4 Dec 2026): **Hermes decides, code renders and guards.** The worker does everything that is always the same (join, transcribe, find smiling frames, render, check, send). Hermes makes the judgement like Claude does today with the `mama-video` skill: it decides title, cuts and cover, runs `plan`, looks at the cover and the preview, writes `decision.json` and `config.json`, and ends. The worker then runs `plan` again itself, renders, and runs the gate (`mamactl submit`), which sends the mail only when the code checks pass. Hermes has no way to mail anyone.
 
 ## 2. Client: Mama Uploader
 
@@ -126,7 +127,8 @@ Errors: `401` bad token, `409` manifest differs from an existing package id, `42
   jobs/<job_id>/
     package/                   clips, skripta.txt, manifest.json
     src.mp4                    joined source (editor `join`)
-    work/                      editor artefacts (tr.json, regions.json, sheets, subs.ass ...)
+    work/                      editor artefacts (tr.json, regions.json, sheets, subs.ass, plan.json, captions.json ...)
+    work/gate/                 frames the gate cut from out.mp4
     task.md                    what the worker asked Hermes to do
     decision.json              Hermes' decision, validated by the gate
     config.json                editor config written by Hermes
@@ -150,93 +152,122 @@ Errors: `401` bad token, `409` manifest differs from an existing package id, `42
 
 ## 5. Job pipeline
 
-One job at a time (the editor must never run Whisper and a render at the same time). Each stage writes its outputs, then marks itself done in SQLite, so a crash resumes at the stage that was running.
+One job at a time (the editor must never run Whisper and a render at the same time). Each stage writes its outputs under a temporary name and renames them when they are complete, then records itself in SQLite, so a crash resumes at the stage that was running and never trusts a half written file.
 
 ```mermaid
 flowchart TD
   R[received] --> P["prepare: join clips, probe streams"]
   P --> A["analyze: whisper, regions, contact sheets"]
   A --> C["candidates: face scan, smile frames"]
-  C --> E["edit: Hermes decides, looks, renders"]
-  E -->|mamactl submit| G{"gate: rules, image checks, measurements"}
+  C --> D["decide: Hermes writes decision.json and config.json"]
+  D --> K["check: plan again, rules, cover and preview questions"]
+  K --> RN["render: out.mp4"]
+  RN --> G["gate: frames cut from out.mp4, measurements"]
   G -->|pass| DEL["send: mail, Telegram, finals"]
-  G -->|fail, first time| E
-  G -->|fail again| H["held: needs Jure"]
-  E -->|no submit in 60 min, or mamactl hold| H
+  K -->|fail, first time| D
+  G -->|fail, first time| D
+  K -->|fail again| H["held: needs Jure"]
+  G -->|fail again| H
+  D -->|hold in decision, or no decision in 60 min| H
   DEL --> DONE[done]
   H --> N["Telegram to Jure; in auto mode mail mom: video kasni"]
 ```
 
 | Stage | Who | Does | Writes | Typical time (build machine; an old laptop can take 2 to 3 times longer) |
 |---|---|---|---|---|
-| prepare | worker | copy package into the job folder, write the text of each attached `.docx` or `.txt` to `package/prilozi/<name>.txt` (`python-docx`; an unreadable file holds the job with `attachment_unreadable`), `ffprobe` every clip (held with `stream_format` if not 1080x1920), `mama_video.py join` in recording order | `src.mp4`, `prilozi/*.txt` | < 1 min |
+| prepare | worker | copy package into the job folder, write the text of each attached `.docx` or `.txt` to `package/prilozi/<name>.txt` (an unreadable file holds the job with `attachment_unreadable`), `ffprobe` every clip (held with `stream_format` if not 1080x1920), `mama_video.py join` in recording order | `src.mp4`, `prilozi/*.txt` | < 1 min |
 | analyze | worker | `mama_video.py analyze src.mp4` (faster whisper, int8, CPU) | `work/tr.json`, `work/regions.json`, `work/sheet_*.png` | 3 to 6 min for 1 to 2 min of speech |
-| candidates | worker | provisional `config.json` (`start` 0, `end` = duration), `mama_video.py candidates` | `work/candidates.png` | 1 min |
-| edit | Hermes | follows `skills/mama-video-auto`: writes `decision.json` and `config.json`, runs `assemble` if needed, `plan`, looks at `first_frame.png` and `preview.png`, fixes, `render`, then `mamactl submit` | `decision.json`, `config.json`, `out.mp4`, `hermes.log` | 15 to 25 min including the render |
-| gate | `mamactl submit` | schema, rules, independent image checks, measurements (section 7) | `checks.json` | < 1 min |
-| send | `mamactl submit` after a pass | mail, Telegram, copy to `finals/` | | < 1 min |
+| candidates | worker | provisional `config.json` (`start` 0, `end` = duration, `provisional: true`), `mama_video.py candidates` | `work/candidates.png` | 1 min |
+| decide | Hermes | follows `skills/mama-video-auto`: writes `decision.json` and `config.json`, runs `assemble` if needed and `plan`, looks at `first_frame.png` and `preview.png`, fixes them, ends. It does not render and does not send | `decision.json`, `config.json`, `work/hermes.log` | 5 to 15 min |
+| check | worker | runs `plan` itself (fresh `first_frame.png`, `preview.png`, `plan.json`, `captions.json`, E4), then the gate's checks before the render (section 7) | `work/checks_before.json` | 1 min |
+| render | worker | `mama_video.py render config.json` (a series: once per part) | `out.mp4` (`out_<n>.mp4`) | 10 to 40 min, less after E11 |
+| gate | worker (`mamactl submit`) | cuts its own frames from `out.mp4` (E12), runs the checks after the render (section 7), on a pass mails and copies to `finals/` | `checks.json`, `work/gate/*` | < 2 min |
 
-Retries: worker stages up to 2 retries with backoff. Hermes gets one second chance after a failed gate, with the reasons in its task. After that the job is `held`.
+Retries: prepare, analyze, candidates and render are tried again up to 2 times with a growing wait, then the job is `failed`. The gate's first refusal starts one new Hermes session with the reasons in `task.md`; the second refusal holds the job. A vision model that gives no valid answer moves the job to `gate_retry`: it is asked again every 10 minutes, up to 6 times, then held. That does not use up Hermes' second chance.
 
-Modes (`mamactl mode shadow|auto`): in `shadow`, a passed submit mails Jure only, and Jure forwards. In `auto`, it mails mom and sends a notice to Jure. Self test jobs (device `selftest`) mail Jure in both modes.
+### Job states
 
-## 6. Edit step: Hermes
+| State | Meaning | Moved on by |
+|---|---|---|
+| `received` | the package is complete on the server | worker |
+| `prepare`, `analyze`, `candidates`, `decide`, `check`, `render`, `gate` | that stage is running; after a crash or restart the worker starts it again from its missing output | worker |
+| `prepared`, `analyzed` | that stage finished | worker |
+| `needs_fix` | the gate refused once; a new Hermes session comes next | worker |
+| `gate_retry` | the vision model did not answer; asked again later | worker |
+| `checked` | the gate passed but the mail failed | Jure: `mamactl resend` |
+| `held` | needs Jure; the reason is in `hold_reason` | Jure: `mamactl retry` or `approve` |
+| `failed` | a stage failed three times | Jure: `mamactl retry` |
+| `done` | the video was mailed | nobody |
 
-The worker starts Hermes headless, once per job, in the job folder:
+Every move into `done`, `checked`, `held` or `failed` sends Jure a Telegram message with the job id and the reason.
+
+Modes (`mamactl mode shadow|auto`): in `shadow`, a passed gate mails Jure only, and Jure forwards. In `auto`, it mails mom and sends a notice to Jure. Self test jobs (device `selftest`) mail Jure in both modes.
+
+## 6. Decide step: Hermes
+
+The worker starts Hermes headless, once per attempt, in the job folder:
 
 ```bash
-hermes chat -p mama --oneshot -Q --query-file task.md -s mama-video-auto --max-turns 80
+hermes -p mama chat --oneshot -Q --query-file task.md -s mama-video-auto --max-turns 60
 ```
 
-Flags from the Hermes CLI reference ([FACTS H1, H2, H7](FACTS.md#hermes-agent)): `-p` picks the profile, `--oneshot` answers and exits (since Hermes 0.21 a bare `-q` on a terminal stays open), `-Q` prints only the final answer, `--query-file` reads the task, `-s` preloads the skill, `--max-turns` limits tool calls. Block 2.1 checks them against `hermes chat --help` on the installed version.
+Flags from the Hermes CLI reference ([FACTS H1, H2, H7, H14](FACTS.md#hermes-agent)): `-p` picks the profile and is a global option, so it goes before `chat`; `--oneshot` answers and exits (since Hermes 0.21 a bare `-q` on a terminal stays open); `-Q` prints only the final answer; `--query-file` reads the task; `-s` preloads the skill; `--max-turns` limits tool calls; `-m` names another model for the one fallback run. Block 2.1 checks them against `hermes chat --help` on the installed version.
 
-- `task.md` is written by `server/pipeline/hermes_edit.py`: job id, the **kind** (`single`, `series` with its name and number of parts, or `recipe` with its name), paths of the inputs, the mode, and, on a second chance, the gate's reasons.
+- `task.md` is written by the worker (`server/pipeline/stages.py`): job id, the **kind** (`single`, `series` with its name and number of parts, or `recipe` with its name), the paths of the inputs and of the editor with forward slashes (Hermes' shell on Windows is Git Bash), the mode, and, on a second chance, the gate's reasons.
 - **Kinds** (decision D1):
   - `single`: one video from one recording session.
-  - `series`: N parts on one topic, recorded in one session. Hermes assigns the clips to parts by the part scripts, or by what is said in the transcript when there are no scripts, and renders one video per part with the series label (for example "PROBAVA 2/4"). Outputs `out_1.mp4` to `out_N.mp4`, one `decision_N.json` each.
-  - `recipe`: one video from many shots (talking intro and outro, overhead steps). Hermes orders the shots, speeds up slow wordless parts and shows amounts as notes, following the skill's "Recipe videos" rules.
+  - `series`: N parts on one topic, recorded in one session. Hermes assigns the clips to parts by the part scripts, or by what is said in the transcript when there are no scripts, and writes one `decision_<n>.json` and `config_<n>.json` per part with the series label (for example "PROBAVA 2/4"). The worker renders `out_1.mp4` to `out_N.mp4` and sends the series only when every part passes.
+  - `recipe`: one video from many shots (talking intro and outro, overhead steps). Hermes orders the shots, speeds up slow wordless parts (E10) and shows amounts as notes, following the skill's "Recipe videos" rules.
 - **Profile `mama`**: its own config and memory, separate from Alfred. Two Nebius Token Factory models ([FACTS H4, N2, N3](FACTS.md#hermes-agent)):
-  - main model: a model with **tool calling** (for example Qwen3.5-397B-A17B or Qwen3-30B-A3B-Instruct-2507), because Hermes works through tools
-  - `auxiliary.vision`: a **vision** model (for example Qwen2.5-VL-72B-Instruct). With a provider like Nebius, Hermes' `vision_analyze` tool sends each frame to this model and gets a text description back; that is how Hermes "looks" at `first_frame.png` and `preview.png`
-  - toolsets: terminal, file, vision and skills only (`-t` or the profile config). No mail, messaging, browser or web tools.
-- **Approvals**: in a `--oneshot` run nobody can approve. Hermes' default `approvals.single_query_mode: deny` blocks a dangerous command and the agent must find another way, so a job never hangs waiting ([FACTS H6](FACTS.md#hermes-agent)). The profile also gets an `approvals.deny` list (for example `*rm -rf*`, `*curl*`, `*wget*`, `*ssh*`) that even `--yolo` cannot override. Never run the worker's Hermes with `--yolo`.
-- **Isolation** ([FACTS H3](FACTS.md#hermes-agent)): a Hermes profile is not a sandbox. On the server host Hermes runs as its own Linux user `mamaedit`: it can write only `/data/jobs`, read the repo, and cannot read `/etc/mama-pipeline/.env` (mail password, Telegram token). Its only way out is a sudo rule that allows exactly `mamactl submit` and `mamactl hold` as the pipeline user. On the Windows build machine there is no isolation; acceptable because only the golden test videos are there.
-- **Time limit**: 60 minutes per attempt. The worker kills Hermes after that and holds the job.
-- **Fake editor for module tests** (`MAMA_FAKE_EDITOR=1` in `.env`): instead of starting Hermes, the edit stage copies the first clip as `out.mp4` and writes a minimal valid `decision.json`, then calls `mamactl submit` like Hermes would. Upload, app and Tailscale tests (modules M3 and M4) then finish in minutes and do not depend on Hermes. The gate marks such jobs as fake and they only ever mail Jure. The GitHub Actions jobs use the same switch. Never set in production; `mamactl e2e` refuses to pass while it is on.
-- Hermes never asks questions: nobody is there. When unsure it holds the job with `mamactl hold <job> "<reason in Croatian>"` (rules in the skill).
-- The skill is the single source of truth for how mom's videos look and how decisions are made. Improving the edits means improving `skills/mama-video-auto/SKILL.md`, then rerunning the golden set.
+  - main model: a model with **tool calling**, because Hermes works through tools; Block 2.2 compares two of them on the golden set
+  - `auxiliary.vision`: a **vision** model. With a provider like Nebius, Hermes' `vision_analyze` tool sends each frame to this model and gets a text description back; that is how Hermes "looks" at `first_frame.png` and `preview.png`
+  - toolsets: terminal, file, vision and skills only. No mail, messaging, browser or web tools.
+- **Approvals**: in a `--oneshot` run nobody can approve. Hermes' default `approvals.single_query_mode: deny` blocks a dangerous command and the agent must find another way, so a job never hangs waiting ([FACTS H6](FACTS.md#hermes-agent)). The profile also gets an `approvals.deny` list that even `--yolo` cannot override. Never run the worker's Hermes with `--yolo`.
+- **Isolation** ([FACTS H3](FACTS.md#hermes-agent)): a Hermes profile is not a sandbox. On the server host Hermes runs as its own Linux user `mamaedit`, started by the worker with an environment that holds no secret: it can write only the job folder, reads the repo, and cannot read `/etc/mama-pipeline/.env`. It has no way out at all: it ends by writing `decision.json`, and the worker renders, checks and sends. On the Windows build machine there is no isolation; acceptable because only the golden test videos are there, and the worker still starts Hermes without any secret in its environment.
+- **Time limit**: 60 minutes per session. The worker stops Hermes after that and holds the job with `hermes_timeout`. A session that ends without a decision also holds the job.
+- **Fake editor for module tests** (`MAMA_FAKE_EDITOR=1` in `.env`): instead of starting Hermes, the decide stage writes a minimal valid `decision.json` and `config.json`, and the render stage copies the first clip as `out.mp4`. Upload, app and Tailscale tests (modules M3 and M4) then finish in minutes and do not depend on Hermes. The gate marks such jobs as fake and they only ever mail Jure. The GitHub Actions jobs use the same switch. Never set in production; `mamactl e2e` refuses to pass while it is on.
+- Hermes never asks questions: nobody is there. When unsure it ends with `"hold": true` and a Croatian `hold_reason` in `decision.json` (rules in the skill).
+- The skill is the single source of truth for how mom's videos look and how decisions are made. Improving the edits means improving `skills/mama-video-auto/SKILL.md`, then rerunning the golden set. When the skill has to work around an editor bug, the bug becomes a listed editor change and the workaround leaves the skill.
 
-What Hermes reads: `work/tr.json`, `work/regions.json`, `package/manifest.json` (kind, names, scripts), `work/sheet_start.png`, `work/sheet_end.png`, `work/candidates.png`, then its own `work/first_frame.png` and `work/preview.png` after `plan`.
+What Hermes reads: `task.md`, `work/tr.json`, `work/regions.json`, `package/manifest.json` (kind, names, scripts), `package/prilozi/*.txt`, `work/sheet_start.png`, `work/sheet_end.png`, `work/candidates.png`, then its own `work/first_frame.png` and `work/preview.png` after `plan`.
 
 ## 7. The gate (`mamactl submit`)
 
-Hermes checks its own work, and the gate checks it again independently: different code, and image questions sent straight to the vision model without Hermes' reasoning. A video reaches mom only if both agree.
+The gate is code that the worker runs in two steps. Hermes checks its own work, and the gate checks it again independently: different code, frames that code made (the worker's own `plan` before the render, frames cut from `out.mp4` after it), and image questions sent straight to the vision model without Hermes' reasoning. Its limits come only from the `.env` file, never from the environment of the process that started it. A video reaches mom only if both agree.
 
-### Rules and image checks
+### Before the render (stage `check`)
 | Check | How | Fail action |
 |---|---|---|
-| decision valid | `decision.json` passes the JSON schema; `config.json` matches it | back to Hermes |
+| decision valid | `decision.json` passes the JSON schema; `config.json` matches it; `config.json` is not the provisional one | back to Hermes |
 | speech present | at least 5 s of speech regions | held |
-| script coverage | share of script words found in transcript (normalised); below 0.70 means mom skipped lines | held |
-| every caption word confirmed | each word with p below 0.5 that stays on screen is in the script, in `fixes` or in `checked_words` | back to Hermes |
+| script coverage | share of script words found in the transcript (normalised); below 0.70 means mom skipped lines. Attached texts count as known words, not for coverage (a written recipe is never read aloud word for word) | held |
+| every caption word confirmed | each word in `captions.json` that had p below 0.5 is in the script, an attachment, `fixes` or `checked_words` | back to Hermes |
 | no invented words | no phrase of 3 or more words repeated back to back, and no caption word that starts after her last speech region (models add "hvala" in silence) | back to Hermes |
-| cover frame | YuNet finds one face at `start`; VLM answers "smiling, eyes open, looking at camera" yes | back to Hermes |
+| cover frame | YuNet finds one face at `start`; VLM answers "smiling, eyes open, looking at camera" yes on `first_frame.png` | back to Hermes |
 | title length | hook fits 2 lines (editor already shrinks font; check font size >= 80) | back to Hermes |
 | overlays clear of face | VLM on `first_frame.png` and `preview.png`: text over face or mouth? | back to Hermes |
-| camera handling at edges | VLM on `sheet_start.png`, `sheet_end.png`: arm reaching for camera inside the kept range? | back to Hermes |
 
-"Back to Hermes" happens once per job; the second failure holds the job. "Held" is immediate because Hermes cannot fix it (mom skipped lines, no speech).
+### After the render (stage `gate`)
+| Check | How | Fail action |
+|---|---|---|
+| cover survived the render | VLM on the first frame of `out.mp4`: smiling, no text over the face | back to Hermes |
+| card clear of face | VLM on the frame of `out.mp4` half a second after the card appears | back to Hermes |
+| camera handling at edges | VLM on start and end sheets cut from `out.mp4` (E12): arm reaching for the camera? | back to Hermes |
+
+"Back to Hermes" happens once per job; the second failure holds the job. "Held" is immediate when Hermes cannot fix it (mom skipped lines, no speech). Images per attempt: 2 before the render and 4 after it (decision D15).
 
 VLM questions are asked one image at a time and must be answered with JSON `{"answer": "yes" | "no", "why": "..."}`:
-- cover: "Is the woman in this image smiling at the camera with her mouth and eyes, looking into the lens, with her face not blurred?"
-- overlays: "Does any text or coloured box in this image cover the woman's face or mouth?"
-- handling: "In any of these frames, is a hand or arm reaching towards the camera, or is the picture shaking as if the camera is being started or stopped? Give the frame timestamps." 
+- cover: "Is the woman smiling at the camera with her mouth and eyes, looking into the lens, without blur?"
+- overlays: "Does any text or coloured box cover the woman's face or mouth?"
+- handling: "Is anyone reaching toward the camera lens to touch, adjust, stop or cover the recording, or is the camera shaking? Holding or showing food to the viewer does not count."
+
+An empty or invalid answer is asked again up to three times; after that the job goes to `gate_retry` (section 5), never to a pass.
 
 ### Measurements on `out.mp4`
 | Check | Threshold |
 |---|---|
 | streams | 1 video 1080x1920 30 fps, 1 audio AAC |
-| duration | equals planned duration within 0.3 s |
+| duration | equals the duration in `plan.json` within 0.3 s |
 | loudness | integrated -14 LUFS within 1.5 LU (`ebur128`) |
 | lip sync | envelope correlation lag within 35 ms (method from the skill, Verify step) |
 | size | at most `MAX_MAIL_MB` (17) |
@@ -262,9 +293,9 @@ A failed measurement goes back to Hermes once, like the checks above.
 - Tailscale ACL: `tag:mama-laptop` may reach only `tag:video-server:8787`. Nothing else on Jure's tailnet is visible to mom's laptop.
 - Key expiry disabled by hand for both devices: tagging an already logged in device in the admin console does not change its key expiry ([FACTS T1](FACTS.md#mail-tailscale-monitoring)).
 - Device token per client in `client.toml`; server stores only its hash.
-- Secrets live in the `.env`: `/etc/mama-pipeline/.env` with mode 600 on the server host, `%LOCALAPPDATA%\mama-pipeline\.env` on the Windows build machine; never in git. See `.env.example`.
-- Data sent to Nebius: transcript text, script text and still images (contact sheets, candidate frames, cover and preview frames). No video.
-- Hermes profile `mama` has no mail, messaging or web tools and runs as the Linux user `mamaedit`, which can write only `/data/jobs` and cannot read the `.env`. The only way out is `sudo -u mama mamactl submit` (or `hold`), allowed by one sudo rule; submit runs the gate first.
+- Secrets live in the `.env`: `/etc/mama-pipeline/.env`, owned by `root:mama` with mode 640 on the server host, so the services read it and Hermes cannot, `%LOCALAPPDATA%\mama-pipeline\.env` on the Windows build machine; never in git. See `.env.example`.
+- Data sent to Nebius: transcript text, script text and still images (contact sheets, candidate frames, cover and preview frames, frames cut from `out.mp4`). No video, no audio. At most 20 images per Hermes session and 6 per gate attempt (decision D15).
+- Hermes profile `mama` has no mail, messaging or web tools and runs as the Linux user `mamaedit`, which can write only `/data/jobs`, cannot read the `.env` and is started with an environment that holds no secret. It has no way out: it ends by writing `decision.json`, and the worker (user `mama`) renders, checks and sends. The only sudo rule lets the user `mama` start `hermes` as `mamaedit`.
 - Hermes' own Nebius key lives in `mamaedit`'s Hermes `.env`; it can spend AI credits but cannot send anything.
 - Retention: raw packages on the server deleted 30 days after `done`; finals kept.
 
@@ -277,15 +308,15 @@ A failed measurement goes back to Hermes once, like the checks above.
   - `mama-e2e.timer`: weekly `mamactl e2e`, Sunday 06:00
   - `mamactl` is a console script in the venv, linked to `/usr/local/bin/mamactl`
   - install and update: `server/deploy/install.sh` (idempotent: venv, deps, prefetch models, copy units, `systemctl enable --now`; `--whisper-from <folder>` installs a Croatian model already converted on the build machine)
-- **Build machine** (Phases 0 to 5): Jure's Windows laptop, directly. Inbox and worker run in two terminals (`mamactl dev` starts both); the app reaches the inbox as `localhost:8787`. From Block 4.3 the inbox binds to the laptop's Tailscale IP and a second device (the MacBook) uploads over Tailscale, the same path mom's laptop uses later; Windows asks once whether Python may accept connections (allow private networks only). Server code is written to run on Windows and Linux.
+- **Build machine** (Phases 0 to 5): Jure's Windows laptop, directly. Inbox and worker run in two terminals (`mamactl dev` starts the inbox, `mamactl worker` the worker); the app reaches the inbox as `localhost:8787`. From Block 4.3 the inbox binds to the laptop's Tailscale IP and a second device (the MacBook) uploads over Tailscale, the same path mom's laptop uses later; Windows asks once whether Python may accept connections (allow private networks only). Server code is written to run on Windows and Linux.
 - **Linux proof in GitHub Actions**: job `server-install` (Block 3.4) runs `install.sh` on a fresh Ubuntu 24.04 with a fake Hermes and a synthetic test clip, checks the services, kills the worker, sees it restart, runs a job to `done`; job `bootstrap` (Block 6.1) runs `bootstrap.sh --ci` twice on a fresh Ubuntu 24.04 and ends with pytest and `mamactl e2e`.
 - **Server host** (Blocks 6.1 and 6.2, decision D8): Ubuntu Server 24.04 LTS on the ProBook or on an old laptop at mom's. `server/deploy/bootstrap.sh` turns a fresh install into the server, started by Hermes through `server/deploy/HANDOVER.md`:
   1. system updates, unattended security upgrades, firewall allowing only SSH and Tailscale
   2. checks that Tailscale is logged in (Jure ran `sudo tailscale up` himself in HANDOVER part C); Jure tags it `video-server` in the admin console and disables its key expiry by hand
   3. laptop as a server: lid close ignored (`HandleLidSwitch=ignore`), no suspend, battery charge limited to 75/80 % with TLP only if `tlp-stat -b` shows support for this laptop's vendor ([FACTS B7](FACTS.md#build-machine-server-host-ci)); otherwise the report says so and Jure removes the battery if it is removable
   4. ffmpeg, Python venv (with `python-docx`), Whisper and face models prefetched (fonts come with the repo, E7); the Croatian model is converted by `prefetch` (E5) or, on a host with less than 16 GB RAM, taken from the copy made on the build machine
-  5. Linux user `mamaedit` with Hermes, profile `mama` (tool calling model, `auxiliary.vision`, skill, `approvals.deny`), and the sudo rule for `mamactl submit` and `hold`; only `NEBIUS_API_KEY` and the two model names are copied from `/etc/mama-pipeline/.env` into `mamaedit`'s Hermes settings
-  6. checks that `/etc/mama-pipeline/.env` exists with mode 600 and every key filled (written before by `server/deploy/secrets.sh`, which Jure runs himself, so no secret passes through Hermes); never prints values
+  5. Linux users `mama` (runs both services, owns `/data`) and `mamaedit` with Hermes, profile `mama` (tool calling model, `auxiliary.vision`, skill, `approvals.deny`), and the one sudo rule that lets `mama` start `hermes` as `mamaedit`; only `NEBIUS_API_KEY` and the two model names are copied from `/etc/mama-pipeline/.env` into `mamaedit`'s Hermes settings
+  6. checks that `/etc/mama-pipeline/.env` exists, owned by `root:mama` with mode 640, and every key filled (written before by `server/deploy/secrets.sh`, which Jure runs himself, so no secret passes through Hermes); never prints values
   7. `install.sh`: services and timers
   8. `pytest -q tests` and `mamactl e2e`, then a short report (versions, timings, battery limit yes or no)
 - Moving the server host later = run `bootstrap.sh` on the new machine, copy `/data`, move the Tailscale tag and name. The apps do not change because they talk to the tailnet name `video-server`. When the server host is at mom's, her laptop and the server are on the same home network and Tailscale connects them directly, so uploads take minutes.
@@ -296,16 +327,16 @@ A failed measurement goes back to Hermes once, like the checks above.
 mamactl status                 every job at a glance; with an id: state and artifacts
 mamactl jobs [--last 20]       list jobs with state
 mamactl report [job]            timing and failure reason per stage, from stage_runs
-mamactl run <job> --stage S     run prepare, analyze, candidates or hermes (one new session)
-mamactl worker [--once]         advance unfinished jobs, one new Hermes process per job
+mamactl run <job> --stage S     run one stage: prepare, analyze, candidates, decide (one new Hermes session), check, render or gate
+mamactl worker [--once]         advance unfinished jobs, one new Hermes process per decide
 mamactl show <job>             stages, checks.json, log tail
 mamactl retry <job> [--from S] rerun from a stage
 mamactl resend <job> [--to jure|mom]
-mamactl submit <job>           (Hermes) run the gate; on pass send the video
-mamactl hold <job> <reason>    (Hermes) stop the job and alert Jure
+mamactl submit <job>           (worker, or Jure by hand) run the gate on a rendered job; on pass send the video
+mamactl hold <job> <reason>    (Jure) stop the job; Hermes holds through decision.json instead
 mamactl approve <job>          send a held job's render to mom (if it was rendered)
 mamactl e2e                    full self test through the inbox, mails Jure only
-mamactl dev                    build machine only: start inbox and worker in the foreground
+mamactl dev                    build machine only: start the inbox in the foreground (the worker: mamactl worker)
 mamactl mode shadow|auto
 mamactl device add <name>       create a device token for a client
 mamactl enqueue <folder>       turn a local folder into a job (tests, golden set)
