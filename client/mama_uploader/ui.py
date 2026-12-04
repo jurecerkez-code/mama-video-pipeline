@@ -258,11 +258,38 @@ class Api:
         # stays in Videos\Nutricentar, so the camera is no longer the last copy. Only the clips of this
         # package are deleted, and only where wipe_camera is on (mom's laptop, set by install.ps1).
         if self._cfg.wipe_camera:
-            sent_names = {c["name"] for c in copied}
-            wipe.wipe([c for c in self._cam_clips if c.name in sent_names])
+            # The card stays until the server has actually begun: a confirmed package that nobody started
+            # would still leave her with an empty camera and no work in progress.
+            started = self._wait_started(up, manifest["package_id"], receipt)
+            if started:
+                sent_names = {c["name"] for c in copied}
+                wiped, problems = wipe.wipe([c for c in self._cam_clips if c.name in sent_names])
+                log.info("package %s is being processed; camera wiped, %d files, %d problems",
+                         manifest["package_id"], wiped, len(problems))
+            else:
+                log.warning("package %s is confirmed but the server has not started; camera left alone",
+                            manifest["package_id"])
         else:
+            started = True
             log.info("wipe_camera is off in client.toml: the camera keeps its clips")
-        self._js("done", {"package": str(dest), "unplug": True})
+        self._js("done", {"package": str(dest), "unplug": started})
+
+    def _wait_started(self, up, pid: str, receipt: dict, seconds: int = 240) -> bool:
+        """True once the server is working on it: a job past 'received', or a duplicate of one already there."""
+        if receipt.get("duplicate_of"):
+            return True
+        import time
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < seconds:
+            try:
+                st = up.job_state(pid).get("state") or ""
+            except Exception as e:  # a flaky tailnet must not cost her the wipe
+                log.warning("job state: %s", e)
+                st = ""
+            if st and st != "received":
+                return True
+            time.sleep(5)
+        return False
 
     def on_drop(self, event: dict) -> None:
         """Dropped files: full paths come from pywebview (FACTS W2); the page knows which field."""

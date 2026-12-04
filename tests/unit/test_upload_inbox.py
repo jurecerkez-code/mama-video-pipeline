@@ -158,6 +158,8 @@ def test_after_the_receipt_the_sent_clips_leave_the_camera(inbox, tmp_path, monk
     calls = []
     api._js = lambda name, payload: calls.append((name, payload))
     api._use_camera(cam.clips)
+    # the card goes only after the server has begun; here the worker is on it
+    monkeypatch.setattr(ui.Api, "_wait_started", lambda self, up, pid, receipt, seconds=240: True)
     api._send({"kind": "single", "scripts": ["tekst"]})
     assert calls[-1][0] == "done", calls[-3:]
     assert not any(c.path.exists() for c in cam.clips)
@@ -277,3 +279,23 @@ def test_job_state_endpoint_the_window_waits_on(inbox):
     assert r.ok, r.text
     assert r.json()["state"] == "prepared"
     assert requests.get(f"{inbox['url']}/v1/jobs/{jid}", timeout=10).status_code in (401, 403)
+
+
+def test_a_confirmed_package_whose_job_never_started_keeps_the_camera(inbox, tmp_path, monkeypatch):
+    """Her card is the only copy until the server is actually working on the video."""
+    from mama_uploader import config, detect, ui
+    sys.path.insert(0, str(ROOT / "tests" / "unit"))
+    from test_client_detect import POCKET3, make_drive
+    monkeypatch.setattr(package, "videos_dir", lambda: tmp_path / "Videos" / "Nutricentar")
+    root = make_drive(tmp_path / "D", POCKET3)
+    cam = detect.find_camera(root)
+    api = ui.Api([], demo_mode=False, cfg=config.Config(server_url=inbox["url"], device_token=inbox["token"],
+                                                       wipe_camera=True))
+    calls = []
+    api._js = lambda name, payload: calls.append((name, payload))
+    api._use_camera(cam.clips)
+    monkeypatch.setattr(ui.Api, "_wait_started", lambda self, up, pid, receipt, seconds=240: False)
+    api._send({"kind": "single", "scripts": ["tekst"]})
+    assert calls[-1][0] == "done", calls[-3:]
+    assert all(c.path.exists() for c in cam.clips), "nothing is deleted while the server has not begun"
+    assert calls[-1][1]["unplug"] is False, "she keeps the camera plugged in"
