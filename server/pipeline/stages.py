@@ -2,9 +2,14 @@
 
 prepare -> analyze -> candidates hand the job to Hermes, which writes decision.json and config.json.
 Everything runs inside the job folder; the editor is called as a command line tool (never imported).
+
+Job states (ARCHITECTURE section 5): the worker advances every state in ACTIVE, including the name of a
+stage that was running when the worker stopped, so a crash or a restart resumes that stage. Every move
+into done, checked, held or failed goes through notify.transition, so Jure hears about it on Telegram.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import shutil
@@ -13,9 +18,27 @@ import sys
 from pathlib import Path
 
 from . import config, db
+from .notify import transition
 
 ROOT = Path(__file__).resolve().parents[2]
 EDITOR = ROOT / "server" / "editor" / "mama_video.py"
+
+# States the worker moves on by itself. A stage name means that stage was running and starts again.
+ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "needs_fix")
+ORDER = ("prepare", "analyze", "candidates", "hermes")
+RETRIED = ("prepare", "analyze", "candidates")  # Hermes has its own second chance through the gate
+BACKOFF_S = (60, 240)  # wait before the second and the third try; after that the job is failed
+# What each stage writes; `mamactl retry --from S` moves these aside for S and every later stage.
+OUTPUTS = {
+    "prepare": ["src.mp4", "src.part.mp4", "task.md"],
+    "analyze": ["work/tr.json", "work/regions.json", "work/sheet_start.png", "work/sheet_end.png"],
+    "candidates": ["work/candidates.png"],
+    "hermes": ["decision.json", "config.json", "out.mp4", "task.md", "work/gate_reasons.json",
+               "work/first_frame.png", "work/preview.png"],
+}
+# Environment names Hermes never gets (ARCHITECTURE section 6, Isolation). Its own Nebius key is in its profile.
+SECRET_PREFIXES = ("SMTP_", "MAIL_", "TELEGRAM_", "HEALTHCHECK")
+SECRET_WORDS = ("PASSWORD", "TOKEN", "SECRET", "API_KEY")
 
 
 def editor_python() -> str:
@@ -41,6 +64,17 @@ def clean_env() -> dict:
     return e
 
 
+def hermes_env() -> dict:
+    """The environment Hermes starts with: the editor settings, never the mail password, the Telegram token
+    or an API key, even when the service that started the worker had them in its environment."""
+    e = clean_env()
+    for k in list(e):
+        up = k.upper()
+        if up.startswith(SECRET_PREFIXES) or any(w in up for w in SECRET_WORDS):
+            del e[k]
+    return e
+
+
 def run_editor(job: Path, *args: str, log: Path | None = None, timeout: int = 1800) -> str:
     cmd = [editor_python(), str(EDITOR), *args]
     line = "$ " + " ".join(cmd) + "\n"
@@ -61,20 +95,21 @@ def manifest_of(job: Path) -> dict:
 
 def mamactl_cmd() -> str:
     """The exact command Hermes must use to submit or hold; task.md is the only source of paths."""
-    return os.environ.get("MAMA_MAMACTL") or f"{sys.executable} {ROOT / 'server' / 'mamactl.py'}"
+    return os.environ.get("MAMA_MAMACTL") or f"{Path(sys.executable).as_posix()} {(ROOT / 'server' / 'mamactl.py').as_posix()}"
 
 
 def write_task(job: Path, reasons: str | None = None) -> Path:
-    """task.md: the source of truth Hermes reads. Paths are absolute so the profile never guesses."""
+    """task.md: the source of truth Hermes reads. Paths are absolute so the profile never guesses, and use
+    forward slashes: Hermes' shell on Windows is Git Bash, which eats backslashes, and native tools accept C:/..."""
     m = manifest_of(job)
     lines = [
         f"# Job {job.name}",
         "",
         f"mode: {m.get('mode', 'shadow')}",
-        f"editor: {EDITOR}",
-        f"editor_python: {editor_python()}",
+        f"editor: {EDITOR.as_posix()}",
+        f"editor_python: {Path(editor_python()).as_posix()}",
         f"mamactl: {mamactl_cmd()}",
-        f"job_dir: {job}",
+        f"job_dir: {job.as_posix()}",
         f"kind: {m.get('kind', 'single')}",
     ]
     if m.get("name"):
@@ -145,7 +180,13 @@ def prepare(job: Path, con=None) -> None:
         raise RuntimeError("manifest has no clips")
     (job / "work").mkdir(exist_ok=True)
     attachments_text(pkg)
-    run_editor(job, "join", str(job / "src.mp4"), *[str(c) for c in clips], log=job / "work" / "stage.log")
+    # Written under a temporary name and renamed when complete: a join cut off by a crash must never
+    # look like a finished src.mp4 to next_stage().
+    part = job / "src.part.mp4"
+    if part.exists():
+        part.unlink()
+    run_editor(job, "join", str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
+    os.replace(part, job / "src.mp4")
     write_task(job)
     if con is not None:
         db.set_state(con, job.name, "prepared")
@@ -174,34 +215,49 @@ def candidates(job: Path, con=None) -> None:
 def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budget: int = 2700) -> None:
     """Hand the job to a fresh Hermes profile mama session; it writes decision.json and config.json.
 
-    One job, one session: a new `hermes chat --oneshot` process per job, never --continue or
-    --resume, so tool limits and context belong to this video only.
+    One job, one session: a new `hermes --oneshot` process per job, never --continue or --resume, so
+    tool limits and context belong to this video only. `-p` is a global option and goes before `chat`;
+    `-s` preloads the skill (Hermes CLI reference, FACTS H14). The session gets no secret (hermes_env).
+
+    Until Block 2.1 moves the render to the worker (decision D3), the session ends the job itself with
+    `mamactl submit` or `mamactl hold`. A session that ends without either holds the job, and a gate that
+    refused once leaves `needs_fix` for advance(), never a silent state nobody picks up.
     """
     exe = os.environ.get("MAMA_HERMES") or "hermes"
     task = job / "task.md"
     if not task.exists():
         write_task(job)
-    cmd = [exe, "chat", "-p", "mama", "--oneshot", "-Q", "--query-file", str(task),
-           "--max-turns", str(max_turns), "--run-budget", str(budget)]
+    cmd = [exe, "-p", "mama", "chat", "--oneshot", "-Q", "--query-file", task.as_posix(),
+           "-s", "mama-video-auto", "--max-turns", str(max_turns), "--run-budget", str(budget)]
     print("$ " + " ".join(cmd), flush=True)
-    with open(job / "work" / "hermes.log", "a", encoding="utf-8") as log:
-        log.write(f"=== job {job.name} ===\n")
-        r = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
-        fallback = config.load().get("LLM_FALLBACK_MODEL")
-        if r.returncode != 0 and fallback and not (job / "decision.json").exists():
-            # Retry this same job as a new session with an independent model when the primary fails.
-            # It is one job's retry, never another job's context: a wholly new process and budget.
-            log.write(f"\n=== FALLBACK {fallback}: first exit {r.returncode} ===\n")
-            r = subprocess.run(cmd + ["-m", fallback], cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
+    try:
+        with open(job / "work" / "hermes.log", "a", encoding="utf-8") as log:
+            log.write(f"=== job {job.name} ===\n")
+            r = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=timeout, env=hermes_env())
+            fallback = config.load().get("LLM_FALLBACK_MODEL")
+            if r.returncode != 0 and fallback and not (job / "decision.json").exists():
+                # Retry this same job as a new session with an independent model when the primary fails.
+                # It is one job's retry, never another job's context: a wholly new process and budget.
+                log.write(f"\n=== FALLBACK {fallback}: first exit {r.returncode} ===\n")
+                r = subprocess.run(cmd + ["-m", fallback], cwd=job, stdout=log, stderr=subprocess.STDOUT,
+                                   timeout=timeout, env=hermes_env())
+    except subprocess.TimeoutExpired:
+        if con is None:
+            raise
+        transition(con, job.name, "held", hold_reason=f"hermes_timeout: Hermes nije završio u {timeout // 60} minuta")
+        return
+    if con is None:
+        if r.returncode != 0:
+            raise RuntimeError(f"hermes exited {r.returncode}, see work/hermes.log")
+        return
+    state = (db.get_job(con, job.name) or {}).get("state")
+    if state in ("done", "checked", "held", "failed"):
+        return  # the session ended the job itself (submit or hold): never step on that state
+    if state == "needs_fix":
+        return  # the gate refused once; advance() starts one new session with the reasons
     if r.returncode != 0:
         raise RuntimeError(f"hermes exited {r.returncode}, see work/hermes.log")
-    if not (job / "config.json").exists():
-        raise RuntimeError("hermes wrote no config.json")
-    if con is not None:
-        # the session submits itself; never step on the state its submit already set
-        state = (db.get_job(con, job.name) or {}).get("state")
-        if state not in ("done", "checked", "held"):
-            db.set_state(con, job.name, "edited")
+    transition(con, job.name, "held", hold_reason="Hermes je završio bez slanja i bez holda (nije pokrenuo mamactl submit)")
 
 
 def run_stage(name: str, job: Path, con=None) -> None:
@@ -237,50 +293,92 @@ def next_stage(job: Path) -> str | None:
     return None
 
 
+def state_of(con, job: Path) -> str | None:
+    return (db.get_job(con, job.name) or {}).get("state")
+
+
+def stage_failed(job: Path, con, stage: str, exc: Exception) -> str:
+    """A stage that throws is tried again later (RETRIED, with BACKOFF_S), then the job is failed."""
+    attempts = int((db.get_job(con, job.name) or {}).get("attempts") or 0) + 1
+    msg = f"{stage}: {exc}"[:500]
+    if stage in RETRIED and attempts <= len(BACKOFF_S):
+        wait = BACKOFF_S[attempts - 1]
+        when = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=wait)).isoformat(timespec="seconds")
+        db.set_state(con, job.name, stage, hold_reason=msg, attempts=attempts, next_try_at=when)
+        print(f"[{job.name}] {stage} failed ({attempts}. put), novi pokušaj za {wait} s: {exc}", flush=True)
+        return "retry"
+    transition(con, job.name, "failed", hold_reason=msg, attempts=attempts)
+    print(f"[{job.name}] failed: {exc}", flush=True)
+    return "failed"
+
+
 def advance(job: Path, con) -> str | None:
-    """Run stages until the job waits for a human decision (after Hermes) or fails."""
-    state = (db.get_job(con, job.name) or {}).get("state")
-    if state == "needs_fix":
-        # Exactly one repair attempt gets the original gate reasons in its task.md.
+    """Run stages until Hermes has ended the job (submit or hold), or the job is held, failed or waits to retry."""
+    if state_of(con, job) == "needs_fix":
+        # Exactly one repair session gets the original gate reasons in its task.md.
         reasons_path = job / "work" / "gate_reasons.json"
         reasons = "\n".join(json.loads(reasons_path.read_text(encoding="utf-8"))) if reasons_path.exists() else ""
         try:
             write_task(job, reasons)
             hermes(job, con)
-        except Exception as exc:
-            db.set_state(con, job.name, "failed", hold_reason=str(exc)[:500])
+        except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
+            transition(con, job.name, "failed", hold_reason=f"hermes: {exc}"[:500])
             return "failed"
-        return (db.get_job(con, job.name) or {}).get("state", "edited")
+        if state_of(con, job) == "needs_fix":
+            transition(con, job.name, "held",
+                       hold_reason=("druga Hermes sesija nije poslala ispravljen video. Razlozi gatea: " + reasons)[:500])
+        return state_of(con, job)
     while True:
         stage = next_stage(job)
         if stage is None:
-            db.set_state(con, job.name, "edited")
-            return None
+            # Hermes' decision is there but the job was never sent: the worker stopped after the session.
+            transition(con, job.name, "held",
+                       hold_reason="posao je stao nakon Hermesove odluke i nije poslan; pogledaj i pokreni mamactl retry")
+            return "held"
         print(f"[{job.name}] {stage}", flush=True)
         try:
             run_stage(stage, job, con)
         except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
-            db.set_state(con, job.name, "failed", hold_reason=str(exc)[:500])
-            print(f"[{job.name}] failed: {exc}", flush=True)
-            return "failed"
+            return stage_failed(job, con, stage, exc)
+        db.set_state(con, job.name, state_of(con, job), attempts=0, next_try_at=None)
         if stage == "hermes":
-            return "edited"
+            return state_of(con, job)
+
+
+def retry(job: Path, con, from_stage: str | None = None) -> tuple[str, list[str]]:
+    """`mamactl retry`: run the job again from a stage. Outputs of that stage and every later one are moved
+    into retry_<time>/ in the job folder (nothing is deleted), and the worker takes the job from there."""
+    stage = from_stage or next_stage(job) or "hermes"
+    if stage not in ORDER:
+        raise SystemExit(f"unknown stage {stage}; use {', '.join(ORDER)}")
+    keep = job / ("retry_" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M%S"))
+    moved: list[str] = []
+    for s in ORDER[ORDER.index(stage):]:
+        for rel in OUTPUTS[s] + (["config.json"] if s == "candidates" else []):
+            src = job / rel
+            if src.exists():
+                dest = keep / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(dest))
+                moved.append(rel)
+    db.set_state(con, job.name, "received", hold_reason=None, attempts=0, next_try_at=None)
+    return stage, moved
 
 
 def worker(data: Path, con, once: bool = False, every: int = 60) -> None:
     """Advance every job that is not finished yet. --once is one pass, used by tests and by hand."""
     import time
     while True:
-        rows = con.execute("SELECT id FROM jobs WHERE state IN ('received','prepared','analyzed','candidates','needs_fix') "
-                           "ORDER BY created_at").fetchall()
+        marks = ",".join("?" * len(ACTIVE))
+        rows = con.execute(f"SELECT id, next_try_at FROM jobs WHERE state IN ({marks}) ORDER BY created_at",
+                           ACTIVE).fetchall()
         progressed = False
         for r in rows:
             job = data / "jobs" / r["id"]
             if not (job / "package" / "manifest.json").exists():
                 continue
-            before = (db.get_job(con, r["id"]) or {}).get("state")
-            if before == "edited":
-                continue
+            if r["next_try_at"] and r["next_try_at"] > db.now():
+                continue  # a failed stage waits for its next try
             advance(job, con)
             progressed = True
         if once or not progressed:

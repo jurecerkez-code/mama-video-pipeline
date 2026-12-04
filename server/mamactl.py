@@ -1,4 +1,7 @@
-"""mamactl (ARCHITECTURE section 12). So far: dev, device add, devices, jobs. Run: python server/mamactl.py <command>."""
+"""mamactl (ARCHITECTURE section 12). Run: python server/mamactl.py <command>.
+
+Built so far: dev, device add, devices, jobs, status, show, report, run, worker, retry, submit, hold,
+test-mail, test-telegram. The rest of section 12 follows in the blocks that own it."""
 from __future__ import annotations
 
 import argparse
@@ -36,6 +39,11 @@ def main(argv: list[str] | None = None) -> None:
     w.add_argument("--once", action="store_true", help="one pass and exit instead of looping")
     sb = sub.add_parser("submit", help="run the gate on a job and mail the video (Block 3.2)")
     sb.add_argument("job")
+    sh = sub.add_parser("show", help="one job: state, reason, stage history, gate reasons and the end of Hermes' log")
+    sh.add_argument("job")
+    rt = sub.add_parser("retry", help="run a held or failed job again; outputs from that stage on are moved to retry_<time>/")
+    rt.add_argument("job")
+    rt.add_argument("--from", dest="from_stage", choices=["prepare", "analyze", "candidates", "hermes"])
     hd = sub.add_parser("hold", help="stop a job and keep it for Jure, with one Croatian sentence")
     hd.add_argument("job")
     hd.add_argument("reason")
@@ -100,6 +108,34 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "jobs":
         for jrow in db.jobs(con, args.last):
             print(json.dumps(jrow, ensure_ascii=False))
+    elif args.cmd == "show":
+        from pipeline import stages
+        job = stages.open_job(data, args.job)
+        row = db.get_job(con, job.name) or {}
+        print(f"posao {job.name}\n  stanje: {row.get('state')}  pokušaji: {row.get('attempts') or 0}")
+        if row.get("title"):
+            print(f"  naslov: {row['title']}")
+        if row.get("hold_reason"):
+            print(f"  razlog: {row['hold_reason']}")
+        for r in db.stage_history(con, job.name):
+            print(f"  {r['stage']:10} {r['duration_ms'] / 60000:6.1f} min  {'ok' if r['ok'] else 'PAO'}  {r.get('error') or ''}"[:200])
+        reasons = job / "work" / "gate_reasons.json"
+        if reasons.exists():
+            print("  gate:", "; ".join(json.loads(reasons.read_text(encoding="utf-8"))) or "prošao")
+        log = job / "work" / "hermes.log"
+        if log.exists():
+            print("  kraj hermes.log:")
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:]:
+                print("    " + line)
+        print(f"  dalje: mamactl retry {job.name} [--from prepare|analyze|candidates|hermes]")
+    elif args.cmd == "retry":
+        from pipeline import stages
+        job = stages.open_job(data, args.job)
+        if (db.get_job(con, job.name) or {}).get("state") == "done":
+            print(f"{job.name}: već je poslan, retry bi poslao drugi mail; ništa nije promijenjeno")
+            raise SystemExit(2)
+        stage, moved = stages.retry(job, con, args.from_stage)
+        print(f"{job.name}: ponovno od faze {stage}; maknuto u retry_*: {', '.join(moved) or 'ništa'}")
     elif args.cmd in ("run", "status", "worker"):
         from pipeline import stages
         if args.cmd == "status":
@@ -135,33 +171,38 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd in ("submit", "hold"):
         from pipeline import gate, stages
         job = stages.open_job(data, args.job)
+        from pipeline.notify import transition
         if args.cmd == "hold":
-            db.set_state(con, job.name, "held", hold_reason=args.reason)
+            transition(con, job.name, "held", hold_reason=args.reason)
             print(f"{job.name}: held, {args.reason}")
             return
         manifest = stages.manifest_of(job)
-        cfg = json.loads((job / "decision.json").parent.joinpath("config.json").read_text(encoding="utf-8"))
-        dec = json.loads((job / "decision.json").read_text(encoding="utf-8"))
+        missing = [n for n in ("decision.json", "config.json") if not (job / n).exists()]
         env = dict(config.load())
         env["scripts"] = list(manifest.get("scripts") or [])
-        reasons = gate.check(job, cfg, dec, env)
+        if missing:
+            reasons = [f"{n} ne postoji" for n in missing]
+        else:
+            cfg = json.loads((job / "config.json").read_text(encoding="utf-8"))
+            dec = json.loads((job / "decision.json").read_text(encoding="utf-8"))
+            reasons = gate.check(job, cfg, dec, env)
         (job / "work").mkdir(exist_ok=True)
         (job / "work" / "gate_reasons.json").write_text(json.dumps(reasons, ensure_ascii=False, indent=1), encoding="utf-8")
         if reasons:
             previous = db.get_job(con, job.name) or {}
             next_state = "held" if previous.get("state") == "needs_fix" else "needs_fix"
-            db.set_state(con, job.name, next_state, hold_reason="; ".join(reasons)[:500])
+            transition(con, job.name, next_state, hold_reason="; ".join(reasons)[:500])
             print(f"{job.name}: {next_state}, {len(reasons)} razlog(a):")
             for r in reasons:
                 print("  -", r)
             raise SystemExit(1)
         try:
             to = gate.mail(job, cfg, env)
-        except RuntimeError as exc:
-            db.set_state(con, job.name, "checked")
+        except (RuntimeError, OSError) as exc:  # smtplib errors are OSError subclasses
+            transition(con, job.name, "checked", hold_reason=f"mail nije poslan: {exc}"[:500])
             print(f"{job.name}: gate prošao, mail nije poslan: {exc}")
             raise SystemExit(2)
-        db.set_state(con, job.name, "done", title=cfg.get("title"))
+        transition(con, job.name, "done", title=cfg.get("title"))
         print(f"{job.name}: poslano na {to}")
 
 

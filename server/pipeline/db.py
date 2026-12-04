@@ -1,4 +1,4 @@
-"""SQLite queue (ARCHITECTURE section 4). Only what Block 4.1 needs so far: devices, packages, jobs."""
+"""SQLite queue (ARCHITECTURE section 4): devices, packages, jobs and the history of every stage run."""
 from __future__ import annotations
 
 import datetime as dt
@@ -25,11 +25,21 @@ def now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
+# Columns added after the first queue.sqlite files existed; connect() adds them to an older file.
+LATER_COLUMNS = {"jobs": [("attempts", "INTEGER DEFAULT 0"), ("next_try_at", "TEXT")]}
+
+
 def connect(data_dir: Path) -> sqlite3.Connection:
     data_dir.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(data_dir / "queue.sqlite", timeout=30, check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    for table, cols in LATER_COLUMNS.items():
+        have = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
+        for name, decl in cols:
+            if name not in have:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+    con.commit()
     return con
 
 
@@ -69,12 +79,14 @@ def jobs(con: sqlite3.Connection, last: int = 20) -> list[dict]:
 
 
 def set_state(con: sqlite3.Connection, job_id: str, state: str, **fields) -> None:
-    """Move a job to a new state; title and hold_reason are the only extra columns for now."""
+    """Move a job to a new state; title, hold_reason, attempts and next_try_at can change with it.
+
+    Jure hears about done, checked, held and failed through notify.transition, which calls this."""
     con.execute("INSERT OR IGNORE INTO jobs(id, package_id, state, mode, created_at, updated_at) VALUES(?,?,?,?,?,?)",
                 (job_id, job_id, state, "shadow", now(), now()))
     sets = ["state=?", "updated_at=?"]
     vals: list = [state, now()]
-    for k in ("title", "hold_reason"):
+    for k in ("title", "hold_reason", "attempts", "next_try_at"):
         if k in fields:
             sets.append(f"{k}=?")
             vals.append(fields[k])

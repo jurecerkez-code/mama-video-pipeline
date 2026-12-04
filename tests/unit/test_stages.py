@@ -67,17 +67,73 @@ def test_task_md_names_the_gate_reasons_on_a_second_chance(job: Path):
     assert "second chance" in task and "naslov nije u velikim slovima" in task
 
 
-def test_a_failed_stage_leaves_the_job_failed_and_the_worker_alive(job: Path, tmp_path: Path, monkeypatch):
+def test_a_failed_stage_is_tried_twice_more_then_the_job_fails(job: Path, tmp_path: Path, monkeypatch):
     con = db.connect(tmp_path)
     db.set_state(con, "01JOB", "received")
+    told = []
+    monkeypatch.setattr(stages, "transition", lambda c, j, s, **f: (told.append(s), db.set_state(c, j, s, **f)))
 
     def boom(*_a, **_k):
         raise RuntimeError("editor join failed")
 
     monkeypatch.setattr(stages, "prepare", boom)
+    assert stages.advance(job, con) == "retry"
+    row = db.get_job(con, "01JOB")
+    assert row["state"] == "prepare" and row["attempts"] == 1 and row["next_try_at"] > db.now()
+    assert stages.advance(job, con) == "retry"
     assert stages.advance(job, con) == "failed"
     row = db.get_job(con, "01JOB")
     assert row["state"] == "failed" and "editor join failed" in row["hold_reason"]
+    assert told == ["failed"], "Jure hears about the failure once, not about every retry"
+
+
+def test_the_worker_waits_for_the_next_try(job: Path, tmp_path: Path, monkeypatch):
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "analyze", attempts=1, next_try_at="2999-01-01T00:00:00+00:00")
+    called: list = []
+    monkeypatch.setattr(stages, "advance", lambda j, c: called.append(j))
+    stages.worker(tmp_path, con, once=True)
+    assert called == []
+    db.set_state(con, "01JOB", "analyze", next_try_at=None)
+    stages.worker(tmp_path, con, once=True)
+    assert called == [job]
+
+
+@pytest.mark.parametrize("state", ["prepare", "analyze", "candidates", "hermes", "needs_fix"])
+def test_a_stage_that_was_running_when_the_worker_stopped_is_picked_up_again(job: Path, tmp_path: Path,
+                                                                             monkeypatch, state):
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", state)
+    called: list = []
+    monkeypatch.setattr(stages, "advance", lambda j, c: called.append(j))
+    stages.worker(tmp_path, con, once=True)
+    assert called == [job], f"a job left in '{state}' must not stall"
+
+
+def test_a_half_written_source_is_never_taken_for_a_finished_one(job: Path, monkeypatch):
+    def half_join(j, cmd, out, *clips, **kw):
+        Path(out).write_bytes(b"half")
+        raise RuntimeError("worker stopped during join")
+
+    monkeypatch.setattr(stages, "run_editor", half_join)
+    with pytest.raises(RuntimeError):
+        stages.prepare(job)
+    assert not (job / "src.mp4").exists()
+    assert stages.next_stage(job) == "prepare"
+
+
+def test_retry_moves_the_outputs_aside_and_starts_again(job: Path, tmp_path: Path):
+    con = db.connect(tmp_path)
+    for rel in ("src.mp4", "work/tr.json", "work/sheet_start.png", "work/candidates.png", "decision.json", "config.json"):
+        (job / rel).write_text("x", encoding="utf-8")
+    db.set_state(con, "01JOB", "held", hold_reason="tekst preko lica", attempts=2)
+    stage, moved = stages.retry(job, con)
+    assert stage == "hermes" and set(moved) == {"decision.json", "config.json"}
+    assert stages.next_stage(job) == "hermes"
+    kept = next(job.glob("retry_*"))
+    assert (kept / "decision.json").exists(), "nothing is deleted"
+    row = db.get_job(con, "01JOB")
+    assert row["state"] == "received" and row["hold_reason"] is None and row["attempts"] == 0
 
 
 def test_worker_never_touches_a_finished_job(job: Path, tmp_path: Path, monkeypatch):
@@ -104,20 +160,67 @@ def test_a_word_file_becomes_plain_text_next_to_it(tmp_path: Path):
     assert (pril / "skripta.txt").read_text(encoding="utf-8").startswith("Kokosovo ulje je mast.")
 
 
-def test_every_job_starts_its_own_hermes_session_with_its_own_limits(job: Path, tmp_path: Path, monkeypatch):
-    con = db.connect(tmp_path)
-    seen: dict = {}
+def fake_hermes(monkeypatch, job, seen, does=lambda: None):
+    import subprocess as sp
 
     def fake_run(cmd, **kw):
-        seen["cmd"] = cmd
+        seen["cmd"], seen["env"] = cmd, kw.get("env") or {}
         (job / "config.json").write_text("{}", encoding="utf-8")
-        import subprocess as sp
+        does()
         return sp.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(stages.subprocess, "run", fake_run)
+
+
+def test_every_job_starts_its_own_hermes_session_with_its_own_limits(job: Path, tmp_path: Path, monkeypatch):
+    con = db.connect(tmp_path)
+    seen: dict = {}
+    fake_hermes(monkeypatch, job, seen)
     stages.hermes(job, con)
     cmd = seen["cmd"]
     assert "--oneshot" in cmd and "--query-file" in cmd
     assert not any(flag in cmd for flag in ("--continue", "--resume", "--session"))
     assert "--max-turns" in cmd and "--run-budget" in cmd
-    assert db.get_job(con, "01JOB")["state"] == "edited"
+    assert cmd.index("-p") < cmd.index("chat"), "-p is a global option and goes before the command"
+    assert cmd[cmd.index("-s") + 1] == "mama-video-auto", "the skill is preloaded"
+
+
+def test_hermes_gets_no_secret(job: Path, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("SMTP_APP_PASSWORD", "abcd")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:x")
+    monkeypatch.setenv("NEBIUS_API_KEY", "k")
+    monkeypatch.setenv("WHISPER_THREADS", "4")
+    seen: dict = {}
+    fake_hermes(monkeypatch, job, seen)
+    stages.hermes(job, db.connect(tmp_path))
+    env = seen["env"]
+    assert not {"SMTP_APP_PASSWORD", "TELEGRAM_BOT_TOKEN", "NEBIUS_API_KEY"} & set(env)
+    assert env.get("WHISPER_THREADS") == "4"
+
+
+def test_a_session_that_ends_without_submit_or_hold_holds_the_job(job: Path, tmp_path: Path, monkeypatch):
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "hermes")
+    told = []
+    monkeypatch.setattr(stages, "transition", lambda c, j, s, **f: (told.append((s, f)), db.set_state(c, j, s, **f)))
+    fake_hermes(monkeypatch, job, {})
+    stages.hermes(job, con)
+    row = db.get_job(con, "01JOB")
+    assert row["state"] == "held" and "bez slanja" in row["hold_reason"]
+    assert told and told[0][0] == "held", "Jure hears about it"
+
+
+def test_a_refused_gate_is_not_overwritten_and_gets_one_new_session(job: Path, tmp_path: Path, monkeypatch):
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "hermes")
+    monkeypatch.setattr(stages, "transition", lambda c, j, s, **f: db.set_state(c, j, s, **f))
+    # 1. the session submits once, the gate refuses, the session stops without trying again
+    fake_hermes(monkeypatch, job, {}, does=lambda: db.set_state(con, "01JOB", "needs_fix", hold_reason="lice"))
+    stages.hermes(job, con)
+    assert db.get_job(con, "01JOB")["state"] == "needs_fix"
+    # 2. the worker gives one new session; when that one stops without a submit too, the job is held
+    (job / "work" / "gate_reasons.json").write_text('["tekst preko lica"]', encoding="utf-8")
+    fake_hermes(monkeypatch, job, {})
+    assert stages.advance(job, con) == "held"
+    row = db.get_job(con, "01JOB")
+    assert "tekst preko lica" in row["hold_reason"]

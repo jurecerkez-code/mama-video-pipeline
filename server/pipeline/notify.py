@@ -19,11 +19,14 @@ def telegram(env: dict, text: str) -> bool:
     return True
 
 
+TELLS_JURE = {"done": "gotov", "held": "parkiran", "failed": "pao", "checked": "provjeren, ali mail nije poslan"}
+
+
 def job_notice(env: dict, kind: str, job_id: str, title: str = "", reason: str = "") -> None:
     """Short Croatian message, never the file, transcript or secret content."""
-    if kind not in ("done", "held", "failed"):
+    if kind not in TELLS_JURE:
         raise ValueError(kind)
-    state = {"done": "gotov", "held": "parkiran", "failed": "pao"}[kind]
+    state = TELLS_JURE[kind]
     text = f"mama-pipeline: posao {job_id} je {state}."
     if title:
         text += f" {title}."
@@ -34,3 +37,15 @@ def job_notice(env: dict, kind: str, job_id: str, title: str = "", reason: str =
     except Exception as exc:
         # Telegram is auxiliary: a held or sent job stays valid if the notice cannot be delivered.
         print(f"Telegram obavijest nije poslana: {exc}")
+
+
+def transition(con, job_id: str, state: str, **fields) -> None:
+    """Every state change that ends or stops a job goes through here, so Jure hears about it on Telegram
+    (ARCHITECTURE section 5, Job states) and never from mom first."""
+    from . import config, db
+    db.set_state(con, job_id, state, **fields)
+    if state in TELLS_JURE:
+        row = db.get_job(con, job_id) or {}
+        reason = fields.get("hold_reason") or ("" if state == "done" else row.get("hold_reason") or "")
+        hint = f" Pogledaj: mamactl show {job_id}" if state in ("held", "failed", "checked") else ""
+        job_notice(config.load(), state, job_id, title=row.get("title") or "", reason=(reason[:300] + hint).strip())
