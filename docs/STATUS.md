@@ -4,7 +4,7 @@ A full pass over the repository against everything Jure asked for on 5 December.
 
 ## In one paragraph
 
-The pipeline exists end to end in code, but not yet end to end in practice. Mom's app, the upload, the inbox, the worker, the editor on Windows, the Hermes profile and most of the gate are built and tested (128 unit and acceptance tests). Golden video 1 went from raw clips to a 16.8 MB video that passed the gate on Jure's laptop. What is missing is the last connection to the outside world: the mail was never sent (no Gmail app password in the `.env` yet), the app cannot update itself (Block 5.4 not built, no release published), the server install was red in GitHub Actions since 3 December (fixed today, see below), and nothing deletes old copies on mom's laptop or on the server. The new wish from 5 December, a timeline with versions and timed corrections for the editing, is not in the plan yet; options are at the end.
+The pipeline exists end to end in code, but not yet end to end in practice. Mom's app, the upload, the inbox, the worker, the editor on Windows, the Hermes profile and most of the gate are built and tested (128 unit and acceptance tests). Golden video 1 went from raw clips to a 16.8 MB video that passed the gate on Jure's laptop. What is missing is the last connection to the outside world: the mail was never sent (no Gmail app password in the `.env` yet), the app cannot update itself (Block 5.4 not built, no release published), the server install was red in GitHub Actions since 3 December (green again today, see below), and nothing deletes old copies on mom's laptop or on the server. The new wish from 5 December, a timeline with versions and timed corrections for the editing, is not in the plan yet; options are at the end.
 
 ## Progress against the plan
 
@@ -56,7 +56,7 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 - CI was red since 3 December. `Checks`: the gate imports Pillow, which CI did not install. `Server install`: `secrets.sh` was not executable, `install.sh` ran twice, and `ubuntu-latest` had moved to Ubuntu 26.04 while the server host is 24.04 (now pinned).
 - On the server host the `.env` was readable only by root while the services and `mamactl` run as Jure's user, so they ran with no settings at all (no mail address, data folder `/data` they could not create). Now the `.env` is readable by root and Jure's user group only (640; Hermes' user `mamaedit` still cannot read it), and the config loader also takes every known setting from the environment systemd passes in. Test: `tests/unit/test_config.py`.
 - `install.sh` ran its commands as the user's name instead of as the user; `secrets.sh` ignored the data folder it was given and would have copied Windows paths (the Whisper model folder) to the server.
-- `Server install` in GitHub Actions: see the last line of this page for its result.
+- Result: both GitHub Actions jobs are green again on 5 Dec. `Server install` now runs the bootstrap twice on a fresh Ubuntu 24.04, both services come up, the editor renders a 3 second test video and `mamactl status` and `test-mail` behave.
 
 ## Technical feasibility
 
@@ -65,7 +65,7 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 | App, upload, Tailscale, wipe | proven on Jure's laptop; low risk |
 | Remote update of the app | standard, about one evening of work (download, verify hash, swap the exe on next start); risk only in testing it on a second Windows machine |
 | Editing quality with Hermes | the real risk. Golden video 1 passed; series and recipe not tried; quality depends on the skill text and the models |
-| Server on an old laptop at mom's | feasible; bootstrap is written and now tested in CI on Ubuntu 24.04 |
+| Server on an old laptop at mom's | feasible; bootstrap runs green twice in a row on a fresh Ubuntu 24.04 in CI |
 | Fixes "at second 23" without redoing everything | feasible because `config.json` is a timeline: a fix changes one cut and the render runs again (a few minutes). A full render is still needed for the final file |
 
 ## How to test, from small to whole
