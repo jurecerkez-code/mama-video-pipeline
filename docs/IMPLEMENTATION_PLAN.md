@@ -169,7 +169,7 @@ Done when: a folder sent from the MacBook over Tailscale became a mail in your i
 **Block 5.1 Core without UI**
 - [x] Drive detection, copy, verify, state files, pending queue
 - [x] Upload with the same code as `dev_upload.py`, wipe only confirmed hashes (after the receipt, and confirmed leftovers on the next connection; only with `wipe_camera = true`)
-- [ ] Test with a second USB stick that has a fake `DCIM` folder and `wipe_camera = true` (never the read only test stick); free space check before copying
+- [ ] Test with a second USB stick that has a fake `DCIM` folder and `wipe_camera = true` (never the read only test stick); free space check before copying; copies in `Videos\Nutricentar` deleted 14 days after the server confirmed them
 
 Done when: plugging the stick produces a job and empties the stick's `DCIM` only after the receipt.
 

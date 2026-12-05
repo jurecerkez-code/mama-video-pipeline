@@ -18,10 +18,11 @@ if ! [[ "$EUID" -eq 0 ]]; then
     exit 1
 fi
 run_as() {
+    local user="$1"; shift
     if [[ "$EUID" -eq 0 ]]; then
-        runuser -u "$1" -- "$@"
+        runuser -u "$user" -- "$@"
     else
-        sudo -u "$1" "$@"
+        sudo -u "$user" "$@"
     fi
 }
 export DEBIAN_FRONTEND=noninteractive
