@@ -7,7 +7,7 @@ on:
     paths: ["server/**", "client/**", "contracts/**", "tools/**", ".github/**"]
 jobs:
   ubuntu-server:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # the server host's version; ubuntu-latest moved to 26.04
     steps:
       - uses: actions/checkout@v4
       - run: bash -n server/deploy/*.sh
