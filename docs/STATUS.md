@@ -54,7 +54,9 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 ## Fixed in this review
 
 - CI was red since 3 December. `Checks`: the gate imports Pillow, which CI did not install. `Server install`: `secrets.sh` was not executable, `install.sh` ran twice, and `ubuntu-latest` had moved to Ubuntu 26.04 while the server host is 24.04 (now pinned).
-- On the server host the `.env` is readable only by root, and the services run as another user. The config loader then found no file and the services ran with no settings at all (no mail address, wrong data folder). It now takes every known setting from the environment that systemd passes in. Test: `tests/unit/test_config.py`.
+- On the server host the `.env` was readable only by root while the services and `mamactl` run as Jure's user, so they ran with no settings at all (no mail address, data folder `/data` they could not create). Now the `.env` is readable by root and Jure's user group only (640; Hermes' user `mamaedit` still cannot read it), and the config loader also takes every known setting from the environment systemd passes in. Test: `tests/unit/test_config.py`.
+- `install.sh` ran its commands as the user's name instead of as the user; `secrets.sh` ignored the data folder it was given and would have copied Windows paths (the Whisper model folder) to the server.
+- `Server install` in GitHub Actions: see the last line of this page for its result.
 
 ## Technical feasibility
 

@@ -61,8 +61,8 @@ def main(argv: list[str] | None = None) -> None:
         to = args.to or cfg.get("MAIL_JURE") or cfg.get("MAIL_MOM")
         try:
             who = gate.send_message(cfg, "mama-pipeline: probni mail", "Ovo je probni mail iz mama-pipeline.\n", to)
-        except RuntimeError as exc:
-            print(f"test-mail nije poslan: {exc}")
+        except (RuntimeError, OSError) as exc:   # OSError covers every smtplib error and a refused connection
+            print(f"test-mail nije poslan: {type(exc).__name__}: {exc}")
             raise SystemExit(2)
         print(f"test-mail poslan na {who}")
     if args.cmd == "test-telegram":
