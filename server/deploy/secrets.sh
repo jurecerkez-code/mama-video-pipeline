@@ -41,7 +41,8 @@ for key in "${need[@]}"; do
         fi
     fi
 done
-DATA="${VALUES[DATA_DIR]:-/data}"
+# The data folder: from the copied .env, else the one bootstrap was given (CI), else /data.
+DATA="${VALUES[DATA_DIR]:-${DATA_DIR:-/data}}"
 bind="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
 [[ -n "$bind" ]] || bind=127.0.0.1
 VALUES[DATA_DIR]="$DATA"
