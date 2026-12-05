@@ -16,7 +16,7 @@ OWNER="${MAMA_ADMIN_USER:-${SUDO_USER:-$(stat -c '%U' "$ROOT")}}"
 if ! id "$OWNER" >/dev/null 2>&1; then OWNER=mamaedit; fi
 
 if [[ -f /etc/mama-pipeline/.env ]]; then
-    [[ "$(stat -c '%a' /etc/mama-pipeline/.env)" == 600 ]] || chmod 0600 /etc/mama-pipeline/.env
+    :   # install.sh sets owner and mode (root, group of the admin user, 640)
 elif [[ -f "$ROOT/.env" && "$CI" -eq 0 ]]; then
     # Used by a test checkout, not by the Zagreb laptop: Jure provides .env via secrets.sh.
     echo "Using $ROOT/.env as the server configuration, permissions kept private."

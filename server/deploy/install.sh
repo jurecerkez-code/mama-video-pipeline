@@ -45,6 +45,14 @@ chmod 0755 /usr/local/bin/mamactl
 
 install -d -m 0755 -o "$OWNER" -g "$OWNER" "$DATA_DIR" "$DATA_DIR/jobs" "$DATA_DIR/inbox"
 
+# The .env: root owns it, the admin user's group (the services and mamactl run as that user) may read
+# it, nobody else. Hermes' user mamaedit is not in that group, so it cannot read the mail password.
+if [[ -f /etc/mama-pipeline/.env ]]; then
+    chown root:"$OWNER" /etc/mama-pipeline /etc/mama-pipeline/.env
+    chmod 0750 /etc/mama-pipeline
+    chmod 0640 /etc/mama-pipeline/.env
+fi
+
 write_service() {
     local name="$1" command="$2"
     cat > "/etc/systemd/system/$name.service" <<EOF

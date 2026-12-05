@@ -24,6 +24,9 @@ if [[ -n "$SOURCE" ]]; then
     [[ -f "$SOURCE" ]] || { echo "No source file $SOURCE" >&2; exit 1; }
     for key in "${KEYS[@]}"; do
         value="$(value_of "$key" "$SOURCE")"
+        # A Windows path from the build machine (C:\..., for example the converted Whisper model)
+        # means nothing on Linux: leave the key out, the server default or install.sh sets it.
+        if [[ "$value" =~ ^[A-Za-z]:[\\/] ]]; then echo "Skipped $key: a Windows path" >&2; continue; fi
         if [[ -n "$value" ]]; then VALUES["$key"]="$value"; fi
     done
 fi
