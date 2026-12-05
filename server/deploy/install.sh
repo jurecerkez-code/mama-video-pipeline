@@ -73,6 +73,18 @@ write_service mama-worker worker
 systemctl daemon-reload
 systemctl enable --now mama-inbox mama-worker
 PYTHONPATH= "$VENV/bin/python" -m pytest -q "$ROOT/tests"
+# A service is "activating" for a moment after start; wait for it, and show why when it does not come up.
+for svc in mama-inbox mama-worker; do
+    for _ in $(seq 1 20); do
+        [[ "$(systemctl is-active "$svc" || true)" == active ]] && break
+        sleep 1
+    done
+    if [[ "$(systemctl is-active "$svc" || true)" != active ]]; then
+        echo "$svc did not start. Its last log lines:" >&2
+        journalctl -u "$svc" -n 40 --no-pager >&2 || true
+        exit 1
+    fi
+done
 echo "install.sh OK. Services:"
 systemctl is-active mama-inbox mama-worker
 echo "Check handover: mamactl devices && mamactl jobs && mamactl e2e"
