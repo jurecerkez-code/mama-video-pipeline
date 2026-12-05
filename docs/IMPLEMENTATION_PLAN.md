@@ -84,7 +84,7 @@ Done when: the render looks like the approved final.
 **Block 1.3 Editor changes** (see `server/editor/README.md`)
 - [x] E1 `max_mb` config key (default 28.5, pipeline uses 17)
 - [ ] E2 Whisper model, threads and glossary from environment; measure the Croatian candidates on mom's golden videos and set the winner as default (D12)
-- [ ] E3 `intro.credentials` line under the subtitle (draws nothing when empty); E4 `plan.json` and `captions.json`; E8 to E12 (empty fixes, assemble, speedups, faster zoom, sheets from any video), each with the skill's workaround deleted
+- [ ] E3 `intro.credentials` line under the subtitle (draws nothing when empty); E4 `plan.json` and `captions.json` (written since 5 Dec for the review page, D16; the gate does not use them yet); E8 to E12 (empty fixes, assemble, speedups, faster zoom, sheets from any video), each with the skill's workaround deleted
 
 Done when: golden video 1 renders under 17 MB and looks the same (SSIM 0.98 or more after E11, and faster), and `golden/asr_report.md` shows the chosen model has the lowest word error rate on her voice.
 
@@ -99,10 +99,10 @@ Done when: Hermes, started by the worker with nobody typing, produced a valid `d
 
 **Block 2.2 Golden comparison**
 - [ ] Let Hermes edit the 3 golden single videos, with the main model and with one other tool calling model
-- [ ] Compare title, cuts and cover with the approved versions; change only the skill text, not code
-- [ ] Save the comparison in `golden/report.md`
+- [ ] Compare title, cuts and cover with the approved versions on the review page (D16, `mamactl review-link`): pin what is wrong to the timeline and let Hermes make the next version; change only the skill text, not code
+- [ ] Save the comparison in `golden/report.md`, with the versions and what each correction changed
 
-Done when: 3 of 3 Hermes edits are ones you would send to mom.
+Done when: 3 of 3 Hermes edits are ones you would send to mom, and at least one got there through a correction on the review page that changed only the places you pointed at.
 
 **Block 2.3 Series and recipes**
 - [ ] Series: Hermes assigns clips to parts (by the part scripts, or by the transcript when there are none) and renders every part with its series label

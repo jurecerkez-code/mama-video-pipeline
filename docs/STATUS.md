@@ -43,7 +43,7 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 | App talks to the Zagreb server over Tailscale | designed, half rehearsed | Tailscale policy in SETUP 2, inbox bound to the Tailscale address. Block 4.3 still to do |
 | Sending secure, fast, simple | ✅ | token per device, SHA 256 receipt for every file, resume after drops, screen E5 when offline, resend every 15 min |
 | Delete afterwards | partly | Camera: wiped right after the receipt, only where `wipe_camera = true`. **Mom's laptop: the copies in `Videos\Nutricentar` are never deleted**, so her disk fills up. **Server: retention (raw packages 30 days after done) is described but not built** |
-| Server edits with ffmpeg along a clear timeline | partly | The editor's `config.json` already is a timeline (cuts, zooms, captions with times). Versions exist only as `retry_<time>/` folders, there is no page to watch a version and say "at 0:23 this is wrong" |
+| Server edits with ffmpeg along a clear timeline | built, to be tried on golden videos | Decision D16 (option C): every gate pass is a version in `versions/v<n>/`; the review page (`mamactl review-link`) shows the versions, a timeline with the cuts and the words, and takes comments pinned to a second; "Napravi v<n+1>" gives Hermes the corrections in source seconds and it changes only those places. v2 follows on the server host |
 | Checks before anything is sent | mostly | gate exists; see 3.2 |
 | Mail when the checks pass | code exists | never sent for real |
 | Buffer later | facts checked | Buffer's API and MCP work on every plan, but take the video only from a public link that stays up until it is posted ([FACTS P6](FACTS.md#publishing-later-not-v1)). Stays in "Later" |
@@ -87,7 +87,7 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 2. **Remote updates (Block 5.4)** plus deleting confirmed copies on mom's laptop after 14 days and server retention: everything that otherwise needs a trip to Zagreb.
 3. **Real camera (Block 5.3)**: two clips with the Pocket 3, Milestone 2.
 
-## Timeline and versions for the editing (new, needs Jure's choice)
+## Timeline and versions for the editing (Jure chose C on 5 Dec, decision D16)
 
 What Jure wants: watch a version, point at a second, say what is wrong, get a new version without starting over, and see the history of what changed when and why.
 
@@ -96,3 +96,5 @@ What Jure wants: watch a version, point at a second, say what is wrong, get a ne
 | A. v2 on the server | Install v2 ([FACTS P7](FACTS.md#publishing-later-not-v1)) on the Ubuntu server; every Hermes edit is saved as a version with its prompt; Jure opens `v2 diff` through Tailscale or an SSH tunnel, pins comments to frames, Hermes reads them with `v2 comments` | ready made viewer with timed comments and history | macOS and Linux only (not Jure's Windows laptop); days old, formats may change; on ext4 every file is stored twice; `push` must never be used with mom's footage |
 | B. Own review page | The inbox serves one page per job over Tailscale: player, version list (v1, v2, ...), click on the timeline to leave a comment; comments go into `feedback.json`; a new Hermes session changes only the cuts at those times; each version keeps its `config.json`, `decision.json` and a short "what changed and why" | works on Windows and the server, no new tool, versions live in the job folder | about two evenings of work |
 | C. Both, in order | B now (simple, ours), try A on the server once it runs in Zagreb | | |
+
+Built the same day (part B): versions, the review page, the `revise` state and the skill section; 13 new tests. To try it: Block 2.2 in BUILD_GUIDE.

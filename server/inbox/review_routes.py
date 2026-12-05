@@ -1,0 +1,140 @@
+"""The review page (decision D16), served by the inbox and so reachable only over Tailscale.
+
+    GET  /review/login?code=...        one time code from `mamactl review-link`, swapped for a cookie
+    GET  /review                       recent jobs
+    GET  /review/{job}                 the page: player, versions, timeline with comments
+    GET  /review/{job}/data            versions, words with their times, comments (JSON)
+    GET  /review/{job}/v/{n}/video     version n's out.mp4 (byte ranges, so the player can seek)
+    POST /review/{job}/comments        {"version": 1, "t": 23.4, "text": "..."}
+    DELETE /review/{job}/comments/{id} take back an open comment
+    POST /review/{job}/revise          send the open comments to Hermes as the next version
+
+Every route except login needs the session cookie. The cookie is HttpOnly and SameSite=Strict, and changes
+need a JSON body, so another site cannot post comments in Jure's name.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+
+from pipeline import db, review, versions
+
+PAGE = Path(__file__).resolve().parent / "review.html"
+COOKIE = "mama_review"
+
+
+def mount(app: FastAPI, con, data: Path) -> None:
+    jobs_dir = data / "jobs"
+
+    def guard(request: Request) -> None:
+        if not review.session_ok(con, request.cookies.get(COOKIE)):
+            raise HTTPException(401, "Prijava: na serveru pokreni mamactl review-link i otvori link")
+
+    def job_dir(job_id: str) -> Path:
+        if Path(job_id).name != job_id or not job_id:
+            raise HTTPException(400, "bad job id")
+        row = db.get_job(con, job_id)
+        if not row:
+            raise HTTPException(404, "nema tog posla")
+        return jobs_dir / row["id"]
+
+    async def body(request: Request) -> dict:
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            raise HTTPException(415, "JSON only")
+        return await request.json()
+
+    @app.get("/review/login")
+    def login(code: str = ""):
+        token = review.redeem(con, code)
+        if not token:
+            return HTMLResponse("<p>Link je istekao ili je već iskorišten. Na serveru: <code>mamactl review-link</code></p>",
+                                status_code=401)
+        r = RedirectResponse("/review", status_code=303)
+        r.set_cookie(COOKIE, token, max_age=review.SESSION_DAYS * 86400, httponly=True, samesite="strict")
+        return r
+
+    @app.get("/review")
+    def index(request: Request):
+        guard(request)
+        rows = con.execute("SELECT id, state, title, created_at FROM jobs ORDER BY created_at DESC LIMIT 40").fetchall()
+        items = []
+        for r in rows:
+            n = len(versions.numbers(jobs_dir / r["id"]))
+            items.append(f'<li><a href="/review/{r["id"]}">{_esc(r["title"] or r["id"])}</a>'
+                         f' <span>{_esc(r["state"] or "")} · {n} verzija · {_esc((r["created_at"] or "")[:16])}</span></li>')
+        html = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                "<title>Pregled</title><style>body{font:16px/1.5 system-ui;background:#f5f1e8;color:#14231a;"
+                "max-width:720px;margin:24px auto;padding:0 16px}li{margin:8px 0}span{color:#5f6c63}"
+                "a{color:#173a28;font-weight:600}</style><h1>Videi</h1><ul>" + "".join(items) + "</ul>")
+        return HTMLResponse(html)
+
+    @app.get("/review/{job_id}")
+    def page(job_id: str, request: Request):
+        guard(request)
+        job_dir(job_id)
+        return HTMLResponse(PAGE.read_text(encoding="utf-8"))
+
+    @app.get("/review/{job_id}/data")
+    def data_of(job_id: str, request: Request):
+        guard(request)
+        job = job_dir(job_id)
+        row = db.get_job(con, job.name) or {}
+        if not versions.numbers(job) and (job / "out.mp4").exists() and row.get("state") in ("done", "checked"):
+            versions.save(job, "video iz vremena prije stranice za pregled")  # jobs finished before D16
+        out = []
+        for n in versions.numbers(job):
+            d = versions.root(job) / f"v{n}"
+            out.append({**versions.meta(job, n), "words": _load(d / "captions.json", []),
+                        "plan": _load(d / "plan.json", {})})
+        return JSONResponse({"job": job.name, "state": row.get("state"), "title": row.get("title"),
+                             "hold_reason": row.get("hold_reason"), "versions": out,
+                             "comments": review.comments(job),
+                             "can_revise": row.get("state") in review.REVISABLE})
+
+    @app.get("/review/{job_id}/v/{n}/video")
+    def video(job_id: str, n: int, request: Request):
+        guard(request)
+        p = versions.root(job_dir(job_id)) / f"v{n}" / "out.mp4"
+        if not p.exists():
+            raise HTTPException(404, "nema te verzije")
+        return FileResponse(p, media_type="video/mp4")
+
+    @app.post("/review/{job_id}/comments")
+    async def comment(job_id: str, request: Request):
+        guard(request)
+        b = await body(request)
+        try:
+            return review.add(job_dir(job_id), int(b.get("version", 0)), float(b.get("t", 0)), str(b.get("text", "")))
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(400, str(exc))
+
+    @app.delete("/review/{job_id}/comments/{cid}")
+    def uncomment(job_id: str, cid: str, request: Request):
+        guard(request)
+        if not review.remove(job_dir(job_id), cid):
+            raise HTTPException(404, "nema otvorenog komentara s tim brojem")
+        return {"ok": True}
+
+    @app.post("/review/{job_id}/revise")
+    async def revise(job_id: str, request: Request):
+        guard(request)
+        await body(request)
+        try:
+            n = review.request_revision(job_dir(job_id), con)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc))
+        return {"ok": True, "next_version": n}
+
+
+def _load(p: Path, default):
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")

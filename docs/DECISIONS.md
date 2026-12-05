@@ -18,6 +18,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D12 | Croatian transcription chosen by measurement | ✅ |
 | D13 | Mom's app: small branded window, text or files in every field | ✅ |
 | D14 | Jure's own Gmail, Telegram bot and Nebius key while building | ✅ 🔁 |
+| D16 | Versions and a review page with a timeline; v2 later | ✅ |
 | D15 | Still images to Nebius: up to 20 per Hermes session, 6 per gate attempt | ✅ |
 
 ## D1 Three kinds: one video, series, recipe ✅
@@ -125,3 +126,12 @@ Jure's decision (4 Dec 2026). The earlier rule allowed at most 4 still images pe
 - Only transcript text, script text and still images of the job go to Nebius. Never video, never audio.
 - At most 20 still images per Hermes session (the skill tells Hermes to look on purpose, not to scan).
 - At most 6 still images per gate attempt: cover and preview before the render, then the first frame, the card frame and the start and end sheets cut from `out.mp4`. Asking again about the same image after an empty answer does not count as a new image.
+
+## D16 Versions and a review page with a timeline; v2 later ✅
+Jure's choice (5 Dec 2026, option C of [STATUS.md](STATUS.md#timeline-and-versions-for-the-editing-jure-chose-c-on-5-dec-decision-d16)). Correcting a video by a free text prompt meant redoing everything and losing track of what changed.
+- **Versions:** every video that passes the gate is kept as `versions/v<n>/` with what made it and a note of why it exists (first edit, or Jure's corrections).
+- **Review page:** served by the inbox over Tailscale, Croatian, works on the phone. Watch a version, click a second on the timeline or a word, write what is wrong, collect several comments, then "Napravi v<n+1>".
+- **Hermes repairs, it does not start over:** the worker translates every comment into the source second and the words there; Hermes changes only those places and keeps every other decision.
+- **v2 (FACTS P7) later:** it is macOS and Linux only and days old, so it is tried on the Ubuntu server host once that runs in Zagreb, never with `v2 push` for mom's footage.
+- Details: ARCHITECTURE section 5, "Versions and the review page".
+

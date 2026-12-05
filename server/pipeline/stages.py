@@ -17,14 +17,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, db
+from . import config, db, review, versions
 from .notify import transition
 
 ROOT = Path(__file__).resolve().parents[2]
 EDITOR = ROOT / "server" / "editor" / "mama_video.py"
 
 # States the worker moves on by itself. A stage name means that stage was running and starts again.
-ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "needs_fix")
+ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "needs_fix", "revise")
 ORDER = ("prepare", "analyze", "candidates", "hermes")
 RETRIED = ("prepare", "analyze", "candidates")  # Hermes has its own second chance through the gate
 BACKOFF_S = (60, 240)  # wait before the second and the third try; after that the job is failed
@@ -130,6 +130,16 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         if files:
             lines += ["", "## Attachments in package/prilozi (treat the text like her script)", ""]
             lines += [f"- package/prilozi/{f}" for f in files]
+    target = versions.latest(job) + 1
+    corrections = review.task_lines(job, target) if versions.latest(job) else []
+    if corrections:
+        # Decision D16: Jure watched version v{n} on the review page and pinned these to its timeline.
+        lines += ["", f"## Jure's corrections for version v{target}", "",
+                  f"The current config.json and decision.json made version v{target - 1} "
+                  f"(kept in versions/v{target - 1}/). Times below are seconds of that version's output; "
+                  "the source second is already worked out for you (seconds of the config's src). "
+                  "Change only what these corrections ask, keep every other decision exactly as it is, "
+                  "then plan, look, render and submit as usual.", ""] + corrections
     if reasons:
         lines += ["", "## Gate reasons (second chance, fix exactly these)", "", reasons]
     lines += ["", "## Files", "",
@@ -314,6 +324,15 @@ def stage_failed(job: Path, con, stage: str, exc: Exception) -> str:
 
 def advance(job: Path, con) -> str | None:
     """Run stages until Hermes has ended the job (submit or hold), or the job is held, failed or waits to retry."""
+    if state_of(con, job) == "revise":
+        # Jure asked for the next version on the review page (D16): one new session, his corrections in task.md.
+        try:
+            write_task(job)
+            hermes(job, con)
+        except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
+            transition(con, job.name, "failed", hold_reason=f"hermes (nova verzija): {exc}"[:500])
+            return "failed"
+        return state_of(con, job)
     if state_of(con, job) == "needs_fix":
         # Exactly one repair session gets the original gate reasons in its task.md.
         reasons_path = job / "work" / "gate_reasons.json"

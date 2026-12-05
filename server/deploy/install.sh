@@ -34,7 +34,7 @@ if [[ ! -x "$VENV/bin/python" ]]; then
     run_as "$OWNER" "$PYTHON" -m venv "$VENV"
 fi
 run_as "$OWNER" "$VENV/bin/python" -m pip install -q --upgrade pip
-run_as "$OWNER" "$VENV/bin/python" -m pip install -q -r "$ROOT/server/requirements.txt" -r "$ROOT/server/editor/requirements.txt" pytest pytest-bdd pyyaml requests
+run_as "$OWNER" "$VENV/bin/python" -m pip install -q -r "$ROOT/server/requirements.txt" -r "$ROOT/server/editor/requirements.txt" pytest pytest-bdd pyyaml requests httpx
 
 # One command for Jure and Hermes; no editing of shell profiles or secrets is needed.
 cat > /usr/local/bin/mamactl <<EOF

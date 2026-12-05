@@ -1,0 +1,162 @@
+"""Review page and versions (decision D16): every gate pass is a version, Jure pins corrections to a
+version's timeline, and the next Hermes session gets them translated into source seconds."""
+import json
+import subprocess as sp
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "server"))
+
+from pipeline import db, review, stages, versions  # noqa: E402
+
+MANIFEST = {
+    "package_id": "01REV", "created_at": "2026-12-05T10:00:00+00:00", "device": "mama-laptop",
+    "client_version": "0.1.0", "kind": "single", "name": "", "parts": 1,
+    "scripts": ["Kokosovo ulje je mast."],
+    "clips": [{"name": "DJI_20261205100000_0001_D.MP4", "size": 10, "sha256": "0" * 64,
+               "recorded_at": "2026-12-05T10:00:00"}],
+}
+PLAN = {"duration": 20.0, "cuts": 2, "card": 16.0, "intro_end": 1.5, "camera_noise": [],
+        "segments": [{"src_s": 2.0, "src_e": 12.0, "out_s": 0.0, "out_e": 10.0},
+                     {"src_s": 15.0, "src_e": 25.0, "out_s": 10.0, "out_e": 20.0}]}
+WORDS = [{"w": "Kokosovo", "s": 9.0, "e": 9.6}, {"w": "ulje", "s": 9.6, "e": 10.2},
+         {"w": "je", "s": 10.4, "e": 10.6}, {"w": "mast.", "s": 10.6, "e": 11.2}]
+
+
+@pytest.fixture()
+def job(tmp_path: Path) -> Path:
+    j = tmp_path / "jobs" / "01REV"
+    (j / "package").mkdir(parents=True)
+    (j / "work").mkdir()
+    (j / "package" / "manifest.json").write_text(json.dumps(MANIFEST), encoding="utf-8")
+    (j / "config.json").write_text(json.dumps({"src": "src.mp4", "start": 2, "end": 25, "title": "ULJE"}), encoding="utf-8")
+    (j / "decision.json").write_text("{}", encoding="utf-8")
+    (j / "work" / "plan.json").write_text(json.dumps(PLAN), encoding="utf-8")
+    (j / "work" / "captions.json").write_text(json.dumps(WORDS), encoding="utf-8")
+    (j / "out.mp4").write_bytes(b"video one")
+    return j
+
+
+def test_a_passed_video_becomes_a_version_with_what_made_it(job: Path):
+    assert versions.save(job, "prva montaža") == 1
+    v1 = job / "versions" / "v1"
+    assert {p.name for p in v1.iterdir()} >= {"config.json", "decision.json", "plan.json", "captions.json", "out.mp4", "meta.json"}
+    meta = versions.meta(job, 1)
+    assert meta["note"] == "prva montaža" and meta["duration"] == 20.0 and meta["cuts"] == 2
+    assert versions.save(job, "isti video") == 1, "a repeated submit of the same file is not a new version"
+    (job / "out.mp4").write_bytes(b"video two!")
+    assert versions.save(job, "druga") == 2
+    assert (v1 / "out.mp4").read_bytes() == b"video one", "an older version never changes"
+
+
+def test_a_second_of_the_output_is_traced_to_the_source_and_its_words(job: Path):
+    versions.save(job, "prva")
+    where = versions.to_source(job, 1, 10.5)
+    assert where["src"] == 15.5, "second 10.5 of the output is in the second kept interval"
+    assert "je" in where["words"] and "Kokosovo" in where["words"]
+    assert versions.to_source(job, 1, 3.0)["src"] == 5.0
+
+
+def test_comments_are_kept_per_version_and_only_open_ones_can_be_taken_back(job: Path):
+    versions.save(job, "prva")
+    with pytest.raises(ValueError):
+        review.add(job, 1, 3.0, "   ")
+    with pytest.raises(ValueError):
+        review.add(job, 7, 3.0, "nema te verzije")
+    c = review.add(job, 1, 10.5, "makni ovaj dio")
+    assert c["id"] == "c1" and c["status"] == "open" and c["t"] == 10.5
+    assert review.remove(job, "c1") and review.comments(job) == []
+
+
+def test_asking_for_a_new_version_sends_the_open_comments_and_starts_the_worker(job: Path, tmp_path: Path):
+    con = db.connect(tmp_path)
+    versions.save(job, "prva")
+    review.add(job, 1, 10.5, "makni ovaj dio")
+    db.set_state(con, job.name, "hermes")
+    with pytest.raises(ValueError):
+        review.request_revision(job, con)  # still being worked on
+    db.set_state(con, job.name, "done")
+    assert review.request_revision(job, con) == 2
+    assert db.get_job(con, job.name)["state"] == "revise"
+    assert review.open_items(job) == [] and review.comments(job)[0]["into"] == 2
+    with pytest.raises(ValueError):
+        review.request_revision(job, con)  # nothing open any more
+
+
+def test_the_next_hermes_session_gets_the_corrections_in_source_seconds(job: Path, tmp_path: Path, monkeypatch):
+    con = db.connect(tmp_path)
+    versions.save(job, "prva")
+    review.add(job, 1, 10.5, "makni ovaj dio, ponavlja se")
+    db.set_state(con, job.name, "done")
+    review.request_revision(job, con)
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["task"] = (job / "task.md").read_text(encoding="utf-8")
+        return sp.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(stages.subprocess, "run", fake_run)
+    assert "revise" in stages.ACTIVE
+    stages.advance(job, con)
+    task = seen["task"]
+    assert "Jure's corrections for version v2" in task
+    assert "v1 at 0:10.5 (source 15.50 s" in task and "makni ovaj dio, ponavlja se" in task
+    assert "versions/v1/" in task
+    # Hermes ended without submit or hold: the job is held, never left waiting in `revise`
+    assert db.get_job(con, job.name)["state"] == "held"
+
+
+def test_without_a_correction_task_md_has_no_correction_section(job: Path):
+    stages.write_task(job)
+    assert "corrections" not in (job / "task.md").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- the page, through the real inbox app
+@pytest.fixture()
+def client(job: Path, tmp_path: Path):
+    from fastapi.testclient import TestClient
+    from inbox.app import create_app
+    con = db.connect(tmp_path)
+    db.set_state(con, job.name, "done", title="ULJE")
+    versions.save(job, "prva")
+    return TestClient(create_app(tmp_path, "shadow")), con
+
+
+def test_the_page_needs_a_login_and_a_code_works_once(client):
+    c, con = client
+    assert c.get("/review").status_code == 401
+    assert c.get("/review/01REV/data").status_code == 401
+    token = db.add_device(con, "mama-laptop")
+    assert c.get("/review/01REV/data", headers={"Authorization": f"Bearer {token}"}).status_code == 401, \
+        "a device token is for uploads, it does not open the review page"
+    code = review.new_code(con)
+    r = c.get(f"/review/login?code={code}", follow_redirects=False)
+    assert r.status_code == 303 and "httponly" in r.headers["set-cookie"].lower()
+    assert "samesite=strict" in r.headers["set-cookie"].lower()
+    assert c.get("/review/01REV/data").status_code == 200
+    other = type(c)(c.app)
+    assert other.get(f"/review/login?code={code}").status_code == 401, "a code works only once"
+
+
+def test_comment_seek_and_revise_through_the_page(client):
+    c, con = client
+    c.get(f"/review/login?code={review.new_code(con)}")
+    d = c.get("/review/01REV/data").json()
+    assert d["versions"][0]["n"] == 1 and d["versions"][0]["plan"]["duration"] == 20.0
+    assert d["versions"][0]["words"][0]["w"] == "Kokosovo" and d["can_revise"] is True
+    page = c.get("/review/01REV")
+    assert page.status_code == 200 and "Vremenska crta" in page.text
+    v = c.get("/review/01REV/v/1/video", headers={"Range": "bytes=0-3"})
+    assert v.status_code == 206 and v.content == b"vide", "the player can seek"
+    assert c.post("/review/01REV/comments", content="version=1&t=3&text=x",
+                  headers={"content-type": "application/x-www-form-urlencoded"}).status_code == 415
+    r = c.post("/review/01REV/comments", json={"version": 1, "t": 10.5, "text": "makni ovaj dio"})
+    assert r.status_code == 200 and r.json()["id"] == "c1"
+    r = c.post("/review/01REV/revise", json={})
+    assert r.status_code == 200 and r.json()["next_version"] == 2
+    assert db.get_job(con, "01REV")["state"] == "revise"
+    assert c.post("/review/01REV/revise", json={}).status_code == 409
+    assert c.get("/review/..%2Fsecret/data").status_code in (400, 404)

@@ -23,6 +23,8 @@
 
 **Where does it really stand?** [STATUS.md](docs/STATUS.md): the review of 5 December 2026, requirement by requirement.
 
+**Correcting a video:** `mamactl review-link` opens the review page: versions, a timeline, comments pinned to a second, "Napravi v2" (decision D16).
+
 **New here? Open [ROADMAP.md](docs/ROADMAP.md) first:** the whole build as 23 numbered steps on one page, in five modules you can test one by one.
 
 1. **Where am I?** Run `python tools/next.py`. It prints the progress and the next block with its tasks.

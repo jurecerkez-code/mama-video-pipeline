@@ -18,6 +18,11 @@ sys.path[:] = [p for p in sys.path if not ("hermes" in p.lower() and "site-packa
 from pipeline import config, db  # noqa: E402
 
 
+def review_base(cfg: dict) -> str:
+    """Where the review page answers: REVIEW_BASE_URL, else the inbox address."""
+    return (cfg.get("REVIEW_BASE_URL") or f"http://{cfg.get('INBOX_BIND', '127.0.0.1')}:{cfg.get('INBOX_PORT', '8787')}").rstrip("/")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="mamactl")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -52,6 +57,9 @@ def main(argv: list[str] | None = None) -> None:
     rp = sub.add_parser("report", help="per stage timings for one job or for all jobs")
     rp.add_argument("job", nargs="?")
     sub.add_parser("test-telegram", help="prove the Telegram bot sends Jure a notice")
+    sub.add_parser("review-link", help="one time link (10 min) that logs this browser into the review page (D16)")
+    vs = sub.add_parser("versions", help="the versions of one job and the comments that made them (D16)")
+    vs.add_argument("job")
     args = ap.parse_args(argv)
 
     cfg = config.load()
@@ -84,6 +92,21 @@ def main(argv: list[str] | None = None) -> None:
         uvicorn.run(create_app(data), host=host, port=port, log_level="info")
         return
     con = db.connect(data)
+    if args.cmd == "review-link":
+        from pipeline import review
+        print(f"{review_base(cfg)}/review/login?code={review.new_code(con)}")
+        print("Otvori u pregledniku na laptopu ili mobitelu s Tailscaleom; link vrijedi 10 minuta i samo jednom.")
+        return
+    if args.cmd == "versions":
+        from pipeline import review, stages, versions
+        job = stages.open_job(data, args.job)
+        for n in versions.numbers(job):
+            m = versions.meta(job, n)
+            print(f"v{n}  {m.get('created', '')[:16]}  {m.get('duration') or '?'} s  {m.get('note', '')}")
+        for c in review.open_items(job):
+            print(f"  otvoreno: v{c['version']} {review.clock(c['t'])} {c['text']}")
+        print(f"  stranica: {review_base(cfg)}/review/{job.name}")
+        return
     if args.cmd == "report":
         last_job = None
         for row in db.stage_history(con, args.job):
@@ -196,6 +219,14 @@ def main(argv: list[str] | None = None) -> None:
             for r in reasons:
                 print("  -", r)
             raise SystemExit(1)
+        # Decision D16: every video that passed the gate is kept as the next version before it is mailed.
+        from pipeline import review, versions
+        target = versions.latest(job) + 1
+        fixed = review.sent_for(job, target)
+        note = ("Juri ispravci: " + "; ".join(f"v{c['version']} {review.clock(c['t'])} {c['text']}" for c in fixed)
+                if fixed else "prva montaža")
+        n = versions.save(job, note, feedback=[c["id"] for c in fixed])
+        print(f"{job.name}: verzija v{n} spremljena")
         try:
             to = gate.mail(job, cfg, env)
         except (RuntimeError, OSError) as exc:  # smtplib errors are OSError subclasses

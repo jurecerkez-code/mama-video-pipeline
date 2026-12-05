@@ -309,10 +309,20 @@ from the live Nebius list, and write ~/golden/report.md: per video the
 approved values next to each model's (title, subtitle, start, end, fixes,
 cover frame), minutes per session, and a side by side compare.mp4. If
 something is off, change only skills/mama-video-auto/SKILL.md and run again.
-Keep the better model as LLM_TEXT_MODEL.
+Keep the better model as LLM_TEXT_MODEL. When I have left corrections on the
+review page and asked for a new version, run the worker until that version
+exists and add to the report what each correction changed.
 ```
 
-**Check:** open `~/golden/report.md` and the three `compare.mp4`. For each video: would you send Hermes' version to mom as it is? 3 of 3.
+**You, on the review page** (decision D16):
+
+```powershell
+cd $HOME\mama-video-pipeline\server; .venv\Scripts\python mamactl.py review-link   # opens for 10 minutes, once
+```
+
+Open the link in a browser (on the server host later: from your phone over Tailscale). For each video: watch it, pause or click the timeline or a word where something is wrong, write what you want in one sentence, collect all comments, then "Napravi v2". The worker gives Hermes your comments with the source second and the words spoken there; Hermes changes only those places, the gate checks it, and v2 appears next to v1. `mamactl versions <job>` lists them in the terminal.
+
+**Check:** open `~/golden/report.md` and the three `compare.mp4`. For each video: would you send Hermes' version to mom as it is? 3 of 3. At least one correction on the review page changed only the places you pointed at.
 
 ### Block 2.3: Series and recipes
 

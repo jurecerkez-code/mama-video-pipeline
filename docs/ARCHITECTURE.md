@@ -197,9 +197,26 @@ Retries: prepare, analyze, candidates and render are tried again up to 2 times w
 | `checked` | the gate passed but the mail failed | Jure: `mamactl resend` |
 | `held` | needs Jure; the reason is in `hold_reason` | Jure: `mamactl retry` or `approve` |
 | `failed` | a stage failed three times | Jure: `mamactl retry` |
-| `done` | the video was mailed | nobody |
+| `done` | the video was mailed | nobody, or Jure asks for a new version on the review page |
+| `revise` | Jure asked for the next version on the review page (D16); a new Hermes session with his corrections comes next | worker |
 
 Every move into `done`, `checked`, `held` or `failed` sends Jure a Telegram message with the job id and the reason.
+
+### Versions and the review page (decision D16)
+
+Every video that passes the gate is kept as `versions/v<n>/` in the job folder before it is mailed: `config.json` and `decision.json` (what made it), `plan.json` and `captions.json` (the timeline as data, editor change E4: every kept source interval with its place in the output, every word with its output time), `out.mp4`, `first_frame.png` and `meta.json` (when, who, why). Nothing in `versions/` is changed or deleted by the pipeline.
+
+The inbox also serves a review page, so it is reachable only over Tailscale:
+
+```text
+mamactl review-link  ->  one time link (10 minutes)  ->  /review (session cookie, 30 days)
+/review/<job>        player with one tab per version, a timeline with the cuts, the words to click,
+                     comments pinned to a second, "Napravi v<n+1>"
+```
+
+"Napravi v<n+1>" marks the open comments as sent and moves the job to `revise`. The worker starts one new Hermes session; `task.md` lists every correction with the second in the old version, the source second it comes from (worked out from `plan.json`) and the words she says there, and the skill section "Jure's corrections" tells Hermes to change only those places. The result goes through the gate like any edit and becomes the next version, with the corrections as its note. Changing one cut still needs one render of the whole video (a few minutes), but no decision is made again.
+
+Later (D16, option C): try `v2` (FACTS P7) on the Linux server host as a second viewer; never `v2 push` mom's footage.
 
 Modes (`mamactl mode shadow|auto`): in `shadow`, a passed gate mails Jure only, and Jure forwards. In `auto`, it mails mom and sends a notice to Jure. Self test jobs (device `selftest`) mail Jure in both modes.
 
@@ -345,4 +362,6 @@ mamactl client publish <exe>    make a new client version available for remote u
 mamactl client sync             publish the exe of the newest client-v* GitHub release (daily, inside maintenance)
 mamactl maintenance             retention, disk space, device report checks and client sync (daily timer)
 mamactl test-mail | test-telegram | test-llm
+mamactl review-link             one time link that opens the review page in a browser on the tailnet (D16)
+mamactl versions <job>          the versions of one job, their notes and the open comments
 ```

@@ -51,6 +51,7 @@ bind="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
 VALUES[DATA_DIR]="$DATA"
 VALUES[INBOX_BIND]="$bind"
 VALUES[INBOX_PORT]="${VALUES[INBOX_PORT]:-8787}"
+VALUES[REVIEW_BASE_URL]="http://$bind:${VALUES[INBOX_PORT]}"
 VALUES[PIPELINE_MODE]="${VALUES[PIPELINE_MODE]:-shadow}"
 install -d -m 0700 /etc/mama-pipeline
 umask 077
