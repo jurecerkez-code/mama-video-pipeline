@@ -1,0 +1,112 @@
+"""Versions of one job's video (decision D16): every video that passed the gate is kept as versions/vN/.
+
+A version holds what made it and what came out: config.json and decision.json (the timeline and the
+decisions), work/plan.json and work/captions.json (the timeline as data, editor change E4), out.mp4, and
+meta.json with when, who and why. Nothing in versions/ is ever changed or deleted by the pipeline, so any
+earlier cut can be watched again and compared with the next one on the review page.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import shutil
+from pathlib import Path
+
+FILES = ("config.json", "decision.json", "work/plan.json", "work/captions.json", "work/first_frame.png", "out.mp4")
+
+
+def root(job: Path) -> Path:
+    return job / "versions"
+
+
+def numbers(job: Path) -> list[int]:
+    r = root(job)
+    if not r.is_dir():
+        return []
+    return sorted(int(p.name[1:]) for p in r.iterdir() if p.is_dir() and p.name[1:].isdigit() and p.name[0] == "v")
+
+
+def latest(job: Path) -> int:
+    n = numbers(job)
+    return n[-1] if n else 0
+
+
+def meta(job: Path, n: int) -> dict:
+    p = root(job) / f"v{n}" / "meta.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"n": n}
+
+
+def _place(src: Path, dest: Path) -> None:
+    """Always a real copy, never a hard link: ffmpeg and Hermes rewrite out.mp4 and config.json in place,
+    which would silently change a linked version too. A version is about 17 MB."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dest)
+
+
+def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = None) -> int:
+    """Keep the current out.mp4 and what made it as the next version. Returns its number.
+
+    Saving the same out.mp4 twice (a repeated submit) returns the existing version instead of a copy."""
+    out = job / "out.mp4"
+    if not out.exists():
+        raise FileNotFoundError(f"{out} does not exist")
+    last = latest(job)
+    if last:
+        prev = root(job) / f"v{last}" / "out.mp4"
+        if prev.exists() and prev.stat().st_size == out.stat().st_size and _same(prev, out):
+            return last
+    n = last + 1
+    d = root(job) / f"v{n}"
+    tmp = root(job) / f".v{n}.part"
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    for rel in FILES:
+        src = job / rel
+        if src.exists():
+            _place(src, tmp / Path(rel).name)
+    plan = _load(job / "work" / "plan.json")
+    (tmp / "meta.json").write_text(json.dumps({
+        "n": n,
+        "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "by": by,
+        "note": note,
+        "feedback": feedback or [],
+        "duration": plan.get("duration"),
+        "cuts": plan.get("cuts"),
+    }, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, d)
+    return n
+
+
+def _same(a: Path, b: Path) -> bool:
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        while True:
+            x, y = fa.read(1 << 20), fb.read(1 << 20)
+            if x != y:
+                return False
+            if not x:
+                return True
+
+
+def _load(p: Path) -> dict | list:
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def to_source(job: Path, n: int, t: float) -> dict:
+    """Where second t of version n's output comes from: source second, and the words spoken around it.
+
+    This is what turns Jure's "at 0:23 this is wrong" into something Hermes can change in config.json."""
+    d = root(job) / f"v{n}"
+    plan = _load(d / "plan.json") or {}
+    words = _load(d / "captions.json") or []
+    src = None
+    for seg in plan.get("segments", []):
+        if seg["out_s"] <= t <= seg["out_e"]:
+            src = round(seg["src_s"] + (t - seg["out_s"]), 2)
+            break
+    near = [w["w"] for w in words if w["e"] >= t - 1.5 and w["s"] <= t + 1.5]
+    return {"src": src, "words": " ".join(near)}

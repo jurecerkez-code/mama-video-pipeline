@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS packages (id TEXT PRIMARY KEY, device TEXT, manifest_
                                      finalized_at TEXT, receipt_json TEXT);
 CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, package_id TEXT, video_index INTEGER DEFAULT 0, state TEXT,
                                  mode TEXT, title TEXT, hold_reason TEXT, created_at TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS review_codes (code_hash TEXT PRIMARY KEY, expires_at TEXT);
+CREATE TABLE IF NOT EXISTS review_sessions (token_hash TEXT PRIMARY KEY, created_at TEXT, expires_at TEXT);
 CREATE TABLE IF NOT EXISTS stage_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT, stage TEXT,
                                        started_at TEXT, ended_at TEXT, duration_ms INTEGER,
                                        ok INTEGER, error TEXT);

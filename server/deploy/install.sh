@@ -18,10 +18,11 @@ if ! [[ "$EUID" -eq 0 ]]; then
     exit 1
 fi
 run_as() {
+    local user="$1"; shift
     if [[ "$EUID" -eq 0 ]]; then
-        runuser -u "$1" -- "$@"
+        runuser -u "$user" -- "$@"
     else
-        sudo -u "$1" "$@"
+        sudo -u "$user" "$@"
     fi
 }
 export DEBIAN_FRONTEND=noninteractive
@@ -33,7 +34,7 @@ if [[ ! -x "$VENV/bin/python" ]]; then
     run_as "$OWNER" "$PYTHON" -m venv "$VENV"
 fi
 run_as "$OWNER" "$VENV/bin/python" -m pip install -q --upgrade pip
-run_as "$OWNER" "$VENV/bin/python" -m pip install -q -r "$ROOT/server/requirements.txt" -r "$ROOT/server/editor/requirements.txt" pytest pytest-bdd pyyaml requests
+run_as "$OWNER" "$VENV/bin/python" -m pip install -q -r "$ROOT/server/requirements.txt" -r "$ROOT/server/editor/requirements.txt" pytest pytest-bdd pyyaml requests httpx
 
 # One command for Jure and Hermes; no editing of shell profiles or secrets is needed.
 cat > /usr/local/bin/mamactl <<EOF
@@ -43,6 +44,14 @@ EOF
 chmod 0755 /usr/local/bin/mamactl
 
 install -d -m 0755 -o "$OWNER" -g "$OWNER" "$DATA_DIR" "$DATA_DIR/jobs" "$DATA_DIR/inbox"
+
+# The .env: root owns it, the admin user's group (the services and mamactl run as that user) may read
+# it, nobody else. Hermes' user mamaedit is not in that group, so it cannot read the mail password.
+if [[ -f /etc/mama-pipeline/.env ]]; then
+    chown root:"$OWNER" /etc/mama-pipeline /etc/mama-pipeline/.env
+    chmod 0750 /etc/mama-pipeline
+    chmod 0640 /etc/mama-pipeline/.env
+fi
 
 write_service() {
     local name="$1" command="$2"
@@ -72,6 +81,18 @@ write_service mama-worker worker
 systemctl daemon-reload
 systemctl enable --now mama-inbox mama-worker
 PYTHONPATH= "$VENV/bin/python" -m pytest -q "$ROOT/tests"
+# A service is "activating" for a moment after start; wait for it, and show why when it does not come up.
+for svc in mama-inbox mama-worker; do
+    for _ in $(seq 1 20); do
+        [[ "$(systemctl is-active "$svc" || true)" == active ]] && break
+        sleep 1
+    done
+    if [[ "$(systemctl is-active "$svc" || true)" != active ]]; then
+        echo "$svc did not start. Its last log lines:" >&2
+        journalctl -u "$svc" -n 40 --no-pager >&2 || true
+        exit 1
+    fi
+done
 echo "install.sh OK. Services:"
 systemctl is-active mama-inbox mama-worker
 echo "Check handover: mamactl devices && mamactl jobs && mamactl e2e"

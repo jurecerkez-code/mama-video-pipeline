@@ -6,6 +6,18 @@ import sys
 from pathlib import Path
 
 
+# Every setting in .env.example. A key set in the process environment wins over the file, and is
+# used even when the file is missing or unreadable (tests/unit/test_config.py keeps this list complete).
+KEYS = (
+    "PIPELINE_MODE", "MAMA_FAKE_EDITOR", "DATA_DIR", "INBOX_BIND", "INBOX_PORT",
+    "WHISPER_MODEL", "WHISPER_GLOSSARY", "WHISPER_THREADS", "MAMA_BATCH_FRAMES", "MAMA_RENDER_PRESET",
+    "NEBIUS_BASE_URL", "NEBIUS_API_KEY", "LLM_TEXT_MODEL", "LLM_VISION_MODEL", "LLM_FALLBACK_MODEL",
+    "MAMA_VLM_GATE", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD", "MAIL_MOM", "MAIL_JURE",
+    "MAX_MAIL_MB", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "HEALTHCHECK_URL", "RAW_RETENTION_DAYS",
+    "REVIEW_BASE_URL",
+)
+
+
 def env_path() -> Path:
     if os.environ.get("MAMA_ENV"):
         return Path(os.environ["MAMA_ENV"])
@@ -18,8 +30,14 @@ def load(path: Path | None = None) -> dict[str, str]:
     """KEY=VALUE lines; '#' starts a comment at the line start or after a space. Process environment wins."""
     values: dict[str, str] = {}
     p = path or env_path()
-    if p.exists():
-        for raw in p.read_text(encoding="utf-8").splitlines():
+    try:
+        text = p.read_text(encoding="utf-8")
+    except (FileNotFoundError, PermissionError, NotADirectoryError):
+        # On the server host the .env is root only and systemd passes it in as environment
+        # (EnvironmentFile), so a service that cannot read the file still gets every setting.
+        text = ""
+    if text:
+        for raw in text.splitlines():
             line = raw.strip()
             if not line or line.startswith("#") or "=" not in line:
                 continue
@@ -27,7 +45,7 @@ def load(path: Path | None = None) -> dict[str, str]:
             if " #" in val:
                 val = val.split(" #", 1)[0]
             values[key.strip()] = val.strip().strip('"')
-    for k in list(values):
+    for k in set(values) | set(KEYS):
         if k in os.environ:
             values[k] = os.environ[k]
     return values

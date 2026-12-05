@@ -40,13 +40,24 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 6. If `segments` is not empty: `python3 <editor> assemble . asm '<segments>'`, then use `asm/src.mov` with `start` 0.
    - `assemble` writes the shifted transcript to `asm/work/*.json`, but every later command reads `work/*.json` in the job folder. Copy `asm/work/tr.json` and `asm/work/regions.json` over `work/` (keep the analyse output as `work/tr_src.json` first) or the cuts land 10 to 15 s off.
    - Never run `assemble` twice without restoring the untouched transcript: the second run shifts an already shifted transcript and every word slides again.
-   - The editor's own shift keeps a word only when its midpoint falls inside a segment, so phrase-opening words vanish and words from dropped clips come back through the nearest segment. Rebuild `work/tr.json` yourself: assign every word to the segment that contains its midpoint, else the nearest one, clamp it into that segment, and skip the words of clips you dropped. Then check the `plan` region lines sentence by sentence.
+   - The editor's own shift keeps a word only when its midpoint falls inside a segment, so phrase-opening words vanish and words from dropped clips come back through the nearest segment. Rebuild `work/tr.json` yourself: assign every word to the segment that contains its midpoint, else the nearest one, keep its real offset inside that segment (`base + w.s - seg.s`) and do not clamp it to the segment edges, because clamping collapses the spacing and the captions stop following her voice. Skip the words of clips you dropped and skip noise segments shorter than 0.8 s. Then check the `plan` region lines sentence by sentence.
    - A pre-cut source (segments made only of speech) makes `clean_regions` divide by an empty array; set `"clean_regions": false` in `config.json` when the segments already dropped the silences.
 7. `python3 <editor> plan config.json`. Every printed region line must read as a sensible phrase.
 8. **Look** at `work/first_frame.png` (this is the cover: she smiles, hook readable, nothing over her face) and `work/preview.png` (card at the bottom, captions clear of her face). Fix `config.json` and plan again if needed, at most 3 times.
-9. `python3 <editor> render config.json` (about 10 minutes; run it in the background and poll the log for `DONE`).
-10. Look at the first frame and the last second of `out.mp4` (extract them with ffmpeg). The last second must not show her reaching for the camera.
+   - Ask the gate's own model, not only your eyes. `scripts/gate_probe.py cover <job>` runs the gate's yes/no question over candidate frames around her first word; the editor's `face_scan` smile ratio is too flat to choose between them (a real smile and a neutral mouth both land at 0.88 to 0.90). Set `start` to a frame that model calls a smile, even when that is 0.2 s before the first word instead of the usual 0.3 to 0.8.
+9. `python3 <editor> render config.json` (25 to 40 minutes on Jure's build laptop, not 10: the zoom pass walks every frame in Python on a single core, about 7400 frames for four minutes of video). Run it in the background, poll the log for `DONE`, and start it so it survives the session ending. Freeze `title`, `subtitle`, `notes` and `intro_y` BEFORE this command: the render bakes every text into the picture, so a text-only change costs another full pass. The cover check in step 8 is the last chance to change words.
+   - Pre-flight the gate rules that do not read `out.mp4`, because a refusal after the render wastes the whole pass: `scripts` must be empty for a recipe whose text is an attachment, and `end - start` must be within 20 s of the duration the cut will produce.
+   - If Jure asks how long it will take while it runs, answer with a number taken from the on-disk progress (`work/zoomed.mkv` grows about 20 MB per minute and ends near 900 MB for four minutes of video), not from the clock: he is waiting on it and a vague answer reads as a stuck job.
+   - `max_mb` in `config.json` sets the bitrate and the gate's `MAX_MAIL_MB` decides whether the file may be mailed at all. 17 MB over four minutes is about 0.5 Mbit/s and looks muddy on a phone: when Jure wants a sharper file, set `max_mb` 24 and submit with `MAX_MAIL_MB=24` in the environment (the process env wins over the `.env`), and tell him the durable cap lives in `%LOCALAPPDATA%/mama-pipeline/.env`.
+10. Look at the first frame and the last second of `out.mp4` (extract them with ffmpeg). The last second must not show her reaching for the camera, and her last word must not land on the final frame: keep about 1 s of air after it, because an end that stops exactly on the last word reads as a hard stop even with the editor's 0.3 s fade.
+    - That 1 s of air may not exist in the footage: she often lifts the slice to eat or reaches for the phone 0.3 to 0.5 s after her last word. Then end on the last frame that is still sharp and pre-movement, and accept the short air. The fade covers the final 0.3 s, so the last two tiles of the end sheet are always dark; a dark tile is not the problem, a moving one is.
+    - Check the ending BEFORE paying for a render: cut the candidate last 4 s from the previous `out.mp4` (`-ss <end-4> -t 4`, same `fps=5,scale=120,tile=10x2`) and ask the gate's own model on it with one throwaway script that calls `pipeline.vision.answer(path, question, env)` from the server venv. Re-render only when that sheet answers `no` three times in a row; a single `yes` on a sheet you have looked at and called clean is the model, not the video.
+    - `work/sheet_start.png` and `work/sheet_end.png` come from `analyze` and show `src.mp4`, so after a `segments` cut the gate judges frames that never made it into the video (her hand reaching for the phone in the raw tail) and refuses the job. Rebuild both from `out.mp4` with `scripts/gate_probe.py sheets <job>` before submitting.
 11. `mamactl submit <job>`. If it fails, read the reasons, fix once, submit again. If it fails a second time, do not loop: the gate holds the job.
+    - Pre-flight the whole gate before it writes a state: a throwaway script that loads `config.load()`, sets `env["scripts"]` from the manifest plus `MAX_MAIL_MB`, and calls `gate.check(job, cfg, dec, env)` from the server venv prints the five vision verdicts, the duration rule and the loudness rule without mailing anything.
+    - A refusal whose only reason is a vision exception (`expected string or bytes-like object, got 'NoneType'`, or a `yes` on an ending you looked at and it is clean) is the API, not the video: submit once more on the same files. Never re-render for it.
+    - The sheet question asks whether someone reaches for the lens to touch, adjust, stop or cover the recording, and holding or showing food does not count. She often ends a recipe holding the plate out to the viewer: a `yes` there is the model, not a defect, so never shorten the ending for it. Look at the last four seconds yourself, then submit again.
+    - While a render is still running and Jure asks to see the video, copy the current `out.mp4` next to his reference file as a working version and say in one line what is still missing. Do not hold every file back until the last pass: he judges what he can open.
 
 ## Style that is already approved (do not redesign)
 - The video opens on a frame where she SMILES at the camera (mouth and eyes). That first frame is the cover on every platform. A big hook and a green subtitle sit on it and fade out when her first sentence ends.
@@ -68,14 +79,14 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 
 **until_word**: the exact transcript token, with punctuation, that ends her first sentence.
 
-**intro_y**: top of the hook in output pixels (1080x1920), over her shirt, below the chin. Usually 820 to 950.
+**intro_y**: top of the hook in output pixels (1080x1920), over her shirt, below the chin. Measure it, never assume a default: the editor's YuNet box returns (x, y, w, h) at `start`, so her chin is `y + h` and the hook top goes 10 to 30 px below that. Her framing moves between recordings and a value that looks safe can lay the band across her mouth. Usual range 820 to 1000.
 
 **card_from_word**: first word of her closing sentence (often "Sljedeći"). Empty string if there is no clear closing sentence.
 
 **fixes**: replace mis-transcribed tokens, using the script as reference when it has the sentence.
 - Standard Croatian spelling even when she says dialect: tanjur (not tanjir), krumpir (not krompir), inzulin (not insulin). List dialect corrections in `notes_for_jure`.
 - Known misses: "crjeva" to crijeva, "crvjena" to crijevna, "uvinu" to uginu, "Šla u fi" to Šlaufi, "obseg" to opseg, "gladoanja" to gladovanja, "ostavlja gladni" to ostavlja gladnim.
-- Whisper invents "Hvala što pratite kanal" after her last word: remove it with a fix whose `to` is `[]`.
+- Whisper invents "Hvala što pratite kanal" after her last word, and a last token like "Mmmmm" beyond `end` still reaches the captions. Do not try to delete a word with a fix whose `to` is `[]`: `plan` divides by the number of replacement tokens and dies on an empty list. Delete that one word from `work/tr.json` and run `plan` again.
 - Add missing sentence punctuation ("ulju" to "ulju."); captions split on it.
 - Keep her own words. Fix only what she clearly said differently from the transcript, never rewrite her content.
 
@@ -107,13 +118,27 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 - **The recipe document is an attachment, never `scripts`.** The gate measures how much of `scripts` she actually says; a written recipe with amounts lands at about 46 % and the job is refused. Put the text in `package/prilozi` only and leave `scripts` empty.
 - **The gate wants `out.mp4` within 20 s of `end - start`.** The silence cutter drops every pause, so a decision spanning 400 s of source can never pass. Build `segments` from the speech regions (with the junk clips removed) so the source is already the cut, then `end` is simply the assembled duration. A pre-cut source gives few or no cuts and no zoom toggles; that is expected.
 - Compare her recipe text (if any) with the footage step by step. If a step has no footage, hold and name the step and the clip times on both sides. Never write that a part was cut when it was never recorded.
-- **Fill `notes` on every recipe.** The amounts, the oven temperature and the times are almost never spoken, so each step gets an orange Note box under the banner: `{"t": <seconds in the source you use>, "dur": <output seconds>, "text": "200 g bademovog brašna\\N3 jušne žlice psilijuma"}`. Separate lines with `\N`, never with a real newline. After `assemble`, `t` must be rewritten into the assembled timeline or every box lands on the wrong step. Skip a box when she says the number herself.
+- **Fill `notes` on every recipe.** The amounts, the oven temperature and the times are almost never spoken, so each step gets an orange Note box under the banner: `{"t": <seconds in the source you use>, "dur": <output seconds>, "text": "200 g bademovog brašna\\N3 jušne žlice psilijuma"}`. Separate lines with `\N`, never with a real newline. After `assemble`, `t` must be rewritten into the assembled timeline or every box lands on the wrong step. Skip a box when she says the number herself, and keep the boxes from overlapping: the next `t` starts after the previous `t + dur`.
 - **The hook is usually her first sentence.** For a recipe take her opening line as it is spoken, uppercase, punctuation kept ("TKO KAŽE DA NE SMIJEMO PIZZU?"), and put the concrete angle in the subtitle ("Verzija s prebioticima").
-- `speedups` is in the schema but the editor ignores it: there is no 3x speed yet. Do not plan on speeding up mixing, and say in `notes_for_jure` that a recipe stays longer until the editor grows speedups. Jure's own reference cut of the same pizza footage used 5x and 6x and came out at 2:57 against 4:05 with the cutter alone.
-- Slow wordless parts that must stay visible: keep them only if they carry a spoken word, otherwise they are cut. Do not invent `keep_pauses` for long silent gaps, it only brings dead air back.
+- `speedups` is in the schema but the editor ignores it: the field only records what you did, it is not a switch. To make a recipe shorter while keeping every word, build a new source where her speech stays at 1x and the wordless gaps are sped up and muted, then point `src` at that file (procedure: `references/speedup-source.md`). Fill `speedups` with the `[start, end, factor]` blocks you created. Jure's own reference cut of the same pizza footage used 5x and 6x and came out at 2:57 against 4:05 with the cutter alone.
+- Slow wordless parts that must stay visible: with the plain cutter keep them only if they carry a spoken word, otherwise they are cut. Do not invent `keep_pauses` for long silent gaps, it only brings dead air back. The visible steps come from the speedup source instead, where those long gaps are exactly what you keep at 6 to 8x.
 - **`card_from_word` must be a word she says once.** "Znači" appears four times in a recipe and the card would start in the wrong place; pick the unique word of the closing sentence ("Ovako", "ova").
 - A word that makes no sense for what is on screen ("lišće" while she pours seeds) is misheard: do not guess; if it matters for the recipe, hold and ask for her exact words in the reason.
 - Whisper likes to invent a last word after she stops ("Mmmmm"). If it sits beyond `end`, it still reaches the captions. Removing it with a fix whose `to` is `[]` crashes `plan` (division by zero); delete that one word from `work/tr.json` and run `plan` again.
+
+## Jure's corrections (a new version)
+
+When `task.md` has a section "Jure's corrections for version vN", Jure watched the previous version on the review page and pinned comments to its timeline (decision D16). This is a repair, not a new edit:
+1. Start from the current `config.json` and `decision.json`: they made the previous version, and a copy of both is in `versions/v<N-1>/`. Keep title, cover, cuts and ending exactly as they are unless a correction asks to change them.
+2. Every line gives the second in the previous version's output, the source second (seconds of the config's `src`, already worked out from `work/plan.json`) and the words she says there. Find the place by the source second and the words in `work/tr.json`, never by the output second alone.
+3. What a correction usually means:
+   - "makni ovaj dio", a slip, a repeated sentence: drop that span with `segments` (then assemble, step 6) or move `start` or `end` when it is at an edge
+   - a pause that is too long or a cut that is too hard: `keep_pauses`, or widen the segment edge by a few tenths of a second
+   - a caption word that is wrong: `fixes`
+   - the title, subtitle or a recipe note: those fields, then check the cover again (step 8)
+   - the ending or the cover: `end` or `start`, then the checks of steps 8 and 10
+4. In `notes_for_jure` write one short Croatian sentence per correction: what you changed. When the footage cannot do what a correction asks (the word she should say is not in it), say so there, do the rest, and still submit.
+5. Then plan, look, render and submit as usual. The previous version stays in `versions/`, so nothing is lost when this one is worse.
 
 ## When to hold
 
@@ -127,7 +152,7 @@ Run `mamactl hold <job> "<one Croatian sentence>"` instead of submitting, and se
 
 ## Never
 - Send mail or messages in any other way than `mamactl submit`.
-- Read or write outside the job folder, or change the editor or this skill.
+- Read or write outside the job folder, or change the editor or the pipeline code. Updating this skill and its copy in `mama-video-pipeline/skills/` is the exception and only when Jure asks for the lessons to be recorded.
 - Ask questions or wait for an answer.
 - Redesign the approved style.
 

@@ -7,7 +7,7 @@ on:
     paths: ["server/**", "client/**", "contracts/**", "tools/**", ".github/**"]
 jobs:
   ubuntu-server:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # the server host's version; ubuntu-latest moved to 26.04
     steps:
       - uses: actions/checkout@v4
       - run: bash -n server/deploy/*.sh
@@ -26,3 +26,6 @@ jobs:
           mamactl test-mail --to test@example.com || test $? -eq 2
           test "$(systemctl is-active mama-inbox)" = active
           test "$(systemctl is-active mama-worker)" = active
+      - name: Service logs when something failed
+        if: failure()
+        run: sudo journalctl -u mama-inbox -u mama-worker -n 80 --no-pager || true

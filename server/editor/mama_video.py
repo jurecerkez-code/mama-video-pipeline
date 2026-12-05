@@ -625,6 +625,22 @@ def thumbs(cfg, n=3):
         im.save(f"work/thumb_{k}.png"); print(f"work/thumb_{k}.png  frame {t:.2f}s  text block ends y={int(y)} (keep < 1635)")
 
 
+def write_timeline(ed, card):
+    """E4: the plan as data. work/plan.json maps every kept source interval to its place in the output
+    (the review page and the worker translate "fix at 0:23" into source seconds with it), and
+    work/captions.json holds every word with its output time after the fixes. Writes files only; the
+    render is unchanged."""
+    segs, acc = [], 0.0
+    for s, e in ed.iv:
+        segs.append({"src_s": round(s, 3), "src_e": round(e, 3), "out_s": round(acc, 3), "out_e": round(acc + e - s, 3)})
+        acc += e - s
+    json.dump({"duration": round(ed.DUR, 3), "cuts": len(ed.iv), "card": round(card, 3),
+               "intro_end": round(getattr(ed, "intro_T", 0.0), 3), "camera_noise": getattr(ed, "reg_log", []),
+               "segments": segs}, open("work/plan.json", "w"), ensure_ascii=False, indent=1)
+    json.dump([{"w": w, "s": round(s, 3), "e": round(e, 3)} for w, s, e in ed.TW],
+              open("work/captions.json", "w"), ensure_ascii=False, indent=1)
+
+
 def plan(cfg):
     ed = Edit(cfg); card = ed.subs()
     for l in getattr(ed, "reg_log", []): print("camera noise:", l)
@@ -632,6 +648,7 @@ def plan(cfg):
         print(f"{ed.REG[r][0]:6.2f}-{ed.REG[r][1]:6.2f}", " ".join(ed.words[k][0] for k in idx))
     toggles = sum(1 for a, b in zip(ed.zs, ed.zs[1:]) if a != b)
     print(f"\n{len(ed.iv)} cuts, {ed.DUR:.2f}s, card from {card:.2f}s, zoom toggles {toggles}")
+    write_timeline(ed, card)
     # preview: a source frame near the card time with all overlays
     t_src = next((s + (card - ed.remap(s)) for s, e in ed.iv if ed.remap(s) <= card <= ed.remap(e)), cfg["start"])
     run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t_src + 0.5:.2f}", "-i", cfg["src"], "-frames:v", "1", "-vf",

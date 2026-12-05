@@ -55,6 +55,7 @@ Jure wanted to see mom's side first, so parts of Phases 3, 4 and 5 exist already
 | Copy, verify, upload with resume, receipt check, camera wipe after the receipt | `package.py`, `upload.py`, `wipe.py` | 5.1 | the check with a second stick and `wipe_camera = true`; free space check |
 | Packages left on the laptop are sent again at start and every 15 min | `pending.py` | 5.1 | done |
 | Inbox: device tokens, resumable upload, finalize with receipt, hand over to `jobs/<id>/package/` | `server/inbox/app.py`, `server/pipeline/db.py`, `server/mamactl.py` | 4.1 | `client/dev_upload.py`; stop and start the inbox in the middle of an upload by hand |
+| Versions and review page with a timeline (D16) | `server/pipeline/versions.py`, `review.py`, `server/inbox/review_routes.py`, `review.html`, editor E4 files | 2.2 | use it on the golden videos |
 | Exe build and installer | `.github/workflows/client.yml`, `client/install.ps1` | 5.2 | install it on this laptop and reboot |
 | Worker (prepare, analyze, candidates, Hermes), states that survive a restart, retries, Telegram on done, checked, held and failed, `mamactl show` and `retry` | `server/pipeline/stages.py`, `notify.py`, `server/mamactl.py` | 3.1 | check and render as worker stages (decision D3), `enqueue` |
 | The gate's rules, measurements and vision questions, mail | `server/pipeline/gate.py`, `vision.py` | 3.2, 3.3 | the two step gate of ARCHITECTURE section 7 |

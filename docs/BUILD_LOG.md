@@ -212,3 +212,21 @@ What changed:
 - Plan matched to reality: finished tasks ticked, open work written into the tasks of its blocks, README status, HERMES_START, FACTS H14.
 
 Surprises: the CLI reference does not list `--run-budget`, which the worker passes; Jure checks `hermes chat --help`.
+
+## 2026-12-05 · Status review; CI green again; versions and the review page (D16)
+
+| | |
+|---|---|
+| Commits | branches `fix/ci-and-server-config` (PR #3) and `review-timeline` |
+| Machine | none (cloud), tests on Linux, the page in headless Chrome at phone and desktop size |
+| Check | `pytest -q tests`: 141 passed; both GitHub Actions jobs green on PR #3 |
+| Result | pass; the review page still has to be used on a real golden job (Block 2.2) |
+
+What changed:
+- [STATUS.md](STATUS.md): the state against the plan and against everything Jure asked for on 5 Dec.
+- CI red since 3 Dec, fixed: Pillow in Checks; `Server install` pinned to Ubuntu 24.04, scripts executable and called through bash, `install.sh` once, its `run_as` ran the user's name as a command. The server `.env` is now root owned and readable by the admin user's group (640), never by `mamaedit`; the config loader also takes settings from the environment systemd passes in; `secrets.sh` keeps the data folder it was given and skips Windows paths; `test-mail` reports a refused login without a traceback.
+- Decision D16 (Jure chose option C): `versions/v<n>/` on every gate pass; editor change E4 writes `work/plan.json` (source intervals and their place in the output) and `work/captions.json` (every word with its output time), render unchanged (smoke render passes); the review page in the inbox with a one time login (`mamactl review-link`), version tabs, a timeline with cuts and words, comments pinned to a second and "Napravi v<n+1>"; the job state `revise`; `task.md` lists each correction with the source second and the words there; the skill section "Jure's corrections"; `mamactl versions`; the Telegram notice on done links to the page when `REVIEW_BASE_URL` is set.
+- FACTS P6 (Buffer: media only from a public URL) and P7 (v2: macOS and Linux, days old). Block 5.1 now deletes laptop copies 14 days after the server confirmed them (to build).
+
+Surprises: hard links for versions would have been wrong, because ffmpeg and Hermes rewrite `out.mp4` and `config.json` in place, so a linked version would change with them; versions are real copies.
+

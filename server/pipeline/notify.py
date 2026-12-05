@@ -48,4 +48,7 @@ def transition(con, job_id: str, state: str, **fields) -> None:
         row = db.get_job(con, job_id) or {}
         reason = fields.get("hold_reason") or ("" if state == "done" else row.get("hold_reason") or "")
         hint = f" Pogledaj: mamactl show {job_id}" if state in ("held", "failed", "checked") else ""
-        job_notice(config.load(), state, job_id, title=row.get("title") or "", reason=(reason[:300] + hint).strip())
+        env = config.load()
+        if state == "done" and env.get("REVIEW_BASE_URL"):
+            hint += f" Pregled i ispravci: {env['REVIEW_BASE_URL'].rstrip('/')}/review/{job_id}"
+        job_notice(env, state, job_id, title=row.get("title") or "", reason=(reason[:300] + hint).strip())

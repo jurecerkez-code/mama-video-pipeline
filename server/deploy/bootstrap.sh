@@ -16,24 +16,22 @@ OWNER="${MAMA_ADMIN_USER:-${SUDO_USER:-$(stat -c '%U' "$ROOT")}}"
 if ! id "$OWNER" >/dev/null 2>&1; then OWNER=mamaedit; fi
 
 if [[ -f /etc/mama-pipeline/.env ]]; then
-    [[ "$(stat -c '%a' /etc/mama-pipeline/.env)" == 600 ]] || chmod 0600 /etc/mama-pipeline/.env
+    :   # install.sh sets owner and mode (root, group of the admin user, 640)
 elif [[ -f "$ROOT/.env" && "$CI" -eq 0 ]]; then
     # Used by a test checkout, not by the Zagreb laptop: Jure provides .env via secrets.sh.
     echo "Using $ROOT/.env as the server configuration, permissions kept private."
     install -d -m 0700 /etc/mama-pipeline
     install -m 0600 "$ROOT/.env" /etc/mama-pipeline/.env
 elif [[ "$CI" -eq 1 ]]; then
-    "$ROOT/server/deploy/secrets.sh" --ci
+    bash "$ROOT/server/deploy/secrets.sh" --ci
 else
     echo "Missing /etc/mama-pipeline/.env. Run secrets.sh --from ~/mama.env first; it must not be read by Hermes." >&2
     exit 1
 fi
-MAMA_ADMIN_USER="$OWNER" "$ROOT/server/deploy/install.sh"
-
 if ! id mamaedit >/dev/null 2>&1; then
     useradd -m -s /bin/bash mamaedit
 fi
-MAMA_ADMIN_USER="$OWNER" "$ROOT/server/deploy/install.sh"
+MAMA_ADMIN_USER="$OWNER" bash "$ROOT/server/deploy/install.sh"
 
 # Hermes already comes from the handover. In CI it is intentionally absent.
 if command -v hermes >/dev/null 2>&1; then

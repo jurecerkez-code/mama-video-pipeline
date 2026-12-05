@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pregled videa</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --paper: #f5f1e8; --surface: #fffdf8; --rule: rgba(20, 35, 26, .12); --rule-strong: rgba(20, 35, 26, .24);
+    --ink: #14231a; --ink-2: #5f6c63; --accent: #173a28; --leaf: #4f9a3a; --note: #e2681e; --r: 18px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.45 "Google Sans", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
+  header a { color: var(--ink-2); text-decoration: none; }
+  h1 { margin: 0; font-size: 22px; }
+  .state { color: var(--ink-2); }
+  .panel { background: var(--surface); border-radius: var(--r); box-shadow: 0 0 0 1px var(--rule); padding: 14px; }
+  video { width: 100%; max-height: 70vh; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; display: block; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .tabs button { border: 0; border-radius: 999px; padding: 6px 14px; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; box-shadow: 0 0 0 1px var(--rule); }
+  .tabs button.on { background: var(--accent); color: var(--paper); box-shadow: none; }
+  .note { color: var(--ink-2); font-size: 14px; margin: 8px 0 0; }
+  .bar { position: relative; height: 44px; margin: 12px 0 4px; border-radius: 10px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--rule); cursor: pointer; touch-action: none; }
+  .seg { position: absolute; top: 8px; bottom: 8px; border-left: 1px solid var(--rule-strong); }
+  .play { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; }
+  .pin { position: absolute; top: -6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--note); border: 2px solid var(--surface); }
+  .pin.sent { background: var(--leaf); }
+  .ticks { display: flex; justify-content: space-between; color: var(--ink-2); font-size: 12px; }
+  .words { display: flex; flex-wrap: wrap; gap: 4px; max-height: 180px; overflow: auto; margin-top: 10px; }
+  .words span { padding: 2px 6px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  .words span.now { background: var(--accent); color: var(--paper); }
+  .add { display: grid; gap: 8px; margin-top: 12px; }
+  .add label { font-weight: 600; }
+  textarea { width: 100%; min-height: 72px; padding: 10px 12px; border-radius: 12px; border: 0; box-shadow: 0 0 0 1px var(--rule-strong); font: inherit; background: var(--surface); color: var(--ink); resize: vertical; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.main, button.ghost { border: 0; border-radius: 999px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.main { background: var(--accent); color: var(--paper); }
+  button.main:disabled { opacity: .45; cursor: default; }
+  button.ghost { background: transparent; color: var(--accent); box-shadow: 0 0 0 1px var(--rule-strong); }
+  ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  ol li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 10px; border-radius: 12px; background: var(--paper); }
+  .t { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); cursor: pointer; }
+  .tag { font-size: 12px; color: var(--ink-2); }
+  .x { border: 0; background: none; color: var(--ink-2); cursor: pointer; font-size: 18px; }
+  .msg { min-height: 1.4em; color: var(--ink-2); }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="/review">← svi videi</a>
+    <h1 id="title">…</h1>
+    <span class="state" id="state"></span>
+  </header>
+
+  <section class="panel">
+    <div class="tabs" id="tabs"></div>
+    <video id="video" controls playsinline preload="metadata"></video>
+    <p class="note" id="vnote"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Vremenska crta</h2>
+    <div class="bar" id="bar" title="Klikni za skok na to mjesto"><div class="play" id="play"></div></div>
+    <div class="ticks"><span>0:00</span><span id="dur"></span></div>
+    <div class="words" id="words"></div>
+
+    <div class="add">
+      <label for="text">Komentar na <span id="at">0:00.0</span> <span class="tag">(pauziraj video ili klikni riječ ili crtu)</span></label>
+      <textarea id="text" placeholder="Npr. makni ovaj dio, ovdje je zastala. Ili: naslov neka bude kraći."></textarea>
+      <div class="row"><button class="main" id="save">Spremi komentar</button></div>
+    </div>
+
+    <h2 style="margin-top:18px">Komentari</h2>
+    <ol id="list"></ol>
+    <div class="row" style="margin-top:12px">
+      <button class="main" id="revise" disabled>Napravi novu verziju</button>
+    </div>
+    <p class="msg" id="msg"></p>
+  </section>
+</main>
+<script>
+const job = location.pathname.split("/").filter(Boolean)[1];
+const $ = id => document.getElementById(id);
+const video = $("video");
+let data = null, cur = 0, poll = null, mark = 0;
+
+function clock(t) { const m = Math.floor(t / 60), s = t - m * 60; return m + ":" + s.toFixed(1).padStart(4, "0"); }
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+function ver() { return data.versions.find(v => v.n === cur); }
+function duration() { const v = ver(); return (v && v.plan && v.plan.duration) || video.duration || 1; }
+
+async function load(keep) {
+  const r = await fetch(`/review/${job}/data`);
+  if (r.status === 401) { document.body.innerHTML = "<p style='padding:24px'>Prijava: na serveru pokreni <code>mamactl review-link</code> i otvori link.</p>"; return; }
+  data = await r.json();
+  $("title").textContent = data.title || data.job;
+  const busy = ["revise", "hermes", "needs_fix", "received", "prepare", "analyze", "candidates"].includes(data.state);
+  const names = { done: "poslan", checked: "provjeren, mail nije poslan", held: "zadržan", failed: "pao" };
+  $("state").textContent = busy ? "Hermes radi novu verziju…" : (names[data.state] || data.state || "");
+  if (data.state === "held" && data.hold_reason) $("state").textContent += ": " + data.hold_reason;
+  if (!keep || !data.versions.some(v => v.n === cur)) cur = data.versions.length ? data.versions[data.versions.length - 1].n : 0;
+  tabs(); show(keep); list();
+  clearInterval(poll);
+  if (busy) poll = setInterval(() => load(true), 20000);
+}
+
+function tabs() {
+  $("tabs").innerHTML = data.versions.length ? "" : "<span class='note'>Još nema verzije koja je prošla provjere.</span>";
+  for (const v of data.versions) {
+    const b = document.createElement("button");
+    b.textContent = "v" + v.n; b.className = v.n === cur ? "on" : "";
+    b.onclick = () => { cur = v.n; tabs(); show(); list(); };
+    $("tabs").appendChild(b);
+  }
+}
+
+function show(keep) {
+  const v = ver();
+  if (!v) return;
+  const src = `/review/${job}/v/${v.n}/video`;
+  if (!keep || !video.src.endsWith(src)) video.src = src;
+  const when = (v.created || "").replace("T", " ").slice(0, 16);
+  $("vnote").textContent = `v${v.n} · ${when} · ${v.note || ""}`;
+  $("dur").textContent = clock(duration());
+  bar(); words();
+}
+
+function bar() {
+  const b = $("bar"), v = ver(), d = duration();
+  b.querySelectorAll(".seg, .pin").forEach(e => e.remove());
+  for (const s of ((v.plan || {}).segments || []).slice(1)) {
+    const e = document.createElement("div"); e.className = "seg"; e.style.left = (100 * s.out_s / d) + "%"; b.appendChild(e);
+  }
+  for (const c of data.comments.filter(c => c.version === v.n)) {
+    const e = document.createElement("div");
+    e.className = "pin" + (c.status === "sent" ? " sent" : ""); e.style.left = (100 * c.t / d) + "%"; e.title = clock(c.t) + " " + c.text;
+    b.appendChild(e);
+  }
+}
+
+function words() {
+  const w = $("words"); w.innerHTML = "";
+  for (const x of (ver().words || [])) {
+    const s = document.createElement("span"); s.textContent = x.w; s.dataset.s = x.s; s.dataset.e = x.e;
+    s.onclick = () => { video.currentTime = x.s; video.pause(); at(); };
+    w.appendChild(s);
+  }
+}
+
+function list() {
+  const ol = $("list"); ol.innerHTML = "";
+  const mine = data.comments.filter(c => c.version === cur || c.into === cur).sort((a, b) => a.t - b.t);
+  if (!mine.length) ol.innerHTML = "<li style='display:block' class='tag'>Nema komentara na ovu verziju.</li>";
+  for (const c of mine) {
+    const li = document.createElement("li");
+    const tag = c.status === "open" ? "otvoren" : (c.into === cur ? `iz v${c.version}, ušao u ovu verziju` : `ušao u v${c.into}`);
+    li.innerHTML = `<span class="t">${clock(c.t)}</span><span>${esc(c.text)}<br><span class="tag">${tag}</span></span>` +
+      (c.status === "open" ? `<button class="x" title="Obriši">×</button>` : "<span></span>");
+    li.querySelector(".t").onclick = () => { if (c.version !== cur) { cur = c.version; tabs(); show(); } video.currentTime = c.t; };
+    const x = li.querySelector(".x");
+    if (x) x.onclick = async () => { await fetch(`/review/${job}/comments/${c.id}`, { method: "DELETE" }); load(true); };
+    ol.appendChild(li);
+  }
+  const open = data.comments.filter(c => c.status === "open").length;
+  const next = (data.versions.length ? data.versions[data.versions.length - 1].n : 0) + 1;
+  $("revise").disabled = !open || !data.can_revise;
+  $("revise").textContent = open ? `Napravi v${next} (${open} ${open === 1 ? "ispravak" : open < 5 ? "ispravka" : "ispravaka"})` : "Napravi novu verziju";
+}
+
+function at() { mark = video.currentTime || 0; $("at").textContent = clock(mark); }
+
+video.addEventListener("timeupdate", () => {
+  const t = video.currentTime, d = duration();
+  $("play").style.left = (100 * t / d) + "%";
+  if (video.paused) at();
+  for (const s of $("words").children) s.classList.toggle("now", t >= +s.dataset.s && t < +s.dataset.e);
+});
+video.addEventListener("pause", at);
+video.addEventListener("seeked", at);
+
+function seekFrom(ev) {
+  const r = $("bar").getBoundingClientRect();
+  const x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+  video.currentTime = Math.max(0, Math.min(1, x / r.width)) * duration();
+  video.pause(); at();
+}
+$("bar").addEventListener("pointerdown", seekFrom);
+$("text").addEventListener("focus", () => { video.pause(); at(); });
+
+$("save").onclick = async () => {
+  const text = $("text").value.trim();
+  if (!text || !ver()) return;
+  const r = await fetch(`/review/${job}/comments`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ version: cur, t: mark, text }) });
+  $("msg").textContent = r.ok ? "Spremljeno." : "Nije spremljeno: " + (await r.json()).detail;
+  if (r.ok) { $("text").value = ""; load(true); }
+};
+
+$("revise").onclick = async () => {
+  $("revise").disabled = true;
+  const r = await fetch(`/review/${job}/revise`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  const j = await r.json();
+  $("msg").textContent = r.ok ? `Hermes radi v${j.next_version}. Javit ću na Telegramu kad je gotova.` : "Nije krenulo: " + j.detail;
+  load(true);
+};
+
+load();
+</script>
+</body>
+</html>

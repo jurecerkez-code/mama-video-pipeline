@@ -175,4 +175,6 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
         db.add_job(con, pid, pipeline_mode)
         return result
 
+    from inbox.review_routes import mount  # the review page (decision D16)
+    mount(app, con, data)
     return app

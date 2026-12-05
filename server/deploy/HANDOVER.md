@@ -64,7 +64,7 @@ They are the same values your Windows laptop has used since Block 0.1, so in Zag
 scp $env:LOCALAPPDATA\mama-pipeline\.env <your user>@video-server:mama.env
 ```
 
-`secrets.sh --from ~/mama.env` then takes only the secret lines, sets the server lines itself (data folder, shadow mode, the Tailscale address), writes `/etc/mama-pipeline/.env` readable only by root, and deletes `mama.env`. It prints the names it filled, never a value. Anything missing it asks for, and you type it without it showing on screen.
+`secrets.sh --from ~/mama.env` then takes only the secret lines, sets the server lines itself (data folder, shadow mode, the Tailscale address), writes `/etc/mama-pipeline/.env` (bootstrap then makes it readable by root and your user only, never by Hermes' user `mamaedit`), skips Windows paths such as the Whisper model folder, and deletes `mama.env`. It prints the names it filled, never a value. Anything missing it asks for, and you type it without it showing on screen.
 
 | Secret | From | If it ever leaks |
 |---|---|---|
