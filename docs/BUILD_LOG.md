@@ -237,7 +237,7 @@ Surprises: hard links for versions would have been wrong, because ffmpeg and Her
 |---|---|
 | Commits | branch `improve/safe-fixes-7-dec` |
 | Machine | none (cloud), tests on Linux, the E6 screen in headless Chrome at 960 x 640 |
-| Check | `pytest -q tests`: 158 passed, no warnings |
+| Check | `pytest -q tests`: 163 passed, no warnings |
 | Result | pass; the E6 screen and retention still have to be seen on the build machine |
 
 What changed:
@@ -249,3 +249,9 @@ What changed:
 Not done on purpose: the sudo rule that lets Hermes run `mamactl submit` stays until the worker renders (Block 2.1). Deleting `Videos\Nutricentar` copies after 14 days is in the Block 5.1 task, but AGENTS.md allows deleting footage only on the camera and in server retention, so it waits for Jure's yes.
 
 Surprises: the Hermes user guide says the classic `hermes chat` now runs through the profile's gateway; the worker's command still has to be tried on the installed version (Block 2.1).
+
+Later the same day (Jure: Hermes' edits must be technically the same as Claude's before any work on taste; he sees differences in cuts, zoom and ending, sharpness and captions):
+- `tools/compare_golden.py` measures Claude's final against Hermes' video of the same footage: streams, bitrate, loudness, sharpness, visible jumps per minute, air after her last word, the technical keys of both `config.json` and the caption words of both `captions.json`; optional side by side video. Blocks 1.2 and 2.2 now use it. Tests on synthetic video (`tests/unit/test_compare_golden.py`, skipped without ffmpeg).
+- `.env.example`: `MAMA_RENDER_PRESET=medium` again (Claude's editor). Jure's own `.env` on the build machine still says `veryfast` until he changes it.
+- Found in the code, to measure on the golden videos next: the pipeline renders at 17 MB instead of Claude's 28.5 MB (mail limit, FACTS M2 rechecked), used `veryfast`, sets ParlaSpeech-HR instead of `large-v3` in `.env.example` (D12), and decodes smile candidates in one pass; the skill lets Hermes set `clean_regions: false` on a pre-cut source, which removes the silence cuts and the zoom punches, and rebuild `tr.json` by hand after `assemble` (E9 not built).
+- `mamactl maintenance` takes its days from `RAW_RETENTION_DAYS`.
