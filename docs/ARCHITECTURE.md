@@ -228,7 +228,7 @@ The worker starts Hermes headless, once per attempt, in the job folder:
 hermes -p mama chat --oneshot -Q --query-file task.md -s mama-video-auto --max-turns 60
 ```
 
-Flags from the Hermes CLI reference ([FACTS H1, H2, H7, H14](FACTS.md#hermes-agent)): `-p` picks the profile and is a global option, so it goes before `chat`; `--oneshot` answers and exits (since Hermes 0.21 a bare `-q` on a terminal stays open); `-Q` prints only the final answer; `--query-file` reads the task; `-s` preloads the skill; `--max-turns` limits tool calls; `-m` names another model for the one fallback run. Block 2.1 checks them against `hermes chat --help` on the installed version.
+Flags from the Hermes CLI reference ([FACTS H1, H2, H7, H14](FACTS.md#hermes-agent)): `-p` picks the profile and is a global option, so it goes before `chat`; `--oneshot` answers and exits (since Hermes 0.21 a bare `-q` on a terminal stays open); `-Q` prints only the final answer; `--query-file` reads the task; `-s` preloads the skill; `--max-turns` limits tool calls; `-m` names another model for the one fallback run. The worker also passes `--run-budget` (a wall clock budget, in the source but not in the CLI reference, H14) and, when Hermes refuses it, runs the same job once more without it. Block 2.1 checks them against `hermes chat --help` on the installed version.
 
 - `task.md` is written by the worker (`server/pipeline/stages.py`): job id, the **kind** (`single`, `series` with its name and number of parts, or `recipe` with its name), the paths of the inputs and of the editor with forward slashes (Hermes' shell on Windows is Git Bash), the mode, and, on a second chance, the gate's reasons.
 - **Kinds** (decision D1):
@@ -360,7 +360,7 @@ mamactl enqueue <folder>       turn a local folder into a job (tests, golden set
 mamactl devices                 last report of every client (version, pending, free disk, errors)
 mamactl client publish <exe>    make a new client version available for remote update
 mamactl client sync             publish the exe of the newest client-v* GitHub release (daily, inside maintenance)
-mamactl maintenance             retention, disk space, device report checks and client sync (daily timer)
+mamactl maintenance [--apply]   retention, disk space, device report checks and client sync (daily timer); built: retention, dry run unless --apply
 mamactl test-mail | test-telegram | test-llm
 mamactl review-link             one time link that opens the review page in a browser on the tailnet (D16)
 mamactl versions <job>          the versions of one job, their notes and the open comments

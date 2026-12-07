@@ -1,7 +1,7 @@
 """mamactl (ARCHITECTURE section 12). Run: python server/mamactl.py <command>.
 
 Built so far: dev, device add, devices, jobs, status, show, report, run, worker, retry, submit, hold,
-test-mail, test-telegram. The rest of section 12 follows in the blocks that own it."""
+test-mail, test-telegram, review-link, versions, maintenance (retention only). The rest of section 12 follows in the blocks that own it."""
 from __future__ import annotations
 
 import argparse
@@ -60,6 +60,10 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("review-link", help="one time link (10 min) that logs this browser into the review page (D16)")
     vs = sub.add_parser("versions", help="the versions of one job and the comments that made them (D16)")
     vs.add_argument("job")
+    mt = sub.add_parser("maintenance", help="retention: lists the clips of raw packages whose job is done for "
+                                            "more than 30 days; deletes them only with --apply (Block 3.4)")
+    mt.add_argument("--apply", action="store_true", help="really delete; without it nothing changes")
+    mt.add_argument("--days", type=int, default=30, help="days after done (default 30, ARCHITECTURE section 10)")
     args = ap.parse_args(argv)
 
     cfg = config.load()
@@ -96,6 +100,24 @@ def main(argv: list[str] | None = None) -> None:
         from pipeline import review
         print(f"{review_base(cfg)}/review/login?code={review.new_code(con)}")
         print("Otvori u pregledniku na laptopu ili mobitelu s Tailscaleom; link vrijedi 10 minuta i samo jednom.")
+        return
+    if args.cmd == "maintenance":
+        from pipeline import retention
+        if args.days < 1:
+            print("--days mora biti barem 1")
+            raise SystemExit(2)
+        rows = retention.run(data, con, days=args.days, apply=args.apply)
+        for r in rows:
+            print(f"{r['job']}: {len(r['files'])} datoteka, {r['bytes'] / 1e9:.2f} GB")
+            for problem in r["problems"]:
+                print(f"  nije obrisano: {problem}")
+        total = sum(r["bytes"] for r in rows)
+        if not rows:
+            print(f"nema sirovih snimaka starijih od {args.days} dana nakon done")
+        elif args.apply:
+            print(f"obrisano {total / 1e9:.2f} GB sirovih snimaka; out.mp4, versions/ i src.mp4 ostaju")
+        else:
+            print(f"probno: obrisalo bi se {total / 1e9:.2f} GB; ništa nije obrisano, pokreni s --apply")
         return
     if args.cmd == "versions":
         from pipeline import review, stages, versions
