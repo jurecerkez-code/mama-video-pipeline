@@ -4,7 +4,7 @@ A full pass over the repository against everything Jure asked for on 5 December.
 
 ## In one paragraph
 
-The pipeline exists end to end in code, but not yet end to end in practice. Mom's app, the upload, the inbox, the worker, the editor on Windows, the Hermes profile and most of the gate are built and tested (157 unit and acceptance tests on 7 Dec). Golden video 1 went from raw clips to a 16.8 MB video that passed the gate on Jure's laptop. What is missing is the last connection to the outside world: the mail was never sent (no Gmail app password in the `.env` yet), the app cannot update itself (Block 5.4 not built, no release published), the server install was red in GitHub Actions since 3 December (green again today, see below), and nothing deletes old copies on mom's laptop (the server's retention command exists since 7 Dec, its daily timer does not). The new wish from 5 December, a timeline with versions and timed corrections for the editing, is not in the plan yet; options are at the end.
+The pipeline exists end to end in code, but not yet end to end in practice. Mom's app, the upload, the inbox, the worker, the editor on Windows, the Hermes profile and most of the gate are built and tested (158 unit and acceptance tests on 7 Dec). Golden video 1 went from raw clips to a 16.8 MB video that passed the gate on Jure's laptop. What is missing is the last connection to the outside world: the mail was never sent (no Gmail app password in the `.env` yet), the app cannot update itself (Block 5.4 not built, no release published), the server install was red in GitHub Actions since 3 December (green again today, see below), and nothing deletes old copies on mom's laptop (the server's retention command exists since 7 Dec, its daily timer does not). The new wish from 5 December, a timeline with versions and timed corrections for the editing, is not in the plan yet; options are at the end.
 
 ## Progress against the plan
 
@@ -60,7 +60,7 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 
 ## Improved on 7 December
 
-Only additions; nothing that already worked behaves differently. `pytest -q tests`: 157 passed, no warnings.
+Only additions; nothing that already worked behaves differently. `pytest -q tests`: 158 passed, no warnings.
 
 - **Free space check before copying (Block 5.1, scenario "Laptop disk almost full").** The window measures the free space before it copies and shows screen E6 ("Laptop ima malo slobodnog mjesta") when the clips plus 1 GB do not fit. Before, a full disk failed the copy and showed E5, which tells mom the clips are safe on the laptop. A disk that fills up during the copy now also shows E6. Nothing is copied or deleted; the clips stay on the camera.
 - **Hermes and `--run-budget` (FACTS H14).** The flag is real (Hermes source, `hermes_cli/_parser.py`), only missing from the CLI reference. Some Hermes launch paths refuse it with exit 2 before doing any work; the worker then runs the same job once more without it. `--max-turns` and the worker's own timeout stay.
@@ -83,7 +83,7 @@ Not changed on purpose: the sudo rule (Hermes still needs `mamactl submit` until
 
 | Test | Command or action | Proves |
 |---|---|---|
-| Unit and acceptance | `pytest -q tests` | every module alone (157 tests) |
+| Unit and acceptance | `pytest -q tests` | every module alone (158 tests) |
 | Editor alone | `python tools/smoke_editor.py <folder>` | ffmpeg, fonts, render |
 | One job without the app | `client/dev_upload.py <golden folder> --server http://127.0.0.1:8787 --token ...`, then `mamactl worker --once`, `mamactl show <job>` | inbox, worker, Hermes, gate |
 | Mail | `mamactl test-mail`, `mamactl test-telegram` | the accounts |

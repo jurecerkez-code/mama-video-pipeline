@@ -61,9 +61,9 @@ def main(argv: list[str] | None = None) -> None:
     vs = sub.add_parser("versions", help="the versions of one job and the comments that made them (D16)")
     vs.add_argument("job")
     mt = sub.add_parser("maintenance", help="retention: lists the clips of raw packages whose job is done for "
-                                            "more than 30 days; deletes them only with --apply (Block 3.4)")
+                                            "more than RAW_RETENTION_DAYS (30); deletes them only with --apply (Block 3.4)")
     mt.add_argument("--apply", action="store_true", help="really delete; without it nothing changes")
-    mt.add_argument("--days", type=int, default=30, help="days after done (default 30, ARCHITECTURE section 10)")
+    mt.add_argument("--days", type=int, default=None, help="days after done (default RAW_RETENTION_DAYS from the .env, else 30)")
     args = ap.parse_args(argv)
 
     cfg = config.load()
@@ -103,6 +103,8 @@ def main(argv: list[str] | None = None) -> None:
         return
     if args.cmd == "maintenance":
         from pipeline import retention
+        if args.days is None:
+            args.days = int(cfg.get("RAW_RETENTION_DAYS") or retention.DAYS)
         if args.days < 1:
             print("--days mora biti barem 1")
             raise SystemExit(2)

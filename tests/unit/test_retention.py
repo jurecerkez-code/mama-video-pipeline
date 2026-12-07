@@ -110,3 +110,18 @@ def test_mamactl_maintenance_is_a_dry_run_unless_apply(data, monkeypatch, capsys
     mamactl.main(["maintenance", "--apply"])
     assert "obrisano" in capsys.readouterr().out
     assert not (job / "package" / "DJI_0001.MP4").exists() and (job / "out.mp4").exists()
+
+
+def test_mamactl_maintenance_takes_the_days_from_the_env(data, monkeypatch, capsys):
+    env = data / "mama.env"
+    env.write_text("RAW_RETENTION_DAYS=7\n", encoding="utf-8")
+    monkeypatch.setenv("DATA_DIR", str(data))
+    monkeypatch.setenv("MAMA_ENV", str(env))
+    con = db.connect(data)
+    job = make_job(data, con, "WEEK_OLD", "done", 0)
+    con.execute("UPDATE jobs SET updated_at=? WHERE id='WEEK_OLD'",
+                ((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=8)).isoformat(timespec="seconds"),))
+    con.commit()
+    mamactl.main(["maintenance"])
+    assert "WEEK_OLD" in capsys.readouterr().out, "8 days is past the 7 days the .env sets"
+    assert (job / "package" / "DJI_0001.MP4").exists()
