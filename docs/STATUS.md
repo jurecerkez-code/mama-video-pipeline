@@ -4,7 +4,7 @@ A full pass over the repository against everything Jure asked for on 5 December.
 
 ## In one paragraph
 
-The pipeline exists end to end in code, but not yet end to end in practice. Mom's app, the upload, the inbox, the worker, the editor on Windows, the Hermes profile and most of the gate are built and tested (163 unit and acceptance tests on 7 Dec). Golden video 1 went from raw clips to a 16.8 MB video that passed the gate on Jure's laptop. What is missing is the last connection to the outside world: the mail was never sent (no Gmail app password in the `.env` yet), the app cannot update itself (Block 5.4 not built, no release published), the server install was red in GitHub Actions since 3 December (green again today, see below), and nothing deletes old copies on mom's laptop (the server's retention command exists since 7 Dec, its daily timer does not). The new wish from 5 December, a timeline with versions and timed corrections for the editing, is not in the plan yet; options are at the end.
+The pipeline exists end to end in code, but not yet end to end in practice. Mom's app, the upload, the inbox, the worker, the editor on Windows, the Hermes profile and most of the gate are built and tested (166 unit and acceptance tests on 7 Dec). Golden video 1 went from raw clips to a 16.8 MB video that passed the gate on Jure's laptop. What is missing is the last connection to the outside world: the mail was never sent (no Gmail app password in the `.env` yet), the app cannot update itself (Block 5.4 not built, no release published), the server install was red in GitHub Actions since 3 December (green again today, see below), and nothing deletes old copies on mom's laptop (the server's retention command exists since 7 Dec, its daily timer does not). The new wish from 5 December, a timeline with versions and timed corrections for the editing, is not in the plan yet; options are at the end.
 
 ## Progress against the plan
 
@@ -60,11 +60,12 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 
 ## Improved on 7 December
 
-Only additions; nothing that already worked behaves differently. `pytest -q tests`: 163 passed, no warnings.
+Only additions; nothing that already worked behaves differently. `pytest -q tests`: 166 passed, no warnings.
 
 - **Free space check before copying (Block 5.1, scenario "Laptop disk almost full").** The window measures the free space before it copies and shows screen E6 ("Laptop ima malo slobodnog mjesta") when the clips plus 1 GB do not fit. Before, a full disk failed the copy and showed E5, which tells mom the clips are safe on the laptop. A disk that fills up during the copy now also shows E6. Nothing is copied or deleted; the clips stay on the camera.
 - **Hermes and `--run-budget` (FACTS H14).** The flag is real (Hermes source, `hermes_cli/_parser.py`), only missing from the CLI reference. Some Hermes launch paths refuse it with exit 2 before doing any work; the worker then runs the same job once more without it. `--max-turns` and the worker's own timeout stay.
 - **Server retention (Block 3.4, scenario "Old uploads are cleaned up").** `mamactl maintenance` lists the raw clips (`inbox/<id>/` and `jobs/<id>/package/`) of jobs done for more than 30 days; `--apply` deletes them and writes `package/RETENTION.json`. Kept: `out.mp4`, `versions/`, `src.mp4` (the review page makes new versions from it), `work/`, manifest, scripts, attachments. Whether `src.mp4` should go too is Jure's call. The daily timer is not built.
+- **Mail cap 25 MB (decision D4 revised by Jure).** Render target and gate limit went from 17 to 25 MB, close to Claude's 28.5 MB. Gmail's SMTP server takes up to 35,882,577 bytes after encoding, so 25 MB fits (FACTS M2). The mail code checks the server's own limit before sending, gives a 25 MB upload enough time, and `mamactl test-mail --attach <mp4>` proves it on Jure's account. Jure's own `.env` still says `MAX_MAIL_MB=17` until he changes it.
 - pytest no longer warns about the feature tags; `install.sh` no longer suggests `mamactl e2e`, which does not exist yet.
 
 Not changed on purpose: the sudo rule (Hermes still needs `mamactl submit` until Block 2.1), deleting the copies on mom's laptop (needs Jure's yes), remote updates (Block 5.4), the Gmail app password (only Jure can make it).
@@ -83,7 +84,7 @@ Not changed on purpose: the sudo rule (Hermes still needs `mamactl submit` until
 
 | Test | Command or action | Proves |
 |---|---|---|
-| Unit and acceptance | `pytest -q tests` | every module alone (163 tests) |
+| Unit and acceptance | `pytest -q tests` | every module alone (166 tests) |
 | Editor alone | `python tools/smoke_editor.py <folder>` | ffmpeg, fonts, render |
 | One job without the app | `client/dev_upload.py <golden folder> --server http://127.0.0.1:8787 --token ...`, then `mamactl worker --once`, `mamactl show <job>` | inbox, worker, Hermes, gate |
 | Mail | `mamactl test-mail`, `mamactl test-telegram` | the accounts |

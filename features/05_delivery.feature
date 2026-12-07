@@ -6,7 +6,7 @@ Feature: The finished video arrives by mail
     Given the pipeline runs in auto mode
     When a job passes all checks
     Then mom receives an email "Tvoj video je gotov: {naslov videa}" with the video attached
-    And the attachment is at most 17 MB
+    And the attachment is at most 25 MB
     And Jure gets a Telegram message that it is done
 
   @block-3.3

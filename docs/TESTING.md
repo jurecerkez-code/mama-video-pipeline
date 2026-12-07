@@ -19,7 +19,7 @@ When a later E2E fails, the shorter ones tell you where: if E2E 1 passes and E2E
 | H3 | Inbox → Worker | one job per package, with its kind | finalize twice gives one job; kind, names and scripts arrive unchanged | `tests/unit/test_inbox.py` | 13 |
 | H4 | Worker → Hermes | `task.md` and the prepared job folder | every input Hermes needs exists before Hermes starts; time limit kills Hermes after 60 min | `tests/unit/test_hermes_edit.py` (Hermes replaced by a fake that writes known files) | 9 |
 | H5 | Hermes → Gate | `decision.json`, `config.json`, `out.mp4`, `mamactl submit` | invalid JSON is rejected; text over face is caught; second failure holds | `tests/unit/test_gate.py` with saved good and bad examples | 10 |
-| H6 | Gate → Mail | the mail with the attachment | subject and text equal UX_COPY_HR.md; one mail per series part; attachment at most 17 MB; shadow mode never mails mom; self test never mails mom | `tests/unit/test_deliver.py` (SMTP replaced by a local fake) | 11 |
+| H6 | Gate → Mail | the mail with the attachment | subject and text equal UX_COPY_HR.md; one mail per series part; attachment at most 25 MB; shadow mode never mails mom; self test never mails mom | `tests/unit/test_deliver.py` (SMTP replaced by a local fake) | 11 |
 
 The contracts that make handshakes testable live in [`contracts/`](../contracts) and [ARCHITECTURE.md](ARCHITECTURE.md). If a handshake test fails, one side broke the contract.
 

@@ -7,7 +7,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D1 | Three kinds: one video, series, recipe | ✅ |
 | D2 | Wipe camera only after server receipt | ✅ |
 | D3 | Hermes decides, code renders and guards (revised 4 Dec 2026) | ✅ |
-| D4 | Mail attachment only, 17 MB target | ✅ 🔁 |
+| D4 | Mail attachment only, 25 MB target (revised 7 Dec 2026) | ✅ 🔁 |
 | D5 | Shadow mode first, then auto | ✅ |
 | D6 | Credentials line on the cover | ❓ (draft ready, mom confirms) |
 | D7 | Custom resumable upload instead of Syncthing | ✅ |
@@ -43,8 +43,12 @@ Why it was revised: in the first version Hermes also rendered (25 to 40 minutes 
 
 The first version (30 Nov) had no agent in the loop at all; it was replaced because Hermes, guarded by the gate, gives the same safety and lets the edit improve through the skill.
 
-## D4 Attachment only, 17 MB ✅ 🔁
-Gmail limits a message to 25 MB including base64 overhead. 17 MB file is safe. For a 60 s video that is about 2.2 Mbit/s total, enough for phone viewing (platforms re encode anyway). Revisit if mom's videos get longer than about 90 s: then add a private link (Tailscale Funnel or Google Drive).
+## D4 Attachment only, 25 MB ✅ 🔁
+Jure's choice (revised 7 Dec 2026): the video reaches mom by mail as an attachment, capped at 25 MB (`MAX_MAIL_MB=25`, also the render's `max_mb`).
+
+Why 25 and not 17: mom's videos run about four minutes, and 17 MB gave about half the video bitrate of Claude's approved renders (28.5 MB), so the picture was visibly softer. Gmail's SMTP server takes messages up to 35,882,577 bytes after base64 encoding (FACTS M2), so a 25 MB file (about 34.2 MB encoded) fits; 27 MB would not. 25 MB still gives about 13 to 15 % less video bitrate than Claude's 28.5 MB; no attachment can carry more than about 26 MB. Before the first real job, `mamactl test-mail --attach <a 25 MB mp4>` proves it on Jure's account; if mom's own mail provider refuses big mails, the fallback is a private link (Tailscale Funnel or Google Drive).
+
+First version (30 Nov): 17 MB, from the belief that the 25 MB message limit left only about 18 MB of file.
 
 ## D5 Shadow mode first ✅
 The first 5 jobs mail the result to Jure only. When 5 in a row are good enough to send unchanged: `mamactl mode auto`.

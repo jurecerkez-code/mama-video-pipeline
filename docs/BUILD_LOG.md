@@ -237,7 +237,7 @@ Surprises: hard links for versions would have been wrong, because ffmpeg and Her
 |---|---|
 | Commits | branch `improve/safe-fixes-7-dec` |
 | Machine | none (cloud), tests on Linux, the E6 screen in headless Chrome at 960 x 640 |
-| Check | `pytest -q tests`: 163 passed, no warnings |
+| Check | `pytest -q tests`: 166 passed, no warnings |
 | Result | pass; the E6 screen and retention still have to be seen on the build machine |
 
 What changed:
@@ -255,3 +255,4 @@ Later the same day (Jure: Hermes' edits must be technically the same as Claude's
 - `.env.example`: `MAMA_RENDER_PRESET=medium` again (Claude's editor). Jure's own `.env` on the build machine still says `veryfast` until he changes it.
 - Found in the code, to measure on the golden videos next: the pipeline renders at 17 MB instead of Claude's 28.5 MB (mail limit, FACTS M2 rechecked), used `veryfast`, sets ParlaSpeech-HR instead of `large-v3` in `.env.example` (D12), and decodes smile candidates in one pass; the skill lets Hermes set `clean_regions: false` on a pre-cut source, which removes the silence cuts and the zoom punches, and rebuild `tr.json` by hand after `assemble` (E9 not built).
 - `mamactl maintenance` takes its days from `RAW_RETENTION_DAYS`.
+- Decision D4 revised (Jure): attachment cap 25 MB instead of 17 (`MAX_MAIL_MB`, the skill's `max_mb`, the gate's default, scenario 05 "at most 25 MB" on Jure's word, docs). FACTS M2 corrected: the 25 MB message limit does not leave only 18 MB, because smtp.gmail.com advertises `SIZE 35882577` for the encoded message. `gate.send_message` compares the message with the server's SIZE before sending and allows at least 1 Mbit/s for the upload; `mamactl test-mail --attach <mp4>`.

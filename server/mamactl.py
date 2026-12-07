@@ -54,6 +54,7 @@ def main(argv: list[str] | None = None) -> None:
     hd.add_argument("reason")
     tm = sub.add_parser("test-mail", help="send one plain mail so an app password can be checked before a real job")
     tm.add_argument("--to", default="")
+    tm.add_argument("--attach", type=Path, help="also attach this mp4, to prove the largest video goes through (FACTS M2)")
     rp = sub.add_parser("report", help="per stage timings for one job or for all jobs")
     rp.add_argument("job", nargs="?")
     sub.add_parser("test-telegram", help="prove the Telegram bot sends Jure a notice")
@@ -72,11 +73,12 @@ def main(argv: list[str] | None = None) -> None:
         from pipeline import gate
         to = args.to or cfg.get("MAIL_JURE") or cfg.get("MAIL_MOM")
         try:
-            who = gate.send_message(cfg, "mama-pipeline: probni mail", "Ovo je probni mail iz mama-pipeline.\n", to)
+            who = gate.send_message(cfg, "mama-pipeline: probni mail", "Ovo je probni mail iz mama-pipeline.\n", to,
+                                    attachment=args.attach)
         except (RuntimeError, OSError) as exc:   # OSError covers every smtplib error and a refused connection
             print(f"test-mail nije poslan: {type(exc).__name__}: {exc}")
             raise SystemExit(2)
-        print(f"test-mail poslan na {who}")
+        print(f"test-mail poslan na {who}" + (f" s privitkom {args.attach.stat().st_size / 1e6:.1f} MB" if args.attach else ""))
     if args.cmd == "test-telegram":
         from pipeline.notify import job_notice, telegram
         try:

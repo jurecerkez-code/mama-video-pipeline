@@ -287,7 +287,7 @@ An empty or invalid answer is asked again up to three times; after that the job 
 | duration | equals the duration in `plan.json` within 0.3 s |
 | loudness | integrated -14 LUFS within 1.5 LU (`ebur128`) |
 | lip sync | envelope correlation lag within 35 ms (method from the skill, Verify step) |
-| size | at most `MAX_MAIL_MB` (17) |
+| size | at most `MAX_MAIL_MB` (25) |
 | no silent hole | no gap above 1.0 s without speech or music inside the video |
 
 A failed measurement goes back to Hermes once, like the checks above.
@@ -296,7 +296,7 @@ A failed measurement goes back to Hermes once, like the checks above.
 
 - Dedicated Gmail account for sending, 2 Step Verification on, app password in `.env`, SMTP `smtp.gmail.com:587` STARTTLS.
 - One mail per video; a series sends one mail per part, subject from UX_COPY_HR.md.
-- Attachment only in v1. The editor's size target is lowered from 28.5 MB to 17 MB (`max_mb` in config) because Gmail's 25 MB message limit counts the base64 encoded attachment (about 1.37 times the file).
+- Attachment only in v1. The editor's size target is lowered from Claude's 28.5 MB to 25 MB (`max_mb` in config, decision D4) because Gmail's SMTP server takes messages up to 35,882,577 bytes after base64 encoding (about 1.37 times the file, FACTS M2).
 - If Gmail ever drops app passwords, switch the sender to Gmail API with OAuth; the deliver stage is the only code that changes.
 
 ## 9. Notifications and monitoring

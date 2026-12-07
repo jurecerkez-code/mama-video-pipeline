@@ -67,7 +67,7 @@ Exact screen texts: [UX_COPY_HR.md](UX_COPY_HR.md).
 - S4 Hermes (profile `mama`, Nebius tool calling model plus a vision model, `mama-video-auto` skill) edits the video: start, end, title, subtitle, word fixes, kept pauses, cover frame, card start word; it looks at the frames itself.
 - S5 Hermes renders with the existing `mama_video.py` editor and sends through `mamactl submit`.
 - S6 The gate (`mamactl submit`) runs independent checks before anything is sent (see ARCHITECTURE section 7).
-- S7 Mails the finished video to mom (attachment, at most 17 MB).
+- S7 Mails the finished video to mom (attachment, at most 25 MB).
 - S8 Has two modes: `shadow` (result goes to Jure only) and `auto` (result goes to mom). Starts in `shadow`.
 - S9 Sends Jure a Telegram message for every finished, failed or held job.
 - S10 Exposes a CLI `mamactl` for status, retry, resend and mode switch.

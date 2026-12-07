@@ -52,8 +52,8 @@ def test_port_server_name_and_mail_limit_agree():
     assert "8787" in arch and "tcp:8787" in setup
     for name, text in (("architecture", arch), ("setup", setup), ("build guide", read("docs/BUILD_GUIDE.md"))):
         assert "video-server" in text, f"{name} must use the tailnet name video-server"
-    assert "MAX_MAIL_MB=17" in env
-    assert "17 MB" in arch and "17 MB" in read("docs/DECISIONS.md")
+    assert "MAX_MAIL_MB=25" in env
+    assert "25 MB" in arch and "25 MB" in read("docs/DECISIONS.md") and "17 MB" not in arch
 
 
 def test_cli_commands_in_guide_exist_in_architecture():

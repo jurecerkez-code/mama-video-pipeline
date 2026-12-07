@@ -233,7 +233,7 @@ for the change itself.
 **Check**
 
 ```powershell
-ls ~\golden\1\*.mp4                   # new render at most 17 MB (Length column)
+ls ~\golden\1\*.mp4                   # new render at most 25 MB (Length column)
 type ~\golden\asr_report.md            # lowest word error rate wins, with minutes per video
 ```
 
