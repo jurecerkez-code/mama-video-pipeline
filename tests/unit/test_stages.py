@@ -224,3 +224,46 @@ def test_a_refused_gate_is_not_overwritten_and_gets_one_new_session(job: Path, t
     assert stages.advance(job, con) == "held"
     row = db.get_job(con, "01JOB")
     assert "tekst preko lica" in row["hold_reason"]
+
+
+@pytest.mark.parametrize("refusal", [
+    "hermes: error: unrecognized arguments: --run-budget 2700",  # argparse in a Hermes older than the flag
+    "Unsupported gateway CLI options: --run-budget. No local fallback or policy changes were made.",  # transport client
+])
+def test_a_hermes_that_refuses_run_budget_gets_the_same_job_once_more_without_it(job: Path, tmp_path: Path, monkeypatch, refusal):
+    import subprocess as sp
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "hermes")
+    runs = []
+
+    def fake_run(cmd, **kw):
+        runs.append(list(cmd))
+        if "--run-budget" in cmd:  # FACTS H14
+            kw["stdout"].write(refusal + "\n")
+            return sp.CompletedProcess(cmd, 2)
+        (job / "config.json").write_text("{}", encoding="utf-8")
+        db.set_state(con, "01JOB", "done")
+        return sp.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(stages.subprocess, "run", fake_run)
+    stages.hermes(job, con)
+    assert len(runs) == 2 and "--run-budget" in runs[0] and "--run-budget" not in runs[1]
+    assert "--max-turns" in runs[1] and "2700" not in runs[1], "the other limits stay"
+    assert db.get_job(con, "01JOB")["state"] == "done"
+
+
+def test_any_other_hermes_failure_is_not_retried_without_run_budget(job: Path, tmp_path: Path, monkeypatch):
+    import subprocess as sp
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "hermes")
+    runs = []
+
+    def fake_run(cmd, **kw):
+        runs.append(list(cmd))
+        kw["stdout"].write("model said no\n")
+        return sp.CompletedProcess(cmd, 1)
+
+    monkeypatch.setattr(stages.subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError):
+        stages.hermes(job, con)
+    assert len(runs) == 1 and "--run-budget" in runs[0]

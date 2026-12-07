@@ -278,8 +278,9 @@ asks" and MAX_MAIL_MB from the skill, make tools/profile.py copy the whole
 skill folder (references, scripts), and let scripts/gate_probe.py take its
 paths from task.md. Run it on ~/golden/1 and render the decision with the
 worker. Check every flag against hermes chat --help on the installed
-version (FACTS H14: --run-budget is not in the CLI reference); if one
-differs, fix ARCHITECTURE and FACTS.
+version (FACTS H14: --run-budget is in the source, not in the CLI reference;
+the worker drops it by itself when Hermes refuses it); if one differs, fix
+ARCHITECTURE and FACTS.
 ```
 
 **Check**

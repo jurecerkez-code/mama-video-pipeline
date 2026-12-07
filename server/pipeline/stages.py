@@ -222,6 +222,18 @@ def candidates(job: Path, con=None) -> None:
         db.set_state(con, job.name, "candidates")
 
 
+def _rejected_run_budget(log, log_path: Path, start: int) -> bool:
+    """True when Hermes refused --run-budget before doing any work (FACTS H14): argparse in a Hermes older
+    than the flag ("unrecognized arguments"), or the gateway transport client ("Unsupported gateway CLI
+    options"), both with exit 2."""
+    log.flush()
+    with open(log_path, "rb") as f:
+        f.seek(start)
+        out = f.read().decode("utf-8", "replace")
+    refused = "unrecognized arguments" in out or "Unsupported gateway CLI options" in out
+    return refused and "--run-budget" in out
+
+
 def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budget: int = 2700) -> None:
     """Hand the job to a fresh Hermes profile mama session; it writes decision.json and config.json.
 
@@ -240,10 +252,21 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
     cmd = [exe, "-p", "mama", "chat", "--oneshot", "-Q", "--query-file", task.as_posix(),
            "-s", "mama-video-auto", "--max-turns", str(max_turns), "--run-budget", str(budget)]
     print("$ " + " ".join(cmd), flush=True)
+    log_path = job / "work" / "hermes.log"
     try:
-        with open(job / "work" / "hermes.log", "a", encoding="utf-8") as log:
+        with open(log_path, "a", encoding="utf-8") as log:
             log.write(f"=== job {job.name} ===\n")
+            log.flush()
+            start = log_path.stat().st_size
             r = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=timeout, env=hermes_env())
+            if r.returncode != 0 and _rejected_run_budget(log, log_path, start):
+                # Hermes refused the flag before any work (FACTS H14): run the same job once more without it.
+                # --max-turns stays, and timeout= above still caps the wall clock.
+                i = cmd.index("--run-budget")
+                cmd = cmd[:i] + cmd[i + 2:]
+                log.write("\n=== this Hermes has no --run-budget: same job again without it ===\n")
+                print("$ " + " ".join(cmd), flush=True)
+                r = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=timeout, env=hermes_env())
             fallback = config.load().get("LLM_FALLBACK_MODEL")
             if r.returncode != 0 and fallback and not (job / "decision.json").exists():
                 # Retry this same job as a new session with an independent model when the primary fails.
