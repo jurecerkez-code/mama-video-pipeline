@@ -88,7 +88,7 @@ Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Fac
 | Mom's side | Windows laptop, `MamaUploader.exe`, starts with Windows |
 | Server | built on your Windows laptop (Linux parts proven in GitHub Actions); runs for good on an old laptop at mom's or the ProBook (D8), Ubuntu Server 24.04, set up by Hermes with one handover prompt |
 | AI | faster whisper on the server; **Hermes** (profile `mama`) edits with Nebius models (one for tool calling, one for vision); the gate checks independently |
-| Delivery | Gmail, attachment up to 17 MB |
+| Delivery | Gmail, attachment up to 25 MB |
 | Status | planned on 30 November 2026; on 4 December mom's app, the upload, the inbox, the worker, the gate, the mail and the Hermes profile exist and are tested, and the plan is matched to that. Next: `python tools/next.py` |
 
 ---

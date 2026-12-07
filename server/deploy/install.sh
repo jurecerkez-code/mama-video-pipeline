@@ -95,4 +95,4 @@ for svc in mama-inbox mama-worker; do
 done
 echo "install.sh OK. Services:"
 systemctl is-active mama-inbox mama-worker
-echo "Check handover: mamactl devices && mamactl jobs && mamactl e2e"
+echo "Check handover: mamactl devices && mamactl jobs (mamactl e2e follows with Block 4.2)"

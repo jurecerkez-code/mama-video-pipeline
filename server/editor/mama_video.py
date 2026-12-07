@@ -420,7 +420,7 @@ def render(cfg):
                         f"[vs][ov]overlay=0:0:enable='lte(t,{T:.3f})',fade=t=out")
         extra = ["-loop", "1", "-t", f"{DUR:.3f}", "-i", "work/intro.png"]
     out = cfg.get("out", "out.mp4")
-    # two pass at a bitrate that lands under max_mb (E1: SendUserFile limit; pipeline passes 17)
+    # two pass at a bitrate that lands under max_mb (E1: SendUserFile limit; pipeline passes MAX_MAIL_MB, 25)
     mb = float(cfg.get("max_mb", 28.5))
     vk = int(min(6000, mb * 1e6 * 8 / DUR / 1000 - 160))
     base = ["ffmpeg", "-y", "-v", "error", "-i", "work/zoomed.mkv", "-i", "work/voice.wav", "-i", "work/music.wav"] + extra + ["-filter_complex", fc,

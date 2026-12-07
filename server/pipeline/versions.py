@@ -39,7 +39,7 @@ def meta(job: Path, n: int) -> dict:
 
 def _place(src: Path, dest: Path) -> None:
     """Always a real copy, never a hard link: ffmpeg and Hermes rewrite out.mp4 and config.json in place,
-    which would silently change a linked version too. A version is about 17 MB."""
+    which would silently change a linked version too. A version is about 25 MB."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
 

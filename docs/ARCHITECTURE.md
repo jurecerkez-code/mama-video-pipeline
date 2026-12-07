@@ -228,7 +228,7 @@ The worker starts Hermes headless, once per attempt, in the job folder:
 hermes -p mama chat --oneshot -Q --query-file task.md -s mama-video-auto --max-turns 60
 ```
 
-Flags from the Hermes CLI reference ([FACTS H1, H2, H7, H14](FACTS.md#hermes-agent)): `-p` picks the profile and is a global option, so it goes before `chat`; `--oneshot` answers and exits (since Hermes 0.21 a bare `-q` on a terminal stays open); `-Q` prints only the final answer; `--query-file` reads the task; `-s` preloads the skill; `--max-turns` limits tool calls; `-m` names another model for the one fallback run. Block 2.1 checks them against `hermes chat --help` on the installed version.
+Flags from the Hermes CLI reference ([FACTS H1, H2, H7, H14](FACTS.md#hermes-agent)): `-p` picks the profile and is a global option, so it goes before `chat`; `--oneshot` answers and exits (since Hermes 0.21 a bare `-q` on a terminal stays open); `-Q` prints only the final answer; `--query-file` reads the task; `-s` preloads the skill; `--max-turns` limits tool calls; `-m` names another model for the one fallback run. The worker also passes `--run-budget` (a wall clock budget, in the source but not in the CLI reference, H14) and, when Hermes refuses it, runs the same job once more without it. Block 2.1 checks them against `hermes chat --help` on the installed version.
 
 - `task.md` is written by the worker (`server/pipeline/stages.py`): job id, the **kind** (`single`, `series` with its name and number of parts, or `recipe` with its name), the paths of the inputs and of the editor with forward slashes (Hermes' shell on Windows is Git Bash), the mode, and, on a second chance, the gate's reasons.
 - **Kinds** (decision D1):
@@ -287,7 +287,7 @@ An empty or invalid answer is asked again up to three times; after that the job 
 | duration | equals the duration in `plan.json` within 0.3 s |
 | loudness | integrated -14 LUFS within 1.5 LU (`ebur128`) |
 | lip sync | envelope correlation lag within 35 ms (method from the skill, Verify step) |
-| size | at most `MAX_MAIL_MB` (17) |
+| size | at most `MAX_MAIL_MB` (25) |
 | no silent hole | no gap above 1.0 s without speech or music inside the video |
 
 A failed measurement goes back to Hermes once, like the checks above.
@@ -296,7 +296,7 @@ A failed measurement goes back to Hermes once, like the checks above.
 
 - Dedicated Gmail account for sending, 2 Step Verification on, app password in `.env`, SMTP `smtp.gmail.com:587` STARTTLS.
 - One mail per video; a series sends one mail per part, subject from UX_COPY_HR.md.
-- Attachment only in v1. The editor's size target is lowered from 28.5 MB to 17 MB (`max_mb` in config) because Gmail's 25 MB message limit counts the base64 encoded attachment (about 1.37 times the file).
+- Attachment only in v1. The editor's size target is lowered from Claude's 28.5 MB to 25 MB (`max_mb` in config, decision D4) because Gmail's SMTP server takes messages up to 35,882,577 bytes after base64 encoding (about 1.37 times the file, FACTS M2).
 - If Gmail ever drops app passwords, switch the sender to Gmail API with OAuth; the deliver stage is the only code that changes.
 
 ## 9. Notifications and monitoring
@@ -360,7 +360,7 @@ mamactl enqueue <folder>       turn a local folder into a job (tests, golden set
 mamactl devices                 last report of every client (version, pending, free disk, errors)
 mamactl client publish <exe>    make a new client version available for remote update
 mamactl client sync             publish the exe of the newest client-v* GitHub release (daily, inside maintenance)
-mamactl maintenance             retention, disk space, device report checks and client sync (daily timer)
+mamactl maintenance [--apply]   retention, disk space, device report checks and client sync (daily timer); built: retention, dry run unless --apply
 mamactl test-mail | test-telegram | test-llm
 mamactl review-link             one time link that opens the review page in a browser on the tailnet (D16)
 mamactl versions <job>          the versions of one job, their notes and the open comments

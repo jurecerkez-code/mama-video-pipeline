@@ -125,7 +125,7 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
         reasons.append("out.mp4 ne postoji")
         return reasons
     mb = out.stat().st_size / 1e6
-    limit = float(env.get("MAX_MAIL_MB") or 17)
+    limit = float(env.get("MAX_MAIL_MB") or 25)
     if mb > limit:
         reasons.append(f"out.mp4 ima {mb:.1f} MB, više od {limit:.0f} MB")
     probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
@@ -203,9 +203,15 @@ def send_message(env: dict, subject: str, body: str, to: str, attachment: Path |
     msg.set_content(body)
     if attachment is not None:
         msg.add_attachment(attachment.read_bytes(), maintype="video", subtype="mp4", filename="video.mp4")
-    with smtplib.SMTP(env.get("SMTP_HOST", "smtp.gmail.com"), int(env.get("SMTP_PORT") or 587), timeout=60) as s:
+    size = len(msg.as_bytes())
+    # Python counts the socket timeout over the whole upload: allow at least 1 Mbit/s for a 25 MB video (about 34 MB encoded).
+    timeout = max(60, size // 125_000)
+    with smtplib.SMTP(env.get("SMTP_HOST", "smtp.gmail.com"), int(env.get("SMTP_PORT") or 587), timeout=timeout) as s:
         s.starttls()
         s.login(env["SMTP_USER"], env["SMTP_APP_PASSWORD"])
+        limit = int(s.esmtp_features.get("size") or 0)  # the server's own limit (RFC 1870 SIZE), FACTS M2
+        if limit and size > limit:
+            raise RuntimeError(f"poruka ima {size / 1e6:.1f} MB nakon kodiranja, server prima najviše {limit / 1e6:.1f} MB")
         s.send_message(msg)
     return to
 

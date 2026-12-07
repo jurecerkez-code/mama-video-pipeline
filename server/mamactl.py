@@ -1,7 +1,7 @@
 """mamactl (ARCHITECTURE section 12). Run: python server/mamactl.py <command>.
 
 Built so far: dev, device add, devices, jobs, status, show, report, run, worker, retry, submit, hold,
-test-mail, test-telegram. The rest of section 12 follows in the blocks that own it."""
+test-mail, test-telegram, review-link, versions, maintenance (retention only). The rest of section 12 follows in the blocks that own it."""
 from __future__ import annotations
 
 import argparse
@@ -54,12 +54,17 @@ def main(argv: list[str] | None = None) -> None:
     hd.add_argument("reason")
     tm = sub.add_parser("test-mail", help="send one plain mail so an app password can be checked before a real job")
     tm.add_argument("--to", default="")
+    tm.add_argument("--attach", type=Path, help="also attach this mp4, to prove the largest video goes through (FACTS M2)")
     rp = sub.add_parser("report", help="per stage timings for one job or for all jobs")
     rp.add_argument("job", nargs="?")
     sub.add_parser("test-telegram", help="prove the Telegram bot sends Jure a notice")
     sub.add_parser("review-link", help="one time link (10 min) that logs this browser into the review page (D16)")
     vs = sub.add_parser("versions", help="the versions of one job and the comments that made them (D16)")
     vs.add_argument("job")
+    mt = sub.add_parser("maintenance", help="retention: lists the clips of raw packages whose job is done for "
+                                            "more than RAW_RETENTION_DAYS (30); deletes them only with --apply (Block 3.4)")
+    mt.add_argument("--apply", action="store_true", help="really delete; without it nothing changes")
+    mt.add_argument("--days", type=int, default=None, help="days after done (default RAW_RETENTION_DAYS from the .env, else 30)")
     args = ap.parse_args(argv)
 
     cfg = config.load()
@@ -68,11 +73,12 @@ def main(argv: list[str] | None = None) -> None:
         from pipeline import gate
         to = args.to or cfg.get("MAIL_JURE") or cfg.get("MAIL_MOM")
         try:
-            who = gate.send_message(cfg, "mama-pipeline: probni mail", "Ovo je probni mail iz mama-pipeline.\n", to)
+            who = gate.send_message(cfg, "mama-pipeline: probni mail", "Ovo je probni mail iz mama-pipeline.\n", to,
+                                    attachment=args.attach)
         except (RuntimeError, OSError) as exc:   # OSError covers every smtplib error and a refused connection
             print(f"test-mail nije poslan: {type(exc).__name__}: {exc}")
             raise SystemExit(2)
-        print(f"test-mail poslan na {who}")
+        print(f"test-mail poslan na {who}" + (f" s privitkom {args.attach.stat().st_size / 1e6:.1f} MB" if args.attach else ""))
     if args.cmd == "test-telegram":
         from pipeline.notify import job_notice, telegram
         try:
@@ -96,6 +102,26 @@ def main(argv: list[str] | None = None) -> None:
         from pipeline import review
         print(f"{review_base(cfg)}/review/login?code={review.new_code(con)}")
         print("Otvori u pregledniku na laptopu ili mobitelu s Tailscaleom; link vrijedi 10 minuta i samo jednom.")
+        return
+    if args.cmd == "maintenance":
+        from pipeline import retention
+        if args.days is None:
+            args.days = int(cfg.get("RAW_RETENTION_DAYS") or retention.DAYS)
+        if args.days < 1:
+            print("--days mora biti barem 1")
+            raise SystemExit(2)
+        rows = retention.run(data, con, days=args.days, apply=args.apply)
+        for r in rows:
+            print(f"{r['job']}: {len(r['files'])} datoteka, {r['bytes'] / 1e9:.2f} GB")
+            for problem in r["problems"]:
+                print(f"  nije obrisano: {problem}")
+        total = sum(r["bytes"] for r in rows)
+        if not rows:
+            print(f"nema sirovih snimaka starijih od {args.days} dana nakon done")
+        elif args.apply:
+            print(f"obrisano {total / 1e9:.2f} GB sirovih snimaka; out.mp4, versions/ i src.mp4 ostaju")
+        else:
+            print(f"probno: obrisalo bi se {total / 1e9:.2f} GB; ništa nije obrisano, pokreni s --apply")
         return
     if args.cmd == "versions":
         from pipeline import review, stages, versions

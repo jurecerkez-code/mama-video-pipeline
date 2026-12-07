@@ -190,11 +190,15 @@ Open `sheet_start.png`: thumbnails of the first seconds with timestamps.
 
 ```
 Write config.json for ~/golden/1 so it reproduces final.mp4 (same title,
-subtitle, start, end, card word), run plan and render, then make
-~/golden/1/compare.mp4 with the old and new video side by side (ffmpeg hstack).
+subtitle, start, end, card word), run plan and render, then run
+python tools/compare_golden.py --claude ~/golden/1/final.mp4
+--hermes ~/golden/1/out.mp4 --claude-dir ~/golden/1
+--out ~/golden/1/technical.md --side-by-side ~/golden/1/compare.mp4
+and fix every technical difference it reports in the pipeline's settings,
+never in the approved editor.
 ```
 
-**Check:** `explorer ~\golden\1` and play `compare.mp4`. Same cuts, captions, banner, music, cover frame.
+**Check:** `explorer ~\golden\1`, open `technical.md` (its verdict says no technical difference) and play `compare.mp4`. Same cuts, captions, banner, music, cover frame.
 
 ### Block 1.3: Editor changes
 
@@ -229,7 +233,7 @@ for the change itself.
 **Check**
 
 ```powershell
-ls ~\golden\1\*.mp4                   # new render at most 17 MB (Length column)
+ls ~\golden\1\*.mp4                   # new render at most 25 MB (Length column)
 type ~\golden\asr_report.md            # lowest word error rate wins, with minutes per video
 ```
 
@@ -278,8 +282,9 @@ asks" and MAX_MAIL_MB from the skill, make tools/profile.py copy the whole
 skill folder (references, scripts), and let scripts/gate_probe.py take its
 paths from task.md. Run it on ~/golden/1 and render the decision with the
 worker. Check every flag against hermes chat --help on the installed
-version (FACTS H14: --run-budget is not in the CLI reference); if one
-differs, fix ARCHITECTURE and FACTS.
+version (FACTS H14: --run-budget is in the source, not in the CLI reference;
+the worker drops it by itself when Hermes refuses it); if one differs, fix
+ARCHITECTURE and FACTS.
 ```
 
 **Check**
@@ -307,7 +312,10 @@ Run the decide stage and the worker's render on ~/golden/1, 2 and 3, once
 with the main model from the .env and once with a second tool calling model
 from the live Nebius list, and write ~/golden/report.md: per video the
 approved values next to each model's (title, subtitle, start, end, fixes,
-cover frame), minutes per session, and a side by side compare.mp4. If
+cover frame), minutes per session, and the output of
+python tools/compare_golden.py (Claude's final.mp4 against Hermes' out.mp4,
+with both folders) including its side by side compare.mp4. Technical
+differences come first: make each one go away before judging taste. If
 something is off, change only skills/mama-video-auto/SKILL.md and run again.
 Keep the better model as LLM_TEXT_MODEL. When I have left corrections on the
 review page and asked for a new version, run the worker until that version

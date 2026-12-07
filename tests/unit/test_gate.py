@@ -104,3 +104,67 @@ def test_mail_refuses_without_smtp_instead_of_sending_nothing(job: Path):
     (job / "out.mp4").write_bytes(b"x")
     with pytest.raises(RuntimeError, match="SMTP"):
         gate.mail(job, cfg(), {"PIPELINE_MODE": "shadow"})
+
+
+class FakeSMTP:
+    """smtplib.SMTP stand in: advertises a SIZE limit like smtp.gmail.com and records what was sent."""
+    limit = 35882577
+    sent: list = []
+
+    def __init__(self, host, port, timeout):
+        self.timeout = timeout
+        self.esmtp_features = {"size": str(self.limit)}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def starttls(self):
+        pass
+
+    def login(self, user, password):
+        pass
+
+    def send_message(self, msg):
+        FakeSMTP.sent.append((msg, self.timeout))
+
+
+SMTP_ENV = {"SMTP_USER": "jure@example.com", "SMTP_APP_PASSWORD": "x"}
+
+
+def test_a_25_mb_video_fits_gmails_smtp_limit_and_gets_time_to_upload(tmp_path, monkeypatch):
+    monkeypatch.setattr(gate.smtplib, "SMTP", FakeSMTP)
+    FakeSMTP.sent = []
+    video = tmp_path / "out.mp4"
+    video.write_bytes(b"\0" * 25_000_000)
+    gate.send_message(SMTP_ENV, "Tvoj video je gotov: TEST", "tekst", "mama@example.com", attachment=video)
+    msg, timeout = FakeSMTP.sent[0]
+    assert len(msg.as_bytes()) < FakeSMTP.limit, "base64 makes 25 MB about 34.2 MB, under 35,882,577 bytes"
+    assert timeout >= 250, "at least 1 Mbit/s, not a fixed 60 s for the whole upload"
+
+
+def test_a_message_over_the_servers_limit_is_refused_with_a_clear_reason(tmp_path, monkeypatch):
+    monkeypatch.setattr(gate.smtplib, "SMTP", FakeSMTP)
+    FakeSMTP.sent = []
+    video = tmp_path / "out.mp4"
+    video.write_bytes(b"\0" * 27_000_000)
+    with pytest.raises(RuntimeError, match="server prima najviše 35.9 MB"):
+        gate.send_message(SMTP_ENV, "s", "t", "mama@example.com", attachment=video)
+    assert FakeSMTP.sent == []
+
+
+def test_mamactl_test_mail_can_attach_the_largest_video(tmp_path, monkeypatch, capsys):
+    import mamactl
+    monkeypatch.setattr(gate.smtplib, "SMTP", FakeSMTP)
+    FakeSMTP.sent = []
+    env = tmp_path / "mama.env"
+    env.write_text("SMTP_USER=jure@example.com\nSMTP_APP_PASSWORD=x\nMAIL_JURE=jure@example.com\n", encoding="utf-8")
+    monkeypatch.setenv("MAMA_ENV", str(env))
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    video = tmp_path / "big.mp4"
+    video.write_bytes(b"\0" * 1_000_000)
+    mamactl.main(["test-mail", "--attach", str(video)])
+    assert "s privitkom 1.0 MB" in capsys.readouterr().out
+    assert any(p.get_filename() == "video.mp4" for p in FakeSMTP.sent[0][0].iter_attachments())

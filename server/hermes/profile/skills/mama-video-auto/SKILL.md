@@ -33,7 +33,7 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
    | `intro` | `{"title": title, "sub": subtitle, "y": intro_y, "until_word": until_word, "credentials": credentials, "tags": []}` |
    | `series` | `series_label` (series only) |
    | `notes` | `notes` (recipe only) |
-   | `zoom`, `max_mb`, `out` | `"punch"`, `17`, `"out.mp4"` (series: `"out_<n>.mp4"`) |
+   | `zoom`, `max_mb`, `out` | `"punch"`, `25`, `"out.mp4"` (series: `"out_<n>.mp4"`) |
 
    A series has one `decision_<n>.json` and one `config_<n>.json` per part.
 
@@ -48,7 +48,7 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 9. `python3 <editor> render config.json` (25 to 40 minutes on Jure's build laptop, not 10: the zoom pass walks every frame in Python on a single core, about 7400 frames for four minutes of video). Run it in the background, poll the log for `DONE`, and start it so it survives the session ending. Freeze `title`, `subtitle`, `notes` and `intro_y` BEFORE this command: the render bakes every text into the picture, so a text-only change costs another full pass. The cover check in step 8 is the last chance to change words.
    - Pre-flight the gate rules that do not read `out.mp4`, because a refusal after the render wastes the whole pass: `scripts` must be empty for a recipe whose text is an attachment, and `end - start` must be within 20 s of the duration the cut will produce.
    - If Jure asks how long it will take while it runs, answer with a number taken from the on-disk progress (`work/zoomed.mkv` grows about 20 MB per minute and ends near 900 MB for four minutes of video), not from the clock: he is waiting on it and a vague answer reads as a stuck job.
-   - `max_mb` in `config.json` sets the bitrate and the gate's `MAX_MAIL_MB` decides whether the file may be mailed at all. 17 MB over four minutes is about 0.5 Mbit/s and looks muddy on a phone: when Jure wants a sharper file, set `max_mb` 24 and submit with `MAX_MAIL_MB=24` in the environment (the process env wins over the `.env`), and tell him the durable cap lives in `%LOCALAPPDATA%/mama-pipeline/.env`.
+   - `max_mb` is always 25, the same as the gate's `MAX_MAIL_MB`: the largest file Jure's Gmail still sends as an attachment, and the closest to Claude's approved 28.5 MB. It sets the bitrate, so never lower it to make a render faster or smaller.
 10. Look at the first frame and the last second of `out.mp4` (extract them with ffmpeg). The last second must not show her reaching for the camera, and her last word must not land on the final frame: keep about 1 s of air after it, because an end that stops exactly on the last word reads as a hard stop even with the editor's 0.3 s fade.
     - That 1 s of air may not exist in the footage: she often lifts the slice to eat or reaches for the phone 0.3 to 0.5 s after her last word. Then end on the last frame that is still sharp and pre-movement, and accept the short air. The fade covers the final 0.3 s, so the last two tiles of the end sheet are always dark; a dark tile is not the problem, a moving one is.
     - Check the ending BEFORE paying for a render: cut the candidate last 4 s from the previous `out.mp4` (`-ss <end-4> -t 4`, same `fps=5,scale=120,tile=10x2`) and ask the gate's own model on it with one throwaway script that calls `pipeline.vision.answer(path, question, env)` from the server venv. Re-render only when that sheet answers `no` three times in a row; a single `yes` on a sheet you have looked at and called clean is the model, not the video.

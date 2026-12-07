@@ -19,7 +19,7 @@ Only for setup, porting or debugging outside a normal editing job. During a job 
 ## Mail before a real job
 - `mamactl test-mail` sends one plain message and names the missing `.env` keys instead of failing silently; run it after touching SMTP settings, before letting a job go through the gate.
 - Gmail needs 2 Step Verification and an app password from `myaccount.google.com/apppasswords`, never the account password. `MAIL_JURE` receives everything while `PIPELINE_MODE=shadow`, `MAIL_MOM` starts receiving in auto.
-- Keep `out.mp4` at or under `MAX_MAIL_MB` (17). Gmail's 25 MB limit counts the base64 attachment, about 1.37 times the file.
+- Keep `out.mp4` at or under `MAX_MAIL_MB` (25). Gmail's SMTP server takes messages up to 35,882,577 bytes after base64 (about 1.37 times the file), so a 25 MB file fits and 27 MB does not (FACTS M2).
 - Ad-hoc scripts that import `pipeline` need `PYTHONPATH=` as well; `mamactl` drops the Hermes site-packages itself, plain `python -c` does not.
 
 ## Worker, gate and profile
@@ -31,7 +31,7 @@ Only for setup, porting or debugging outside a normal editing job. During a job 
 - A `config.json` produced by `candidates` is only provisional, not an editor decision. Keep `provisional: true` on it until the editor writes the real one, and refuse submission while it is there, because otherwise an interrupted session can silently produce a video of the whole uncut source.
 - Keep the worker from touching completed jobs. The stage runner marks a job without a decision as `edited`, but a Hermes session calls `submit` before it exits; `done`, `checked` and `held` must win over a late runner state write.
 - Record every stage start and duration in the database, including failure text. `mamactl report` then shows where time went before an optimization, instead of using session memory as a benchmark. For a speedup, compare timing and the first frame, card preview and last second on a golden copy before changing the default.
-- Sending a plain `test-mail` proves SMTP login, not the MIME attachment path. Before rewriting mail delivery, send the largest expected MP4 through that same path; a 17 MB file encoded for Gmail is under the provider's message limit.
+- Sending a plain `test-mail` proves SMTP login, not the MIME attachment path. Before rewriting mail delivery, send the largest expected MP4 through that same path: `mamactl test-mail --attach <a 25 MB mp4>`.
 - Sending a folder without the window: `client/dev_upload.py <folder> --server http://<tailscale-ip>:8787 --token <device token>`. Bind the inbox with `INBOX_BIND` set to the machine's Tailscale address, never `0.0.0.0`.
 
 ## Speedups and independent vision checks

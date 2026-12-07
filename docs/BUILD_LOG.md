@@ -230,3 +230,29 @@ What changed:
 
 Surprises: hard links for versions would have been wrong, because ffmpeg and Hermes rewrite `out.mp4` and `config.json` in place, so a linked version would change with them; versions are real copies.
 
+
+## 2026-12-07 · Safe improvements: free space check (E6), --run-budget fallback, server retention
+
+| | |
+|---|---|
+| Commits | branch `improve/safe-fixes-7-dec` |
+| Machine | none (cloud), tests on Linux, the E6 screen in headless Chrome at 960 x 640 |
+| Check | `pytest -q tests`: 166 passed, no warnings |
+| Result | pass; the E6 screen and retention still have to be seen on the build machine |
+
+What changed:
+- Block 5.1: the window checks free space before copying (`package.has_room`, clips plus 1 GB) and shows screen E6 from UX_COPY_HR; a disk that fills up during the copy also shows E6 instead of E5. Step definitions for "Laptop disk almost full" (`tests/acceptance/test_send_low_disk.py`).
+- Hermes: FACTS H14 checked against the Hermes source on 7 Dec. `--run-budget` exists; the gateway transport client and Hermes versions older than the flag refuse it with exit 2. `stages.hermes` then runs the same job once more without it.
+- Block 3.4: `mamactl maintenance [--apply] [--days N]` and `pipeline/retention.py`. Deletes only clip names from the manifest, only for jobs done for more than `RAW_RETENTION_DAYS` (30) days, only with `--apply`; keeps `src.mp4`, `out.mp4`, `versions/`. Step definitions for "Old uploads are cleaned up" (`tests/acceptance/test_old_uploads.py`). The daily timer is not built.
+- `tests/conftest.py` registers the feature tags as pytest marks; `install.sh` no longer names `mamactl e2e`.
+
+Not done on purpose: the sudo rule that lets Hermes run `mamactl submit` stays until the worker renders (Block 2.1). Deleting `Videos\Nutricentar` copies after 14 days is in the Block 5.1 task, but AGENTS.md allows deleting footage only on the camera and in server retention, so it waits for Jure's yes.
+
+Surprises: the Hermes user guide says the classic `hermes chat` now runs through the profile's gateway; the worker's command still has to be tried on the installed version (Block 2.1).
+
+Later the same day (Jure: Hermes' edits must be technically the same as Claude's before any work on taste; he sees differences in cuts, zoom and ending, sharpness and captions):
+- `tools/compare_golden.py` measures Claude's final against Hermes' video of the same footage: streams, bitrate, loudness, sharpness, visible jumps per minute, air after her last word, the technical keys of both `config.json` and the caption words of both `captions.json`; optional side by side video. Blocks 1.2 and 2.2 now use it. Tests on synthetic video (`tests/unit/test_compare_golden.py`, skipped without ffmpeg).
+- `.env.example`: `MAMA_RENDER_PRESET=medium` again (Claude's editor). Jure's own `.env` on the build machine still says `veryfast` until he changes it.
+- Found in the code, to measure on the golden videos next: the pipeline renders at 17 MB instead of Claude's 28.5 MB (mail limit, FACTS M2 rechecked), used `veryfast`, sets ParlaSpeech-HR instead of `large-v3` in `.env.example` (D12), and decodes smile candidates in one pass; the skill lets Hermes set `clean_regions: false` on a pre-cut source, which removes the silence cuts and the zoom punches, and rebuild `tr.json` by hand after `assemble` (E9 not built).
+- `mamactl maintenance` takes its days from `RAW_RETENTION_DAYS`.
+- Decision D4 revised (Jure): attachment cap 25 MB instead of 17 (`MAX_MAIL_MB`, the skill's `max_mb`, the gate's default, scenario 05 "at most 25 MB" on Jure's word, docs). FACTS M2 corrected: the 25 MB message limit does not leave only 18 MB, because smtp.gmail.com advertises `SIZE 35882577` for the encoded message. `gate.send_message` compares the message with the server's SIZE before sending and allows at least 1 Mbit/s for the upload; `mamactl test-mail --attach <mp4>`.

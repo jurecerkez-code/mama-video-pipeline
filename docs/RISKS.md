@@ -48,6 +48,6 @@ Each row: what can go wrong, how we notice, what the system does.
 ## Delivery
 | # | Failure | Detection | Handling |
 |---|---|---|---|
-| R25 | Video too big for mail | postcheck size | editor targets 17 MB; if still above, re-encode once at lower bitrate |
+| R25 | Video too big for mail | postcheck size | editor targets 25 MB; if still above, re-encode once at lower bitrate |
 | R26 | Google stops app passwords | SMTP auth error | held + Telegram; switch deliver to Gmail API OAuth |
 | R27 | First mail lands in spam | mom does not see it | at install send a test mail and mark "not spam" together with mom |
