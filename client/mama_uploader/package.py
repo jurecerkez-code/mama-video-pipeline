@@ -5,9 +5,11 @@ Copying, verifying and the pending queue are added in Block 5.1; this part is pu
 from __future__ import annotations
 
 import datetime as dt
+import errno
 import hashlib
 import os
 import secrets
+import shutil
 from pathlib import Path
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -81,6 +83,28 @@ def device_name() -> str:
 def videos_dir() -> Path:
     """Videos\\Nutricentar on her laptop: the second copy, kept until the server confirmed it (ARCHITECTURE section 2)."""
     return Path.home() / "Videos" / "Nutricentar"
+
+
+# Room left on her disk after the copy, so Windows and the browser never run out (Block 5.1, screen E6).
+FREE_MARGIN_BYTES = 1 << 30
+
+
+def free_bytes(folder: Path) -> int:
+    """Free space on the drive that holds folder; the folder itself may not exist yet."""
+    p = Path(folder)
+    while not p.exists() and p.parent != p:
+        p = p.parent
+    return shutil.disk_usage(p).free
+
+
+def has_room(folder: Path, need: int, margin: int = FREE_MARGIN_BYTES) -> bool:
+    """True when need bytes fit on folder's drive and margin bytes stay free after them."""
+    return free_bytes(folder) >= need + margin
+
+
+def is_disk_full(exc: BaseException) -> bool:
+    """A write that failed because the disk is full (ENOSPC; Windows ERROR_DISK_FULL 112 or ERROR_HANDLE_DISK_FULL 39)."""
+    return isinstance(exc, OSError) and (exc.errno == errno.ENOSPC or getattr(exc, "winerror", None) in (39, 112))
 
 
 def copy_verified(src: Path, dest: Path, on_bytes=lambda n: None) -> str:

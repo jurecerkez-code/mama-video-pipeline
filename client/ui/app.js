@@ -205,8 +205,9 @@
 
   // Python calls these through evaluate_js
   function offline() { show('offline'); }
+  function lowDisk() { show('lowdisk'); }
 
-  window.app = { progress, done, offline, addFiles, show, reset, _state: state };
+  window.app = { progress, done, offline, lowDisk, addFiles, show, reset, _state: state };
 
   // Without pywebview (a browser preview or a test) a stand in answers.
   const mockApi = {

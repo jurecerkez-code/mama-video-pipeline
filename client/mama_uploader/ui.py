@@ -161,9 +161,10 @@ class Api:
                     self._send_real(choice)
                 if self._pending:
                     self._pending.poke()  # the server answers: send anything that waited
-        except Exception:
+        except Exception as e:
             log.exception("sending failed")
-            self._js("offline", {})
+            # A full disk during the copy is E6, never E5: E5 would tell her the clips are safe on the laptop.
+            self._js("lowDisk" if package.is_disk_full(e) else "offline", {})
         finally:
             self._sending = False
 
@@ -185,6 +186,13 @@ class Api:
         import time
 
         n = len(self._clips)
+        need = sum(c["size"] for c in self._clips)
+        need += sum(Path(a["path"]).stat().st_size for a in choice.get("attachments") or [])
+        if not package.has_room(package.videos_dir(), need):
+            # Screen E6 before anything is copied: the clips stay on the camera, nothing is deleted.
+            log.warning("not enough free space for %d bytes in %s: nothing copied", need, package.videos_dir())
+            self._js("lowDisk", {})
+            return
         progress = _Progress(self._js)
         stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
         dest = package.videos_dir() / stamp

@@ -138,3 +138,75 @@ def test_window_api_without_a_window(tmp_path, monkeypatch):
     assert calls[-1][0] == "done" and (out / "prilozi" / "Histamin.docx").exists()
     jsonschema.validate(json.loads((out / "manifest.json").read_text(encoding="utf-8")), SCHEMA)
     assert (ROOT / "client/ui/index.html").exists() and ui.ui_dir().name == "ui"
+
+
+# ---------- Block 5.1: free space check before copying (screen E6)
+
+def _camera(tmp_path, sizes=(1000, 2000)):
+    cam = tmp_path / "DCIM"
+    cam.mkdir()
+    clips = []
+    for i, size in enumerate(sizes):
+        p = cam / f"DJI_{i:04d}.MP4"
+        p.write_bytes(b"x" * size)
+        clips.append({"name": p.name, "path": str(p), "size": size, "recorded_at": "2026-12-07T10:00:00", "duration_s": 5})
+    return clips
+
+
+def _real_api(tmp_path, monkeypatch, clips):
+    from mama_uploader import config, ui
+    videos = tmp_path / "Videos" / "Nutricentar"
+    monkeypatch.setattr(ui.package, "videos_dir", lambda: videos)
+    api = ui.Api(clips, demo_mode=False, cfg=config.Config(device_token="t"))
+    calls = []
+    api._js = lambda name, payload: calls.append(name)
+    return api, calls, videos
+
+
+def test_free_space_is_measured_on_the_drive_even_before_the_folder_exists(tmp_path):
+    missing = tmp_path / "Videos" / "Nutricentar"
+    assert package.free_bytes(missing) > 0
+    assert package.has_room(missing, 0, margin=0)
+    assert not package.has_room(missing, package.free_bytes(missing) + 1, margin=0)
+
+
+def test_a_full_disk_is_recognised_on_linux_and_windows():
+    import errno
+    assert package.is_disk_full(OSError(errno.ENOSPC, "No space left on device"))
+    win = OSError(errno.EINVAL, "disk full")
+    win.winerror = 112
+    assert package.is_disk_full(win)
+    assert not package.is_disk_full(OSError(errno.ENOENT, "missing"))
+    assert not package.is_disk_full(ValueError("x"))
+
+
+def test_low_disk_shows_e6_before_anything_is_copied(tmp_path, monkeypatch):
+    clips = _camera(tmp_path)
+    api, calls, videos = _real_api(tmp_path, monkeypatch, clips)
+    monkeypatch.setattr(package, "free_bytes", lambda folder: 2500)  # less than the clips plus the margin
+    api._send({"kind": "single", "scripts": ["tekst"], "attachments": []})
+    assert calls == ["lowDisk"]
+    assert not videos.exists(), "nothing is copied"
+    assert all(Path(c["path"]).exists() for c in clips), "nothing is deleted from the camera"
+
+
+def test_a_disk_that_fills_up_during_the_copy_shows_e6_not_e5(tmp_path, monkeypatch):
+    import errno
+    clips = _camera(tmp_path)
+    api, calls, _ = _real_api(tmp_path, monkeypatch, clips)
+
+    def full(src, dest, on_bytes=None):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(package, "copy_verified", full)
+    api._send({"kind": "single", "scripts": ["tekst"], "attachments": []})
+    assert calls[-1] == "lowDisk", "E5 would say the clips are safe on the laptop, which is not true here"
+    assert all(Path(c["path"]).exists() for c in clips)
+
+
+def test_screen_e6_uses_the_ux_copy():
+    html = (ROOT / "client/ui/index.html").read_text(encoding="utf-8")
+    js = (ROOT / "client/ui/app.js").read_text(encoding="utf-8")
+    for text in ("Laptop ima malo slobodnog mjesta", "Javi Juri. Snimke su i dalje na kameri."):
+        assert text in UX and text in html, text
+    assert 'id="lowdisk"' in html and "lowDisk" in js
