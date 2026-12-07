@@ -230,3 +230,22 @@ What changed:
 
 Surprises: hard links for versions would have been wrong, because ffmpeg and Hermes rewrite `out.mp4` and `config.json` in place, so a linked version would change with them; versions are real copies.
 
+
+## 2026-12-07 · Safe improvements: free space check (E6), --run-budget fallback, server retention
+
+| | |
+|---|---|
+| Commits | branch `improve/safe-fixes-7-dec` |
+| Machine | none (cloud), tests on Linux, the E6 screen in headless Chrome at 960 x 640 |
+| Check | `pytest -q tests`: 157 passed, no warnings |
+| Result | pass; the E6 screen and retention still have to be seen on the build machine |
+
+What changed:
+- Block 5.1: the window checks free space before copying (`package.has_room`, clips plus 1 GB) and shows screen E6 from UX_COPY_HR; a disk that fills up during the copy also shows E6 instead of E5. Step definitions for "Laptop disk almost full" (`tests/acceptance/test_send_low_disk.py`).
+- Hermes: FACTS H14 checked against the Hermes source on 7 Dec. `--run-budget` exists; the gateway transport client and Hermes versions older than the flag refuse it with exit 2. `stages.hermes` then runs the same job once more without it.
+- Block 3.4: `mamactl maintenance [--apply] [--days 30]` and `pipeline/retention.py`. Deletes only clip names from the manifest, only for jobs done for more than 30 days, only with `--apply`; keeps `src.mp4`, `out.mp4`, `versions/`. Step definitions for "Old uploads are cleaned up" (`tests/acceptance/test_old_uploads.py`). The daily timer is not built.
+- `tests/conftest.py` registers the feature tags as pytest marks; `install.sh` no longer names `mamactl e2e`.
+
+Not done on purpose: the sudo rule that lets Hermes run `mamactl submit` stays until the worker renders (Block 2.1). Deleting `Videos\Nutricentar` copies after 14 days is in the Block 5.1 task, but AGENTS.md allows deleting footage only on the camera and in server retention, so it waits for Jure's yes.
+
+Surprises: the Hermes user guide says the classic `hermes chat` now runs through the profile's gateway; the worker's command still has to be tried on the installed version (Block 2.1).

@@ -1,10 +1,10 @@
-# Status review, 5 December 2026
+# Status review, 5 December 2026 (updated 7 December)
 
 A full pass over the repository against everything Jure asked for on 5 December. Read this when you want the real state in one page; `python tools/next.py` stays the source for the next step.
 
 ## In one paragraph
 
-The pipeline exists end to end in code, but not yet end to end in practice. Mom's app, the upload, the inbox, the worker, the editor on Windows, the Hermes profile and most of the gate are built and tested (128 unit and acceptance tests). Golden video 1 went from raw clips to a 16.8 MB video that passed the gate on Jure's laptop. What is missing is the last connection to the outside world: the mail was never sent (no Gmail app password in the `.env` yet), the app cannot update itself (Block 5.4 not built, no release published), the server install was red in GitHub Actions since 3 December (green again today, see below), and nothing deletes old copies on mom's laptop or on the server. The new wish from 5 December, a timeline with versions and timed corrections for the editing, is not in the plan yet; options are at the end.
+The pipeline exists end to end in code, but not yet end to end in practice. Mom's app, the upload, the inbox, the worker, the editor on Windows, the Hermes profile and most of the gate are built and tested (157 unit and acceptance tests on 7 Dec). Golden video 1 went from raw clips to a 16.8 MB video that passed the gate on Jure's laptop. What is missing is the last connection to the outside world: the mail was never sent (no Gmail app password in the `.env` yet), the app cannot update itself (Block 5.4 not built, no release published), the server install was red in GitHub Actions since 3 December (green again today, see below), and nothing deletes old copies on mom's laptop (the server's retention command exists since 7 Dec, its daily timer does not). The new wish from 5 December, a timeline with versions and timed corrections for the editing, is not in the plan yet; options are at the end.
 
 ## Progress against the plan
 
@@ -23,11 +23,11 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 | 3 Factory | 3.1 Queue and stages | mostly | stages, resume, retries, Telegram on stops, `show`, `retry` | `enqueue`, forced restart test |
 | | 3.2 The gate | mostly | schema, rules, vision questions, loudness, size | checks on frames cut from `out.mp4`, second chance test, broken package held |
 | | 3.3 Sending and alerts | partly | mail and Telegram code, `test-mail`, `test-telegram` | one real mail (needs 0.1) |
-| | 3.4 Runs by itself | partly | `install.sh`, `bootstrap.sh`, CI job | CI green; services as separate users; retention timer; Healthchecks |
+| | 3.4 Runs by itself | partly | `install.sh`, `bootstrap.sh`, CI job; `mamactl maintenance` (retention, dry run unless `--apply`) | CI green; services as separate users; the daily timer that runs `mamactl maintenance --apply`; Healthchecks |
 | 4 Door | 4.1 Upload | almost | inbox, tokens, receipts, resume, `dev_upload.py`; one upload over Tailscale (238.9 MB in 6 s) | inbox stopped and started mid upload by hand |
 | | 4.2 Weekly self test | not started | | `mamactl e2e` and its timer |
 | | 4.3 Tailscale rehearsal | partly | the Tailscale upload above | MacBook as mom's laptop, cable pulled for 30 s |
-| 5 App | 5.1 Core without UI | almost | detection, copy, verify, upload, resend, camera wipe after receipt (only with `wipe_camera = true`) | second test stick with wipe on; free space check |
+| 5 App | 5.1 Core without UI | almost | detection, copy, verify, upload, resend, camera wipe after receipt (only with `wipe_camera = true`), free space check before copying (screen E6) | second test stick with wipe on |
 | | 5.2 UI and packaging | partly | every screen, exe build in Actions, `install.ps1` | keep awake; exe installed and tested after a reboot |
 | | 5.3 Real camera | not started | camera arrived 5 Dec | 2 real clips, confirm names, full run to a mail |
 | | 5.4 Remote updates | not started | design in ARCHITECTURE section 2 | see "Remote updates" below |
@@ -42,12 +42,12 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 | New kinds of video later (for example a trip to Sljeme) without going to Zagreb | possible after 5.4 | A new kind touches four places: the manifest contract, the window (a new card), the skill (how to edit it) and the gate rules. The server parts update with `git pull`, the app with a release. One release then installs itself |
 | App talks to the Zagreb server over Tailscale | designed, half rehearsed | Tailscale policy in SETUP 2, inbox bound to the Tailscale address. Block 4.3 still to do |
 | Sending secure, fast, simple | ✅ | token per device, SHA 256 receipt for every file, resume after drops, screen E5 when offline, resend every 15 min |
-| Delete afterwards | partly | Camera: wiped right after the receipt, only where `wipe_camera = true`. **Mom's laptop: the copies in `Videos\Nutricentar` are never deleted**, so her disk fills up. **Server: retention (raw packages 30 days after done) is described but not built** |
+| Delete afterwards | partly | Camera: wiped right after the receipt, only where `wipe_camera = true`. **Mom's laptop: the copies in `Videos\Nutricentar` are never deleted**, so her disk fills up; since 7 Dec she at least sees E6 instead of a failed copy. Deleting them needs Jure's yes first, because AGENTS.md allows deleting footage only on the camera and in server retention. Server: `mamactl maintenance --apply` deletes the raw clips 30 days after done (built 7 Dec); the daily timer is not built |
 | Server edits with ffmpeg along a clear timeline | built, to be tried on golden videos | Decision D16 (option C): every gate pass is a version in `versions/v<n>/`; the review page (`mamactl review-link`) shows the versions, a timeline with the cuts and the words, and takes comments pinned to a second; "Napravi v<n+1>" gives Hermes the corrections in source seconds and it changes only those places. v2 follows on the server host |
 | Checks before anything is sent | mostly | gate exists; see 3.2 |
 | Mail when the checks pass | code exists | never sent for real |
 | Buffer later | facts checked | Buffer's API and MCP work on every plan, but take the video only from a public link that stays up until it is posted ([FACTS P6](FACTS.md#publishing-later-not-v1)). Stays in "Later" |
-| One simple handover for the Zagreb server | written, not yet backed by code | HANDOVER refers to `mamactl e2e`, `install.sh --whisper-from` and a battery limit report that do not exist yet. Services run as Jure's admin user, not as `mama` and `mamaedit` (ARCHITECTURE section 10). The sudo rule still lets Hermes run `mamactl submit`, which the revised D3 took away from it |
+| One simple handover for the Zagreb server | written, not yet backed by code | HANDOVER refers to `mamactl e2e`, `install.sh --whisper-from` and a battery limit report that do not exist yet. Services run as Jure's admin user, not as `mama` and `mamaedit` (ARCHITECTURE section 10). The sudo rule still lets Hermes run `mamactl submit`, which the revised D3 took away from it; it has to stay until the worker renders and submits itself (Block 2.1), or Hermes could not end a job |
 | Install mom's app from GitHub | works once a release exists | `install.ps1` plus `MamaUploader.exe` from a release. The repo is public now, so the release downloads without a GitHub login |
 | The repo explains itself to Jure, agents, mom and Jure's brother | good for Jure and agents | README, ROADMAP, BUILD_GUIDE, HERMES_START, AGENTS. Mom has her printed card. Nothing yet for a Croatian reader who has to take over (your brother) |
 
@@ -57,6 +57,17 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 - On the server host the `.env` was readable only by root while the services and `mamactl` run as Jure's user, so they ran with no settings at all (no mail address, data folder `/data` they could not create). Now the `.env` is readable by root and Jure's user group only (640; Hermes' user `mamaedit` still cannot read it), and the config loader also takes every known setting from the environment systemd passes in. Test: `tests/unit/test_config.py`.
 - `install.sh` ran its commands as the user's name instead of as the user; `secrets.sh` ignored the data folder it was given and would have copied Windows paths (the Whisper model folder) to the server.
 - Result: both GitHub Actions jobs are green again on 5 Dec. `Server install` now runs the bootstrap twice on a fresh Ubuntu 24.04, both services come up, the editor renders a 3 second test video and `mamactl status` and `test-mail` behave.
+
+## Improved on 7 December
+
+Only additions; nothing that already worked behaves differently. `pytest -q tests`: 157 passed, no warnings.
+
+- **Free space check before copying (Block 5.1, scenario "Laptop disk almost full").** The window measures the free space before it copies and shows screen E6 ("Laptop ima malo slobodnog mjesta") when the clips plus 1 GB do not fit. Before, a full disk failed the copy and showed E5, which tells mom the clips are safe on the laptop. A disk that fills up during the copy now also shows E6. Nothing is copied or deleted; the clips stay on the camera.
+- **Hermes and `--run-budget` (FACTS H14).** The flag is real (Hermes source, `hermes_cli/_parser.py`), only missing from the CLI reference. Some Hermes launch paths refuse it with exit 2 before doing any work; the worker then runs the same job once more without it. `--max-turns` and the worker's own timeout stay.
+- **Server retention (Block 3.4, scenario "Old uploads are cleaned up").** `mamactl maintenance` lists the raw clips (`inbox/<id>/` and `jobs/<id>/package/`) of jobs done for more than 30 days; `--apply` deletes them and writes `package/RETENTION.json`. Kept: `out.mp4`, `versions/`, `src.mp4` (the review page makes new versions from it), `work/`, manifest, scripts, attachments. Whether `src.mp4` should go too is Jure's call. The daily timer is not built.
+- pytest no longer warns about the feature tags; `install.sh` no longer suggests `mamactl e2e`, which does not exist yet.
+
+Not changed on purpose: the sudo rule (Hermes still needs `mamactl submit` until Block 2.1), deleting the copies on mom's laptop (needs Jure's yes), remote updates (Block 5.4), the Gmail app password (only Jure can make it).
 
 ## Technical feasibility
 
@@ -72,7 +83,7 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 
 | Test | Command or action | Proves |
 |---|---|---|
-| Unit and acceptance | `pytest -q tests` | every module alone (128 tests) |
+| Unit and acceptance | `pytest -q tests` | every module alone (157 tests) |
 | Editor alone | `python tools/smoke_editor.py <folder>` | ffmpeg, fonts, render |
 | One job without the app | `client/dev_upload.py <golden folder> --server http://127.0.0.1:8787 --token ...`, then `mamactl worker --once`, `mamactl show <job>` | inbox, worker, Hermes, gate |
 | Mail | `mamactl test-mail`, `mamactl test-telegram` | the accounts |
