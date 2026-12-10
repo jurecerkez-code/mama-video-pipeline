@@ -61,7 +61,7 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 
 ## Style that is already approved (do not redesign)
 - The video opens on a frame where she SMILES at the camera (mouth and eyes). That first frame is the cover on every platform. A big hook and a green subtitle sit on it and fade out when her first sentence ends.
-- Captions, banner, site card, zoom, music and loudness are handled by the editor. You choose the values below.
+- Captions, banner, zoom, music and loudness are handled by the editor, and so are two layers on every video (decision D6, editor E13): mom's **name tag** (Ružica Čerkez, her titles) lower left for 5 s from the moment the intro leaves, and the **booking card** (Konzultacije o prehrani, green NARUČI SE button, nutricentarzg.com) at the bottom from `card_from_word` to the end. Never switch them off and never write her titles anywhere else. You choose the values below.
 
 ## How to choose each field
 
@@ -75,13 +75,15 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 
 **subtitle**: one short line that adds the concrete angle (numbers, comparison, who it is for). Same rules.
 
-**credentials**: leave empty unless the job input provides the approved text (decision D6).
+**credentials**: always empty. Her titles are the E13 name tag, never a line on the cover (decision D6).
 
 **until_word**: the exact transcript token, with punctuation, that ends her first sentence.
 
 **intro_y**: top of the hook in output pixels (1080x1920), over her shirt, below the chin. Measure it, never assume a default: the editor's YuNet box returns (x, y, w, h) at `start`, so her chin is `y + h` and the hook top goes 10 to 30 px below that. Her framing moves between recordings and a value that looks safe can lay the band across her mouth. Usual range 820 to 1000.
 
-**card_from_word**: first word of her closing sentence (often "Sljedeći"). Empty string if there is no clear closing sentence.
+**card_from_word**: first word of her closing sentence (often "Zapamtite", "Uglavnom" or "Sljedeći"). Empty string if there is no clear closing sentence.
+- The booking card covers y 1355 to 1611. Look at `work/preview.png`: when the food the video is about sits in that band (a bowl or plate held low, spreading on a plate, overhead), set `card_top` 450 (under the banner, over her shirt) but only when her face is not in the frame at that time; in a wide talking shot keep the default and pick a later closing word instead, so the card covers the plate only while she eats.
+- In a recipe, put the shot with the food last and her closing sentence over a shot where the bottom of the frame is table (bowl in the middle): reorder with `segments`.
 
 **fixes**: replace mis-transcribed tokens, using the script as reference when it has the sentence.
 - Standard Croatian spelling even when she says dialect: tanjur (not tanjir), krumpir (not krompir), inzulin (not insulin). List dialect corrections in `notes_for_jure`.
@@ -108,7 +110,7 @@ Nobody is watching and nobody answers questions. When you are not sure the resul
 - The task gives the series name, the number of parts N and the scripts: one per part (some or all may be empty), or, when `scripts_combined` is true, one text holding all parts. Split a combined text into parts first (headings like "Dio 1" or "1.", or where the topic changes), then match each part's text to the clips by the transcript. If the texts and the recording do not line up into N parts, hold and say what you found.
 - The clips are usually consecutive paragraphs recorded in order, not retakes: join them in recording order.
 - Assign the clips to parts. With scripts: match each clip's transcript to the part scripts. Without: split where the topic changes in the transcript and where the pause between recordings is longer. Parts keep recording order. If you cannot find N parts that make sense, hold and say what you found.
-- Each part is its own video: its own smiling start frame, hook, banner and card, and `series_label` like "PROBAVA 2/4" (uppercase name, part, total). On the cover, add an intro tag with the same text above the hook: `{"text": "PROBAVA 2/4", "x": 540, "y": <intro_y minus 110>, "color": "black", "size": 40}`.
+- Each part is its own video: its own smiling start frame, hook, banner, name tag and booking card, and `series_label` like "PROBAVA 2/4" (uppercase name, part, total). On the cover, add an intro tag with the same text above the hook: `{"text": "PROBAVA 2/4", "x": 540, "y": <intro_y minus 110>, "color": "black", "size": 40}`.
 - Banner titles wrap above about 900 px at 58 px Inter ExtraBold: for long titles set `title_size` 53 to 55.
 - A part whose script lines are missing from the recording: never invent the missing text; hold and list, per part, which sentences are missing.
 - Submit once for the whole series; the gate checks every part, and the series is sent only when all parts pass (one mail per part).
@@ -139,6 +141,21 @@ When `task.md` has a section "Jure's corrections for version vN", Jure watched t
    - the ending or the cover: `end` or `start`, then the checks of steps 8 and 10
 4. In `notes_for_jure` write one short Croatian sentence per correction: what you changed. When the footage cannot do what a correction asks (the word she should say is not in it), say so there, do the rest, and still submit.
 5. Then plan, look, render and submit as usual. The previous version stays in `versions/`, so nothing is lost when this one is worse.
+
+## Lessons from Claude's edits (Dec 2026)
+
+Full step by step reasoning: `references/claude-workflow.md`. The short rules:
+- **Mirrored recording.** Zoom into the shirt logo in every clip: when "NutricentarZg" reads backwards, the camera recorded mirrored (all clips of 9 Dec, talking and overhead). Rebuild the source with `python3 <editor> join --hflip src.mp4 <clips in play order>` (E14). Audio and timing do not change, so the transcript stays valid. Say it in `notes_for_jure`.
+- **Holes in the transcript.** Whisper can skip a whole stretch without an error (the first 30 s of a 1:50 clip). Compare the speech regions with the words: speech without words is a hole, not silence. Sources over about 4 min also get whisper OOM killed on 8 GB; transcribe in windows of 15 to 70 s cut in silences, one process per window.
+- **Invented phrases.** In near silence and over kitchen noise whisper writes YouTube lines that she never says: "Hvala što pratite kanal", "Pogledajte naš kanal", "Uvijek će se uvijek učiniti", "ću ću ću". Delete those words from `work/tr.json` (until E8 is built a fix with an empty `to` crashes `plan`).
+- **An uncertain word.** Transcribe 8 to 25 s around it again WITHOUT loudnorm, first with no prompt, then with each candidate sentence as `initial_prompt`; the highest `avg_logprob` wins. When the winner is nonsense for the topic ("na krvni život"), write the word that fits the meaning ("na krvne žile") and list it in `notes_for_jure`. "na druće ulje" over hot oil is "Na vruće ulje".
+- **Her words win over grammar and over the recipe.** "puno kolagen", "Idemo na pečenje" (not "ide"), "jedna žličica soli" stay as she says them. Mom corrects captions that differ from her voice.
+- **keep_pauses must be exact.** A pair is [END of the previous region, START of the next one]. One wide pair over several small regions (a swallow sound in the middle of a pause) is ignored; give one pair per gap and check `Edit(cfg).iv`.
+- **False start.** A 1 to 1.5 s fragment ("Smanjenje..." followed by 5 s of silence and the sentence again) survives `clean_regions` (it drops only regions under 1 s). Cut it out with `segments`.
+- **Segment edges.** `assemble` keeps a word only when its midpoint is inside a segment, so a last word that ends 0.2 s past the edge disappears ("pečenje.", "sitno."). Extend the edge 0.3 to 0.5 s and read the plan lines again.
+- **Notes only over shots without her face.** The Note line sits at y 470; in her wide talking shots that is her face. Put amounts on the overhead steps only.
+- **The recipe document can arrive after the clips** (Jure sends it later). Amounts and oven numbers she does not say come from it as notes; when there is no document and no spoken number, hold rather than guess.
+- **Length.** A recipe where she explains every step lands at 2:30 to 2:50; that is fine. Speed wordless steps 3x to 5x and drop repeated stirring or cutting rather than cutting her words.
 
 ## When to hold
 
