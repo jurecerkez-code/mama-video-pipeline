@@ -20,7 +20,7 @@ Mom now has a DJI Osmo Pocket 3 Creator Combo. The goal is that she records, plu
 ## 3. Goals
 
 1. Mom's only actions: record, plug camera into laptop, select "file transfer" on the camera, choose one video, series or recipe, optionally paste a script, wait for the done screen, unplug, close laptop.
-2. The finished video matches the style already approved in the `mama-video` skill (captions, banner, site card, music, zoom, cover as first frame).
+2. The finished video matches the style already approved in the `mama-video` skill (captions, banner, name tag after the intro, booking card at the end, music, zoom, cover as first frame), on every kind: single video, series part, recipe.
 3. No footage is ever lost: the camera is wiped only after the server confirmed it holds verified copies.
 4. Zero new spending: an existing laptop as server (an old one at mom's or the ProBook), Nebius credits for AI, free Tailscale, free Gmail.
 5. Set up once: after installation at mom's place nothing needs regular maintenance.
@@ -94,4 +94,4 @@ The success criterion as an executable scenario: [features/00_success.feature](.
 
 ## 9. Open questions
 
-See [DECISIONS.md](DECISIONS.md). The ones that need Jure: D1 (several videos in one connection), D6 (credentials text on the cover).
+See [DECISIONS.md](DECISIONS.md). The ones that need Jure: D1 (several videos in one connection). D6 (mom's name tag and the booking card) was decided on 7 Dec 2026.

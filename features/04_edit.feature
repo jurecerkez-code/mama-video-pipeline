@@ -92,7 +92,8 @@ Feature: Hermes decides the edit in the approved style, code renders and sends i
     And the hook fades out when her first sentence ends
     And captions show 1 to 3 words in white uppercase with the spoken word in green
     And the green banner with the title stays from the end of the intro to the end
-    And the nutricentarzg.com card sits at the bottom from her closing sentence, never over her face
+    And mom's name tag with her name and titles shows lower left for 5 s from the end of the intro, below the captions
+    And the booking card for online consultations with nutricentarzg.com sits at the bottom from her closing sentence, never over her face or the food
     And pauses are cut to about a quarter of a second except the natural pauses she keeps
     And she is never seen starting or stopping the camera
     And her voice is near -14 LUFS with light music under it that ducks while she talks

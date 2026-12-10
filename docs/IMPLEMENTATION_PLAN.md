@@ -84,7 +84,7 @@ Done when: the render looks like the approved final.
 **Block 1.3 Editor changes** (see `server/editor/README.md`)
 - [x] E1 `max_mb` config key (default 28.5, pipeline uses 25 since 7 Dec)
 - [ ] E2 Whisper model, threads and glossary from environment; measure the Croatian candidates on mom's golden videos and set the winner as default (D12)
-- [ ] E3 `intro.credentials` line under the subtitle (draws nothing when empty); E4 `plan.json` and `captions.json` (written since 5 Dec for the review page, D16; the gate does not use them yet); E8 to E12 (empty fixes, assemble, speedups, faster zoom, sheets from any video), each with the skill's workaround deleted
+- [ ] E3 dropped by D6; E13 name tag and booking card and E14 `join --hflip` built 10 Dec 2026 (golden video 1 still to render on the build machine); E4 `plan.json` and `captions.json` (written since 5 Dec for the review page, D16; the gate does not use them yet); E8 to E12 (empty fixes, assemble, speedups, faster zoom, sheets from any video), each with the skill's workaround deleted
 
 Done when: golden video 1 renders under 25 MB and looks the same (SSIM 0.98 or more after E11, and faster), and `golden/asr_report.md` shows the chosen model has the lowest word error rate on her voice.
 

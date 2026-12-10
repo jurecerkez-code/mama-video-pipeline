@@ -9,7 +9,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D3 | Hermes decides, code renders and guards (revised 4 Dec 2026) | ✅ |
 | D4 | Mail attachment only, 25 MB target (revised 7 Dec 2026) | ✅ 🔁 |
 | D5 | Shadow mode first, then auto | ✅ |
-| D6 | Credentials line on the cover | ❓ (draft ready, mom confirms) |
+| D6 | Mom's name tag and booking card on every video, nothing on the cover (decided 7 Dec 2026) | ✅ |
 | D7 | Custom resumable upload instead of Syncthing | ✅ |
 | D8 | Server host | ❓ |
 | D9 | Camera settings | ✅ |
@@ -53,15 +53,13 @@ First version (30 Nov): 17 MB, from the belief that the 25 MB message limit left
 ## D5 Shadow mode first ✅
 The first 5 jobs mail the result to Jure only. When 5 in a row are good enough to send unchanged: `mamactl mode auto`.
 
-## D6 Credentials on the cover ❓ (draft ready, mom confirms)
-What Jure told (1 Dec 2026): Ružica Čerkez; fitoterapeutkinja, nutricionistica, prehrambena biotehnologinja; completed Chinese medicine and preclinical medicine; runs the holistic centre Biram zdravlje, Zavrtnica 17, Zagreb; posts as Nutricentar ZG (nutricentarzg), Biram zdravlje and Ružica Čerkez. These titles could not be checked online, so the exact wording comes from mom.
+## D6 Mom's name tag and booking card ✅
+Decided by Jure on 7 Dec 2026 after mom's request (her Word script and WhatsApp: her titles on screen and a "naruči se" button):
+- Name tag on every video, NOT on the cover: lower left below the captions, for 5 s from the moment the intro leaves (about 3 to 4 s after she starts talking; she asked for "3 s after I start", starting at the intro end keeps the cover clean). Text, female forms chosen by Jure: `Ružica Čerkez` / `mag. ing. prehrambene tehnologije` / `nutricionistica, fitoterapeutkinja`. Not "nutricionist, fitoterapeut" and not the initials "R.Č.".
+- Booking card instead of the plain `nutricentarzg.com` card: `Konzultacije o prehrani`, a green `NARUČI SE` button and `nutricentarzg.com`, at the bottom below the captions, from her closing sentence to the end. A button inside a video cannot be clicked: the real link goes in the post or on the profile (link in bio, Facebook page button).
+- Built as editor change E13 (on by default; `name_tag: false` and `card_style: "text"` turn them off). The cover credentials line (E3) is dropped.
 
-Draft lines for the cover (max 64 characters, one line under the green subtitle):
-- A: `Ružica Čerkez · nutricionistica i fitoterapeutkinja`
-- B: `Ružica Čerkez · nutricionistica`
-- C: `Ružica Čerkez · Biram zdravlje`
-
-Open: which line (or another), and whether the site card stays `nutricentarzg.com` for every video. Until mom confirms, `credentials` stays empty and nothing is drawn.
+Earlier draft (1 Dec 2026, from what Jure told): a credentials line under the subtitle pill on the cover; replaced by the above.
 
 ## D7 Custom resumable upload ✅
 Syncthing was considered. With the "wait until the server confirmed" flow, the client needs an explicit receipt per file, which a direct API gives for free. Fewer apps on mom's laptop, about 200 lines of code, fully under our control.
