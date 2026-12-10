@@ -153,3 +153,16 @@ Every step, what was done and why. Written while working, for the Hermes agent a
 - New: `skills/mama-video-auto/references/claude-workflow.md` (Claude's whole workflow and the reasons),
   `docs/worklogs/2026-12-10_claude_three_videos.md` (this log), `docs/claude/mama-video-SKILL.md` (Claude's skill as saved),
   `tools/claude_helpers/` (the helper scripts of this batch).
+
+## 14. Mom's feedback on "Suplement broj 1" (WhatsApp, 16:47)
+1. "Vidi se gdje gasim kameru, taj dio ranije izrezati." Checked every segment end at 2 to 10 fps: the intro end, the start
+   of the overhead clip and the final bowl shot are clean; at the end of the cracker spreading clip she puts the cracker down
+   and reaches for the camera (from about 370.6 s, and at 2x it reads as a quick grab). Spreading now ends at 368.9 s, while she
+   holds the cracker up.
+2. "Prebacimo u duboku posudu... tu odmah rezati da se ne vidi tava koju ispraznim do kraja." Dropped the sped pan emptying
+   (295.9 to 306.3) and the next step starts on the empty jug (305.6) right before "Dodamo malo vode".
+   Checked the word end by decoding the window cut at 295.45 / 295.75 / 296.3 s: only 296.3 gives the full "miksanje.", so the
+   segment ends at 296.25. (The first version ended at 295.9 and clipped the end of the word.)
+- Lesson: camera handling also hides at the END of the last clip of a sequence and inside a sped part (2x makes a reach look
+  like a grab); check every segment end, not only clip joins in talking videos.
+- Re-rendered (2:28, 28.3 MB, -14.2 LUFS); verified the jump from 'miksanje.' to the empty jug and the new end of the spreading shot; replaced the file in 'pureća jetrica' and 'gotovo'.
