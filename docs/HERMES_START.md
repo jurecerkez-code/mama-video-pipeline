@@ -55,7 +55,7 @@ Jure wanted to see mom's side first, so parts of Phases 3, 4 and 5 exist already
 | Copy, verify, upload with resume, receipt check, camera wipe after the receipt | `package.py`, `upload.py`, `wipe.py` | 5.1 | the check with a second stick and `wipe_camera = true`; free space check |
 | Packages left on the laptop are sent again at start and every 15 min | `pending.py` | 5.1 | done |
 | Inbox: device tokens, resumable upload, finalize with receipt, hand over to `jobs/<id>/package/` | `server/inbox/app.py`, `server/pipeline/db.py`, `server/mamactl.py` | 4.1 | `client/dev_upload.py`; stop and start the inbox in the middle of an upload by hand |
-| Versions and review page with a timeline (D16) | `server/pipeline/versions.py`, `review.py`, `server/inbox/review_routes.py`, `review.html`, editor E4 files | 2.2 | use it on the golden videos |
+| Versions and review page with a timeline (D16) | `server/pipeline/versions.py`, `review.py`, `server/inbox/review_routes.py`, `review.html`, editor E4 files | 2.4 | use it on the golden videos |
 | Exe build and installer | `.github/workflows/client.yml`, `client/install.ps1` | 5.2 | install it on this laptop and reboot |
 | Worker (prepare, analyze, candidates, Hermes), states that survive a restart, retries, Telegram on done, checked, held and failed, `mamactl show` and `retry` | `server/pipeline/stages.py`, `notify.py`, `server/mamactl.py` | 3.1 | check and render as worker stages (decision D3), `enqueue` |
 | The gate's rules, measurements and vision questions, mail | `server/pipeline/gate.py`, `vision.py` | 3.2, 3.3 | the two step gate of ARCHITECTURE section 7 |
@@ -64,17 +64,7 @@ Jure wanted to see mom's side first, so parts of Phases 3, 4 and 5 exist already
 
 ## Route from here
 
-`python tools/next.py` always decides. In short, the next steps and who does what:
-
-| Step | Block | Jure | Agent |
-|---|---|---|---|
-| 1 | 0.1 Accounts and keys | his own Gmail with an app password, his Telegram bot and chat id, his Nebius key (decision D14); types them into the `.env` | nothing to build; checks the model names in Nebius' list with him |
-| 2 | 0.2 Build machine | approves winget installs | checks ffmpeg, Hermes; copies the old videos into `~\golden\` |
-| 3 to 5 | 1.1 to 1.3 Editor | looks at the renders | editor venv, fonts, renders golden video 1 identical, editor changes E2 to E4 and E8 to E12 |
-| 6 | 2.1 Hermes decides one video | | the decide stage of decision D3: Hermes decides and ends, the worker renders |
-| 7 | 2.2 Hermes learns on 3 old videos | compares titles, cuts and covers | Hermes edits golden 1, 2, 3; only the skill text changes; `golden/report.md` |
-| 8 | 2.3 Series and recipe | | |
-| 9 to 11 | 3.1 to 3.3 Worker, gate, mail | | check and render in the worker, the two step gate, `resend` and `approve` |
+`python tools/next.py` always decides. It first takes the blocks of the plan's section **Now** (before Jure's trip on 22 December: 0.1, 5.4, 3.5, 5.3, 4.3, 6.1), then the plan in order. The plan of 12 December added the brand kit and outro (1.4), render in layers (1.5), Hermes in two sessions (2.2), the quality card with two keys (2.3), the self healing server (3.5) and mom's changes by mail (7.2); the former Blocks 2.2 and 2.3 are now 2.4 and 2.5. Decisions D17 to D20 explain why.
 
 ## First milestone: stick to mail
 

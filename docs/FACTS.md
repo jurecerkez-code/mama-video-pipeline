@@ -37,7 +37,7 @@ Rule for agents (AGENTS.md): never rely on an outside tool's behaviour that is n
 | # | Fact | Status | Source | What it means for us |
 |---|---|---|---|---|
 | D1 | Shows up as a drive over USB C only after "file transfer" is chosen on the camera's pop up; Cancel only charges, Webcam makes it a camera | ✅ | [DJI FAQ](https://www.dji.com/au/osmo-pocket-3/faq), [Windows troubleshooting](https://fixoryhq.com/en/dji-osmo-pocket-3-not-recognized-windows-11/) | Screen E1 tells mom what to tap |
-| D2 | Some Windows PCs do not mount it; DJI's fix is uninstalling the DJI device in Device Manager and reconnecting | ✅ | same | Tested on mom's laptop in step 21; fallback is a card reader |
+| D2 | Some Windows PCs do not mount it; DJI's fix is uninstalling the DJI device in Device Manager and reconnecting | ✅ | same | Tested on mom's laptop in Block 6.3; fallback is a card reader |
 | D3 | Records 1080p 9:16 at 1080×1920, 24 to 60 fps; MP4 H.264 or HEVC; exFAT; no internal storage | ✅ | [Specs](https://www.dji.com/ph/support/product/osmo-pocket-3) | Camera setting D9 matches the editor's 1080×1920 |
 | D4 | Splits a recording into parts near 16 GB | ✅ | [DJI FAQ](https://www.dji.com/tw/mobile/osmo-pocket-3/faq) | The editor's `join` handles several clips |
 | D5 | Folder and file names on the card (newer DJI devices use `DCIM/DJI_001` and `DJI_<date>_<n>_D.MP4` with `.LRF` low resolution sidecars) | 🔍 Block 5.3 | [DJI file names](https://flaviocopes.com/apps/tutorials/dji-file-names-explained/), [LRF files](https://forum.dji.com/thread-233111-1-1.html) | The app only takes `.MP4`, ignores `.LRF` and `.SRT`; exact names hard coded after the first real test |

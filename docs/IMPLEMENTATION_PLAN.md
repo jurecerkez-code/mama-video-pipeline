@@ -13,21 +13,27 @@ Progress: tick the boxes in this file and commit. `python tools/next.py` reads t
 
 The eight phases in one sentence: **make it Safe, teach the Editor, give it a Brain, build the Factory, open the Door, ship the App, visit Mom, go Live.** Later, only if mom wants it: **Publish** and **Learn**.
 
+## Now: before the trip (22 Dec)
+
+Jure flies to Croatia on 22 December and is back on 27 January. Before he leaves, finish what cannot be fixed from Berlin later: the mail, mom's app updating itself, a server that heals and cleans itself, the real camera, and the Tailscale rehearsal. Hermes' editing quality (Blocks 1.4 to 2.5) can be improved remotely after the install, because in shadow mode every video goes to Jure first. `python tools/next.py` takes these blocks first, in this order:
+
+Now order: 0.1, 5.4, 3.5, 5.3, 4.3, 6.1
+
+Then the plan's own order. Plan of 12 December 2026 (decisions D17 to D20): new Blocks 1.4, 1.5, 2.2, 2.3, 3.5 and 7.2; the former Blocks 2.2 and 2.3 are now 2.4 and 2.5 (BUILD_LOG keeps the old numbers in its history).
+
 ## Schedule
 
-23 blocks, about 29 evenings. Planned on 1 December 2026; on 4 December the plan was matched to what was already built (BUILD_LOG). The install window is the Christmas trip.
+29 blocks. Planned on 1 December 2026; on 4 December the plan was matched to what was already built (BUILD_LOG); on 12 December six blocks were added (D17 to D20). The install window is the Christmas trip.
 
 | Week | Phases | Blocks | Result at the end of the week |
 |---|---|---|---|
-| 1 to 7 Dec | Safe, Editor | 0.1 to 1.3 | accounts and keys ready, Windows ready, editor renders old videos on Windows |
-| 8 to 14 Dec | Brain, Factory | 2.1 to 3.2 | Hermes edits single videos, series and recipes; jobs run through the gate |
-| 15 to 21 Dec | Factory, Door, App | 3.3 to 5.1 | videos arrive by mail, survive restarts, test themselves weekly, travel over Tailscale |
-| before the trip | App | 5.2 to 5.4 | real Pocket 3 to mail; remote updates work |
-| before the trip | Mom | 6.1 | the bootstrap script turns a fresh Ubuntu into the server (proven in GitHub Actions) |
-| Christmas trip | Mom | 6.2, 6.3 | server host running (at mom's or the ProBook), mom does it alone |
-| January | Live | 7.1 | auto mode |
+| 1 to 11 Dec | Safe, Editor, Brain, Factory, App | built ahead in parts (STATUS.md) | editor on Windows, worker, gate, review page, the app's window |
+| 12 to 21 Dec | Now (see above) | 0.1, 5.4, 3.5, 5.3, 4.3, 6.1 | mail works; mom's app updates itself; the server heals and cleans itself; real Pocket 3 to mail; Tailscale rehearsed |
+| Christmas trip | Mom | 6.2, 6.3 | server host running at mom's, mom does it alone, shadow mode |
+| Christmas trip, remotely | Editor, Brain | 1.4 to 2.5 | brand kit and outro, fast render, Hermes in two sessions, quality card, golden videos as good as Claude's |
+| January | Factory, Live | 3.1 to 3.4, 7.1, 7.2 | auto mode; mom asks for changes by replying to the mail |
 
-This is tight: 23 blocks in about three weeks next to studies and work will most likely not all fit. Only three things need you physically in Zagreb, so do these at Christmas whatever the state of the build:
+This is tight next to studies and work. Only three things need you physically in Zagreb, so do these at Christmas whatever the state of the build:
 1. **Server laptop**: HANDOVER parts A to C (Ubuntu installs itself, Tailscale logged in, repo and secrets). Part D and every later update you run from Berlin over `ssh video-server`.
 2. **Mom's laptop**: Tailscale logged in and tagged `mama-laptop`; the app (Block 6.3) if Phase 5 is done, otherwise at the next visit or on a guided phone call (`install.ps1`, one token).
 3. **Camera**: D9 settings, and a test recording sent to you as original files.
@@ -43,7 +49,7 @@ How each part is tested and how it fits the whole: [TESTING.md](TESTING.md).
 | Docs | plan, guide, features, contracts, links agree | `tests/test_docs_consistency.py` | every push (GitHub Actions) |
 | Unit | each module (upload offsets, hashing, state machine, stage runner, gate checks) | `tests/unit/` | every push |
 | Acceptance | every non manual scenario in `features/` | `tests/acceptance/` (pytest-bdd) | every push where possible; scenarios that need ffmpeg, Whisper or Hermes run on the build machine or the host with `pytest -m server` |
-| Golden | old approved videos (single, series, recipe) edited again by Hermes | `~/golden/`, report in `~/golden/report.md` | Blocks 2.2, 2.3 and 7.1, and after any change to the skill or editor |
+| Golden | old approved videos (single, series, recipe) edited again by Hermes | `~/golden/`, report in `~/golden/report.md` | Blocks 2.4, 2.5 and 7.1, and after any change to the skill or editor |
 | End to end | E2E 1 to E2E 6 from TESTING.md | build machine, server host, your laptop, mom's laptop | the block that owns each; E2E 6 every week forever |
 | Manual | `@manual` scenarios | Jure, logged in BUILD_LOG.md | the block that owns them |
 
@@ -52,7 +58,7 @@ How each part is tested and how it fits the whole: [TESTING.md](TESTING.md).
 ## Phase 0: Safe, your keys and your build machine
 
 **Block 0.1 Accounts and keys**
-- [ ] Sender Gmail (your own for now, D14) with 2 Step Verification and an app password; your Telegram bot and chat id; Healthchecks check (optional)
+- [ ] Pipeline Gmail: the hackathon Gmail (D19; your own until then, D14) with 2 Step Verification, an app password and IMAP on; your Telegram bot and chat id; Healthchecks check
 - [ ] Nebius key; pick one tool calling model and one vision model from the live model list; GitHub Actions budget for paid usage $0
 - [ ] Write them into `%LOCALAPPDATA%\mama-pipeline\.env` (from `.env.example`), never into git or a chat
 
@@ -63,7 +69,7 @@ Done when: a test mail from the sender account reached you, the bot sent you a T
 - [x] Hermes on Windows answers with your Nebius model
 - [x] Copy the old mom videos into `~\golden\` from `Documents\CODE university\PROJEKTI\suplementi PALO` (map in BUILD_GUIDE 0.2); ask mom to record one recipe now for `recipe-1`
 
-Done when: `hermes chat --oneshot -q "hello"` answers in PowerShell, `python tools\next.py` runs, and `~\golden\` has 3 single videos, the series and the no script video (the recipe may follow until Block 2.3).
+Done when: `hermes chat --oneshot -q "hello"` answers in PowerShell, `python tools\next.py` runs, and `~\golden\` has 3 single videos, the series and the no script video (the recipe may follow until Block 2.5).
 
 ## Phase 1: Editor, renders on the build machine
 
@@ -88,6 +94,20 @@ Done when: the render looks like the approved final.
 
 Done when: golden video 1 renders under 25 MB and looks the same (SSIM 0.98 or more after E11, and faster), and `golden/asr_report.md` shows the chosen model has the lowest word error rate on her voice.
 
+**Block 1.4 Brand kit and outro** (decision D18)
+- [ ] `assets/brand/brand.json` (every fixed text, colour, font and position) and `tools/make_brand_assets.py`, which draws the name tag, both booking cards (bottom and top) and the outro from it; the editor uses these files instead of drawing them for every video
+- [ ] The outro: a 2 s card after her last frame with the logo, "Konzultacije o prehrani · nutricentarzg.com" and "Prati za još savjeta"; you and mom approve its look before it goes into the kit; 3 or 4 ready music beds instead of synthesis
+- [ ] The gate checks every brand layer of a video against the approved files (their hashes are in `brand.json`)
+
+Done when: golden video 1 renders with the kit (name tag, booking card, outro), you and mom approved the outro, and a video with a changed name tag is refused by the gate.
+
+**Block 1.5 Render in layers** (decision D18)
+- [ ] Render in three layers, each kept with a fingerprint of its inputs: cuts and zoom (`zoomed.mkv`), voice, and text, brand and final mix; a change reuses every layer whose inputs did not change
+- [ ] Faster zoom (E11: OpenCV instead of a Python loop per frame), the same picture (SSIM 0.98 or more against the old way)
+- [ ] Measure on golden video 1: a full render and a title change alone, before and after; write the times into BUILD_LOG
+
+Done when: a title change on golden video 1 renders in a few minutes instead of the full time, and both renders look the same as before.
+
 ## Phase 2: Brain, Hermes edits like you would
 
 **Block 2.1 Hermes edits one video**
@@ -97,14 +117,28 @@ Done when: golden video 1 renders under 25 MB and looks the same (SSIM 0.98 or m
 
 Done when: Hermes, started by the worker with nobody typing, produced a valid `decision.json` and `config.json` for golden video 1 and ended without rendering, and the worker's render of it is one you would send.
 
-**Block 2.2 Golden comparison**
+**Block 2.2 Hermes in two sessions** (decision D17)
+- [ ] New `SOUL.md` (role, five phases, two keys, never ask, hold when unsure) and the skill split into the procedure (`SKILL.md`), `references/kuharica.md` (the approved style, word for word from Claude's `mama-video` skill; a test keeps the two equal), `references/fields.md` and `references/checklist.md`
+- [ ] The worker starts session A (analyse and decide; ends with `decision.json` and `config.json`), renders itself, cuts the stills from `out.mp4` (cover, after the intro, name tag, card, outro, last second, every join), then starts session B (verify; writes `review.json` by `contracts/review.schema.json`)
+- [ ] A point that fails in session B sends the job back to session A once with the reasons; a second failure holds it
+
+Done when: golden video 1 goes through both sessions with nobody typing, `review.json` has a verdict and a still for every point, and a copy whose end shows her reaching for the camera is held by session B.
+
+**Block 2.3 Quality card and two keys** (decision D17)
+- [ ] `pipeline/quality.py` measures the whole video into `quality.json`: format, size, loudness and true peak, black or frozen frames, sharpness against the source, lip sync, cuts inside words, zoom timing, text in the safe zone and off her face, caption reading speed, time to her first word, dead air, length, card and outro time
+- [ ] `assets/brand/quality.json` holds the limits, first measured on the 3 approved golden videos (the range of the approved ones plus a margin)
+- [ ] The gate mails only when `review.json` approves every point and `quality.json` passes; Jure's mail carries a one screen card (green, yellow, red) with the stills
+
+Done when: the 3 approved golden videos pass their own card, and three broken copies (too quiet, a cut inside a word, the card over her face) each fail on the right line.
+
+**Block 2.4 Golden comparison**
 - [ ] Let Hermes edit the 3 golden single videos, with the main model and with one other tool calling model
 - [ ] Compare title, cuts and cover with the approved versions on the review page (D16, `mamactl review-link`): pin what is wrong to the timeline and let Hermes make the next version; change only the skill text, not code
 - [ ] Save the comparison in `golden/report.md`, with the versions and what each correction changed
 
 Done when: 3 of 3 Hermes edits are ones you would send to mom, and at least one got there through a correction on the review page that changed only the places you pointed at.
 
-**Block 2.3 Series and recipes**
+**Block 2.5 Series and recipes**
 - [ ] Series: Hermes assigns clips to parts (by the part scripts, or by the transcript when there are none) and renders every part with its series label
 - [ ] Recipe: Hermes orders the shots, speeds up slow wordless parts and adds the amounts as notes (skill: Recipe videos)
 - [ ] Run both on the golden series and the golden recipe (mom's new recording from Block 0.2), add them to `golden/report.md`
@@ -141,6 +175,13 @@ Done when: Hermes' golden video arrives in your mail and Telegram says done. The
 
 Done when: the `server-install` job is green on GitHub.
 
+**Block 3.5 Heals and cleans itself** (decision D20)
+- [ ] Daily maintenance timer: render layers deleted 7 days after `done`, raw clips after 30 days (the command exists), journald capped at 500 MB, package and pip caches, Hermes logs older than 30 days; disk guard: below 15 % free it cleans at once and sends a Telegram, below 5 GB the inbox answers `507` and the app waits
+- [ ] Hardware watchdog, the Healthchecks ping every 5 minutes, a weekly Telegram health report (free disk, disk health, battery, jobs, versions)
+- [ ] Nightly update from the newest `server-v*` tag: `install.sh`, then `mamactl e2e`; on a failure back to the previous tag and a Telegram; every week finals and versions are copied to the archive disk (D20) or to Jure's laptop over Tailscale
+
+Done when: in the `server-install` job a filled disk is cleaned by the timer, a broken tag is rolled back by itself, and the health report reaches Telegram.
+
 ## Phase 4: Door, uploads and the weekly self test
 
 **Block 4.1 Upload**
@@ -169,7 +210,7 @@ Done when: a folder sent from the MacBook over Tailscale became a mail in your i
 **Block 5.1 Core without UI**
 - [x] Drive detection, copy, verify, state files, pending queue
 - [x] Upload with the same code as `dev_upload.py`, wipe only confirmed hashes (after the receipt, and confirmed leftovers on the next connection; only with `wipe_camera = true`)
-- [ ] Test with a second USB stick that has a fake `DCIM` folder and `wipe_camera = true` (never the read only test stick); free space check before copying; copies in `Videos\Nutricentar` deleted 14 days after the server confirmed them
+- [ ] Test with a second USB stick that has a fake `DCIM` folder and `wipe_camera = true` (never the read only test stick); free space check before copying (done 7 Dec); copies in `Videos\Nutricentar` stay until Jure decides (D20), the device report warns when her disk runs low
 
 Done when: plugging the stick produces a job and empties the stick's `DCIM` only after the receipt.
 
@@ -226,11 +267,18 @@ Done when: she did it alone and the video arrived (in shadow mode it arrives to 
 
 Done when: 5 shadow videos in a row needed no change, and mode is `auto`.
 
+**Block 7.2 Mom asks for changes by replying** (decision D19)
+- [ ] The pipeline Gmail reads replies every 2 minutes, only from `MAIL_MOM` and only to a video mail (by `In-Reply-To`); a short confirmation mail tells her what will change, and Telegram copies it to Jure
+- [ ] A model turns her words into changes checked against the transcript (title, subtitle, a caption word, cut a sentence, trim the start or the end, another cover); text changes take the fast path of Block 1.5, the rest goes to Hermes as in D16; an unclear request gets one question back instead of a guess
+- [ ] Limits: at most 3 changes per video a day; "vrati prvu verziju" sends an earlier version; for the first weeks Jure can stop any change from Telegram
+
+Done when: mom replied to a video mail with two changes and the new version reached her in about 10 minutes, with only those two things different.
+
 ---
 
 ## Later, only if mom wants it
 
-Not counted in the 23 steps. Each needs mom's explicit yes first, because it posts in her name.
+Not counted in the 29 steps. Each needs mom's explicit yes first, because it posts in her name.
 
 **Publish:** after the gate passes, the server posts the video to Instagram Reels, the Facebook page and YouTube Shorts on the profiles she chooses (Nutricentar ZG, Biram zdravlje, Ružica Čerkez), with a caption Hermes writes from the script, at the times she chose when sending (for a series: every day, every other day, or dates she picks). The server's own scheduler publishes at the hour, so no platform scheduling is needed. She gets one mail: "Zakazano: utorak, četvrtak, subota u 18 h". What the platforms allow ([FACTS P1 to P4](FACTS.md#publishing-later-not-v1)): Instagram and Facebook work for her own accounts without App Review; YouTube must be tested first because its docs disagree; TikTok cannot post publicly from our own tool, so TikTok stays manual (she posts the mailed video) or goes to her TikTok inbox as a draft if TikTok approves the upload scope. The gate and shadow mode stay in front of every post, and nothing is posted before she has seen the video (she approves it in the app or by mail; decided when this starts).
 

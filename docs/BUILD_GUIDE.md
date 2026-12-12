@@ -1,6 +1,6 @@
 # Build guide
 
-How to build the pipeline from zero to "mom gets videos by herself", one block at a time. The same 23 steps on one page, with a picture: [ROADMAP.md](ROADMAP.md). Each block says **where** you work, **who** does what, the **prompt** for the agent, the **commands** you run yourself, and the **check** that proves it is done.
+How to build the pipeline from zero to "mom gets videos by herself", one block at a time. The same 29 steps on one page, with a picture: [ROADMAP.md](ROADMAP.md). Each block says **where** you work, **who** does what, the **prompt** for the agent, the **commands** you run yourself, and the **check** that proves it is done.
 
 The task lists live in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). This guide is the "how" for each of them. To see where you are right now:
 
@@ -56,7 +56,7 @@ Croatian exactly what to check. Do not start the next block.
 
 | | |
 |---|---|
-| Step | **1 of 23** |
+| Step | **1 of 29** |
 | Where | any computer, then your Windows laptop |
 | Who | You |
 | Time | 45 min |
@@ -88,7 +88,7 @@ Leave `DATA_DIR` empty: the inbox already keeps its device token and the stick t
 
 | | |
 |---|---|
-| Step | **2 of 23** |
+| Step | **2 of 29** |
 | Where | your Windows laptop, PowerShell |
 | Who | You |
 | Time | 1 hour |
@@ -120,7 +120,7 @@ hermes chat --oneshot -q "hello"   # Hermes on Windows answers and exits
 | `series-1` | `masnoća serijal\1` to `\4` | one `VID_...mp4` per part | one `.docx` per part | `gotovi videi\Masnoće 1 od 5 ...` to `4 od 5` |
 | `recipe-1` | none yet | no recipe RAW exists (leća, heljda, šuškavci have only finals) | | |
 
-For `recipe-1`, ask mom now to record one short recipe the way she would for a video, and to send the **original files**: Google Drive, or WhatsApp "as a document" (as a normal video WhatsApp compresses it). Until it arrives, everything except the recipe half of Block 2.3 can go ahead.
+For `recipe-1`, ask mom now to record one short recipe the way she would for a video, and to send the **original files**: Google Drive, or WhatsApp "as a document" (as a normal video WhatsApp compresses it). Until it arrives, everything except the recipe half of Block 2.5 can go ahead.
 
 Layout of each folder:
 
@@ -151,7 +151,7 @@ ls ~\golden                          # 1, 2, 3, 4, series-1 (recipe-1 when mom's
 
 | | |
 |---|---|
-| Step | **3 of 23** |
+| Step | **3 of 29** |
 | Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 hour |
@@ -181,7 +181,7 @@ Open `sheet_start.png`: thumbnails of the first seconds with timestamps.
 
 | | |
 |---|---|
-| Step | **4 of 23** |
+| Step | **4 of 29** |
 | Where | Build machine (Windows) |
 | Who | Agent, you judge |
 | Time | 1 hour (render about 10 min) |
@@ -204,7 +204,7 @@ never in the approved editor.
 
 | | |
 |---|---|
-| Step | **5 of 23** |
+| Step | **5 of 29** |
 | Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 to 2 hours |
@@ -241,13 +241,80 @@ Watch the new `compare.mp4`: looks the same as before.
 
 ---
 
+### Block 1.4: Brand kit and outro
+
+| | |
+|---|---|
+| Step | **6 of 29** |
+| Where | Build machine |
+| Who | Agent; you and mom approve the outro |
+| Time | 1 evening |
+
+Why: the name tag, the booking card and the new outro are the same on every video, so they are drawn once from one file and approved once, not decided again in every job (decision D18). The gate refuses a video whose brand layers differ from the approved files.
+
+**Agent prompt:**
+
+```
+Build Block 1.4 from docs/IMPLEMENTATION_PLAN.md and decision D18:
+assets/brand/brand.json with every fixed text, colour, font and position
+(name tag, booking card bottom and top, outro), tools/make_brand_assets.py
+that draws the PNGs and the 2 s outro from it and writes their sha256 into
+brand.json, the editor reading these files instead of drawing them, the
+outro appended after her last frame, 3 or 4 music beds in assets/brand/music,
+and a gate check that every brand layer matches its hash. Render
+~/golden/1 before and after; everything but the outro must look the same.
+```
+
+**Check**
+
+```powershell
+python tools\make_brand_assets.py --preview      # writes assets\brand\preview.png: name tag, both cards, outro
+```
+
+Open the preview and the new render of golden video 1. Send the outro frame to mom on WhatsApp; it goes into the kit only after her yes.
+
+---
+
+### Block 1.5: Render in layers
+
+| | |
+|---|---|
+| Step | **7 of 29** |
+| Where | Build machine |
+| Who | Agent |
+| Time | 1 to 2 evenings |
+
+Why: today every change renders the whole video again, 25 to 40 minutes on your laptop, mostly the zoom pass in Python. A title or caption change should only redo the last layer, and the zoom should run in C (decision D18). This is what makes mom's changes come back in minutes.
+
+**Agent prompt:**
+
+```
+Build Block 1.5 from docs/IMPLEMENTATION_PLAN.md and decision D18: render
+in three layers (cuts and zoom, voice, text and brand and final mix), each
+stored with a fingerprint of its inputs and reused when they did not
+change; E11 faster zoom with OpenCV warpAffine instead of the PIL loop.
+Prove the picture is the same: SSIM 0.98 or more against the old render of
+~/golden/1. Time a full render and a title change alone, before and after,
+and write the numbers into docs/BUILD_LOG.md.
+```
+
+**Check**
+
+```powershell
+python tools\compare_golden.py ~\golden\1\out_old.mp4 ~\golden\1\out.mp4    # SSIM 0.98 or more
+```
+
+The BUILD_LOG entry shows both times; a title change is a few minutes.
+
+---
+
 ## Phase 2: Brain, Hermes edits like you would
 
 ### Block 2.1: Hermes edits one video
 
 | | |
 |---|---|
-| Step | **6 of 23** |
+| Step | **8 of 29** |
 | Where | Build machine (Windows) |
 | Who | You choose the model and put the key in `.env`, the agent builds |
 | Time | 1 to 2 evenings |
@@ -296,11 +363,79 @@ Get-Content ~\golden\1\work\hermes.log -Tail 40   # Hermes read the skill, looke
 
 Watch `out.mp4`. You typed nothing between starting the worker and the finished video.
 
-### Block 2.2: Golden comparison
+### Block 2.2: Hermes in two sessions
 
 | | |
 |---|---|
-| Step | **7 of 23** |
+| Step | **9 of 29** |
+| Where | Build machine |
+| Who | Agent |
+| Time | 1 to 2 evenings |
+
+Why: one long Hermes session that decides, renders, polls and checks is slow and hard to follow. Session A decides, the worker renders, session B checks the finished video point by point with stills as proof (decision D17). Hermes still cannot mail anyone.
+
+**Agent prompt:**
+
+```
+Build Block 2.2 from docs/IMPLEMENTATION_PLAN.md and decision D17: a new
+server/hermes/profile/SOUL.md; the skill split into SKILL.md (procedure),
+references/kuharica.md (copied word for word from docs/claude/mama-video-SKILL.md,
+with a test that fails when they differ), references/fields.md and
+references/checklist.md; contracts/review.schema.json; the worker running
+session A, its own render, the stills from out.mp4 and session B; one
+return from B to A with the reasons, a second failure holds the job. Run it
+on ~/golden/1, then on a copy whose end shows her reaching for the camera.
+```
+
+**Check**
+
+```powershell
+cd $HOME\mama-video-pipeline\server; .venv\Scripts\python mamactl.py show <job>    # review.json: every point with a verdict and a still
+```
+
+The copy with the reaching hand ends as `held`, with the reason in Croatian.
+
+---
+
+### Block 2.3: Quality card and two keys
+
+| | |
+|---|---|
+| Step | **10 of 29** |
+| Where | Build machine |
+| Who | Agent; you look at the cards |
+| Time | 1 to 2 evenings |
+
+Why: you want every video technically right, made to convert and easy to follow, not only the brand layers. The code measures what can be measured, Hermes judges what needs eyes, and the mail goes only when both pass (decision D17). The limits come from the videos you already approved.
+
+**Agent prompt:**
+
+```
+Build Block 2.3 from docs/IMPLEMENTATION_PLAN.md and decision D17:
+server/pipeline/quality.py writing quality.json (the list in the plan),
+assets/brand/quality.json with limits measured on the 3 approved golden
+finals (their range plus a margin), the gate requiring review.json and
+quality.json to pass, and a one screen card in Jure's mail (green, yellow,
+red, with the stills). Make three broken copies of golden 1 (8 dB too
+quiet, a cut inside a word, the card over her face) and show each fails
+on the right line.
+```
+
+**Check**
+
+```powershell
+cd $HOME\mama-video-pipeline\server; .venv\Scripts\python -m pipeline.quality ~\golden\1\final.mp4    # every line green
+```
+
+Open the mail of golden video 1: the card is one screen, the three broken copies are red on the right line.
+
+---
+
+### Block 2.4: Golden comparison
+
+| | |
+|---|---|
+| Step | **11 of 29** |
 | Where | Build machine (Windows) |
 | Who | Hermes edits, you judge |
 | Time | 1 evening |
@@ -332,11 +467,11 @@ Open the link in a browser (on the server host later: from your phone over Tails
 
 **Check:** open `~/golden/report.md` and the three `compare.mp4`. For each video: would you send Hermes' version to mom as it is? 3 of 3. At least one correction on the review page changed only the places you pointed at.
 
-### Block 2.3: Series and recipes
+### Block 2.5: Series and recipes
 
 | | |
 |---|---|
-| Step | **8 of 23** |
+| Step | **12 of 29** |
 | Where | Build machine (Windows) |
 | Who | Hermes edits, you judge |
 | Time | 1 to 2 evenings |
@@ -364,7 +499,7 @@ without) and on ~/golden/recipe-1, and add both to ~/golden/report.md.
 
 | | |
 |---|---|
-| Step | **9 of 23** |
+| Step | **13 of 29** |
 | Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 2 evenings |
@@ -391,7 +526,7 @@ While Whisper runs, stop the worker with Ctrl+C and start it again: the job cont
 
 | | |
 |---|---|
-| Step | **10 of 23** |
+| Step | **14 of 29** |
 | Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 to 2 evenings |
@@ -422,7 +557,7 @@ mamactl show <broken job>             # held, reason script_coverage
 
 | | |
 |---|---|
-| Step | **11 of 23** |
+| Step | **15 of 29** |
 | Where | Build machine (Windows) |
 | Who | You make the accounts, the agent builds |
 | Time | 1 evening |
@@ -450,7 +585,7 @@ The video Hermes edited arrives in **your** inbox (shadow mode) and Telegram say
 
 | | |
 |---|---|
-| Step | **12 of 23** |
+| Step | **16 of 29** |
 | Where | Build machine (Windows), results on GitHub |
 | Who | Agent |
 | Time | 1 to 2 evenings |
@@ -471,13 +606,47 @@ test clip, services active, worker killed and restarted, job done.
 
 ---
 
+### Block 3.5: Heals and cleans itself
+
+| | |
+|---|---|
+| Step | **17 of 29** |
+| Where | GitHub Actions, then the server host |
+| Who | Agent |
+| Time | 1 to 2 evenings |
+
+Why: the server stays at mom's for a month without you. It must restart what hangs, tell you when it goes silent, clean its own leftovers before the disk fills, and take updates only when the self test passes (decision D20).
+
+**Agent prompt:**
+
+```
+Build Block 3.5 from docs/IMPLEMENTATION_PLAN.md and decision D20:
+mama-maintenance.timer (cleanup of render layers after 7 days, raw clips
+after 30, journald cap 500 MB, caches, old Hermes logs, the disk guard with
+Telegram and 507), the hardware watchdog, the Healthchecks ping, a weekly
+Telegram health report, the nightly update from the newest server-v* tag
+with mamactl e2e and a rollback to the previous tag on failure, and the
+weekly copy of finals and versions to the archive disk. Prove each in the
+server-install job: fill the disk, push a broken tag, see the report.
+```
+
+**Check**
+
+The `server-install` job on GitHub is green with the three new steps (disk cleaned, broken tag rolled back, report sent). On the server host later:
+
+```bash
+ssh video-server "systemctl list-timers | grep mama; mamactl maintenance"
+```
+
+---
+
 ## Phase 4: Door, uploads and the weekly self test
 
 ### Block 4.1: Upload
 
 | | |
 |---|---|
-| Step | **13 of 23** |
+| Step | **18 of 29** |
 | Where | Build machine and Windows |
 | Who | Agent; on `localhost` here, Tailscale comes in Block 4.3 |
 | Time | 1 to 2 evenings |
@@ -504,7 +673,7 @@ Halfway through, stop the inbox with Ctrl+C in its window and start it again aft
 
 | | |
 |---|---|
-| Step | **14 of 23** |
+| Step | **19 of 29** |
 | Where | Build machine (Windows) |
 | Who | Agent |
 | Time | 1 evening |
@@ -532,7 +701,7 @@ Then put a wrong model name in `.env`, run `mamactl e2e` again: FAIL, with a rea
 
 | | |
 |---|---|
-| Step | **15 of 23** |
+| Step | **20 of 29** |
 | Where | your Windows laptop (server) and the MacBook (pretends to be mom's laptop) |
 | Who | You, the agent helps |
 | Time | 1 evening |
@@ -572,7 +741,7 @@ The video (with the fake editor: the clip itself) arrives in your inbox. Then se
 
 | | |
 |---|---|
-| Step | **16 of 23** |
+| Step | **21 of 29** |
 | Where | Windows laptop |
 | Who | Agent |
 | Time | 2 evenings |
@@ -596,7 +765,7 @@ free space check from docs/ARCHITECTURE.md "Client numbers".
 
 | | |
 |---|---|
-| Step | **17 of 23** |
+| Step | **22 of 29** |
 | Where | Windows laptop |
 | Who | Agent |
 | Time | 2 evenings |
@@ -617,7 +786,7 @@ install.ps1 (which checks that WebView2 is present, FACTS W1).
 
 | | |
 |---|---|
-| Step | **18 of 23** |
+| Step | **23 of 29** |
 | Where | Windows laptop |
 | Who | You record, the agent adjusts |
 | Time | 1 evening |
@@ -644,7 +813,7 @@ and run the full flow.
 
 | | |
 |---|---|
-| Step | **19 of 23** |
+| Step | **24 of 29** |
 | Where | Build machine, then Windows |
 | Who | Agent |
 | Time | 1 to 2 evenings |
@@ -675,7 +844,7 @@ Change the version number and push a tag `client-v0.2.0`. GitHub builds the exe,
 
 | | |
 |---|---|
-| Step | **20 of 23** |
+| Step | **25 of 29** |
 | Where | Build machine (Windows), results on GitHub |
 | Who | Agent |
 | Time | 1 to 2 evenings |
@@ -708,7 +877,7 @@ server/deploy/HANDOVER.md in step with the script.
 
 | | |
 |---|---|
-| Step | **21 of 23** |
+| Step | **26 of 29** |
 | Where | the server host: an old laptop at mom's, or the ProBook (decision D8) |
 | Who | You prepare the machine, Hermes installs everything |
 | Time | 1 evening, plus the first e2e run |
@@ -740,7 +909,7 @@ Note the times: an old laptop is slower than your build machine. Up to about an 
 
 | | |
 |---|---|
-| Step | **22 of 23** |
+| Step | **27 of 29** |
 | Where | Mom's laptop, in Croatia |
 | Who | You |
 | Time | 1 hour plus her first try |
@@ -757,7 +926,7 @@ Follow [SETUP sections 4 to 6](SETUP.md#4-moms-laptop-at-her-place-about-45-min)
 
 | | |
 |---|---|
-| Step | **23 of 23** |
+| Step | **28 of 29** |
 | Where | anywhere (Telegram, mail, SSH) |
 | Who | You |
 | Time | the next 5 real videos |
@@ -774,6 +943,35 @@ ln -s ~/mama-video-pipeline/skills/mama-pipeline-ops ~/.hermes/skills/mama-pipel
 The link gives Alfred (your own Hermes, not the `mama` profile) the operations skill: he runs `mamactl` on the server host over `ssh video-server` and can answer "gdje je mamin video". Check the folder name with `ls ~/.hermes/skills`; if your Hermes keeps skills elsewhere, link it there.
 
 **Check:** the next video goes straight to mom; you get only the Telegram notice.
+
+---
+
+### Block 7.2: Mom asks for changes by replying
+
+| | |
+|---|---|
+| Step | **29 of 29** |
+| Where | Server host |
+| Who | Agent; mom tries it with you on the phone |
+| Time | 2 evenings |
+
+Why: mom already reads her videos in the mail. Replying in her own words is the simplest way to ask for a change; the pipeline Gmail reads only her replies, confirms what it understood, and sends the new version (decision D19).
+
+**Agent prompt:**
+
+```
+Build Block 7.2 from docs/IMPLEMENTATION_PLAN.md and decision D19: IMAP
+polling of the pipeline Gmail every 2 minutes, only mails from MAIL_MOM that
+answer a video mail (In-Reply-To), a model that turns her words into
+changes checked against the transcript, the fast path of Block 1.5 for text
+changes and the D16 path for the rest, a confirmation mail and a Telegram
+copy, one question back when the request is unclear, at most 3 changes per
+video a day, "vrati prvu verziju", and Jure's stop button on Telegram.
+```
+
+**Check**
+
+Mom replies to a video mail with two changes (a new title and one sentence out). Within about 10 minutes she has the new version; `mamactl versions <job>` shows v2 with exactly those two changes in its note.
 
 ---
 
