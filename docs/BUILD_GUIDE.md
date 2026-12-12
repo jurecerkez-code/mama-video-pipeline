@@ -834,7 +834,14 @@ with mamactl devices, mamactl client publish and mamactl client sync.
 mamactl devices                          # your laptop: version, pending 0, free disk
 ```
 
-Change the version number and push a tag `client-v0.2.0`. GitHub builds the exe, `mamactl client sync` picks it up, and within the hour the app on your laptop restarts as the new version without you copying anything. Then publish a broken exe on purpose: the app falls back to the previous one.
+Install the released exe once with `install.ps1` (the update works only for the installed exe, not for `python -m mama_uploader`). Then change `__version__` in `client/mama_uploader/__init__.py`, push a tag `client-v0.2.0`, and on the build machine:
+
+```powershell
+cd $HOME\mama-video-pipeline\server; .venv\Scripts\python mamactl.py client sync    # objavljeno: 0.2.0 iz GitHub release client-v0.2.0
+.venv\Scripts\python mamactl.py devices                                              # after at most an hour: verzija 0.2.0, update: updated 0.1.0 -> 0.2.0
+```
+
+Within the hour the app restarts as the new version without you copying anything (look at the log, `%LOCALAPPDATA%\MamaUploader\mama_uploader.log`). Then publish a broken exe on purpose (`mamactl client publish <some other exe> --version 0.2.1`): the app goes back to 0.2.0 and `mamactl devices` says `update 0.2.1 did not start`.
 
 ---
 

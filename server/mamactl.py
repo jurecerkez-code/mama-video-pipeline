@@ -32,7 +32,12 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("name")
     d.add_argument("--client-toml", help="write server_url and the token straight into this client.toml (the token is not printed)")
     d.add_argument("--server-url", default="http://127.0.0.1:8787")
-    sub.add_parser("devices", help="known devices")
+    dv = sub.add_parser("devices", help="every device with its last report: version, waiting packages, free disk (Block 5.4)")
+    dv.add_argument("--log", action="store_true", help="also print the last log lines each device sent")
+    cl = sub.add_parser("client", help="mom's app: publish an exe or take the newest GitHub release (Block 5.4)")
+    cl.add_argument("action", choices=["publish", "sync", "status"])
+    cl.add_argument("exe", nargs="?", type=Path, help="publish: the MamaUploader.exe to publish")
+    cl.add_argument("--version", default="", help="publish: its version, as in client/mama_uploader/__init__.py")
     j = sub.add_parser("jobs", help="list jobs")
     j.add_argument("--last", type=int, default=20)
     r = sub.add_parser("run", help="run one stage of a job (prepare, analyze, candidates, hermes)")
@@ -61,8 +66,8 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("review-link", help="one time link (10 min) that logs this browser into the review page (D16)")
     vs = sub.add_parser("versions", help="the versions of one job and the comments that made them (D16)")
     vs.add_argument("job")
-    mt = sub.add_parser("maintenance", help="retention: lists the clips of raw packages whose job is done for "
-                                            "more than RAW_RETENTION_DAYS (30); deletes them only with --apply (Block 3.4)")
+    mt = sub.add_parser("maintenance", help="devices silent for 7 days, the newest client release, and retention of raw "
+                                            "clips done for more than RAW_RETENTION_DAYS (30); changes things only with --apply")
     mt.add_argument("--apply", action="store_true", help="really delete; without it nothing changes")
     mt.add_argument("--days", type=int, default=None, help="days after done (default RAW_RETENTION_DAYS from the .env, else 30)")
     args = ap.parse_args(argv)
@@ -110,6 +115,20 @@ def main(argv: list[str] | None = None) -> None:
         if args.days < 1:
             print("--days mora biti barem 1")
             raise SystemExit(2)
+        from pipeline import clients
+        from pipeline.notify import telegram
+        for d in clients.silent(con):
+            msg = f"mama-pipeline: uređaj {d['name']} se nije javio {d['days']} dana (zadnje {d['reported_at'][:16]})"
+            print(msg)
+            if args.apply:
+                telegram(cfg, msg)
+        if args.apply:
+            try:
+                info = clients.sync(data, cfg.get("GITHUB_TOKEN") or None)
+                if info:
+                    print(f"nova verzija aplikacije objavljena: {info['version']}")
+            except Exception as exc:  # noqa: BLE001 - maintenance goes on without GitHub
+                print(f"client sync preskočen: {type(exc).__name__}: {exc}")
         rows = retention.run(data, con, days=args.days, apply=args.apply)
         for r in rows:
             print(f"{r['job']}: {len(r['files'])} datoteka, {r['bytes'] / 1e9:.2f} GB")
@@ -152,8 +171,42 @@ def main(argv: list[str] | None = None) -> None:
         else:
             print(f"device {args.name}: token (shown once, put it in client.toml as device_token):\n{token}")
     elif args.cmd == "devices":
-        for r in con.execute("SELECT name, created_at, last_report_at FROM devices ORDER BY name"):
-            print(f"{r['name']:20} created {r['created_at']}  last report {r['last_report_at'] or 'never'}")
+        from pipeline import clients
+        quiet = {d["name"] for d in clients.silent(con)}
+        for d in clients.devices(con):
+            if not d["reported_at"]:
+                print(f"{d['name']:16} nikad se nije javio (dodan {(d['created_at'] or '')[:16]})")
+                continue
+            line = (f"{d['name']:16} javio se {d['reported_at'][:16]}  verzija {d.get('client_version') or '?'}"
+                    f"  čeka {d.get('pending', '?')}  slobodno {d.get('free_gb', '?')} GB")
+            if d.get("update"):
+                line += f"  update: {d['update']}"
+            if d["name"] in quiet:
+                line += "  ŠUTI VIŠE OD 7 DANA"
+            print(line)
+            if args.log:
+                for ln in d.get("log_tail") or []:
+                    print(f"    {ln}")
+    elif args.cmd == "client":
+        from pipeline import clients
+        if args.action == "publish":
+            if not args.exe or not args.version:
+                print("mamactl client publish <MamaUploader.exe> --version 0.2.0")
+                raise SystemExit(2)
+            info = clients.publish(data, args.exe, args.version)
+            print(f"objavljeno: {info['version']} ({info['size'] / 1e6:.1f} MB, sha256 {info['sha256'][:12]})")
+        elif args.action == "sync":
+            try:
+                info = clients.sync(data, cfg.get("GITHUB_TOKEN") or None)
+            except Exception as exc:  # noqa: BLE001 - network or GitHub: say it, keep the published one
+                print(f"client sync nije uspio: {type(exc).__name__}: {exc}")
+                raise SystemExit(2)
+            cur = clients.latest(data)
+            print(f"objavljeno: {info['version']} iz {info['source']}" if info
+                  else f"nema novije verzije; objavljena je {cur['version'] if cur else 'nijedna'}")
+        else:
+            cur = clients.latest(data)
+            print(json.dumps(cur, ensure_ascii=False, indent=1) if cur else "nijedna verzija nije objavljena")
     elif args.cmd == "jobs":
         for jrow in db.jobs(con, args.last):
             print(json.dumps(jrow, ensure_ascii=False))
