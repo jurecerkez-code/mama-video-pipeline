@@ -114,7 +114,7 @@ Feature: Hermes decides the edit in the approved style, code renders and sends i
     Then the gate sends it back to Hermes with that word
     And the video is sent only after Hermes fixed the word or confirmed it in context
 
-  @block-2.2
+  @block-2.4
   Scenario: The script decides the title and fixes misheard words
     Given her script contains a title
     When the job is done

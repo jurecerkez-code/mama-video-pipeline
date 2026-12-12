@@ -33,13 +33,13 @@ def svg(w, h, body):
 # ------------------------------------------------------------------ roadmap
 PHASES = [
     ("Safe", "data safe,", "build machine", "1 2", None),
-    ("Editor", "renders old", "videos again", "3 4 5", None),
-    ("Brain", "Hermes edits", "all 3 kinds", "6 7 8", None),
-    ("Factory", "checked, sent,", "runs alone", "9 10 11 12", "E2E 1"),
-    ("Door", "uploads,", "Tailscale", "13 14 15", "E2E 2 · 6"),
-    ("App", "mom's app,", "real camera", "16 17 18 19", "E2E 3 · 4"),
-    ("Mom", "server host,", "mom alone", "20 21 22", "E2E 5"),
-    ("Live", "straight", "to mom", "23", None),
+    ("Editor", "renders old", "videos again", "3 to 7", None),
+    ("Brain", "Hermes edits", "all 3 kinds", "8 to 12", None),
+    ("Factory", "checked, sent,", "runs alone", "13 to 17", "E2E 1"),
+    ("Door", "uploads,", "Tailscale", "18 19 20", "E2E 2 · 6"),
+    ("App", "mom's app,", "real camera", "21 to 24", "E2E 3 · 4"),
+    ("Mom", "server host,", "mom alone", "25 26 27", "E2E 5"),
+    ("Live", "straight", "to mom", "28 29", None),
 ]
 LATER = [("Publish", "posts on", "her profiles"), ("Learn", "weekly", "report")]
 
@@ -96,16 +96,16 @@ def setup_map():
          text(310, 115, "AT MOM'S  ·  Croatia  ·  once, Phase 6", 17, 800, GREEN),
          f'<rect x="650" y="80" width="560" height="520" rx="16" fill="#f3f4f6"/>',
          text(930, 115, "YOUR SIDE  ·  Phases 0 to 6", 17, 800, DARK)]
-    b += card(50, 135, 520, 120, "Her laptop (Windows)", ["Tailscale, tag mama-laptop, key expiry off", "MamaUploader from a USB stick, starts with Windows", "at least 50 GB free, sleep after 30 min"], "step 21")
-    b += card(50, 270, 520, 98, "The camera (Pocket 3)", ["1080p, 9:16, 30 fps, normal colour", "microSD formatted in the camera"], "step 21")
-    b += card(50, 383, 520, 98, "Her mail", ["one test mail from the sender account", "marked not spam, sender in contacts"], "step 21")
-    b += card(50, 496, 250, 90, "The card", ["4 steps, Croatian", "next to her laptop"], "step 21")
-    b += card(320, 496, 250, 90, "Server (D8)", ["old laptop, if chosen", "bootstrap.sh, charger"], "step 20")
-    b += card(670, 135, 520, 142, "Build machine, then server host", ["your Windows laptop: build and test", "Linux parts proven in GitHub Actions", "server host (D8): bootstrap.sh, one prompt", "Tailscale tag video-server"], "steps 2 to 20")
-    b += card(670, 292, 520, 120, "Accounts", ["sender Gmail with app password", "Nebius key, vision model name", "Telegram bot, Healthchecks (optional)"], "steps 6, 11")
-    b += card(670, 427, 520, 76, "Tailscale policy", ["2 tags, 1 rule: mom reaches only port 8787"], "step 20")
-    b += card(670, 518, 250, 68, "Your laptop", ["Windows side: the app"], "15 to 18")
-    b += card(940, 518, 250, 68, "Your phone", ["Telegram notices"], "step 11")
+    b += card(50, 135, 520, 120, "Her laptop (Windows)", ["Tailscale, tag mama-laptop, key expiry off", "MamaUploader from a USB stick, starts with Windows", "at least 50 GB free, sleep after 30 min"], "Block 6.3")
+    b += card(50, 270, 520, 98, "The camera (Pocket 3)", ["1080p, 9:16, 30 fps, normal colour", "microSD formatted in the camera"], "Block 6.3")
+    b += card(50, 383, 520, 98, "Her mail", ["one test mail from the sender account", "marked not spam, sender in contacts"], "Block 6.3")
+    b += card(50, 496, 250, 90, "The card", ["4 steps, Croatian", "next to her laptop"], "Block 6.3")
+    b += card(320, 496, 250, 90, "Server (D8)", ["old laptop, if chosen", "bootstrap.sh, charger"], "Block 6.2")
+    b += card(670, 135, 520, 142, "Build machine, then server host", ["your Windows laptop: build and test", "Linux parts proven in GitHub Actions", "server host (D8): bootstrap.sh, one prompt", "Tailscale tag video-server"], "0.2 to 6.1")
+    b += card(670, 292, 520, 120, "Accounts", ["sender Gmail with app password", "Nebius key, vision model name", "Telegram bot, Healthchecks (optional)"], "Blocks 0.1, 3.3")
+    b += card(670, 427, 520, 76, "Tailscale policy", ["2 tags, 1 rule: mom reaches only port 8787"], "Block 6.2")
+    b += card(670, 518, 250, 68, "Your laptop", ["Windows side: the app"], "4.3 to 5.4")
+    b += card(940, 518, 250, 68, "Your phone", ["Telegram notices"], "Block 3.3")
     b.append(f'<line x1="590" y1="340" x2="650" y2="340" stroke="{DARK}" stroke-width="3" stroke-dasharray="7 6"/>')
     b.append(text(620, 330, "8787", 13, 800, DARK))
     b.append(text(w / 2, 628, "Mom never sets up anything herself. Everything on her side is done once by you, in person or on a call.", 14, 400, GREY))

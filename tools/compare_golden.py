@@ -1,4 +1,4 @@
-"""Technical comparison of Claude's approved video and Hermes' video of the same footage (Blocks 1.2 and 2.2).
+"""Technical comparison of Claude's approved video and Hermes' video of the same footage (Blocks 1.2 and 2.4).
 
 Jure wants Hermes' edits to be technically the same as Claude's before anyone works on taste. This tool
 measures, it changes nothing:

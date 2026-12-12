@@ -108,8 +108,8 @@ The success criterion in [features/00_success.feature](../features/00_success.fe
 | she waits until she sees "Hvala ti, mama!" | H2 receipt, E2E 3 |
 | she unplugs the camera and closes the laptop | wipe only after receipt (`03_send.feature`), E2E 3 |
 | she receives an email with the finished video | H6, E2E 1 to 6 |
-| the video is ready to post without changes | golden comparison (steps 7 and 8), the gate (H5), 5 shadow videos (step 23) |
-| Jure did nothing in between | E2E 5 with mom, then auto mode (step 23) |
+| the video is ready to post without changes | golden comparison (Blocks 2.4 and 2.5), the gate (H5), 5 shadow videos (Block 7.1) |
+| Jure did nothing in between | E2E 5 with mom, then auto mode (Block 7.1) |
 
 ## When to run what
 
@@ -117,6 +117,6 @@ The success criterion in [features/00_success.feature](../features/00_success.fe
 |---|---|
 | every push | docs, unit, acceptance tests (GitHub Actions, about 1 minute) |
 | after changing the skill or the editor | golden set (`~/golden/report.md`) and `mamactl e2e` |
-| after every step from step 11 on | `mamactl e2e` |
+| after every block from Block 3.3 on | `mamactl e2e` |
 | every Sunday | E2E 6 by itself |
 | after any change on mom's laptop | ask her for one real video, or wait for the next one in shadow mode |

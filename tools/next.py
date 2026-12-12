@@ -20,6 +20,7 @@ PHASE_RE = re.compile(r"^## Phase (\d+): (.+)$")
 BLOCK_RE = re.compile(r"^\*\*Block (\d+\.\d+) (.+?)\*\*")
 TASK_RE = re.compile(r"^- \[( |x|X)\] (.+)$")
 DONE_RE = re.compile(r"^Done when: (.+)$")
+NOW_RE = re.compile(r"^Now order: (.+)$")   # IMPLEMENTATION_PLAN "Now" section: blocks that come first, in this order
 
 
 def anchor(title):
@@ -64,6 +65,26 @@ def parse(text=None):
     return phases
 
 
+def now_order(text=None):
+    """Block ids from the plan's 'Now order:' line (empty when there is none)."""
+    text = PLAN.read_text(encoding="utf-8") if text is None else text
+    for line in text.splitlines():
+        m = NOW_RE.match(line.strip())
+        if m:
+            return [x.strip() for x in m.group(1).split(",") if x.strip()]
+    return []
+
+
+def pick_next(blocks, order):
+    """The first unfinished block of the Now order, else the first unfinished block of the plan."""
+    by_id = {b["id"]: b for b in blocks}
+    for bid in order:
+        b = by_id.get(bid)
+        if b is not None and not b["done"]:
+            return b
+    return next((b for b in blocks if not b["done"]), None)
+
+
 def scenarios():
     """Every scenario in features/*.feature with its tags (feature tags included)."""
     out = []
@@ -95,8 +116,13 @@ def main(argv):
         if "--all" in argv:
             for b in p["blocks"]:
                 print(f"       {'[x]' if b['done'] else '[ ]'} {b['step']:>2}. Block {b['id']} {b['title']}")
-    nxt = next((b for b in blocks if not b["done"]), None)
+    order = now_order()
+    nxt = pick_next(blocks, order)
     print()
+    if order:
+        left = [bid for bid in order if any(b["id"] == bid and not b["done"] for b in blocks)]
+        if left:
+            print(f"Now, before everything else: Block {', '.join(left)} (IMPLEMENTATION_PLAN, section Now)")
     if nxt is None:
         print("All blocks done. The pipeline is live; see 'After go live' in docs/BUILD_GUIDE.md.")
         return 0

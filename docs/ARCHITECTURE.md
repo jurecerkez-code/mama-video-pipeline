@@ -220,6 +220,19 @@ Later (D16, option C): try `v2` (FACTS P7) on the Linux server host as a second 
 
 Modes (`mamactl mode shadow|auto`): in `shadow`, a passed gate mails Jure only, and Jure forwards. In `auto`, it mails mom and sends a notice to Jure. Self test jobs (device `selftest`) mail Jure in both modes.
 
+### Planned on 12 December (D17 to D19)
+
+```text
+received -> prepare -> analyze -> candidates -> Hermes A (decide) -> render (worker, in layers)
+         -> stills -> Hermes B (verify: review.json) + quality.py (quality.json) -> gate (both keys) -> send
+                                    ^ one way back to A with the reasons; a second failure holds the job
+```
+
+- Hermes A ends with `decision.json` and `config.json`; the worker renders; Hermes B checks the stills against `references/checklist.md` (D17).
+- `quality.py` measures the whole video against `assets/brand/quality.json`; the gate needs `review.json` and `quality.json` to pass (D17).
+- Brand layers (name tag, booking cards, 2 s outro, music beds) come from `assets/brand/`, checked by hash (D18). Render layers: cuts and zoom, voice, text plus brand plus mix, each reused while its inputs do not change (D18).
+- Mom's replies to a video mail become a `revise` job through the same path as the review page (D19); text changes take the fast path.
+
 ## 6. Decide step: Hermes
 
 The worker starts Hermes headless, once per attempt, in the job folder:
@@ -236,7 +249,7 @@ Flags from the Hermes CLI reference ([FACTS H1, H2, H7, H14](FACTS.md#hermes-age
   - `series`: N parts on one topic, recorded in one session. Hermes assigns the clips to parts by the part scripts, or by what is said in the transcript when there are no scripts, and writes one `decision_<n>.json` and `config_<n>.json` per part with the series label (for example "PROBAVA 2/4"). The worker renders `out_1.mp4` to `out_N.mp4` and sends the series only when every part passes.
   - `recipe`: one video from many shots (talking intro and outro, overhead steps). Hermes orders the shots, speeds up slow wordless parts (E10) and shows amounts as notes, following the skill's "Recipe videos" rules.
 - **Profile `mama`**: its own config and memory, separate from Alfred. Two Nebius Token Factory models ([FACTS H4, N2, N3](FACTS.md#hermes-agent)):
-  - main model: a model with **tool calling**, because Hermes works through tools; Block 2.2 compares two of them on the golden set
+  - main model: a model with **tool calling**, because Hermes works through tools; Block 2.4 compares two of them on the golden set
   - `auxiliary.vision`: a **vision** model. With a provider like Nebius, Hermes' `vision_analyze` tool sends each frame to this model and gets a text description back; that is how Hermes "looks" at `first_frame.png` and `preview.png`
   - toolsets: terminal, file, vision and skills only. No mail, messaging, browser or web tools.
 - **Approvals**: in a `--oneshot` run nobody can approve. Hermes' default `approvals.single_query_mode: deny` blocks a dangerous command and the agent must find another way, so a job never hangs waiting ([FACTS H6](FACTS.md#hermes-agent)). The profile also gets an `approvals.deny` list that even `--yolo` cannot override. Never run the worker's Hermes with `--yolo`.
@@ -336,6 +349,7 @@ A failed measurement goes back to Hermes once, like the checks above.
   6. checks that `/etc/mama-pipeline/.env` exists, owned by `root:mama` with mode 640, and every key filled (written before by `server/deploy/secrets.sh`, which Jure runs himself, so no secret passes through Hermes); never prints values
   7. `install.sh`: services and timers
   8. `pytest -q tests` and `mamactl e2e`, then a short report (versions, timings, battery limit yes or no)
+- **Heals and cleans itself (D20, Block 3.5):** hardware watchdog; Healthchecks ping every 5 minutes; `mama-maintenance.timer` deletes render layers 7 days after `done` and raw clips after 30 days, caps journald at 500 MB, clears caches and old Hermes logs, and guards the disk (below 15 % free: clean and Telegram; below 5 GB: the inbox answers `507`); a weekly health report on Telegram; nightly update from the newest `server-v*` tag with `mamactl e2e` and a rollback to the previous tag on failure; a weekly copy of finals and versions to the archive disk.
 - Moving the server host later = run `bootstrap.sh` on the new machine, copy `/data`, move the Tailscale tag and name. The apps do not change because they talk to the tailnet name `video-server`. When the server host is at mom's, her laptop and the server are on the same home network and Tailscale connects them directly, so uploads take minutes.
 
 ## 12. CLI: mamactl

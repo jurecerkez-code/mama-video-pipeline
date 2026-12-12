@@ -272,3 +272,22 @@ What changed:
 - Hermes skill: the two layers and a section of lessons from the 7 to 10 Dec edits; Claude's full workflow in `skills/mama-video-auto/references/claude-workflow.md`, the step by step log of 10 Dec in `docs/worklogs/`, Claude's skill copy in `docs/claude/`, its helper scripts in `tools/claude_helpers/`.
 
 Surprises: the camera recorded every clip of 9 Dec mirrored; whisper large-v3 on 8 GB is OOM killed above about 4 min of audio even window by window in one process; a whole recipe segment as one region stretches the captions over it.
+
+## 2026-12-12 · Plan of 12 December: decisions D17 to D20, six new blocks, a Now order
+
+| | |
+|---|---|
+| Commits | branch `plan-dec-12` (on top of PR #6) |
+| Machine | none (cloud) |
+| Check | `pytest -q tests`: 169 passed |
+| Result | plan only; no code changed except `tools/next.py` |
+
+What changed (Jure's choices in chat on 12 Dec):
+- D17 two keys: Hermes in two sessions (decide, then verify the finished video with stills into `review.json`), the code measures the whole video into `quality.json`, the mail needs both. Blocks 2.2 and 2.3.
+- D18 brand kit with fixed assets (name tag, booking cards, a 2 s outro Jure chose, music beds) checked by hash, and render in layers so a text change costs minutes. Blocks 1.4 and 1.5.
+- D19 mom asks for changes by replying to the mail; the hackathon Gmail becomes the pipeline Gmail (replaces D14 before the server reads mail). Block 7.2; Block 0.1 sets the account up.
+- D20 the server heals and cleans itself (watchdog, Healthchecks, maintenance timer, disk guard, nightly update with rollback, archive disk). Block 3.5. Mom's laptop copies stay until Jure decides; the 14 day deletion is out of Block 5.1.
+- The former Blocks 2.2 and 2.3 are now 2.4 and 2.5; older entries in this log keep the old numbers. 29 blocks.
+- `IMPLEMENTATION_PLAN` section **Now** with `Now order: 0.1, 5.4, 3.5, 5.3, 4.3, 6.1`: what cannot be fixed from Berlin after the trip on 22 Dec comes first. `tools/next.py` reads it and picks the first unfinished block of that order.
+- `docs/claude/mama-video-SKILL.md` refreshed to the skill's latest version (10 Dec, 16:11): `card_top`, mirror check, long sources in windows, recipes from one long take, batch delivery.
+

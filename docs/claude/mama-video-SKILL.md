@@ -1,4 +1,4 @@
-<!-- Copy of Claude's mama-video skill (Jure's claude.ai skill) as saved on 10 Dec 2026. Source of the approved style; the pipeline editor server/editor/mama_video.py descends from the script at its end. Read only: change the skill in claude.ai, then copy it here again. -->
+<!-- Copy of Claude's mama-video skill (Jure's claude.ai skill) as saved on 10 Dec 2026, 16:11 Berlin time (its latest version on 12 Dec). Source of the approved style; the pipeline editor server/editor/mama_video.py descends from the script at its end. Read only: change the skill in claude.ai, then copy it here again. -->
 
 ---
 name: "mama-video"
@@ -19,7 +19,7 @@ Before editing anything, go through ALL material: every clip (transcribe, contac
 - Captions: Inter Black, white UPPERCASE, 1 to 3 words, the spoken word turns green, small pop per chunk, lower middle. Standard Croatian spelling even when she says dialect (tanjur not tanjir, krumpir not krompir); mention it to Jure.
 - Top banner: green box with title (line 1) and subtitle (line 2), from the end of the intro to the end. Mom usually gives the title in her message; drop parentheses.
 - Name tag on EVERY video (mom's wish, Dec 2026): "Ružica Čerkez" in a green box, under it "mag. ing. prehrambene tehnologije" and "nutricionistica, fitoterapeutkinja" in a dark box, lower left below the captions, for 5 s from the moment the intro leaves (about 3 to 4 s after she starts talking; she asked for 3 s, starting at the intro end keeps the cover clean). The script draws it by default (`name_tag`). Jure chose these female forms: do not switch to "nutricionist, fitoterapeut" or the initials "R.Č.".
-- Booking card on EVERY video, instead of the old plain site card: dark box at the BOTTOM below the captions with "Konzultacije o prehrani", a green NARUČI SE button and nutricentarzg.com, from the closing sentence (`card_from_word`, usually "Zapamtite" or "Sljedeći") to the end, never over her face or mouth. The script draws it by default (`card_style` "book"). The button in the video cannot be clicked: the real link goes in the post or on the profile (link in bio, Facebook page button); say this once if mom or Jure ask for a "gumb ispod videa".
+- Booking card on EVERY video, instead of the old plain site card: dark box at the BOTTOM below the captions with "Konzultacije o prehrani", a green NARUČI SE button and nutricentarzg.com, from the closing sentence (`card_from_word`, usually "Zapamtite" or "Sljedeći") to the end, never over her face or mouth. The script draws it by default (`card_style` "book"). When the food sits in that bottom band at the end (bowl or plate held low, spreading on a plate) and her face is not in the frame, set `card_top` 450 (under the banner, over her shirt); in a wide talking shot keep the default and start the card at a later word (while she eats). The button in the video cannot be clicked: the real link goes in the post or on the profile (link in bio, Facebook page button); say this once if mom or Jure ask for a "gumb ispod videa".
 - Zoom: punch in/out only at real pauses, at most every 1.8 s, plus slow eased drift inside shots. Never flicker, never inside a word, never at the very end.
 - End: about 1 s after her last word, 0.3 s fade, BEFORE she reaches to stop the camera (check sheet_end.png). Never cut mid word.
 - NEVER show her stopping or starting the camera inside the video (reaching for the phone, silent seconds at a clip join). Mom notices it at once. Handling noise is quiet but above the analyze threshold, so it looks like speech: `clean_regions` (on by default) drops short wordless regions and trims tails that run past the last word; `plan` prints each change as "camera noise:". Still check every clip join yourself (see Verify).
@@ -39,8 +39,11 @@ Instagram, TikTok and Facebook use the first frame as the default cover, so the 
 ## Workflow
 1. Setup: `mkdir -p ~/mama/<slug> && cd ~/mama/<slug>`, copy the upload to `src.mp4`. If `~/mama/mama_video.py` is missing, write the script at the bottom of this file to it verbatim. `pip install --break-system-packages -q faster-whisper` if missing.
    Several clips: usually retakes of one recording. Join them in recording order (filename time) with `python3 ~/mama/mama_video.py join src.mp4 clip1.mp4 clip2.mp4 ...` and analyze once. NEVER join with a plain ffmpeg concat: each phone clip's audio is about 0.02 s shorter than its video (and starts 5 to 30 ms late), so plain concat lets the audio run ahead clip by clip (after 14 clips the last one was 0.18 s off and mom saw it at once). `join` trims each clip's video to whole frames and pads or trims its audio to exactly that length. Files named "x (1).mp4", "x (2).mp4" with the same size are duplicates: use one. Prefer the take where she looks into the camera; drop off-camera talk, pets, rehearsal. Make a 1 fps contact sheet of the whole thing to spot those parts.
+   Mirror check (Dec 2026): crop the shirt logo in every clip. If "NutricentarZg" reads backwards the camera recorded mirrored (all clips of 9 Dec, talking and overhead): join with `--hflip` (`python3 ~/mama/mama_video.py join --hflip src.mp4 clip1.mp4 ...`). Audio and timing do not change, so a transcript stays valid. Tell Jure.
+   Files over 400 MB cannot be staged: split them on Jure's computer with device_bash and stream copy (`ffmpeg -i in.mp4 -map 0 -c copy -f segment -segment_time 120 -reset_timestamps 1 _privremeno/name_%d.mp4` inside the connected folder), stage the parts in batches under 500 MB per call, treat them as consecutive clips in `join`, and at the end ask for delete permission and remove `_privremeno`.
 2. Analyze (whisper large-v3 on CPU, 3 to 6 min; Bash timeout is 10 min, so background + poll):
    `(setsid nohup python3 ~/mama/mama_video.py analyze src.mp4 > analyze.log 2>&1 &)` then poll `grep -q 'contact sheets' analyze.log` in a loop under 9 min.
+   Sources over about 4 min: whisper large-v3 on the whole file is OOM killed (8 GB), and so is one process going window by window. Transcribe in windows of at most 60 to 70 s cut in the middle of silences, ONE PROCESS PER WINDOW, loudnorm once to `work/norm.f32` and each window reads its slice; keep finished windows (`work/win_i.json`) so a rerun skips them; a window over continuous frying noise can still die: redo it as 20 s windows. The scripts are in Jure's repo `jurecerkez-code/mama-video-pipeline` under `tools/claude_helpers/` (`analyze_chunked.py`, `whisper_win.py`, `prompt_test.py`, `assemble_speed.py`; attach the repo with read access and copy them to `~/mama/`).
 3. Read analyze.log: transcript (`(?0.xx)` = uncertain), speech start/end, pauses. View work/sheet_start.png and work/sheet_end.png for camera handling. A lone short region before speech is a click. Check that the transcript starts where speech starts and has no long hole: whisper can silently skip a whole stretch (Dec 2026: the first 30 s of a 1:50 clip were missing, no error). Re-transcribe the missing span in windows of 8 to 15 s without loudnorm and merge those words into work/tr.json in place of the bad segments.
 4. Uncertain words: re-transcribe a window of 8 s or more around the word WITHOUT loudnorm (short or loudnormed windows hallucinate "Hvala što pratite kanal"). Look at the unprompted result first, then compare candidate phrasings as `initial_prompt` by `avg_logprob` (higher wins). Croatian: write "inzulin" (not insulin); she addresses the viewer with "ti" or "vi" as she says it. Whisper also hallucinates "Hvala što pratite kanal" after her last word in the full transcript: drop it with a fix whose `to` is `[]`. Known misses: "crjeva" = crijeva, "crvjena" = crijevna, "uvinu" = uginu, "Šla u fi" = Šlaufi, "obseg" = opseg, "gladoanja" = gladovanja, "ostavlja gladni" = ostavlja gladnim.
 5. If parts are reordered or takes are picked: `python3 ~/mama/mama_video.py assemble <base_dir> <out_dir> '[[s,e],...]'` (source seconds, play order, cut only in silences; find exact cut points in the energy envelope). It shifts transcript and regions, no re-transcription. Then config `src: src.mov`, `start: 0`, `end: <printed length>`.
@@ -67,10 +70,18 @@ Instagram, TikTok and Facebook use the first frame as the default cover, so the 
 - Amounts, temperatures and storage she does not say: config `notes` (orange boxes under the banner) at the moment that step is on screen. When she says the numbers herself, drop the note.
 - Keep the natural pauses while she pours or adds ingredients (`keep_pauses`), and the close-up bread shots after her closing line.
 - A word whisper keeps hearing that makes no sense for what is on screen ("lišće" while pouring seeds back) is wrong: ask mom for the exact words instead of guessing.
+- One long overhead take where she names the steps (Dec 2026): build the cut segment by segment with `tools/claude_helpers/assemble_speed.py <base> <out> '[[s, e, speed, whole], ...]'`: talking intro speed 1 (normal silence cutter); overhead parts where she speaks speed 1 and whole (her pauses while pouring stay); wordless parts 3x to 5x, long repeated frying or cutting dropped; closing tasting speed 1 and whole. Whole segments keep their energy regions and write every gap to `keep_pauses.json` for the config: ONE region per segment makes `snap()` stretch the words over the whole segment (captions up to 10 s late). Use `"clean_regions": false`. Note times are in the assembled timeline (map them).
+- Move a segment edge 0.3 to 0.5 s when her last word ends just past it: `assemble` keeps a word only when its midpoint is inside ("pečenje.", "sitno." were lost).
+- Notes only over overhead shots: the Note line (y 470) crosses her face in the wide talking shots.
+- The recipe document often comes after the clips (Jure asks mom): render the talking videos first, the recipe when the numbers are there. Notes come from her document; what she says herself needs no note.
+- Put the food shot before her closing sentence when the closing sentence can play over a shot with table at the bottom (pašteta: bowl, then spreading on crackers, then back to the bowl for "Namažite..."), so the booking card never hides the food.
+- A recipe where she explains every step lands at 2:30 to 2:50; that is fine. Shorten b-roll, never her words.
 
 ## Delivery to Jure's computer
 - File names: Windows forbids "/", so "1/4" becomes "1 od 4" (e.g. "2) 1 od 4 drugi mozak.mp4").
 - device_commit_files with stagedPath fails (HTTP 400) for files around 28 MB and up: SendUserFile them first and commit with the fileUuid. Keep files under 29 MB (re-encode the card pass with higher crf if needed).
+- Batches: besides each video's own folder, Jure wants all finished videos of a batch together in a `gotovo` folder inside the batch folder (commit the same fileUuid twice).
+- When Jure asks for the steps, keep a log while working (`~/mama/WORKLOG_<date>.md`: every step, what and why, mistakes). His pipeline repo `jurecerkez-code/mama-video-pipeline` (Hermes agent) carries the same editor (`server/editor/mama_video.py`) and Hermes' skill (`skills/mama-video-auto/`); new style rules go there as numbered editor changes (E13 name tag and booking card, E14 hflip) under its AGENTS.md rules, on a branch with a PR, with the log in `docs/worklogs/`.
 
 ## Versions and choices
 - One version by default (mom finds variants identical). If Jure asks for several, make them differ in substance (length, opening hook, order), not cosmetics. When he drops one ("nemoj punu verziju"), just do not deliver it.
@@ -122,6 +133,12 @@ Instagram, TikTok and Facebook use the first frame as the default cover, so the 
 - Mom may send one folder per video ("1", "2") with one long clip and a docx script; read the docx (zipfile, word/document.xml). Layout wishes in the docx (name tag text, timing) are instructions too. Render several videos one after another, never in parallel.
 - Long sources: many trims of ONE input in a filter graph buffer every frame in RAM and get OOM killed (silently, no error). The script's `assemble` uses one seeked input per segment and `render` cuts video with a single select filter.
 - whisper with a long `initial_prompt` on 2 CPUs can be OOM killed; keep candidate prompts short and few.
+- Invented phrases in near silence and over kitchen noise, never real: "Hvala što pratite kanal", "Pogledajte naš kanal", "Uvijek će se uvijek učiniti", "ću ću ću". Drop them.
+- Whisper can skip a whole stretch without an error (first 30 s of a 1:50 clip missing): check that every speech region has words; a region without words is a hole to transcribe again.
+- Uncertain words: re-transcribe from raw audio (no loudnorm) and compare candidate sentences by `avg_logprob` (`prompt_test.py`). If the winner is nonsense for the topic ("na krvni život"), write the word that fits ("na krvne žile") and tell Jure. "na druće ulje" = "Na vruće ulje".
+- Her words beat the script and grammar: "puno kolagen", "Idemo na pečenje" (she said it; in the pizza video she said "ide u pećnicu" and corrected "idemo"), "jedna žličica soli". List such spots for Jure.
+- keep_pauses pairs must be exactly [END of the previous region, START of the next]; one wide pair over several small regions (a swallow sound in the pause) is ignored. Check `Edit(cfg).iv`.
+- A false start ("Smanjenje..." then 5 s silence and the sentence again) is a 1 to 1.5 s wordless region that `clean_regions` keeps (it drops only < 1 s): cut it out with `assemble`.
 - If Jure interrupts a tool call, background renders started with setsid can die too. Check with ps; when work/zoomed.mkv, voice.wav, music.wav and subs.ass exist, redo only the final mix.
 
 ## Script: write verbatim to ~/mama/mama_video.py
@@ -500,10 +517,12 @@ def name_tag_png(cfg, path, x=50, bottom=1600):
     im.save(path)
 
 
-def book_card_png(cfg, path, top=1355):
+def book_card_png(cfg, path, top=None):
     """Booking card at the bottom (y 1355 to 1611, below the captions): line, green NARUČI SE button, site.
+    cfg card_top moves it (450 = under the banner, for recipe endings with the food at the bottom and no face in the frame).
     cfg book_card: [line, button, site]. The button cannot be clicked; the real link goes in the post or profile."""
     from PIL import Image, ImageDraw, ImageFont
+    top = cfg.get("card_top", 1355) if top is None else top
     t1, tb, ts = cfg.get("book_card", BOOK_CARD); F = lambda st, sz: ImageFont.truetype(font(st), sz)
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     f1, fb, fs = F("SemiBold", 40), F("Black", 68), F("ExtraBold", 40)
@@ -792,9 +811,10 @@ def assemble(base, out, segs):
     print(f"{out}: {off:.2f}s, {len(words)} words; use src.mov, start 0, end {off:.2f}")
 
 
-def join(out, clips):
+def join(out, clips, hflip=False):
     """Phone clips in play order -> one 1080x1920 30 fps source. Each clip's video is trimmed to whole frames and its audio
-    delayed by its start_time, then trimmed or padded to exactly that length, so audio never drifts ahead of the lips."""
+    delayed by its start_time, then trimmed or padded to exactly that length, so audio never drifts ahead of the lips.
+    hflip mirrors every clip back (the camera recorded mirrored: the NutricentarZg shirt logo reads backwards)."""
     ins, fc, t = [], [], 0.0
     for i, f in enumerate(clips):
         n = int(re.findall(r"frame=\s*(\d+)", subprocess.run(["ffmpeg", "-i", f, "-vf", f"fps={FPS}", "-an", "-f", "null", "-"],
@@ -802,7 +822,7 @@ def join(out, clips):
         st = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time", "-of", "csv=p=0", f],
                             capture_output=True, text=True).stdout.strip().split(",")[0] or "0"
         d = n / FPS; ms = round(float(st) * 1000); ins += ["-i", f]
-        fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={FPS},"
+        fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,{'hflip,' if hflip else ''}fps={FPS},"
                   f"trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];[{i}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,"
                   f"adelay={ms}:all=1,atrim=end={d:.6f},apad=whole_dur={d:.6f},asetpts=PTS-STARTPTS[a{i}]")
         print(f"{t:8.2f}  {os.path.basename(f)}  ({d:.2f}s)"); t += d
@@ -815,7 +835,8 @@ def join(out, clips):
 if __name__ == "__main__":
     cmd, arg = sys.argv[1], sys.argv[2]
     if cmd == "analyze": analyze(arg)
-    elif cmd == "join": join(arg, sys.argv[3:])
+    elif cmd == "join":   # optional --hflip anywhere after the command
+        a = [x for x in sys.argv[2:] if x != "--hflip"]; join(a[0], a[1:], "--hflip" in sys.argv)
     elif cmd == "assemble": assemble(arg, sys.argv[3], json.loads(sys.argv[4]))
     else:
         cfg = json.load(open(arg))
