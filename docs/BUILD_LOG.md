@@ -272,3 +272,19 @@ What changed:
 - Hermes skill: the two layers and a section of lessons from the 7 to 10 Dec edits; Claude's full workflow in `skills/mama-video-auto/references/claude-workflow.md`, the step by step log of 10 Dec in `docs/worklogs/`, Claude's skill copy in `docs/claude/`, its helper scripts in `tools/claude_helpers/`.
 
 Surprises: the camera recorded every clip of 9 Dec mirrored; whisper large-v3 on 8 GB is OOM killed above about 4 min of audio even window by window in one process; a whole recipe segment as one region stretches the captions over it.
+
+## 2026-12-12 · Lip sync (editor E15) and Jure's music track (E16)
+
+| | |
+|---|---|
+| Commits | branch `claude/dec-12-lip-sync-music` (on top of `claude/dec-10-name-tag-booking-card-workflow`, PR 6) |
+| Machine | none (Claude's cloud workspace in the chat with Jure); the acne video rendered there with Claude's copy of the editor |
+| Check | `pytest -q tests`: all passed, including `tests/unit/test_editor_sync.py`; `mama_video.py sync` on the acne video: median 0 ms |
+| Result | code and docs done; E15 and E16 still need the golden render before and after on the build machine |
+
+What changed:
+- E15: cuts snap to the frame grid and the select keeps exactly `(e-s)*FPS` frames per interval; before, about one frame per cut was lost and the picture ran 0.56 s ahead of the voice after 37 cuts. The voice is advanced 50 ms (`voice_advance`) for the voice chain's delay. New command `sync`.
+- E16: the music bed is Jure's chosen track (Leva, Eternity, Pixabay) from `MAMA_MUSIC` (new `.env` key, passed to the editor by `stages.clean_env`), level -24.5 LUFS; `mix_only` re-runs only the final mix.
+- Hermes skill: `sync` after every render, `mix_only` for music changes, the music rules. Claude's skill copy in `docs/claude/` updated; step by step log in `docs/worklogs/2026-12-12_claude_acne_lip_sync_music.md`.
+
+Jure does himself: download the track from Pixabay (track 149473) to the build machine and the server host and set `MAMA_MUSIC` in both `.env` files.

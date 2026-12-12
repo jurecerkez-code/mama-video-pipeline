@@ -57,7 +57,7 @@ def clean_env() -> dict:
     """Child processes must not inherit this laptop's Hermes site-packages (they shadow numpy, PIL)."""
     e = dict(os.environ)
     e.pop("PYTHONPATH", None)
-    for key in ("WHISPER_MODEL", "WHISPER_THREADS", "WHISPER_GLOSSARY", "MAMA_RENDER_PRESET", "MAMA_BATCH_FRAMES"):
+    for key in ("WHISPER_MODEL", "WHISPER_THREADS", "WHISPER_GLOSSARY", "MAMA_RENDER_PRESET", "MAMA_BATCH_FRAMES", "MAMA_MUSIC"):
         value = config.load().get(key)
         if value:
             e[key] = value
