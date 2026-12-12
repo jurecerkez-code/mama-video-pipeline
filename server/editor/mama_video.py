@@ -7,6 +7,7 @@ Usage:  python3 mama_video.py analyze <video>      -> transcript, pauses, start/
         python3 mama_video.py render  <config.json> -> out.mp4 (about 10 min; run in background)
         python3 mama_video.py assemble <base_dir> <out_dir> '[[s,e],...]' -> reorder / pick takes without re-transcribing
         python3 mama_video.py join <out.mp4> <clip1> <clip2> ... -> several phone clips into one source, audio locked to video per clip
+        python3 mama_video.py sync    <config.json> -> lip sync of the finished video, median must be within 15 ms (E15)
 """
 import json, re, subprocess, sys, os
 import numpy as np
@@ -17,6 +18,10 @@ BOX = "&H00418E3E&"                # banner / card green
 # E13 (decision D6, Dec 2026): on every video a name tag after the intro and a booking card at the end
 NAME_TAG = ["Ružica Čerkez", "mag. ing. prehrambene tehnologije", "nutricionistica, fitoterapeutkinja"]
 BOOK_CARD = ["Konzultacije o prehrani", "NARUČI SE", "nutricentarzg.com"]
+# E16: the music bed is a real track Jure chose (Leva, Eternity, Pixabay; 12 Dec 2026). It is not in git (public repo, Pixabay
+# content license): the pipeline passes its path as MAMA_MUSIC, cfg music_file overrides it, the synth is only a fallback.
+MUSIC_LUFS = -24.5     # about 10 dB under the voice before ducking; -30.5 was too quiet (Jure, 12 Dec)
+VOICE_ADVANCE = 0.05   # E15: the voice chain (atrim + afftdn) lands about 50 ms late; `sync` measures it
 
 
 def run(cmd):
@@ -120,6 +125,8 @@ class Edit:
             if iv and (s2 - iv[-1][1] < 0.12 or keep): iv[-1][1] = e2
             else: iv.append([s2, e2])
         iv[0][0] = S; iv[-1][1] = E
+        # E15: snap every cut to the frame grid so video and audio are cut at exactly the same instants (no drift)
+        iv = [[round(s * FPS) / FPS, round(e * FPS) / FPS] for s, e in iv]
         self.iv = iv
         self.DUR = sum(e - s for s, e in iv)
         self.TW = [(w, self.remap(s), self.remap(e)) for w, s, e in self.timed]
@@ -419,6 +426,7 @@ def render(cfg):
     ed = Edit(cfg); src = cfg["src"]; iv, DUR = ed.iv, ed.DUR
     ed.subs()
     print(f"{len(iv)} cuts, {DUR:.2f}s", flush=True)
+    if cfg.get("mix_only") and all(os.path.exists(f) for f in ("work/voice.wav", "work/zoomed.mkv")): return mix(cfg, ed)
     # voice: clean + two pass loudnorm (-14 LUFS: a bit louder, she records quietly)
     fc = [f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={e - s - 0.02:.3f}:d=0.02[a{i}]" for i, (s, e) in enumerate(iv)]
     fc.append("".join(f"[a{i}]" for i in range(len(iv))) + f"concat=n={len(iv)}:v=0:a=1[ca]")
@@ -433,7 +441,8 @@ def render(cfg):
     print("voice done", flush=True)
     # video: native cut, then per-frame sub-pixel zoom (cover 9:16 at 1080x1920)
     # one select filter instead of N trims + concat: trims on one input buffer frames in RAM and get OOM killed on long sources
-    sel = "+".join(f"between(t,{s:.3f},{e - 0.5 / FPS:.3f})" for s, e in iv)
+    # E15: frames s*FPS .. e*FPS-1 exactly, so every segment has as many frames as its audio has seconds * FPS
+    sel = "+".join(f"between(t,{s - 0.25 / FPS:.4f},{e - 0.75 / FPS:.4f})" for s, e in iv)
     run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vf", f"fps={FPS},select='{sel}',setpts=N/{FPS}/TB", "-an", "-c:v", "ffv1", "work/native.mkv"])
     SW, SH = map(int, subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0",
                                        "work/native.mkv"], capture_output=True, text=True).stdout.strip().split(","))
@@ -451,13 +460,24 @@ def render(cfg):
         enc.stdin.write(img.tobytes()); i += 1
     enc.stdin.close(); enc.wait()
     print("zoom done", flush=True)
-    # music + final mix
-    if not os.path.exists("work/music.wav") or cfg.get("remake_music"): make_music("work/music.wav", DUR + 5)
+    mix(cfg, ed)
+
+
+def mix(cfg, ed):
+    """Final mix only: reuses work/voice.wav and work/zoomed.mkv. cfg mix_only re-runs just this (about 4 min instead of 15)
+    after a music or level change."""
+    DUR = ed.DUR
+    # music + final mix (E16)
+    mf = cfg.get("music_file") or os.environ.get("MAMA_MUSIC")
+    if mf and os.path.exists(mf):
+        run(["ffmpeg", "-v", "error", "-y", "-i", mf, "-af", "silenceremove=start_periods=1:start_threshold=-50dB", "-ar", "44100", "-ac", "2", "work/music.wav"])
+    elif not os.path.exists("work/music.wav") or cfg.get("remake_music"): make_music("work/music.wav", DUR + 5)
     mm = run(["ffmpeg", "-hide_banner", "-i", "work/music.wav", "-af", "ebur128", "-f", "null", "-"])
-    gain = cfg.get("music_lufs", -30.5) - float(re.findall(r"I:\s+(-?[\d.]+) LUFS", mm)[-1])
+    va = cfg.get("voice_advance", VOICE_ADVANCE)
+    gain = cfg.get("music_lufs", MUSIC_LUFS) - float(re.findall(r"I:\s+(-?[\d.]+) LUFS", mm)[-1])
     fo = DUR - 0.3
     fc = (f"[2:a]aresample=48000,atrim=0:{DUR:.3f},volume={gain:.2f}dB,afade=t=in:d=0.4,afade=t=out:st={DUR - 1.5:.3f}:d=1.5[mus];"
-          f"[1:a]asplit[vo][sc];[mus][sc]sidechaincompress=threshold=0.04:ratio=3:attack=40:release=450[duck];"
+          f"[1:a]atrim=start={va:.3f},asetpts=PTS-STARTPTS,apad=whole_dur={DUR:.3f},asplit[vo][sc];[mus][sc]sidechaincompress=threshold=0.04:ratio=3:attack=40:release=450[duck];"
           f"[vo][duck]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.89:level=false,afade=t=out:st={fo:.3f}:d=0.3[aout];"
           f"[0:v]unsharp=5:5:0.45:5:5:0,{assfilter()},fade=t=out:st={fo:.3f}:d=0.3,format=yuv420p[vout]")
     extra = []
@@ -704,6 +724,33 @@ def write_timeline(ed, card):
               open("work/captions.json", "w"), ensure_ascii=False, indent=1)
 
 
+def sync_offsets(cfg):
+    """E15 lip sync check of the finished video: per kept interval of at least 2 s, the offset in ms of the output audio
+    against the source audio (5 ms envelope, the source padded to its own timestamps). Negative = voice late.
+    Video frames are exact by construction (cuts on the frame grid)."""
+    ed = Edit(cfg); out = cfg.get("out", "out.mp4")
+
+    def env(src, af):
+        a = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-af", af, "-ar", "16000", "-ac", "1", "-f", "f32le", "-"],
+                                         capture_output=True).stdout, np.float32)
+        n = len(a) // 80; return np.log10(np.sqrt((a[:n * 80].reshape(n, 80) ** 2).mean(1)) + 1e-6)
+    O = env(out, "highpass=f=200"); S = env(cfg["src"], "aresample=async=1:first_pts=0,highpass=f=200"); res = []
+    for s, e in ed.iv:
+        if e - s < 2: continue
+        o0 = ed.remap(s) + 0.1; n = int((e - s - 0.2) * 200); o = O[int(o0 * 200):int(o0 * 200) + n]; b = int((s + 0.1) * 200)
+        if len(o) < n or b - 30 < 0 or b + 30 + n > len(S): continue
+        res.append(max(range(-30, 31), key=lambda L: np.corrcoef(o, S[b + L:b + L + n])[0, 1]) * 5)
+    return res
+
+
+def sync(cfg):
+    """Prints the per interval offsets and the median; within 15 ms is OK, otherwise the voice_advance to set
+    before re-running render with mix_only."""
+    res = sync_offsets(cfg); med = float(np.median(res)) if res else 0.0
+    print(f"voice vs lips per interval (ms, negative = voice late): {res}\nmedian {med:.0f} ms" + ("  OK" if abs(med) <= 15 else
+          f"  -> set voice_advance {cfg.get('voice_advance', VOICE_ADVANCE) - med / 1000:.3f} and re-run render with mix_only"))
+
+
 def plan(cfg):
     ed = Edit(cfg); card = ed.subs()
     for l in getattr(ed, "reg_log", []): print("camera noise:", l)
@@ -789,4 +836,4 @@ if __name__ == "__main__":
     elif cmd == "assemble": assemble(arg, sys.argv[3], json.loads(sys.argv[4]))
     else:
         cfg = json.load(open(arg))
-        {"plan": plan, "render": render, "thumbs": thumbs, "candidates": candidates}[cmd](cfg)
+        {"plan": plan, "render": render, "thumbs": thumbs, "candidates": candidates, "sync": sync}[cmd](cfg)
