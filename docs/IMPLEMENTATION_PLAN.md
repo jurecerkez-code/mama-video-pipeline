@@ -176,9 +176,9 @@ Done when: Hermes' golden video arrives in your mail and Telegram says done. The
 Done when: the `server-install` job is green on GitHub.
 
 **Block 3.5 Heals and cleans itself** (decision D20)
-- [ ] Daily maintenance timer: render layers deleted 7 days after `done`, raw clips after 30 days (the command exists), journald capped at 500 MB, package and pip caches, Hermes logs older than 30 days; disk guard: below 15 % free it cleans at once and sends a Telegram, below 5 GB the inbox answers `507` and the app waits
+- [x] Daily maintenance timer: render layers deleted 7 days after `done`, raw clips after 30 days (the command exists), journald capped at 500 MB, package and pip caches, Hermes logs older than 30 days; disk guard: below 15 % free it cleans at once and sends a Telegram, below 5 GB the inbox answers `507` and the app waits
 - [ ] Hardware watchdog, the Healthchecks ping every 5 minutes, a weekly Telegram health report (free disk, disk health, battery, jobs, versions)
-- [ ] Nightly update from the newest `server-v*` tag: `install.sh`, then `mamactl e2e`; on a failure back to the previous tag and a Telegram; every week finals and versions are copied to the archive disk (D20) or to Jure's laptop over Tailscale
+- [x] Nightly update from the newest `server-v*` tag: `install.sh`, then `mamactl e2e`; on a failure back to the previous tag and a Telegram; every week finals and versions are copied to the archive disk (D20) or to Jure's laptop over Tailscale
 
 Done when: in the `server-install` job a filled disk is cleaned by the timer, a broken tag is rolled back by itself, and the health report reaches Telegram.
 

@@ -36,7 +36,7 @@ if [[ "${1:-}" != "--offline" ]]; then
     git_ fetch --tags --force --quiet origin || { notify "mama-update: git fetch nije uspio, ostajem na trenutnoj verziji"; exit 0; }
 fi
 newest="$(git_ tag -l 'server-v*' --sort=-v:refname | head -1)"
-current="$(git_ describe --tags --exact-match 2>/dev/null || echo none)"
+current="$(git_ describe --tags --exact-match 2>/dev/null || git_ rev-parse --short HEAD)"
 if [[ -z "$newest" ]]; then
     echo "no server-v* tag yet; staying on $(git_ rev-parse --short HEAD)"
     exit 0
@@ -51,7 +51,7 @@ if [[ -n "$(git_ status --porcelain --untracked-files=no)" ]]; then
 fi
 
 previous="$(git_ rev-parse HEAD)"
-echo "updating $current ($previous) -> $newest"
+echo "updating $current -> $newest"
 if git_ checkout --quiet --detach "$newest" && install_now && self_test; then
     notify "mama-update: server je na $newest (prije $current), testovi prošli"
     exit 0

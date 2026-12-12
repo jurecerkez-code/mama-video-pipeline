@@ -308,6 +308,25 @@ What changed:
 
 Next for Jure: merge PR #7, push the tag `client-v0.1.0` (the first release with the updater), install it with `install.ps1` on the Windows laptop, then follow BUILD_GUIDE 5.4 "Check" with a `client-v0.2.0`.
 
+## 2026-12-12 · Block 3.5: the server heals and cleans itself
+
+| | |
+|---|---|
+| Commits | branch `plan-dec-12` (PR #7) |
+| Machine | none (cloud); GitHub Actions `Server install` on a fresh Ubuntu 24.04 |
+| Check | `pytest -q tests`: 190 passed; `Server install` green with the new steps |
+| Result | tasks 1 and 3 done and proven in CI; task 2 (watchdog, Healthchecks, weekly report) is built, but a real Telegram and a real Healthchecks mail can only be seen on the server host |
+
+What changed:
+- `pipeline/housekeeping.py` and `mamactl maintenance --apply`: render layers of finished jobs after 7 days (out.mp4, versions, src.mp4 and the decisions stay), Hermes logs after 30 days, the disk guard (below `MAMA_GUARD_PCT` 15 % free: every finished job's layers at once and a Telegram), the archive copy onto a disk that carries `.mama-archive` (`ARCHIVE_DIR`).
+- The inbox answers `507` below `MAMA_MIN_FREE_GB` (5 GB); the app keeps the clips and sends them later.
+- The worker pings `HEALTHCHECK_URL` every 5 minutes from a thread while its loop has come round in the last 3 hours, so a long Hermes session does not look like a dead server.
+- `mamactl health [--send]`: free disk, jobs per state, versions, device reports, battery (and its charge limit) and disk health (smartctl). `mamactl notify`. A failing Telegram never stops a command.
+- `install.sh`: timers `mama-maintenance` (03:30), `mama-update` (04:30, root), `mama-health` (Sunday 09:00), journald capped at 500 MB, `RuntimeWatchdogSec=60` (active where `/dev/watchdog` exists; the GitHub runner has none), smartmontools.
+- `server/deploy/update.sh`: newest `server-v*` tag, `install.sh` as the test (and `mamactl e2e` once it exists), back to the previous commit on failure, Telegram either way; refuses to update a repo with local changes.
+- CI proves: timers enabled; an old job's layers cleaned while a fresh one keeps them; the guard cleans the fresh one when forced; a tag with a broken `install.sh` is rolled back with both services still active; a good tag is taken; a second run says up to date.
+- HANDOVER: BIOS "power on after AC loss", the archive disk in five commands, updates by tag.
+
 ## 2026-12-12 · Lip sync (editor E15) and Jure's music track (E16)
 
 | | |
