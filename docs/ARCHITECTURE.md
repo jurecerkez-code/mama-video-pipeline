@@ -97,8 +97,8 @@ Jure is in Berlin and mom's laptop is in Croatia, so the client must never need 
 - **Report:** the client posts its version, pending packages, free disk space and its last 50 log lines. `mamactl devices` shows them; if mom's laptop has not reported for 7 days, Jure gets a Telegram notice.
 - **Update, without touching her laptop:**
   1. Jure pushes a tag `client-v0.3.0`. GitHub Actions builds `MamaUploader.exe` and attaches it to that GitHub release (only on these tags, FACTS B6).
-  2. The server's daily `mamactl maintenance` runs `mamactl client sync`: it downloads the exe of the newest client release with `gh release download --pattern MamaUploader.exe` ([FACTS B8](FACTS.md#build-machine-server-host-ci)), which is already logged in since HANDOVER part C, and publishes it with its SHA 256. `mamactl client publish <exe>` does the same by hand, for an immediate update.
-  3. The client asks `/v1/client/latest` at start and every hour while it is idle. A newer version is downloaded over Tailscale, its hash checked, and the app restarts into it only while idle: no window open, nothing being copied or sent. A new version that fails to start falls back to the previous exe, and the report says so.
+  2. The server's daily `mamactl maintenance --apply` runs `mamactl client sync`: it reads the newest non draft `client-v*` release of the public repo through the GitHub REST API (no login; `GITHUB_TOKEN` only raises the limit, [FACTS B9](FACTS.md#build-machine-server-host-ci)), downloads `MamaUploader.exe`, checks it against the release's `MamaUploader.exe.sha256`, and publishes it in `/data/client/` with its SHA 256 (the version before stays for a client that falls back). `mamactl client publish <exe> --version X` does the same by hand, for an immediate update.
+  3. The client (`client/mama_uploader/update.py`) reports and asks `/v1/client/latest` one minute after start and every hour. A newer version is downloaded over Tailscale into `update/` (a broken download goes on where it stopped), its size and hash checked, and the app switches only while idle: no camera window, nothing being copied or sent. Switching renames the running `MamaUploader.exe` to `MamaUploader.old.exe`, puts the new exe in its place, hands over the single instance lock and starts it with `--after-update`; the new version confirms once it watches for the camera, then the old process exits. No confirmation within 60 s: the old exe is put back, the version is remembered as bad and never tried again, and the next report says so (`mamactl devices`).
 
 ## 3. Upload API (inbox)
 
@@ -371,10 +371,11 @@ mamactl dev                    build machine only: start the inbox in the foregr
 mamactl mode shadow|auto
 mamactl device add <name>       create a device token for a client
 mamactl enqueue <folder>       turn a local folder into a job (tests, golden set)
-mamactl devices                 last report of every client (version, pending, free disk, errors)
-mamactl client publish <exe>    make a new client version available for remote update
+mamactl devices [--log]         last report of every client (version, pending, free disk, update result; --log: its last log lines)
+mamactl client publish <exe> --version X   make a new client version available for remote update
 mamactl client sync             publish the exe of the newest client-v* GitHub release (daily, inside maintenance)
-mamactl maintenance [--apply]   retention, disk space, device report checks and client sync (daily timer); built: retention, dry run unless --apply
+mamactl client status           the published client version and its SHA 256
+mamactl maintenance [--apply]   devices silent for 7 days (Telegram), client sync, retention (daily timer); dry run unless --apply
 mamactl test-mail | test-telegram | test-llm
 mamactl review-link             one time link that opens the review page in a browser on the tailnet (D16)
 mamactl versions <job>          the versions of one job, their notes and the open comments

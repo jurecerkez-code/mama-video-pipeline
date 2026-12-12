@@ -291,3 +291,20 @@ What changed (Jure's choices in chat on 12 Dec):
 - `IMPLEMENTATION_PLAN` section **Now** with `Now order: 0.1, 5.4, 3.5, 5.3, 4.3, 6.1`: what cannot be fixed from Berlin after the trip on 22 Dec comes first. `tools/next.py` reads it and picks the first unfinished block of that order.
 - `docs/claude/mama-video-SKILL.md` refreshed to the skill's latest version (10 Dec, 16:11): `card_top`, mirror check, long sources in windows, recipes from one long take, batch delivery.
 
+## 2026-12-12 · Block 5.4: reports and the remote update of mom's app
+
+| | |
+|---|---|
+| Commits | branch `plan-dec-12` (PR #7) |
+| Machine | none (cloud), tests on Linux with a real inbox on a free port |
+| Check | `pytest -q tests`: 183 passed (11 unit, 3 acceptance new) |
+| Result | tasks 1 and 2 of Block 5.4 done; task 3 needs the installed exe on Jure's Windows laptop and a first `client-v*` release |
+
+What changed:
+- Server: `/v1/devices/report`, `/v1/client/latest`, `/v1/client/download/{version}` (byte ranges) in `server/inbox/client_routes.py`; `pipeline/clients.py` publishes exes into `/data/client/` (keeps the one before for a fallback), syncs the newest non draft `client-v*` release of the public repo through the GitHub REST API (no `gh` login, FACTS B9) and checks it against the release's `MamaUploader.exe.sha256`; stores reports; finds devices silent for 7 days.
+- `mamactl devices [--log]`, `mamactl client publish|sync|status`; `mamactl maintenance --apply` now also sends a Telegram for a silent device and runs `client sync`.
+- Client: `mama_uploader/update.py`. Report and update check one minute after start and every hour; download into `update/` with resume, size and SHA 256 checked; switch only while idle (no camera clips, nothing sending, the send lock free): the running exe is renamed to `MamaUploader.old.exe`, the new one put in place, the single instance lock handed over, the new exe started with `--after-update <marker>`; it confirms once it watches for the camera and the old process exits. No confirmation within 60 s: the old exe goes back, the version is remembered as bad, the report says so. From source it only reports.
+- GitHub Actions: the release now carries `MamaUploader.exe.sha256`.
+
+Next for Jure: merge PR #7, push the tag `client-v0.1.0` (the first release with the updater), install it with `install.ps1` on the Windows laptop, then follow BUILD_GUIDE 5.4 "Check" with a `client-v0.2.0`.
+
