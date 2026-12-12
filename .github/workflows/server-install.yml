@@ -26,6 +26,50 @@ jobs:
           mamactl test-mail --to test@example.com || test $? -eq 2
           test "$(systemctl is-active mama-inbox)" = active
           test "$(systemctl is-active mama-worker)" = active
+      - name: Timers are enabled (D20)
+        run: |
+          for t in mama-maintenance.timer mama-health.timer mama-update.timer; do test "$(systemctl is-enabled $t)" = enabled; done
+          systemctl list-timers 'mama-*' --no-pager
+      - name: Maintenance cleans old render layers, the disk guard cleans at once (D20)
+        run: |
+          D="$RUNNER_TEMP/mama-data"
+          cat > "$RUNNER_TEMP/fake_jobs.py" <<'PY'
+          import datetime as dt, sys
+          from pathlib import Path
+          sys.path.insert(0, "server")
+          from pipeline import db
+          data = Path(sys.argv[1]); con = db.connect(data)
+          for jid, days in (("OLD", 9), ("TODAY", 0)):
+              job = data / "jobs" / jid
+              for rel in ("work/zoomed.mkv", "work/native.mkv", "out.mp4", "versions/v1/out.mp4"):
+                  (job / rel).parent.mkdir(parents=True, exist_ok=True); (job / rel).write_bytes(b"x" * 1000)
+              db.set_state(con, jid, "done")
+              when = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).isoformat(timespec="seconds")
+              con.execute("UPDATE jobs SET updated_at=? WHERE id=?", (when, jid)); con.commit()
+          PY
+          PYTHONPATH= server/.venv/bin/python "$RUNNER_TEMP/fake_jobs.py" "$D"
+          mamactl maintenance --apply
+          test ! -e "$D/jobs/OLD/work/zoomed.mkv" && test -e "$D/jobs/OLD/out.mp4" && test -e "$D/jobs/TODAY/work/zoomed.mkv"
+          MAMA_GUARD_PCT=100 mamactl maintenance --apply
+          test ! -e "$D/jobs/TODAY/work/zoomed.mkv" && test -e "$D/jobs/TODAY/versions/v1/out.mp4"
+          mamactl health
+      - name: A broken server tag is rolled back by itself, a good one is taken (D20)
+        run: |
+          git config user.email ci@example.com && git config user.name ci
+          good="$(git rev-parse HEAD)"
+          git checkout -q -b broken-on-purpose
+          sed -i '2i echo broken on purpose for the rollback test; exit 1' server/deploy/install.sh
+          git commit -qam "broken install, only for the rollback test"
+          git tag server-v99.0.0
+          git checkout -q --detach "$good"
+          if sudo bash server/deploy/update.sh --offline; then echo "update.sh should have failed" >&2; exit 1; fi
+          test "$(git rev-parse HEAD)" = "$good"
+          test "$(systemctl is-active mama-inbox)" = active && test "$(systemctl is-active mama-worker)" = active
+          git tag -d server-v99.0.0
+          git tag server-v1.0.0 "$good"
+          sudo bash server/deploy/update.sh --offline
+          test "$(git describe --tags --exact-match)" = server-v1.0.0
+          sudo bash server/deploy/update.sh --offline | grep -q "up to date"
       - name: Service logs when something failed
         if: failure()
         run: sudo journalctl -u mama-inbox -u mama-worker -n 80 --no-pager || true

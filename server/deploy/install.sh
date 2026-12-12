@@ -27,7 +27,7 @@ run_as() {
 }
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq python3 python3-venv ffmpeg git curl rsync
+apt-get install -y -qq python3 python3-venv ffmpeg git curl rsync smartmontools
 "$PYTHON" --version
 ffmpeg -version | sed -n '1p'
 if [[ ! -x "$VENV/bin/python" ]]; then
@@ -78,8 +78,59 @@ EOF
 }
 write_service mama-inbox dev
 write_service mama-worker worker
+
+# Decision D20: the server heals and cleans itself.
+# A job that runs once a day or week: a oneshot service plus its timer. Persistent: a run missed while the
+# laptop was off happens at the next boot.
+write_timer() {
+    local name="$1" when="$2" user="$3" command="$4"
+    cat > "/etc/systemd/system/$name.service" <<EOF
+[Unit]
+Description=Mama video pipeline $name
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=$user
+WorkingDirectory=$ROOT
+EnvironmentFile=/etc/mama-pipeline/.env
+ExecStart=$command
+EOF
+    cat > "/etc/systemd/system/$name.timer" <<EOF
+[Unit]
+Description=Mama video pipeline $name ($when)
+
+[Timer]
+OnCalendar=$when
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
+EOF
+}
+write_timer mama-maintenance "*-*-* 03:30:00" "$OWNER" "/usr/local/bin/mamactl maintenance --apply"
+write_timer mama-health "Sun *-*-* 09:00:00" "$OWNER" "/usr/local/bin/mamactl health --send"
+write_timer mama-update "*-*-* 04:30:00" root "/bin/bash $ROOT/server/deploy/update.sh"
+
+# Logs never grow past 500 MB.
+install -d -m 0755 /etc/systemd/journald.conf.d
+printf '[Journal]\nSystemMaxUse=500M\n' > /etc/systemd/journald.conf.d/mama.conf
+systemctl restart systemd-journald || true
+# A frozen machine restarts by itself when it has a hardware watchdog (most laptops do).
+install -d -m 0755 /etc/systemd/system.conf.d
+printf '[Manager]\nRuntimeWatchdogSec=60\nRebootWatchdogSec=5min\n' > /etc/systemd/system.conf.d/mama-watchdog.conf
+if [[ -e /dev/watchdog || -e /dev/watchdog0 ]]; then
+    systemctl daemon-reexec
+    echo "watchdog: on (/dev/watchdog)"
+else
+    echo "watchdog: this machine has no /dev/watchdog; the setting waits for one"
+fi
+
 systemctl daemon-reload
 systemctl enable --now mama-inbox mama-worker
+systemctl enable --now mama-maintenance.timer mama-health.timer mama-update.timer
 PYTHONPATH= "$VENV/bin/python" -m pytest -q "$ROOT/tests"
 # A service is "activating" for a moment after start; wait for it, and show why when it does not come up.
 for svc in mama-inbox mama-worker; do
@@ -93,6 +144,10 @@ for svc in mama-inbox mama-worker; do
         exit 1
     fi
 done
-echo "install.sh OK. Services:"
+for tmr in mama-maintenance.timer mama-health.timer mama-update.timer; do
+    [[ "$(systemctl is-enabled "$tmr" || true)" == enabled ]] || { echo "$tmr is not enabled" >&2; exit 1; }
+done
+echo "install.sh OK. Services and timers:"
 systemctl is-active mama-inbox mama-worker
+systemctl list-timers 'mama-*' --no-pager || true
 echo "Check handover: mamactl devices && mamactl jobs (mamactl e2e follows with Block 4.2)"

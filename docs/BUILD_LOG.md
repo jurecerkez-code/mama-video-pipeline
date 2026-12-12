@@ -256,3 +256,55 @@ Later the same day (Jure: Hermes' edits must be technically the same as Claude's
 - Found in the code, to measure on the golden videos next: the pipeline renders at 17 MB instead of Claude's 28.5 MB (mail limit, FACTS M2 rechecked), used `veryfast`, sets ParlaSpeech-HR instead of `large-v3` in `.env.example` (D12), and decodes smile candidates in one pass; the skill lets Hermes set `clean_regions: false` on a pre-cut source, which removes the silence cuts and the zoom punches, and rebuild `tr.json` by hand after `assemble` (E9 not built).
 - `mamactl maintenance` takes its days from `RAW_RETENTION_DAYS`.
 - Decision D4 revised (Jure): attachment cap 25 MB instead of 17 (`MAX_MAIL_MB`, the skill's `max_mb`, the gate's default, scenario 05 "at most 25 MB" on Jure's word, docs). FACTS M2 corrected: the 25 MB message limit does not leave only 18 MB, because smtp.gmail.com advertises `SIZE 35882577` for the encoded message. `gate.send_message` compares the message with the server's SIZE before sending and allows at least 1 Mbit/s for the upload; `mamactl test-mail --attach <mp4>`.
+
+## 2026-12-10 · Claude's lessons from three real videos, decision D6, editor E13 and E14
+
+| | |
+|---|---|
+| Commits | branch `claude/dec-10-name-tag-booking-card-workflow` |
+| Machine | none (Claude's cloud workspace in the chat with Jure); videos rendered there with Claude's copy of the editor |
+| Check | `pytest -q tests`: all passed, including `tests/unit/test_editor_overlays.py` |
+| Result | docs and skill done; E13 and E14 still need the golden render before and after on the build machine |
+
+What changed:
+- D6 decided by Jure on 7 Dec: mom's name tag (Ružica Čerkez, mag. ing. prehrambene tehnologije, nutricionistica, fitoterapeutkinja) lower left after the intro, and a booking card (Konzultacije o prehrani, NARUČI SE, nutricentarzg.com) at the end, on every kind of video; nothing on the cover (E3 dropped).
+- Editor E13 (name tag, booking card, `card_top`, `overlays`) and E14 (`join --hflip` for mirrored recordings).
+- Hermes skill: the two layers and a section of lessons from the 7 to 10 Dec edits; Claude's full workflow in `skills/mama-video-auto/references/claude-workflow.md`, the step by step log of 10 Dec in `docs/worklogs/`, Claude's skill copy in `docs/claude/`, its helper scripts in `tools/claude_helpers/`.
+
+Surprises: the camera recorded every clip of 9 Dec mirrored; whisper large-v3 on 8 GB is OOM killed above about 4 min of audio even window by window in one process; a whole recipe segment as one region stretches the captions over it.
+
+## 2026-12-12 · Plan of 12 December: decisions D17 to D20, six new blocks, a Now order
+
+| | |
+|---|---|
+| Commits | branch `plan-dec-12` (on top of PR #6) |
+| Machine | none (cloud) |
+| Check | `pytest -q tests`: 169 passed |
+| Result | plan only; no code changed except `tools/next.py` |
+
+What changed (Jure's choices in chat on 12 Dec):
+- D17 two keys: Hermes in two sessions (decide, then verify the finished video with stills into `review.json`), the code measures the whole video into `quality.json`, the mail needs both. Blocks 2.2 and 2.3.
+- D18 brand kit with fixed assets (name tag, booking cards, a 2 s outro Jure chose, music beds) checked by hash, and render in layers so a text change costs minutes. Blocks 1.4 and 1.5.
+- D19 mom asks for changes by replying to the mail; the hackathon Gmail becomes the pipeline Gmail (replaces D14 before the server reads mail). Block 7.2; Block 0.1 sets the account up.
+- D20 the server heals and cleans itself (watchdog, Healthchecks, maintenance timer, disk guard, nightly update with rollback, archive disk). Block 3.5. Mom's laptop copies stay until Jure decides; the 14 day deletion is out of Block 5.1.
+- The former Blocks 2.2 and 2.3 are now 2.4 and 2.5; older entries in this log keep the old numbers. 29 blocks.
+- `IMPLEMENTATION_PLAN` section **Now** with `Now order: 0.1, 5.4, 3.5, 5.3, 4.3, 6.1`: what cannot be fixed from Berlin after the trip on 22 Dec comes first. `tools/next.py` reads it and picks the first unfinished block of that order.
+- `docs/claude/mama-video-SKILL.md` refreshed to the skill's latest version (10 Dec, 16:11): `card_top`, mirror check, long sources in windows, recipes from one long take, batch delivery.
+
+## 2026-12-12 · Block 5.4: reports and the remote update of mom's app
+
+| | |
+|---|---|
+| Commits | branch `plan-dec-12` (PR #7) |
+| Machine | none (cloud), tests on Linux with a real inbox on a free port |
+| Check | `pytest -q tests`: 183 passed (11 unit, 3 acceptance new) |
+| Result | tasks 1 and 2 of Block 5.4 done; task 3 needs the installed exe on Jure's Windows laptop and a first `client-v*` release |
+
+What changed:
+- Server: `/v1/devices/report`, `/v1/client/latest`, `/v1/client/download/{version}` (byte ranges) in `server/inbox/client_routes.py`; `pipeline/clients.py` publishes exes into `/data/client/` (keeps the one before for a fallback), syncs the newest non draft `client-v*` release of the public repo through the GitHub REST API (no `gh` login, FACTS B9) and checks it against the release's `MamaUploader.exe.sha256`; stores reports; finds devices silent for 7 days.
+- `mamactl devices [--log]`, `mamactl client publish|sync|status`; `mamactl maintenance --apply` now also sends a Telegram for a silent device and runs `client sync`.
+- Client: `mama_uploader/update.py`. Report and update check one minute after start and every hour; download into `update/` with resume, size and SHA 256 checked; switch only while idle (no camera clips, nothing sending, the send lock free): the running exe is renamed to `MamaUploader.old.exe`, the new one put in place, the single instance lock handed over, the new exe started with `--after-update <marker>`; it confirms once it watches for the camera and the old process exits. No confirmation within 60 s: the old exe goes back, the version is remembered as bad, the report says so. From source it only reports.
+- GitHub Actions: the release now carries `MamaUploader.exe.sha256`.
+
+Next for Jure: merge PR #7, push the tag `client-v0.1.0` (the first release with the updater), install it with `install.ps1` on the Windows laptop, then follow BUILD_GUIDE 5.4 "Check" with a `client-v0.2.0`.
+

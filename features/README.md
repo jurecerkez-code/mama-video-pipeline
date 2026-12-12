@@ -16,6 +16,9 @@ The whole project in one line is [00_success.feature](00_success.feature): mom f
 | [07_build_machine.feature](07_build_machine.feature) | accounts, the build machine and the editor on Windows, before any pipeline code |
 | [08_self_check.feature](08_self_check.feature) | executable checks of the pipeline's own decisions |
 | [09_review.feature](09_review.feature) | versions, the review page and timed corrections (D16) |
+| [10_quality.feature](10_quality.feature) | brand kit, render in layers, Hermes in two sessions, the quality card (D17, D18) |
+| [11_self_healing.feature](11_self_healing.feature) | the server cleans and heals itself (D20) |
+| [12_changes_by_mail.feature](12_changes_by_mail.feature) | mom asks for changes by replying (D19) |
 
 ## Tags
 

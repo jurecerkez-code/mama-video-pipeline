@@ -25,7 +25,7 @@
 
 **Correcting a video:** `mamactl review-link` opens the review page: versions, a timeline, comments pinned to a second, "Napravi v2" (decision D16).
 
-**New here? Open [ROADMAP.md](docs/ROADMAP.md) first:** the whole build as 23 numbered steps on one page, in five modules you can test one by one.
+**New here? Open [ROADMAP.md](docs/ROADMAP.md) first:** the whole build as 29 numbered steps on one page, in five modules you can test one by one.
 
 1. **Where am I?** Run `python tools/next.py`. It prints the progress and the next block with its tasks.
 2. **What do I do?** Open that block in the [build guide](docs/BUILD_GUIDE.md). It says on which machine, what you do yourself, and the exact prompt for the agent.
@@ -34,9 +34,10 @@
 
 ```text
 $ python tools/next.py
-Mama Video Pipeline · build status · 0/23 blocks done
+Mama Video Pipeline · build status · 2/29 blocks done
   ...
-Next: step 1 of 23 · Block 0.1 Accounts and keys
+Now, before everything else: Block 0.1, 5.4, 3.5, 5.3, 4.3, 6.1 (IMPLEMENTATION_PLAN, section Now)
+Next: step 1 of 29 · Block 0.1 Accounts and keys
   Done when: a test mail from the sender account reached you, the bot sent you a Telegram message, and both model names appear in Nebius' `/v1/models` list.
   How:       docs/BUILD_GUIDE.md#block-01-accounts-and-keys
 ```
@@ -72,7 +73,7 @@ Scenario: Recording to inbox with nobody in between
   And Jure did nothing between her click and her email
 ```
 
-Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Facebook. Until now every video went through Jure and Claude by hand. This repository turns that into a pipeline with nobody in between, in the style mom and Jure already approved: captions word by word, green banner, site card, light music, gentle zoom, and a first frame that works as the cover.
+Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Facebook. Until now every video went through Jure and Claude by hand. This repository turns that into a pipeline with nobody in between, in the style mom and Jure already approved: captions word by word, green banner, mom's name tag with her titles after the intro, a booking card for online consultations at the end, light music, gentle zoom, and a first frame that works as the cover. The same look on all three kinds: a single video (one or more clips), a series (each part one or more clips) and a recipe (one or more clips).
 
 | Mom does | The system does |
 |---|---|
@@ -179,7 +180,7 @@ mama-video-pipeline/
 ├── README.md                 you are here
 ├── AGENTS.md                 rules for Claude Code, Hermes, Codex
 ├── docs/
-│   ├── ROADMAP.md            the whole build on one page: 8 phases, 23 steps, 5 modules
+│   ├── ROADMAP.md            the whole build on one page: 8 phases, 29 steps, 5 modules
 │   ├── BUILD_GUIDE.md        how to do each step: where, who, prompt, check
 │   ├── SETUP_MAP.md          what is set up at mom's and what on your side
 │   ├── TESTING.md            handshake tests, end to end tests, chaos drills
@@ -214,7 +215,6 @@ mama-video-pipeline/
 
 | # | Question | Default if not decided |
 |---|---|---|
-| [D6](docs/DECISIONS.md#d6-credentials-on-the-cover--draft-ready-mom-confirms) | Which credentials line goes on the cover? Draft: "Ružica Čerkez · nutricionistica i fitoterapeutkinja" | nothing drawn until mom confirms |
 | [D8](docs/DECISIONS.md#d8-server-host-) | Server host: an old laptop at mom's or the ProBook? | building does not wait: decide by Block 6.2 |
 
 ---

@@ -9,7 +9,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D3 | Hermes decides, code renders and guards (revised 4 Dec 2026) | ✅ |
 | D4 | Mail attachment only, 25 MB target (revised 7 Dec 2026) | ✅ 🔁 |
 | D5 | Shadow mode first, then auto | ✅ |
-| D6 | Credentials line on the cover | ❓ (draft ready, mom confirms) |
+| D6 | Mom's name tag and booking card on every video, nothing on the cover (decided 7 Dec 2026) | ✅ |
 | D7 | Custom resumable upload instead of Syncthing | ✅ |
 | D8 | Server host | ❓ |
 | D9 | Camera settings | ✅ |
@@ -20,6 +20,10 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D14 | Jure's own Gmail, Telegram bot and Nebius key while building | ✅ 🔁 |
 | D16 | Versions and a review page with a timeline; v2 later | ✅ |
 | D15 | Still images to Nebius: up to 20 per Hermes session, 6 per gate attempt | ✅ |
+| D17 | Two keys: Hermes checks the finished video, the code measures it, the mail needs both | ✅ |
+| D18 | Brand kit with fixed assets, a 2 s outro, render in layers | ✅ |
+| D19 | Mom asks for changes by replying to the mail; the hackathon Gmail becomes the pipeline Gmail | ✅ |
+| D20 | The server heals and cleans itself; an archive disk; mom's laptop copies stay for now | ✅ 🔁 |
 
 ## D1 Three kinds: one video, series, recipe ✅
 Jure's decision (1 Dec 2026). When mom connects the camera the app asks **"Što šalješ?"**:
@@ -53,15 +57,13 @@ First version (30 Nov): 17 MB, from the belief that the 25 MB message limit left
 ## D5 Shadow mode first ✅
 The first 5 jobs mail the result to Jure only. When 5 in a row are good enough to send unchanged: `mamactl mode auto`.
 
-## D6 Credentials on the cover ❓ (draft ready, mom confirms)
-What Jure told (1 Dec 2026): Ružica Čerkez; fitoterapeutkinja, nutricionistica, prehrambena biotehnologinja; completed Chinese medicine and preclinical medicine; runs the holistic centre Biram zdravlje, Zavrtnica 17, Zagreb; posts as Nutricentar ZG (nutricentarzg), Biram zdravlje and Ružica Čerkez. These titles could not be checked online, so the exact wording comes from mom.
+## D6 Mom's name tag and booking card ✅
+Decided by Jure on 7 Dec 2026 after mom's request (her Word script and WhatsApp: her titles on screen and a "naruči se" button):
+- Name tag on every video, NOT on the cover: lower left below the captions, for 5 s from the moment the intro leaves (about 3 to 4 s after she starts talking; she asked for "3 s after I start", starting at the intro end keeps the cover clean). Text, female forms chosen by Jure: `Ružica Čerkez` / `mag. ing. prehrambene tehnologije` / `nutricionistica, fitoterapeutkinja`. Not "nutricionist, fitoterapeut" and not the initials "R.Č.".
+- Booking card instead of the plain `nutricentarzg.com` card: `Konzultacije o prehrani`, a green `NARUČI SE` button and `nutricentarzg.com`, at the bottom below the captions, from her closing sentence to the end. A button inside a video cannot be clicked: the real link goes in the post or on the profile (link in bio, Facebook page button).
+- Built as editor change E13 (on by default; `name_tag: false` and `card_style: "text"` turn them off). The cover credentials line (E3) is dropped.
 
-Draft lines for the cover (max 64 characters, one line under the green subtitle):
-- A: `Ružica Čerkez · nutricionistica i fitoterapeutkinja`
-- B: `Ružica Čerkez · nutricionistica`
-- C: `Ružica Čerkez · Biram zdravlje`
-
-Open: which line (or another), and whether the site card stays `nutricentarzg.com` for every video. Until mom confirms, `credentials` stays empty and nothing is drawn.
+Earlier draft (1 Dec 2026, from what Jure told): a credentials line under the subtitle pill on the cover; replaced by the above.
 
 ## D7 Custom resumable upload ✅
 Syncthing was considered. With the "wait until the server confirmed" flow, the client needs an explicit receipt per file, which a direct API gives for free. Fewer apps on mom's laptop, about 200 lines of code, fully under our control.
@@ -138,4 +140,36 @@ Jure's choice (5 Dec 2026, option C of [STATUS.md](STATUS.md#timeline-and-versio
 - **Hermes repairs, it does not start over:** the worker translates every comment into the source second and the words there; Hermes changes only those places and keeps every other decision.
 - **v2 (FACTS P7) later:** it is macOS and Linux only and days old, so it is tried on the Ubuntu server host once that runs in Zagreb, never with `v2 push` for mom's footage.
 - Details: ARCHITECTURE section 5, "Versions and the review page".
+
+## D17 Two keys: Hermes checks the finished video, the code measures it, the mail needs both ✅
+Jure (12 Dec 2026): Hermes must analyse the video, follow the cookbook, check that everything is right, and only then may the video go to mom; the check covers the whole video, technically right, made to convert, simple to follow.
+- **Two Hermes sessions per job:** session A analyses and decides (`decision.json`, `config.json`); the worker renders; session B checks the finished `out.mp4` against `references/checklist.md` with stills cut by the code and writes `review.json`. One way back from B to A with the reasons, a second failure holds the job.
+- **The cookbook (`references/kuharica.md`)** is Claude's approved `mama-video` skill, word for word, kept equal by a test, so Claude and Hermes never drift apart.
+- **The code measures the rest (`quality.json`):** format, size, loudness, black or frozen frames, sharpness, lip sync, cuts inside words, zoom timing, safe zone, text off her face, caption reading speed, time to the first word, dead air, length, card and outro time. Limits in `assets/brand/quality.json`, first measured on the approved golden videos.
+- **Two keys:** the gate mails only when `review.json` approves every point and `quality.json` passes. Hermes still has no way to mail anyone.
+- Whether a video converts shows only in the platform statistics (Later: Learn); the card makes sure every video follows the recipe that already worked.
+- Blocks 2.2 and 2.3.
+
+## D18 Brand kit with fixed assets, a 2 s outro, render in layers ✅
+Jure (12 Dec 2026): the credentials are not made again for every video; an outro with a call to action; as efficient as possible while staying exact.
+- **Brand kit:** `assets/brand/brand.json` holds every fixed text, colour, font and position; `tools/make_brand_assets.py` draws the name tag, the booking card (bottom and top) and the outro once; the gate checks each brand layer against its approved hash. A change of a title is one edit in `brand.json`, new assets, and Jure's approval.
+- **Outro:** 2 s after her last frame, with the logo, "Konzultacije o prehrani · nutricentarzg.com" and "Prati za još savjeta". Jure chose it; mom approves its look before it goes into the kit. It adds 2 s to every video.
+- **Music:** 3 or 4 ready beds instead of synthesis for every video.
+- **Render in layers:** cuts and zoom, voice, and text plus brand plus mix, each reused while its inputs do not change; E11 moves the zoom from a Python loop to OpenCV. A text change then costs minutes, not the whole render.
+- Blocks 1.4 and 1.5.
+
+## D19 Mom asks for changes by replying to the mail; the hackathon Gmail becomes the pipeline Gmail ✅
+Jure (12 Dec 2026).
+- **Channel:** mom replies to the mail that brought the video, in her own words. A screen in her app ("Moji videi") may come later.
+- **Pipeline Gmail:** the Gmail Jure made for a hackathon sends the videos and reads mom's replies (IMAP, app password, 2 Step Verification). It replaces Jure's own Gmail (D14), which the server should not read. Only mails from `MAIL_MOM` that answer a video mail are read.
+- **Safety:** a confirmation mail says what will change before the work; an unclear request gets one question back; at most 3 changes per video a day; earlier versions can always be sent again; for the first weeks Jure can stop any change from Telegram.
+- Block 7.2; Block 0.1 sets up the account.
+
+## D20 The server heals and cleans itself; an archive disk; mom's laptop copies stay for now ✅ 🔁
+Jure (12 Dec 2026): the server laptop is wiped and used only for this; it must repair itself and delete rubbish so it does not fill up.
+- **Heals:** systemd restarts services, the worker resumes jobs (built); a hardware watchdog restarts a frozen machine; Healthchecks mails Jure when the server goes silent; the weekly self test catches silent breakage; updates come only from `server-v*` tags, run the self test, and roll back by themselves when it fails. BIOS "power on after AC loss" is set by hand at mom's.
+- **Cleans:** render layers 7 days after `done` (long enough for mom's changes), raw clips after 30 days, logs capped, caches cleared; a disk guard cleans at once below 15 % and stops new uploads below 5 GB. Finals and versions are never deleted by the pipeline.
+- **Archive disk:** Jure's idea, a portable USB disk on the server host that keeps a copy of the finals and versions (and, if he wants, of the raw clips before retention deletes them).
+- 🔁 **Mom's laptop copies** (`Videos\Nutricentar`): stay until Jure decides; the device report warns when her disk runs low.
+- Block 3.5.
 

@@ -407,10 +407,30 @@ def retry(job: Path, con, from_stage: str | None = None) -> tuple[str, list[str]
     return stage, moved
 
 
+PING_EVERY_S = 300
+STUCK_AFTER_S = 3 * 3600   # longer than any stage, Hermes included
+
+
+def _pinger(beat: list) -> None:
+    """Decision D20: ping Healthchecks every 5 minutes while the worker loop is alive. A long Hermes session
+    keeps pinging; a loop that has not come round for 3 hours stops, and Healthchecks mails Jure."""
+    import time
+    from .notify import healthcheck
+    while True:
+        if time.monotonic() - beat[0] < STUCK_AFTER_S:
+            healthcheck(config.load())
+        time.sleep(PING_EVERY_S)
+
+
 def worker(data: Path, con, once: bool = False, every: int = 60) -> None:
     """Advance every job that is not finished yet. --once is one pass, used by tests and by hand."""
+    import threading
     import time
+    beat = [time.monotonic()]
+    if not once:
+        threading.Thread(target=_pinger, args=(beat,), name="healthcheck", daemon=True).start()
     while True:
+        beat[0] = time.monotonic()
         marks = ",".join("?" * len(ACTIVE))
         rows = con.execute(f"SELECT id, next_try_at FROM jobs WHERE state IN ({marks}) ORDER BY created_at",
                            ACTIVE).fetchall()

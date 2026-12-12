@@ -68,6 +68,16 @@ powershell -ExecutionPolicy Bypass -File client\install.ps1 -Token <token> -Serv
 
 `install.ps1` copies the exe to `%LOCALAPPDATA%\MamaUploader`, writes `client.toml`, puts it in Startup and starts it, hidden, waiting for the camera. It prints the Windows version and whether WebView2 is there. Run it again to update; `-Uninstall` stops it and takes it out of Startup. Only one copy runs at a time, so stop the dev copy first (`install-dev.ps1 -Remove`).
 
+## Updates and reports from a distance (Block 5.4)
+
+The installed exe reports to the server one minute after start and every hour (version, packages still on the laptop, free disk, the last update result, its last 50 log lines) and updates itself while idle:
+
+1. Raise `__version__` in `mama_uploader/__init__.py`, commit, push a tag `client-v<that version>`. GitHub builds the exe and attaches it with its SHA 256 to the release.
+2. On the server: `mamactl client sync` (the daily `mamactl maintenance --apply` does it too).
+3. Within the hour the app downloads it, checks the hash, waits until no window is open and nothing is being sent, and restarts as the new version. If the new version does not start within a minute, the old one stays and `mamactl devices` shows why.
+
+Started from source (`python -m mama_uploader`) it only reports; updates are for the installed exe.
+
 ## Let it start with Windows (Jure's laptop, from source)
 
 ```powershell

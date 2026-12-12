@@ -8,13 +8,14 @@ from __future__ import annotations
 import datetime as dt
 import json
 import math
+import os
 import shutil
 import sys
 import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__, config, demo, detect, files, greeting, package, pending, upload, wipe
+from . import __version__, config, demo, detect, files, greeting, package, pending, update, upload, wipe
 from .log import log
 from .log import setup as setup_log
 
@@ -36,6 +37,11 @@ class Api:
         self._sending = False
         self._lock = threading.Lock()  # one upload at a time: hers or a waiting package sent later
         self._pending = None
+        self._updater = None
+
+    def idle(self) -> bool:
+        """Nothing on screen and nothing being sent: the only time the app may switch to a new version."""
+        return not self._sending and not self._clips and not self._cam_clips
 
     def _use_camera(self, cam_clips: list) -> None:
         """Remember the camera's clips twice: as objects for the wipe and as dicts for the page."""
@@ -311,7 +317,7 @@ def keep_running_on_x(window, api: Api) -> None:
     form.FormClosing += on_form_closing
 
 
-def run(demo_mode: bool = True, debug: bool = False) -> None:
+def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> None:
     """demo_mode: window opens at once with fake clips. Otherwise the app starts hidden and waits for the camera."""
     import webview
     from webview.dom import DOMEventHandler
@@ -351,6 +357,13 @@ def run(demo_mode: bool = True, debug: bool = False) -> None:
                 )
                 api._pending.start()
                 log.info("packages that wait on this laptop are sent at start and every 15 min")
+                # Block 5.4: report to the server and update itself while idle (ARCHITECTURE section 2)
+                api._updater = update.Updater(cfg.server_url, cfg.device_token, config.app_dir(), package.videos_dir(),
+                                              api.idle, api._lock)
+                api._updater.start(exit_app=lambda: os._exit(0))
+                log.info("report and update check at start and every hour")
+            update.confirm_started(after_update)
+            update.clean_after_update()
         win.events.loaded.wait()
         log.info("page loaded")
         win.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True, debounce=500)

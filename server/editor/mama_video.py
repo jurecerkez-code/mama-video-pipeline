@@ -14,6 +14,9 @@ import numpy as np
 W, H, FPS = 1080, 1920, 30
 GREEN = "&H0057D97E&"              # current word highlight
 BOX = "&H00418E3E&"                # banner / card green
+# E13 (decision D6, Dec 2026): on every video a name tag after the intro and a booking card at the end
+NAME_TAG = ["Ružica Čerkez", "mag. ing. prehrambene tehnologije", "nutricionistica, fitoterapeutkinja"]
+BOOK_CARD = ["Konzultacije o prehrani", "NARUČI SE", "nutricentarzg.com"]
 
 
 def run(cmd):
@@ -243,7 +246,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 ev.append(f"Dialogue: 0,{ts(s)},{ts(e)},Cap,,0,0,0,,{pop}{' '.join(parts)}")
         cw = self.c.get("card_from_word")
         card = next((t[1] for t in TW if t[0].strip("„“.,:;?!") == cw), max(0, DUR - 4)) - 0.05 if cw else max(0, DUR - 4)
-        ev.append(f"Dialogue: 2,{ts(card)},{ts(DUR)},End,,0,0,0,,{{\\fscx88\\fscy88\\t(0,160,\\fscx100\\fscy100)\\fad(150,0)}}{self.c.get('card', 'nutricentarzg.com')}")
+        if self.c.get("card_style", "book") == "text":   # E13: old plain site card; default is the booking card PNG
+            ev.append(f"Dialogue: 2,{ts(card)},{ts(DUR)},End,,0,0,0,,{{\\fscx88\\fscy88\\t(0,160,\\fscx100\\fscy100)\\fad(150,0)}}{self.c.get('card', 'nutricentarzg.com')}")
+        self.card_t = card
         # recipe notes: small orange boxes under the banner; t = src seconds, dur = output seconds, \N = line break
         for nt in self.c.get("notes", []):
             s = self.remap(nt["t"]); e = min(DUR - 0.3, s + nt.get("dur", 4.0))
@@ -366,6 +371,48 @@ def intro_png(cfg, path):
     im.save(path)
 
 
+# ---------------------------------------------------------------- E13: name tag + booking card (PNG layers)
+def _shadow(im, box, r):
+    from PIL import Image, ImageDraw, ImageFilter
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle(box, r, fill=(0, 0, 0, 110))
+    return Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(14)))
+
+
+def name_tag_png(cfg, path, x=50, bottom=1600):
+    """Mom's name (green box) and titles (dark box) lower left, below the captions. cfg name_tag: [name, line, ...] or false."""
+    from PIL import Image, ImageDraw, ImageFont
+    name, *lines = cfg.get("name_tag", NAME_TAG)
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    fn, fl = ImageFont.truetype(font("ExtraBold"), 54), ImageFont.truetype(font("SemiBold"), 36)
+    nw = d.textlength(name, font=fn); lw = max(d.textlength(l, font=fl) for l in lines)
+    y1 = bottom - (44 + 48 * len(lines)); y0 = y1 - 88
+    im = _shadow(im, (x, y0, x + max(nw, lw) + 56, bottom), 20); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((x, y1 - 6, x + lw + 56, bottom), 18, fill=(0, 0, 0, 190))
+    d.rounded_rectangle((x, y0, x + nw + 56, y1 + 6), 18, fill=(62, 142, 65, 255))
+    d.text((x + 28, y0 + 15), name, font=fn, fill="white")
+    for i, l in enumerate(lines): d.text((x + 28, y1 + 18 + i * 48), l, font=fl, fill="white")
+    im.save(path)
+
+
+def book_card_png(cfg, path, top=None):
+    """Booking card: line, green NARUČI SE button, site. Default y 1355 to 1611 (below the captions); cfg card_top moves it
+    (450 puts it under the banner, for recipe endings where food sits at the bottom of the frame). cfg book_card: [line, button, site].
+    The button cannot be clicked; the real link goes in the post or on the profile."""
+    from PIL import Image, ImageDraw, ImageFont
+    top = cfg.get("card_top", 1355) if top is None else top
+    t1, tb, ts = cfg.get("book_card", BOOK_CARD); F = lambda st, sz: ImageFont.truetype(font(st), sz)
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    f1, fb, fs = F("SemiBold", 40), F("Black", 68), F("ExtraBold", 40)
+    pw = 700; px0 = (W - pw) / 2; bw = d.textlength(tb, font=fb) + 120; bh = 104; yb = top + 70; bottom = yb + bh + 82
+    im = _shadow(im, (px0, top, px0 + pw, bottom), 28); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((px0, top, px0 + pw, bottom), 28, fill=(0, 0, 0, 190))
+    d.text((W / 2, top + 16), t1, font=f1, fill="white", anchor="mt")
+    d.rounded_rectangle(((W - bw) / 2, yb, (W + bw) / 2, yb + bh), bh / 2, fill=(62, 142, 65, 255), outline="white", width=4)
+    d.text((W / 2, yb + bh / 2 + 2), tb, font=fb, fill="white", anchor="mm")
+    d.text((W / 2, yb + bh + 18), ts, font=fs, fill="white", anchor="mt")
+    im.save(path)
+
+
 # ---------------------------------------------------------------- render
 def render(cfg):
     from PIL import Image
@@ -419,6 +466,22 @@ def render(cfg):
         fc = fc.replace(f"{assfilter()},fade=t=out", f"{assfilter()}[vs];[3:v]format=rgba,fade=t=out:st={T - 0.35:.3f}:d=0.35:alpha=1[ov];"
                         f"[vs][ov]overlay=0:0:enable='lte(t,{T:.3f})',fade=t=out")
         extra = ["-loop", "1", "-t", f"{DUR:.3f}", "-i", "work/intro.png"]
+    # E13 PNG layers: name tag for 5 s when the intro leaves (3 s without intro), booking card from card_from_word to the end,
+    # plus cfg overlays [{"png", "t0": seconds | "intro" | "card", "dur" (optional, else to the end)}]
+    lay = list(cfg.get("overlays", []))
+    if cfg.get("name_tag", NAME_TAG):
+        name_tag_png(cfg, "work/name_tag.png"); lay.insert(0, {"png": "work/name_tag.png", "t0": "intro", "dur": 5.0})
+    if cfg.get("card_style", "book") == "book":
+        book_card_png(cfg, "work/book_card.png"); lay.append({"png": "work/book_card.png", "t0": "card"})
+    ni = 3 + (1 if cfg.get("intro") else 0)
+    for k, o in enumerate(lay):
+        t0 = {"card": ed.card_t, "intro": ed.intro_T if cfg.get("intro") else 3.0}[o["t0"]] if isinstance(o["t0"], str) else o["t0"]
+        t1 = min(DUR, t0 + o["dur"]) if o.get("dur") else DUR
+        fx = f"fade=t=in:st={t0:.3f}:d=0.3:alpha=1" + (f",fade=t=out:st={t1 - 0.35:.3f}:d=0.35:alpha=1" if t1 < DUR else "")
+        tail = f",fade=t=out:st={fo:.3f}:d=0.3,format=yuv420p[vout]"
+        fc = fc.replace(tail, f"[pv{k}];[{ni + k}:v]format=rgba,{fx}[po{k}];[pv{k}][po{k}]overlay=0:0:enable='between(t,{t0:.3f},{t1:.3f})'" + tail)
+        extra += ["-loop", "1", "-t", f"{DUR:.3f}", "-i", o["png"]]
+        print(f"layer {o['png']} {t0:.2f}-{t1:.2f}", flush=True)
     out = cfg.get("out", "out.mp4")
     # two pass at a bitrate that lands under max_mb (E1: SendUserFile limit; pipeline passes MAX_MAIL_MB, 25)
     mb = float(cfg.get("max_mb", 28.5))
@@ -653,7 +716,17 @@ def plan(cfg):
     t_src = next((s + (card - ed.remap(s)) for s, e in ed.iv if ed.remap(s) <= card <= ed.remap(e)), cfg["start"])
     run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t_src + 0.5:.2f}", "-i", cfg["src"], "-frames:v", "1", "-vf",
          f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setpts=PTS-STARTPTS+{card + 0.5:.2f}/TB,{assfilter()},scale=360:-1", "work/preview.png"])
+    if cfg.get("card_style", "book") == "book":    # E13: booking card on the preview
+        from PIL import Image
+        book_card_png(cfg, "work/book_card.png"); im = Image.open("work/preview.png").convert("RGBA")
+        im.alpha_composite(Image.open("work/book_card.png").resize(im.size)); im.save("work/preview.png")
     print("preview: work/preview.png")
+    if cfg.get("name_tag", NAME_TAG):              # E13: name tag on a frame just after the intro (approximate source time)
+        name_tag_png(cfg, "work/name_tag.png")
+        run(["ffmpeg", "-v", "error", "-y", "-ss", f"{cfg['start'] + getattr(ed, 'intro_T', 0.0) + 1:.2f}", "-i", cfg["src"], "-i", "work/name_tag.png",
+             "-frames:v", "1", "-filter_complex", f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}[b];[b][1:v]overlay=0:0,scale=540:-1",
+             "work/name_tag_preview.png"])
+        print("name tag: work/name_tag_preview.png (must sit below the captions and clear of her face)")
     if cfg.get("intro"):   # first frame = what platforms show as the cover
         intro_png(cfg, "work/intro.png")
         run(["ffmpeg", "-v", "error", "-y", "-ss", f"{cfg['start']:.2f}", "-i", cfg["src"], "-i", "work/intro.png", "-frames:v", "1", "-filter_complex",
@@ -687,9 +760,10 @@ def assemble(base, out, segs):
     print(f"{out}: {off:.2f}s, {len(words)} words; use src.mov, start 0, end {off:.2f}")
 
 
-def join(out, clips):
+def join(out, clips, hflip=False):
     """Phone clips in play order -> one 1080x1920 30 fps source. Each clip's video is trimmed to whole frames and its audio
-    delayed by its start_time, then trimmed or padded to exactly that length, so audio never drifts ahead of the lips."""
+    delayed by its start_time, then trimmed or padded to exactly that length, so audio never drifts ahead of the lips.
+    E14: hflip mirrors every clip back (the camera recorded mirrored: the NutricentarZg shirt logo reads backwards)."""
     ins, fc, t = [], [], 0.0
     for i, f in enumerate(clips):
         n = int(re.findall(r"frame=\s*(\d+)", subprocess.run(["ffmpeg", "-i", f, "-vf", f"fps={FPS}", "-an", "-f", "null", "-"],
@@ -697,7 +771,7 @@ def join(out, clips):
         st = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time", "-of", "csv=p=0", f],
                             capture_output=True, text=True).stdout.strip().split(",")[0] or "0"
         d = n / FPS; ms = round(float(st) * 1000); ins += ["-i", f]
-        fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={FPS},"
+        fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,{'hflip,' if hflip else ''}fps={FPS},"
                   f"trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];[{i}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,"
                   f"adelay={ms}:all=1,atrim=end={d:.6f},apad=whole_dur={d:.6f},asetpts=PTS-STARTPTS[a{i}]")
         print(f"{t:8.2f}  {os.path.basename(f)}  ({d:.2f}s)"); t += d
@@ -710,7 +784,8 @@ def join(out, clips):
 if __name__ == "__main__":
     cmd, arg = sys.argv[1], sys.argv[2]
     if cmd == "analyze": analyze(arg)
-    elif cmd == "join": join(arg, sys.argv[3:])
+    elif cmd == "join":   # E14: optional --hflip anywhere after the command
+        a = [x for x in sys.argv[2:] if x != "--hflip"]; join(a[0], a[1:], "--hflip" in sys.argv)
     elif cmd == "assemble": assemble(arg, sys.argv[3], json.loads(sys.argv[4]))
     else:
         cfg = json.load(open(arg))
