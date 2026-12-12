@@ -5,7 +5,7 @@ Source: copied verbatim from Jure's `mama-video` skill (version of 2026-11-30). 
 ## Commands used by the pipeline
 | Stage | Command |
 |---|---|
-| prepare | `python3 mama_video.py join src.mp4 clip1.MP4 clip2.MP4 ...` |
+| prepare | `python3 mama_video.py join src.mp4 clip1.MP4 clip2.MP4 ...` (add `--hflip` when the recording is mirrored, E14) |
 | analyze | `python3 mama_video.py analyze src.mp4` |
 | candidates | `python3 mama_video.py candidates config.json` |
 | assemble (only if decision has segments) | `python3 mama_video.py assemble <job> <job>/asm '[[s,e],...]'` |
@@ -29,7 +29,7 @@ Keep output identical except for the change itself. Prove it by rendering golden
 |---|---|---|
 | E1 | `max_mb` config key, default 28.5; pipeline passes `MAX_MAIL_MB` (25 since 7 Dec, before 17) | `render`: `vk = int(min(6000, 28.5e6 * 8 / DUR / 1000 - 160))` |
 | E2 | Whisper model, threads and glossary from env `WHISPER_MODEL` (a model name or a folder with a converted CTranslate2 model; default the D12 winner `5roop/whisper-large-v3-ParlaSpeech-HR`, converted to int8 with the large-v3 tokenizer, fallback `large-v3`), with `vad_filter=True`, `condition_on_previous_text=False` and `hallucination_silence_threshold` against invented words in silence, `WHISPER_THREADS` (default 2) and `WHISPER_GLOSSARY` (file with her recurring terms, passed as `initial_prompt` instead of the hard coded line) | `analyze`: `WhisperModel("large-v3", ..., cpu_threads=2)`, `initial_prompt=` |
-| E3 | `intro.credentials`: small white line under the green subtitle pill on the cover; nothing drawn when empty | `intro_png` |
+| E3 | Dropped 7 Dec 2026 (decision D6): mom's titles go in the E13 name tag, never on the cover | |
 | E4 | (files written since 5 Dec 2026 for the review page, D16; the gate's use of them is still open) `plan` also writes `work/plan.json` (duration, cut count, card time, intro end, camera noise log) so the worker reads facts instead of parsing stdout, and `work/captions.json` (every caption word as the viewer sees it after the fixes, with its output time), so the gate checks exactly what is on screen and compares the render's duration with the plan within 0.3 s | `plan` |
 | E5 | `prefetch` command that downloads all models once; when `WHISPER_MODEL` is a Transformers model (the D12 winner), it converts it to CTranslate2 int8 with `ct2-transformers-converter` (transformers 4.50 or newer) and copies the standard `openai/whisper-large-v3` tokenizer into the folder (FACTS A7); it needs about 16 GB RAM, so a host with less gets the converted folder copied from the build machine instead (HANDOVER, After the prompt) | new |
 | E7 | `font()` loads Inter from `server/editor/fonts/` by path, and the captions pass `fontsdir` to ffmpeg's subtitles filter, so no font install and no `fc-match` | `font`, captions |
@@ -39,6 +39,8 @@ Keep output identical except for the change itself. Prove it by rendering golden
 | E10 | `speedups` from the decision become real: in `assemble`, a segment with a factor plays faster with its sound muted, and the transcript and the `notes` times follow it. Replaces the hand procedure in `skills/mama-video-auto/references/speedup-source.md` | `assemble` |
 | E11 | Faster zoom pass: `cv2.warpAffine` instead of PIL's affine transform (measured 4 Dec 2026 on a 1080x1920 frame: about 18 ms instead of about 100 ms), and a faster preset for the intermediate file. Kept only if golden video 1 stays at SSIM 0.98 or more against the current render | `render` |
 | E12 | `sheets <video>` writes the start and end contact sheets for any video, so the gate builds them from `out.mp4` instead of judging the raw source | new |
+| E13 | Built 10 Dec 2026 (decision D6). Name tag (`NAME_TAG`, lower left, 5 s from the intro end) and booking card (`BOOK_CARD`, from `card_from_word` to the end) drawn as transparent PNG layers and overlaid in the final mix; `plan` puts the card on `preview.png` and writes `work/name_tag_preview.png`. Config: `name_tag` (lines or `false`), `book_card` ([line, button, site]), `card_top` (default 1355; 450 = under the banner, for recipe endings with food at the bottom), `card_style` (`"book"` default, `"text"` = the old ASS site card, anything else = no card), `overlays` (extra PNG layers with `t0` seconds, `"intro"` or `"card"`). Same code renders Jure's videos from 7 Dec on. Golden video 1 before and after: still to render on the build machine; the expected difference is exactly the two layers | `subs`, `render`, `plan`, new `name_tag_png`, `book_card_png` |
+| E14 | Built 10 Dec 2026. `join --hflip`: mirrors every clip while joining. The camera recorded all clips of 9 Dec mirrored (the NutricentarZg shirt logo read backwards, talking and overhead alike); audio and timing do not change, so a transcript stays valid | `join` |
 
 ## Windows (found on the build machine, all fixed)
 

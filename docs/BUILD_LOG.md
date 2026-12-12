@@ -256,3 +256,19 @@ Later the same day (Jure: Hermes' edits must be technically the same as Claude's
 - Found in the code, to measure on the golden videos next: the pipeline renders at 17 MB instead of Claude's 28.5 MB (mail limit, FACTS M2 rechecked), used `veryfast`, sets ParlaSpeech-HR instead of `large-v3` in `.env.example` (D12), and decodes smile candidates in one pass; the skill lets Hermes set `clean_regions: false` on a pre-cut source, which removes the silence cuts and the zoom punches, and rebuild `tr.json` by hand after `assemble` (E9 not built).
 - `mamactl maintenance` takes its days from `RAW_RETENTION_DAYS`.
 - Decision D4 revised (Jure): attachment cap 25 MB instead of 17 (`MAX_MAIL_MB`, the skill's `max_mb`, the gate's default, scenario 05 "at most 25 MB" on Jure's word, docs). FACTS M2 corrected: the 25 MB message limit does not leave only 18 MB, because smtp.gmail.com advertises `SIZE 35882577` for the encoded message. `gate.send_message` compares the message with the server's SIZE before sending and allows at least 1 Mbit/s for the upload; `mamactl test-mail --attach <mp4>`.
+
+## 2026-12-10 · Claude's lessons from three real videos, decision D6, editor E13 and E14
+
+| | |
+|---|---|
+| Commits | branch `claude/dec-10-name-tag-booking-card-workflow` |
+| Machine | none (Claude's cloud workspace in the chat with Jure); videos rendered there with Claude's copy of the editor |
+| Check | `pytest -q tests`: all passed, including `tests/unit/test_editor_overlays.py` |
+| Result | docs and skill done; E13 and E14 still need the golden render before and after on the build machine |
+
+What changed:
+- D6 decided by Jure on 7 Dec: mom's name tag (Ružica Čerkez, mag. ing. prehrambene tehnologije, nutricionistica, fitoterapeutkinja) lower left after the intro, and a booking card (Konzultacije o prehrani, NARUČI SE, nutricentarzg.com) at the end, on every kind of video; nothing on the cover (E3 dropped).
+- Editor E13 (name tag, booking card, `card_top`, `overlays`) and E14 (`join --hflip` for mirrored recordings).
+- Hermes skill: the two layers and a section of lessons from the 7 to 10 Dec edits; Claude's full workflow in `skills/mama-video-auto/references/claude-workflow.md`, the step by step log of 10 Dec in `docs/worklogs/`, Claude's skill copy in `docs/claude/`, its helper scripts in `tools/claude_helpers/`.
+
+Surprises: the camera recorded every clip of 9 Dec mirrored; whisper large-v3 on 8 GB is OOM killed above about 4 min of audio even window by window in one process; a whole recipe segment as one region stretches the captions over it.

@@ -72,7 +72,7 @@ Scenario: Recording to inbox with nobody in between
   And Jure did nothing between her click and her email
 ```
 
-Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Facebook. Until now every video went through Jure and Claude by hand. This repository turns that into a pipeline with nobody in between, in the style mom and Jure already approved: captions word by word, green banner, site card, light music, gentle zoom, and a first frame that works as the cover.
+Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Facebook. Until now every video went through Jure and Claude by hand. This repository turns that into a pipeline with nobody in between, in the style mom and Jure already approved: captions word by word, green banner, mom's name tag with her titles after the intro, a booking card for online consultations at the end, light music, gentle zoom, and a first frame that works as the cover. The same look on all three kinds: a single video (one or more clips), a series (each part one or more clips) and a recipe (one or more clips).
 
 | Mom does | The system does |
 |---|---|
@@ -214,7 +214,6 @@ mama-video-pipeline/
 
 | # | Question | Default if not decided |
 |---|---|---|
-| [D6](docs/DECISIONS.md#d6-credentials-on-the-cover--draft-ready-mom-confirms) | Which credentials line goes on the cover? Draft: "Ružica Čerkez · nutricionistica i fitoterapeutkinja" | nothing drawn until mom confirms |
 | [D8](docs/DECISIONS.md#d8-server-host-) | Server host: an old laptop at mom's or the ProBook? | building does not wait: decide by Block 6.2 |
 
 ---

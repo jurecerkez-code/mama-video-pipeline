@@ -22,7 +22,7 @@ Each step is one block. The full "how" for every step (machine, your part, the a
 | | **1 · Editor** | | | |
 | 3 | [1.1 Install the editor](BUILD_GUIDE.md#block-11-install-the-editor) | editor and Whisper on Windows | agent | transcript of golden video 1 |
 | 4 | [1.2 Reproduce a known video](BUILD_GUIDE.md#block-12-reproduce-a-known-video) | an old video rendered again | agent | side by side looks the same |
-| 5 | [1.3 Editor changes](BUILD_GUIDE.md#block-13-editor-changes) | 25 MB limit, credentials line | agent | same video, under 25 MB |
+| 5 | [1.3 Editor changes](BUILD_GUIDE.md#block-13-editor-changes) | 25 MB limit, name tag and booking card | agent | same video, under 25 MB |
 | | **2 · Brain** | | | |
 | 6 | [2.1 Hermes edits one video](BUILD_GUIDE.md#block-21-hermes-edits-one-video) | Hermes edits with nobody typing | you + agent | `out.mp4` from Hermes alone |
 | 7 | [2.2 Golden comparison](BUILD_GUIDE.md#block-22-golden-comparison) | Hermes as good as you on 3 single videos | you judge | 3 of 3 you would send |
