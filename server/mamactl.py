@@ -18,6 +18,16 @@ sys.path[:] = [p for p in sys.path if not ("hermes" in p.lower() and "site-packa
 from pipeline import config, db  # noqa: E402
 
 
+def tell(cfg: dict, text: str) -> bool:
+    """One Telegram to Jure that never stops the command that sends it (no bot set, network down, Telegram off)."""
+    from pipeline.notify import telegram
+    try:
+        return telegram(cfg, text)
+    except Exception as exc:  # noqa: BLE001
+        print(f"Telegram nije poslan: {type(exc).__name__}")
+        return False
+
+
 def review_base(cfg: dict) -> str:
     """Where the review page answers: REVIEW_BASE_URL, else the inbox address."""
     return (cfg.get("REVIEW_BASE_URL") or f"http://{cfg.get('INBOX_BIND', '127.0.0.1')}:{cfg.get('INBOX_PORT', '8787')}").rstrip("/")
@@ -66,9 +76,14 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("review-link", help="one time link (10 min) that logs this browser into the review page (D16)")
     vs = sub.add_parser("versions", help="the versions of one job and the comments that made them (D16)")
     vs.add_argument("job")
-    mt = sub.add_parser("maintenance", help="devices silent for 7 days, the newest client release, and retention of raw "
-                                            "clips done for more than RAW_RETENTION_DAYS (30); changes things only with --apply")
+    mt = sub.add_parser("maintenance", help="devices silent for 7 days, the newest client release, raw clips after "
+                                            "RAW_RETENTION_DAYS (30), render layers after 7 days, old Hermes logs, the "
+                                            "disk guard and the archive disk (D20); changes things only with --apply")
     mt.add_argument("--apply", action="store_true", help="really delete; without it nothing changes")
+    hl = sub.add_parser("health", help="free disk, disk health, battery, jobs and versions; --send: as a Telegram (weekly timer)")
+    hl.add_argument("--send", action="store_true")
+    nt = sub.add_parser("notify", help="send Jure one Telegram line (used by server/deploy/update.sh)")
+    nt.add_argument("text")
     mt.add_argument("--days", type=int, default=None, help="days after done (default RAW_RETENTION_DAYS from the .env, else 30)")
     args = ap.parse_args(argv)
 
@@ -116,12 +131,11 @@ def main(argv: list[str] | None = None) -> None:
             print("--days mora biti barem 1")
             raise SystemExit(2)
         from pipeline import clients
-        from pipeline.notify import telegram
         for d in clients.silent(con):
             msg = f"mama-pipeline: uređaj {d['name']} se nije javio {d['days']} dana (zadnje {d['reported_at'][:16]})"
             print(msg)
             if args.apply:
-                telegram(cfg, msg)
+                tell(cfg, msg)
         if args.apply:
             try:
                 info = clients.sync(data, cfg.get("GITHUB_TOKEN") or None)
@@ -141,6 +155,44 @@ def main(argv: list[str] | None = None) -> None:
             print(f"obrisano {total / 1e9:.2f} GB sirovih snimaka; out.mp4, versions/ i src.mp4 ostaju")
         else:
             print(f"probno: obrisalo bi se {total / 1e9:.2f} GB; ništa nije obrisano, pokreni s --apply")
+        # decision D20: render layers after 7 days, old Hermes logs, the disk guard, the archive disk
+        from pipeline import housekeeping
+        layers = housekeeping.clean_layers(data, con, apply=args.apply)
+        if layers:
+            gb = sum(r["bytes"] for r in layers) / 1e9
+            print(f"slojevi rendera ({len(layers)} poslova, starije od {housekeeping.LAYER_DAYS} dana): "
+                  f"{'obrisano' if args.apply else 'obrisalo bi se'} {gb:.2f} GB")
+        logs = housekeeping.clean_logs(housekeeping.hermes_log_roots(), apply=args.apply)
+        if logs:
+            print(f"Hermes logovi stariji od {housekeeping.LOG_DAYS} dana: {len(logs)}")
+        g = housekeeping.guard(data, con, cfg, apply=args.apply)
+        print(f"disk: {g['free_gb']} GB slobodno ({g['free_pct']} %)")
+        if g["free_pct"] < g["guard_pct"]:
+            freed = sum(r["bytes"] for r in g["cleaned"]) / 1e9
+            msg = (f"mama-pipeline: disk skoro pun ({g['free_pct']} % slobodno); hitno obrisani slojevi rendera, "
+                   f"{freed:.2f} GB")
+            print(msg)
+            if args.apply:
+                tell(cfg, msg)
+        if cfg.get("ARCHIVE_DIR"):
+            try:
+                new = housekeeping.archive(data, Path(cfg["ARCHIVE_DIR"]), apply=args.apply)
+                print(f"arhiva: {len(new)} {'kopirano' if args.apply else 'za kopirati'}")
+            except OSError as exc:
+                print(f"arhiva preskočena: {exc}")
+                if args.apply:
+                    tell(cfg, f"mama-pipeline: arhivski disk nije dostupan ({exc})")
+        return
+    if args.cmd == "health":
+        from pipeline import housekeeping
+        text = housekeeping.health_text(data, con, Path(__file__).resolve().parents[1])
+        print(text)
+        if args.send and not tell(cfg, text):
+            print("Telegram nije poslan (TELEGRAM_BOT_TOKEN i TELEGRAM_CHAT_ID u .env)")
+            raise SystemExit(2)
+        return
+    if args.cmd == "notify":
+        print("poslano" if tell(cfg, args.text) else "nije poslano")
         return
     if args.cmd == "versions":
         from pipeline import review, stages, versions
