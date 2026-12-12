@@ -54,6 +54,13 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
             raise HTTPException(401, "unknown device token")
         return name
 
+    def room() -> None:
+        """Decision D20: below MAMA_MIN_FREE_GB (5 GB) the server takes no new data; the app keeps the clips and
+        sends them later. The daily maintenance and the disk guard make room again."""
+        from pipeline import housekeeping
+        if housekeeping.disk(data)["free_gb"] < housekeeping.min_free_gb(cfg):
+            raise HTTPException(507, "server disk full")
+
     def manifest_of(pid: str) -> dict:
         row = con.execute("SELECT manifest_json FROM packages WHERE id=?", (pid,)).fetchone()
         if not row:
@@ -86,6 +93,7 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
     @app.post("/v1/packages")
     async def create_package(request: Request, authorization: str | None = Header(None)):
         dev = device(authorization)
+        room()
         m = await request.json()
         try:
             jsonschema.validate(m, MANIFEST_SCHEMA)
@@ -118,6 +126,7 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
     async def append(pid: str, name: str, request: Request, authorization: str | None = Header(None),
                      upload_offset: int = Header(..., alias="Upload-Offset")):
         device(authorization)
+        room()
         exp = expected(manifest_of(pid))
         if name not in exp:
             raise HTTPException(404, "file not in the manifest")
