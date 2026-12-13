@@ -103,3 +103,16 @@ def test_a_speed_piece_keeps_whole_frames_so_the_concat_does_not_drift(clips: Pa
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
                                 str(out / "src.mov")], capture_output=True, text=True).stdout)
     assert abs(dur - 1.5) < 0.05
+
+
+def test_a_speech_region_whisper_missed_is_found(clips: Path):
+    """E17: the acne clip lost its first 28 s to Whisper, and a job then cuts her speech as if it were silence."""
+    sys.path.insert(0, str(ROOT / "server" / "editor"))
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mama_video", ROOT / "server" / "editor" / "mama_video.py")
+    mv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mv)  # importing runs no work: every command sits behind __main__
+    words = [{"w": "a", "s": 10.2, "e": 11.0}, {"w": "b", "s": 11.0, "e": 12.0}]
+    reg = [[0.5, 9.4], [10.0, 12.4], [13.0, 13.4]]
+    found = mv.holes(reg, words)
+    assert found == [(0.5, 9.4)], f"only the region with almost no words is a hole, got {found}"

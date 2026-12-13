@@ -71,6 +71,19 @@ def regions(db, th):
 
 
 # ---------------------------------------------------------------- analyze
+def holes(reg, words, min_dur=1.0, cover=0.35):
+    """E17: speech regions where Whisper heard almost nothing. It drops whole sentences now and then (the acne
+    clip lost its first 28 s), and a job that trusts the transcript then cuts her speech as if it were silence."""
+    found = []
+    for a, b in reg:
+        if b - a < min_dur:
+            continue
+        got = sum(min(b, w["e"]) - max(a, w["s"]) for w in words if w["e"] > a and w["s"] < b)
+        if got < cover * (b - a):
+            found.append((a, b))
+    return found
+
+
 def analyze(src):
     from faster_whisper import WhisperModel   # pip install --break-system-packages faster-whisper
     os.makedirs("work", exist_ok=True)
@@ -90,6 +103,21 @@ def analyze(src):
     for s in segs:
         out.append({"text": s.text, "words": [{"w": w.word.strip(), "s": w.start, "e": w.end, "p": w.probability} for w in s.words]})
         print(f"[{s.start:6.2f}-{s.end:6.2f}]" + " ".join(f"{w.word.strip()}" + (f"(?{w.probability:.2f})" if w.probability < 0.8 else "") for w in s.words))
+    # E17: a speech region with almost no words in it is transcribed again on its own slice.
+    for a, b in holes(reg, [w for seg in out for w in seg["words"]]):
+        end = min(b, a + 60)  # keep one retry bounded
+        try:
+            again, _ = m.transcribe(pcm(src, ss=a, t=end - a, af="loudnorm"), language="hr", word_timestamps=True,
+                                    beam_size=5, condition_on_previous_text=False, initial_prompt=prompt)
+        except Exception as exc:  # noqa: BLE001 - a hole is not a reason to lose the whole transcript
+            print(f"rupa {a:.1f}-{end:.1f} nije prepisana: {exc}")
+            continue
+        fresh = [{"w": w.word.strip(), "s": w.start + a, "e": w.end + a, "p": w.probability}
+                 for seg2 in again for w in seg2.words]
+        if fresh:
+            print(f"rupa {a:.1f}-{end:.1f}: prepisano {len(fresh)} riječi")
+            out.append({"text": " ".join(w["w"] for w in fresh), "words": fresh})
+    out.sort(key=lambda seg: seg["words"][0]["s"] if seg["words"] else 0.0)
     json.dump(out, open("work/tr.json", "w"), ensure_ascii=False, indent=1)
     gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
     print(f"\nduration {dur:.2f}s  noise floor {p10:.1f} dB  threshold {th} dB")
