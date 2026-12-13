@@ -42,3 +42,25 @@ says you are off.
   good for coverage and for amount boxes, not a precondition.
 - The camera writes `VID_YYYYMMDD_HHMMSS` and she renames the finished file by the topic. That mapping, not
   the file name, is the title.
+
+## Silence is not automatically a cut, and the video has its own breathing
+
+Measured on the srce job, 13 Dec: the reference and our edit hold the same 186 or 187 words, but the
+reference runs 103 s and ours 96 s. Same sentences, seven seconds less air. That is the difference between
+a video that breathes and one that is packed, and it is what Jure hears as "it goes too fast" or "the end is
+hectic". Words per second: reference 1.81, ours 1.94.
+
+So:
+
+- **A pause is content too.** Her breath at the end of a sentence, the small silence before a new point,
+  the second after the last word: that is not dead time to be cut, it is the rhythm she approves.
+- **Cut or speed up what has no speech and no meaning**: the setup before she starts, walking in and out,
+  waiting, eating, a camera being reached for. Long dead air goes, the breath between sentences stays.
+- **Pace against the reference, not against the clock.** With the same sentences, a version that runs more
+  than about 5 percent faster than the reference is too tight; put air back at the sentence ends, never by
+  adding words she did not say.
+- **The last word gets its air.** A cut that ends exactly on the last word sounds like a hard stop even with
+  the fade; the reference keeps about a second.
+
+The number to look at before a render is not "how much did I cut" but "does this breathe like the reference":
+same sentences, same order, about the same words per second, the same hook on the first frame.
