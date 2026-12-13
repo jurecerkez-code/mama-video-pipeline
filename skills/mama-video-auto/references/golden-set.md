@@ -16,9 +16,9 @@ differs. Measured pairs, so you can see what a divergence looks like:
    | Job | Raw | Reference | A cut of mine that kept | verdict |
    |---|---|---|---|---|
    | Pizza | 445 s | 199 s | 186 s, 215 s, 239 s | the 186 and 239 kept the wrong sentences |
-   | Pašteta od jetrica | 374 s | 148 s | | |
+   | Pašteta od jetrica | 374 s | 147.7 s (v2, after mom's two cuts) | | written out in `style-jetrica.md` |
    | Kruh bez glutena i kvasca | 288 s | 170 s | 165.7 s | close, the cover was wrong |
-   | Srce i krvne žile | 135 s | 103 s | 96 s | all 19 sentences kept, 186 of 187 words: the 7 s is pacing, not content |
+   | Srce i krvne žile | 135 s | 102.9 s | 96 s | all sentences kept: the 6.7 s are the three kept pauses (drink 2.92 + 2.79 s, beat 1.68 s) cut to 0.23 s each, 102.87 - 7.39 + 0.69 = 96.17 s; written out in `style-srce.md` |
    | Akne | 147 s | 118 s | | |
 2. **Sentences.** Transcribe the reference and your `out.mp4` and diff the words. Anything in the reference
    that is not in yours is a sentence you cut, anything extra is a sentence the reference cut. Both are errors.
@@ -37,7 +37,8 @@ says you are off.
 - The raw clips of gluten, probava, heljda, laktoza, leća, cips, POST and šuškavci are gone; only finals are
   left. Finals are the archive, so they must be kept and named; a render layer is not an archive.
 - She records inserts separately: `VID_20261211_105108` is 18 s of hands, a bottle and a spoon, no speech at
-  all. Her recipes use them, and the pipeline today cannot place an insert into a talking head video.
+  all. The approved srce video uses 4.9 s of it over her own voice (`style-srce.md`); the editor cannot place an
+  insert yet (planned E18 in `server/editor/README.md`), so such a job holds.
 - Her Word script exists for about eight topics and she approved videos without one (burnout). The script is
   good for coverage and for amount boxes, not a precondition.
 - The camera writes `VID_YYYYMMDD_HHMMSS` and she renames the finished file by the topic. That mapping, not
@@ -56,11 +57,13 @@ So:
   the second after the last word: that is not dead time to be cut, it is the rhythm she approves.
 - **Cut or speed up what has no speech and no meaning**: the setup before she starts, walking in and out,
   waiting, eating, a camera being reached for. Long dead air goes, the breath between sentences stays.
-- **Pace against the reference, not against the clock.** With the same sentences, a version that runs more
-  than about 5 percent faster than the reference is too tight; put air back at the sentence ends, never by
-  adding words she did not say.
+- **Pace against the reference, not against the clock.** With the same sentences, a version more than 2.0 s
+  shorter or longer than the reference is a different cut (srce: 100.9 to 104.9 s, 1.76 to 1.83 words per
+  second). A 5 percent band is too wide: it would accept 97.9 s on srce, which still drops two of the three
+  pauses Jure wanted. The test is the pauses themselves: keep a pause whole where she does something on camera
+  (pour, drink, taste, show) or after a punchline of 3 words or fewer; never add words she did not say.
 - **The last word gets its air.** A cut that ends exactly on the last word sounds like a hard stop even with
-  the fade; the reference keeps about a second.
+  the fade; the references keep 0.98 s (srce) and 0.30 s (jetrica, still holding the bowl).
 
 The number to look at before a render is not "how much did I cut" but "does this breathe like the reference":
 same sentences, same order, about the same words per second, the same hook on the first frame.
