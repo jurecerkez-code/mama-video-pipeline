@@ -784,7 +784,10 @@ def sync(cfg):
 def sheets_of(src, outdir="work"):
     """E12: the start and end contact sheets of any video, so the gate judges the video it is about to send and
     not the raw source (after a segments cut the raw tail is her hand reaching for the phone, which never made it
-    into the delivery)."""
+    into the delivery).
+
+    The end sheet covers the last 15 s, not the last 5: Jure saw a jetrica ending where she gets up and walks to
+    the lens, and her closing line comes after it. A five second window sailed past that walk."""
     os.makedirs(outdir, exist_ok=True)
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src],
                                capture_output=True, text=True).stdout or 0)
@@ -792,10 +795,10 @@ def sheets_of(src, outdir="work"):
     if not os.path.exists(label):
         import shutil
         shutil.copy(os.path.join(FONTS, "Inter-Bold.ttf"), label)
-    for name, ss, t in [("start", 0, 4), ("end", max(0, dur - 5), 5)]:
+    for name, ss, t, fps, tile in [("start", 0, 4, 5, "10x2"), ("end", max(0, dur - 15), 15, 2, "10x3")]:
         run(["ffmpeg", "-v", "error", "-y", "-ss", str(ss), "-t", str(t), "-i", src, "-vf",
-             f"fps=5,scale=120:-1,drawtext=text='%{{pts\\:hms}}':x=3:y=3:fontsize=13:fontcolor=yellow:fontfile={label}:"
-             "box=1:boxcolor=black,tile=10x2",
+             f"fps={fps},scale=120:-1,drawtext=text='%{{pts\\:hms}}':x=3:y=3:fontsize=13:fontcolor=yellow:fontfile={label}:"
+             f"box=1:boxcolor=black,tile={tile}",
              "-frames:v", "1", f"{outdir}/sheet_{name}.png"])
     print(f"{src}: {dur:.2f}s, contact sheets {outdir}/sheet_start.png {outdir}/sheet_end.png")
 

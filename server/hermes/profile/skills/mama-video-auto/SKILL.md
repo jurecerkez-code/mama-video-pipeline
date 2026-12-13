@@ -38,6 +38,27 @@ it, and the video stopped looking like hers. Measured on the approved videos:
   her own sentence.
 - The intro overlay leaves when her first sentence ends (`until_word`), never over her second sentence.
 
+## Captions are read as Croatian, not as sound
+
+Every caption must read as correct Croatian even where the audio sounds like something else. The model confuses
+prepositions and cases in her speech (pod became od, "pod jezik" became "od jezika"), and Jure sees that as a bad
+subtitle. Read the whole caption list from top to bottom as text before you end, and fix every line that does not read
+as a sentence she would say.
+
+## The first sentence must stand on its own
+
+Her first words in the source are often the tail of a thought from before the camera rolled: "Odlično je.", "Evo ga.", "Dakle.". A
+video that opens on that reads as cut mid-sentence, and Jure hears it as "the start begins with a c, she probably says jetrica
+and it was cut". Drop the leading fragment and open on the first sentence that stands alone, on a frame 0.3 to 0.8 s before
+its first word. Never start inside a word, and never open on a fragment that only makes sense with something off camera.
+
+## The walk to the camera is not part of the video
+
+Three to eight seconds before her closing line she often gets up, leans toward the lens or walks to it, and only then says the
+last line. That movement is not content: cut it and jump straight to the closing line. Look at the last ten seconds, not the
+last two, and at any speedup you planned: a movement toward the camera is never sped up and never kept. The closing line
+always plays at 1x, whole, with air after it.
+
 ## The cut decisions that make it hers, in order of what the eye notices
 
 1. The first frame: her face to the lens, the hook readable, nothing over her face.
