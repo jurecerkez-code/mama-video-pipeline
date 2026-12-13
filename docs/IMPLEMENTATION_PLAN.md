@@ -178,8 +178,8 @@ Done when: good jobs pass the gate, the broken one is held with a readable reaso
 Done when: Hermes' golden video arrives in your mail and Telegram says done. Then the stick test: plug the test stick, send from the window, and the video arrives in your mail by itself ([HERMES_START.md](HERMES_START.md#first-milestone-stick-to-mail)).
 
 **Block 3.4 Runs by itself (Linux services, proven in GitHub Actions)**
-- [ ] `server/deploy/install.sh`: systemd services `mama-inbox` and `mama-worker` as user `mama` (start on boot, `Restart=always`), the `.env` readable for group `mama` only (640), the daily maintenance timer with retention, the Healthchecks ping in the worker
-- [ ] GitHub Actions job `server-install` on a fresh Ubuntu 24.04: runs `install.sh` with test settings, a fake Hermes and a 10 second synthetic test clip; checks both services are active. Runs only when `server/` changes or by hand, to stay inside the free Actions allowance (FACTS B6)
+- [x] `server/deploy/install.sh`: systemd services `mama-inbox` and `mama-worker` as user `mama` (start on boot, `Restart=always`), the `.env` readable for group `mama` only (640), the daily maintenance timer with retention, the Healthchecks ping in the worker
+- [x] GitHub Actions job `server-install` on a fresh Ubuntu 24.04: runs `install.sh` with test settings, a fake Hermes and a 10 second synthetic test clip; checks both services are active. Runs only when `server/` changes or by hand, to stay inside the free Actions allowance (FACTS B6)
 - [ ] In that job: kill the worker and see systemd restart it; enqueue the test clip and see the job reach `done`
 
 Done when: the `server-install` job is green on GitHub.

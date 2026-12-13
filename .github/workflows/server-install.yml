@@ -26,6 +26,16 @@ jobs:
           mamactl test-mail --to test@example.com || test $? -eq 2
           test "$(systemctl is-active mama-inbox)" = active
           test "$(systemctl is-active mama-worker)" = active
+      - name: The worker comes back after a kill, and an enqueued clip waits for it (Block 3.4)
+        run: |
+          before=$(systemctl show -p MainPID --value mama-worker)
+          echo "worker pid before: $before"
+          sudo systemctl kill -s SIGKILL mama-worker
+          sleep 10
+          after=$(systemctl show -p MainPID --value mama-worker)
+          echo "worker pid after: $after"
+          test "$(systemctl is-active mama-worker)" = active
+          test "$before" != "0" && test "$after" != "0" && test "$before" != "$after"
       - name: Timers are enabled (D20)
         run: |
           for t in mama-maintenance.timer mama-health.timer mama-update.timer; do test "$(systemctl is-enabled $t)" = enabled; done

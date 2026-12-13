@@ -329,3 +329,24 @@ def test_the_worker_mails_a_rendered_job_instead_of_holding_it(job: Path, tmp_pa
     monkeypatch.setattr(stages, "transition", lambda c, j, st, **f: (db.set_state(c, j, st, **f), st)[1])
     stages.advance(job, con)
     assert mailed == ["01JOB"], "a rendered job goes to the gate and the mail without a session"
+
+
+def test_enqueue_makes_a_job_out_of_a_folder_so_the_chain_runs_without_the_camera(tmp_path: Path):
+    """`mamactl enqueue` is how CI and Jure test the whole pipeline without a Pocket 3."""
+    clips = tmp_path / "clips"
+    clips.mkdir()
+    for name in ("DJI_0002.MP4", "DJI_0001.MP4", "notes.txt"):
+        (clips / name).write_bytes(b"x" * 12)
+    data = tmp_path / "data"
+    con = db.connect(data)
+    pid = stages.enqueue(data, con, clips, kind="single", scripts=["Jedna rečenica."])
+    job = data / "jobs" / pid
+    manifest = json.loads((job / "package" / "manifest.json").read_text(encoding="utf-8"))
+    assert [c["name"] for c in manifest["clips"]] == ["DJI_0001.MP4", "DJI_0002.MP4"], "sorted, and only video"
+    assert manifest["scripts"] == ["Jedna rečenica."] and manifest["device"] == "enqueue"
+    assert all(c["sha256"] and c["size"] == 12 for c in manifest["clips"])
+    assert (job / "package" / "DJI_0001.MP4").exists(), "the package holds copies"
+    assert (clips / "DJI_0001.MP4").exists(), "the source folder keeps its files"
+    assert stages.next_stage(job) == "prepare"
+    row = db.get_job(con, pid)
+    assert row["state"] == "received", "the worker picks it up like any real package"

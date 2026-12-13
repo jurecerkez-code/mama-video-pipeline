@@ -52,7 +52,7 @@ def main(argv: list[str] | None = None) -> None:
     j.add_argument("--last", type=int, default=20)
     r = sub.add_parser("run", help="run one stage of a job (prepare, analyze, candidates, hermes)")
     r.add_argument("job")
-    r.add_argument("--stage", choices=["prepare", "analyze", "candidates", "hermes"])
+    r.add_argument("--stage", choices=["prepare", "analyze", "candidates", "hermes", "render"])
     s = sub.add_parser("status", help="one job: state and the files it has; without a job: every job at a glance")
     s.add_argument("job", nargs="?")
     w = sub.add_parser("worker", help="advance every received job as far as it can go (Block 3.1)")
@@ -64,6 +64,12 @@ def main(argv: list[str] | None = None) -> None:
     rt = sub.add_parser("retry", help="run a held or failed job again; outputs from that stage on are moved to retry_<time>/")
     rt.add_argument("job")
     rt.add_argument("--from", dest="from_stage", choices=["prepare", "analyze", "candidates", "hermes"])
+    eq = sub.add_parser("enqueue", help="make a job out of a folder of clips, as if the window had uploaded them")
+    eq.add_argument("folder")
+    eq.add_argument("--kind", default="single")
+    eq.add_argument("--name", default="")
+    eq.add_argument("--script", action="append", default=[], help="repeatable, mom's own words")
+    eq.add_argument("--move", action="store_true", help="move the clips instead of copying them")
     hd = sub.add_parser("hold", help="stop a job and keep it for Jure, with one Croatian sentence")
     hd.add_argument("job")
     hd.add_argument("reason")
@@ -290,6 +296,10 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(2)
         stage, moved = stages.retry(job, con, args.from_stage)
         print(f"{job.name}: ponovno od faze {stage}; maknuto u retry_*: {', '.join(moved) or 'ništa'}")
+    elif args.cmd == "enqueue":
+        from pipeline import stages
+        stages.enqueue(data, con, Path(args.folder), kind=args.kind, name=args.name,
+                       scripts=args.script, move=args.move)
     elif args.cmd in ("run", "status", "worker"):
         from pipeline import stages
         if args.cmd == "status":

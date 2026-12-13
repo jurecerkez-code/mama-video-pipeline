@@ -315,6 +315,48 @@ def run_stage(name: str, job: Path, con=None) -> None:
         fn(job, con)
 
 
+def enqueue(data: Path, con, folder: Path, kind: str = "single", name: str = "", scripts: list[str] | None = None,
+            move: bool = False) -> str:
+    """Make a job out of a folder of clips, exactly as if the window had uploaded them (Block 3.1).
+
+    CI and Jure use this to test the whole chain without the camera: the worker finds the job in `received`
+    and takes it through prepare, analyze, candidates, Hermes, render, gate and mail like any real package.
+    """
+    import hashlib
+    folder = Path(folder)
+    clips = sorted(p for p in folder.iterdir()
+                   if p.is_file() and p.suffix.lower() in (".mp4", ".mov", ".m4v"))
+    if not clips:
+        raise RuntimeError(f"nema snimaka u {folder} (tražim .mp4, .mov ili .m4v)")
+    pid = "TEST" + dt.datetime.now(dt.timezone.utc).strftime("%y%m%d%H%M%S")
+    pkg = data / "jobs" / pid / "package"
+    pkg.mkdir(parents=True, exist_ok=False)
+    entries = []
+    for src in clips:
+        dest = pkg / src.name
+        if move:
+            shutil.move(str(src), str(dest))
+        else:
+            shutil.copy2(src, dest)
+        h = hashlib.sha256()
+        with open(dest, "rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                h.update(block)
+        entries.append({"name": src.name, "size": dest.stat().st_size, "sha256": h.hexdigest(),
+                        "recorded_at": dt.datetime.fromtimestamp(src.stat().st_mtime).isoformat(timespec="seconds")})
+    manifest = {"package_id": pid, "created_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                "device": "enqueue", "client_version": "0", "kind": kind, "name": name, "parts": 1,
+                "scripts": list(scripts or []), "clips": entries}
+    (pkg / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    if con is not None:
+        con.execute("INSERT INTO packages(id, device, manifest_json, received_at) VALUES(?,?,?,?)",
+                    (pid, "enqueue", json.dumps(manifest, ensure_ascii=False), db.now()))
+        con.commit()
+        db.add_job(con, pid, mode="shadow")
+    print(f"{pid}: {len(entries)} snimaka, čeka radnika", flush=True)
+    return pid
+
+
 def open_job(data: Path, job_id: str) -> Path:
     job = data / "jobs" / job_id
     if not (job / "package" / "manifest.json").exists():
