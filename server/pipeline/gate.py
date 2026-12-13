@@ -147,9 +147,33 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     got = re.findall(r"I:\s*(-?\d+\.\d+)\s*LUFS", loud)
     if got and abs(float(got[-1]) + 14) > 1.5:
         reasons.append(f"glasnoća je {got[-1]} LUFS, cilj je -14")
+    sync_path = job / "work" / "sync.json"
+    if sync_path.exists():
+        reasons.extend(sync_reasons(job))
     if not reasons and env.get("MAMA_VLM_GATE") == "1":
         reasons.extend(visual_reasons(job, env))
     return reasons
+
+
+def sync_reasons(job: Path) -> list[str]:
+    """E15 in the pipeline: the render stage measures the lip sync and the gate refuses a drifting video.
+
+    A missing work/sync.json means the job was rendered by an editor without `sync`: no reason, because the
+    frames and the sound of an older render are not worse than before E15 measured them.
+    """
+    sync_path = job / "work" / "sync.json"
+    if not sync_path.exists():
+        return []
+    try:
+        measured = json.loads(sync_path.read_text(encoding="utf-8"))
+        med = float(measured.get("median_ms") or 0)
+    except (ValueError, TypeError):
+        return ["work/sync.json se ne može pročitati, sinkronizacija usana nije izmjerena"]
+    if abs(med) <= 15:
+        return []
+    where = measured.get("offsets_ms") or []
+    return [f"usne i glas se razilaze {med:.0f} ms (po intervalima {where}); postavi voice_advance "
+            f"i pusti render s mix_only"]
 
 
 def visual_reasons(job: Path, env: dict) -> list[str]:

@@ -434,14 +434,17 @@ RENDER_TIMEOUT_S = 3 * 3600  # a long one, with room for a slow disk; measured r
 
 
 def render(job: Path, con=None) -> None:
-    """Render the video the config describes. The session decides, the machine renders.
-
-    A render takes about an hour, longer than one Hermes session may live, so it cannot be part of the
-    session: every job used to end held with a render still running and nobody there to submit it.
-    """
+    """Render the video the config describes, then measure the lip sync (E15). The session decides, the machine
+    renders: a render takes about an hour, longer than one Hermes session may live, so it cannot be part of the
+    session. `sync` writes work/sync.json, and the gate refuses a video whose voice runs away from her lips."""
     if not (job / "config.json").exists():
         raise RuntimeError("config.json ne postoji, nema što renderirati")
     run_editor(job, "render", "config.json", log=job / "work" / "render.log", timeout=RENDER_TIMEOUT_S)
+    for extra in (("sheets", "out.mp4"), ("sync", "config.json")):
+        try:
+            run_editor(job, *extra, log=job / "work" / "render.log", timeout=1800)
+        except RuntimeError as exc:  # an older editor without these commands must not fail a good render
+            print(f"[{job.name}] {extra[0]} nije izmjeren: {exc}", flush=True)
 
 
 def next_stage(job: Path) -> str | None:

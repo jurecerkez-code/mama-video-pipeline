@@ -745,10 +745,31 @@ def sync_offsets(cfg):
 
 def sync(cfg):
     """Prints the per interval offsets and the median; within 15 ms is OK, otherwise the voice_advance to set
-    before re-running render with mix_only."""
+    before re-running render with mix_only. Also writes work/sync.json, which the gate reads (E15)."""
     res = sync_offsets(cfg); med = float(np.median(res)) if res else 0.0
+    os.makedirs("work", exist_ok=True)
+    json.dump({"offsets_ms": res, "median_ms": med, "intervals": len(res)}, open("work/sync.json", "w"))
     print(f"voice vs lips per interval (ms, negative = voice late): {res}\nmedian {med:.0f} ms" + ("  OK" if abs(med) <= 15 else
           f"  -> set voice_advance {cfg.get('voice_advance', VOICE_ADVANCE) - med / 1000:.3f} and re-run render with mix_only"))
+
+
+def sheets_of(src, outdir="work"):
+    """E12: the start and end contact sheets of any video, so the gate judges the video it is about to send and
+    not the raw source (after a segments cut the raw tail is her hand reaching for the phone, which never made it
+    into the delivery)."""
+    os.makedirs(outdir, exist_ok=True)
+    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src],
+                               capture_output=True, text=True).stdout or 0)
+    label = f"{outdir}/label.ttf"  # forward slash: a Windows backslash breaks ffmpeg's filter parser
+    if not os.path.exists(label):
+        import shutil
+        shutil.copy(os.path.join(FONTS, "Inter-Bold.ttf"), label)
+    for name, ss, t in [("start", 0, 4), ("end", max(0, dur - 5), 5)]:
+        run(["ffmpeg", "-v", "error", "-y", "-ss", str(ss), "-t", str(t), "-i", src, "-vf",
+             f"fps=5,scale=120:-1,drawtext=text='%{{pts\\:hms}}':x=3:y=3:fontsize=13:fontcolor=yellow:fontfile={label}:"
+             "box=1:boxcolor=black,tile=10x2",
+             "-frames:v", "1", f"{outdir}/sheet_{name}.png"])
+    print(f"{src}: {dur:.2f}s, contact sheets {outdir}/sheet_start.png {outdir}/sheet_end.png")
 
 
 def plan(cfg):
@@ -869,6 +890,7 @@ def join(out, clips, hflip=False):
 if __name__ == "__main__":
     cmd, arg = sys.argv[1], sys.argv[2]
     if cmd == "analyze": analyze(arg)
+    elif cmd == "sheets": sheets_of(arg, sys.argv[3] if len(sys.argv) > 3 else "work")  # E12
     elif cmd == "join":   # E14: optional --hflip anywhere after the command
         a = [x for x in sys.argv[2:] if x != "--hflip"]; join(a[0], a[1:], "--hflip" in sys.argv)
     elif cmd == "assemble": assemble(arg, sys.argv[3], json.loads(sys.argv[4]))

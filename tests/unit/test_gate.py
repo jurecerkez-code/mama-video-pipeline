@@ -184,3 +184,23 @@ def test_mamactl_test_mail_can_attach_the_largest_video(tmp_path, monkeypatch, c
     mamactl.main(["test-mail", "--attach", str(video)])
     assert "s privitkom 1.0 MB" in capsys.readouterr().out
     assert any(p.get_filename() == "video.mp4" for p in FakeSMTP.sent[0][0].iter_attachments())
+
+
+def test_a_voice_that_runs_away_from_the_lips_is_refused(job: Path):
+    """E15 in the pipeline: the acne video ran 560 ms ahead before the fix, and nobody measured it."""
+    (job / "work" / "sync.json").write_text(json.dumps({"median_ms": 240, "offsets_ms": [200, 240, 260]}),
+                                           encoding="utf-8")
+    reasons = gate.sync_reasons(job)
+    assert reasons and "240 ms" in reasons[0] and "voice_advance" in reasons[0]
+
+
+def test_a_synced_video_passes_and_an_unmeasured_one_is_not_a_reason(job: Path):
+    assert gate.sync_reasons(job) == [], "a render from an editor without sync is not a defect"
+    (job / "work" / "sync.json").write_text(json.dumps({"median_ms": 5, "offsets_ms": [5, 5, 5, 10]}),
+                                           encoding="utf-8")
+    assert gate.sync_reasons(job) == []
+
+
+def test_a_broken_sync_file_is_a_reason_not_a_crash(job: Path):
+    (job / "work" / "sync.json").write_text("{ne json", encoding="utf-8")
+    assert "ne može pročitati" in gate.sync_reasons(job)[0]
