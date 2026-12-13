@@ -186,7 +186,7 @@ gate around the render; today one gate runs after the render (section 7, "What r
 | render | worker | `mama_video.py render config.json` (a series: once per part) | `out.mp4` (`out_<n>.mp4`) | 10 to 40 min, less after E11 |
 | gate | worker, `send.submit` (the same code as `mamactl submit`) | `gate.check` on config, decision, transcript and `out.mp4` (section 7, what runs today); on a pass keeps `versions/v<n>/` and mails the video with a one-time review link (`gate.mail`, `review.link`) | `work/gate_reasons.json`, `versions/v<n>/` | < 2 min |
 
-Retries: prepare, analyze, candidates and render are tried again up to 2 times with a growing wait, then the job is `failed`. The gate's first refusal moves the job to `needs_fix` and starts one new Hermes session with the reasons in `task.md`; the second refusal holds the job. Known gap (13 Dec 2026): under D3 that repair session only writes a new config, and `advance()` holds every `needs_fix` job whose session did not submit, so a repair never reaches the render; it needs the same move to render that `revise` got, plus a marker that it is the second attempt. Planned, not built: a vision model that gives no valid answer moves the job to `gate_retry`, asked again every 10 minutes, up to 6 times, then held.
+Retries: prepare, analyze, candidates and render are tried again up to 2 times with a growing wait, then the job is `failed`. The gate's first refusal moves the job to `needs_fix` and starts one new Hermes session with the reasons in `task.md`; the second refusal holds the job. Under D3 that repair session only writes a new decision and config; when it rewrote both, `advance()` renders it and runs the gate once more with the state still `needs_fix`, so a second refusal holds the job (`send.submit`) instead of starting a third session. A repair session that rewrites nothing is held. Planned, not built: a vision model that gives no valid answer moves the job to `gate_retry`, asked again every 10 minutes, up to 6 times, then held.
 
 ### Job states
 
@@ -195,7 +195,7 @@ Retries: prepare, analyze, candidates and render are tried again up to 2 times w
 | `received` | the package is complete on the server | worker |
 | `prepare`, `analyze`, `candidates`, `hermes`, `render` | that stage is running; after a crash or restart the worker starts it again from its missing output (a config newer than `out.mp4` renders again) | worker |
 | `prepared`, `analyzed` | that stage finished | worker |
-| `needs_fix` | the gate refused once; a new Hermes session comes next | worker |
+| `needs_fix` | the gate refused once; one new Hermes session decides again with the reasons, then the worker renders and runs the gate once more; a second refusal holds the job | worker |
 | `gate_retry` | planned, not built: the vision model did not answer; asked again later | worker |
 | `checked` | the gate passed but the mail failed | Jure: `mamactl resend` |
 | `held` | needs Jure; the reason is in `hold_reason` | Jure: `mamactl retry` or `approve` |
@@ -249,12 +249,12 @@ received -> prepare -> analyze -> candidates -> Hermes A (decide) -> render (wor
 The worker starts Hermes headless, once per attempt, in the job folder:
 
 ```bash
-hermes -p mama chat --oneshot -Q --query-file task.md -s mama-video-auto --max-turns 60
+hermes -p mama chat --oneshot -Q --query-file task.md -s mama-video-auto --max-turns 120 --run-budget 2700
 ```
 
 Flags from the Hermes CLI reference ([FACTS H1, H2, H7, H14](FACTS.md#hermes-agent)): `-p` picks the profile and is a global option, so it goes before `chat`; `--oneshot` answers and exits (since Hermes 0.21 a bare `-q` on a terminal stays open); `-Q` prints only the final answer; `--query-file` reads the task; `-s` preloads the skill; `--max-turns` limits tool calls; `-m` names another model for the one fallback run. The worker also passes `--run-budget` (a wall clock budget, in the source but not in the CLI reference, H14) and, when Hermes refuses it, runs the same job once more without it. Block 2.1 checks them against `hermes chat --help` on the installed version.
 
-- `task.md` is written by the worker (`server/pipeline/stages.py`): job id, the **kind** (`single`, `series` with its name and number of parts, or `recipe` with its name), the paths of the inputs and of the editor with forward slashes (Hermes' shell on Windows is Git Bash), the mode, and, on a second chance, the gate's reasons.
+- `task.md` is written by the worker (`server/pipeline/stages.py`): job id, `skill_dir` (the skill folder in the repo: `tools/profile.py` installs `SKILL.md` alone into the profile, so `references/` with golden-set and the style files, and `scripts/`, are read from there), the **kind** (`single`, `series` with its name and number of parts, or `recipe` with its name), the paths of the inputs and of the editor with forward slashes (Hermes' shell on Windows is Git Bash), the mode, and, on a second chance, the gate's reasons.
 - **Kinds** (decision D1):
   - `single`: one video from one recording session.
   - `series`: N parts on one topic, recorded in one session. Hermes assigns the clips to parts by the part scripts, or by what is said in the transcript when there are no scripts, and writes one `decision_<n>.json` and `config_<n>.json` per part with the series label (for example "PROBAVA 2/4"). The worker renders `out_1.mp4` to `out_N.mp4` and sends the series only when every part passes.
@@ -337,6 +337,7 @@ A failed measurement goes back to Hermes once, like the checks above.
 
 - Dedicated Gmail account for sending, 2 Step Verification on, app password in `.env`, SMTP `smtp.gmail.com:587` STARTTLS.
 - One mail per video; a series sends one mail per part, subject from UX_COPY_HR.md.
+- Every video mail ends with a one-time link to the review page (section 5, versions and the review page).
 - Attachment only in v1. The editor's size target is lowered from Claude's 28.5 MB to 25 MB (`max_mb` in config, decision D4) because Gmail's SMTP server takes messages up to 35,882,577 bytes after base64 encoding (about 1.37 times the file, FACTS M2).
 - If Gmail ever drops app passwords, switch the sender to Gmail API with OAuth; the deliver stage is the only code that changes.
 
@@ -405,6 +406,6 @@ mamactl client sync             publish the exe of the newest client-v* GitHub r
 mamactl client status           the published client version and its SHA 256
 mamactl maintenance [--apply]   devices silent for 7 days (Telegram), client sync, retention (daily timer); dry run unless --apply
 mamactl test-mail | test-telegram | test-llm
-mamactl review-link             one time link that opens the review page in a browser on the tailnet (D16)
+mamactl review-link             one time link that opens the review page in a browser on the tailnet (D16), the same link the mail carries
 mamactl versions <job>          the versions of one job, their notes and the open comments
 ```

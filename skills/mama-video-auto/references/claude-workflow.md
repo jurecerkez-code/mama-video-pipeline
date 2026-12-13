@@ -44,7 +44,8 @@ Talking video:
 - `start` on a frame where she smiles with eyes open toward the camera: crop the face at 3 or 4 times between 0.3 and 0.8 s before her first word and look; the widest mouth is not always the best (3.3 s looked down, 2.8 s was the warm smile).
 - `end` about 1 s after her last word, before she reaches for the camera (end contact sheet).
 - Cut false starts with `assemble` segments (a 1 to 1.5 s fragment survives the cleaner).
-- `keep_pauses`: the silence before her first word, an action she shows (pouring and drinking the spoon of oil), a beat after a punchline ("Pecka u grlu."). One pair per gap, exactly [end of previous region, start of next region]; check `Edit(cfg).iv`.
+- `keep_pauses`: the silence before her first word, an action she shows (pouring and drinking the spoon of oil), a beat after a punchline ("Pecka u grlu."). One pair per gap, exactly [end of previous region, start of next region]; check `Edit(cfg).iv`. Thinking pauses with a still face go to 0.23 s, even 3 s ones. The srce edit with every second: `style-srce.md`.
+- Inserts: when mom sends b-roll for a spot (bottle and spoon over the pour, 12 Dec), the insert's picture replaces that stretch and her voice from the talk plays on under it. Built by hand in the chat; the editor has no command for it yet (E18).
 
 Talking head in one take: no sentence is cut unless a rule of `style-akne.md` section 2 fires; the acne cut kept all 24 sentences and 80 % of the clip.
 
@@ -57,7 +58,7 @@ Recipe video (the cut is built by hand, segment by segment, in source seconds):
 - Notes (orange boxes) for amounts and oven numbers she does not say, from her recipe document, only over overhead shots (in the wide talking shot the note crosses her face), at the moment that step is on screen. Times are in the assembled timeline.
 - Where the closing food is at the bottom of the frame, place the booking card so it does not hide it: reorder so her closing sentence plays over a shot with table at the bottom, or `card_top` 450 when no face is in the frame, or a later `card_from_word`.
 
-Both: title = the hook on the cover and the banner, same text, natural spoken word order, grammar checked; `until_word` = end of her first sentence, or its first comma when the sentence is longer than about 6 s.
+Both: title = the hook on the cover and the banner, same text, natural spoken word order, grammar checked; the title raises the question and the subtitle answers it with the concrete thing (srce, jetrica); `until_word` = end of her first sentence, or its first comma when the sentence is longer than about 6 s. The jetrica edit with every segment and speed: `style-jetrica.md`.
 
 ## 6. Check before the expensive render
 `plan`, then read every region line as a sentence, and look at:
@@ -66,8 +67,8 @@ Both: title = the hook on the cover and the banner, same text, natural spoken wo
 - `work/name_tag_preview.png`: name tag lower left under the captions.
 Fix and plan again. Text is burned in by the render, so every word must be final now.
 
-## 7. Render, one at a time
-`render` in the background, poll for `DONE`. Never two renders or a render and whisper at the same time on 2 CPUs (OOM kills ffmpeg without an error). About 10 to 13 min per 2 min video in the cloud workspace.
+## 7. Render, one at a time (chat only)
+In a pipeline job the session stops after section 6: it writes `decision.json` and `config.json` and ends, and the worker renders, runs the gate and mails the video with a one-time link to the review page (decision D3). In the chat: `render` in the background, poll for `DONE`. Never two renders or a render and whisper at the same time on 2 CPUs (OOM kills ffmpeg without an error). About 10 to 13 min per 2 min video in the cloud workspace.
 
 ## 8. Verify the file
 - Frames: 0 (cover), just after the intro (banner, captions, name tag), the card, the last second (smiling, no hand to the camera), and 2 s around every join and every kept pause longer than 0.6 s (5 fps strip).
@@ -78,6 +79,7 @@ Fix and plan again. Text is burned in by the render, so every word must be final
 - File name from the title in normal Croatian ("Najbolja stvar za srce i krvne žile.mp4"); no `/` (Windows), "1/4" becomes "1 od 4".
 - Under 29 MB. In the chat: send the file first, then write it to Jure's folder by its file id (files over about 28 MB fail when written by path). Jure wants all finished videos of a batch also together in one folder (`gotovo`).
 - Final message: what was done, which words to check, what was not possible.
+- Mom's corrections: in the chat they come as WhatsApp screenshots, every line a required change. In the pipeline she pins them herself on the review page (link in the mail), and the next session reads them in source seconds from `task.md` (SKILL.md, "Corrections").
 
 ## 10. Tools Claude used (Claude's workspace, not the pipeline)
 `tools/claude_helpers/` holds the small scripts behind the steps above, kept for reference: chunked analyze (one whisper process per window), `whisper_win.py`, `prompt_test.py` (compare candidate sentences), `assemble_speed.py` (segments with speed and whole parts, writes the keep pairs). The editor's planned E10 (`speedups` in `assemble`) and the procedure in `speedup-source.md` cover the same ground inside the pipeline.

@@ -215,11 +215,11 @@ never in the approved editor.
 
 ```
 Read docs/DECISIONS.md D12 and the "Croatian transcription" rows of
-docs/FACTS.md. Implement editor changes E2, E4, E9 to E12 and E17 from
+docs/FACTS.md. Implement editor changes E2, E4, E9 to E12, E17 and E18 from
 server/editor/README.md (E1, E7, E13 to E16 are done, E3 is dropped,
 E8 is not needed). For every change the skill works around today
 (skills/mama-video-auto: assemble, speedups, sheets from src.mp4,
-transcript holes), delete the workaround from the skill in the same
+transcript holes, inserts), delete the workaround from the skill in the same
 commit. For E2: write ~/golden/1..3/reference.txt from the
 current transcript and stop until Jure has corrected them. Then convert each
 candidate model from D12 to CTranslate2 int8 with ct2-transformers-converter,

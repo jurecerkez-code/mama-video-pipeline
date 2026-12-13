@@ -1,8 +1,8 @@
 # Hermes profile `mama`
 
-The editor brain of the video pipeline. A locked down Hermes profile: it edits one video,
-renders it, looks at its own frames, and sends it to Jure with `mamactl submit`. It has no
-mail, no messaging, no browser and no web.
+The editor brain of the video pipeline. A locked down Hermes profile: it decides the edit of one
+video (`decision.json`, `config.json`), looks at its own frames and ends; the worker renders it,
+runs the gate and mails it (decision D3). It has no mail, no messaging, no browser and no web.
 
 The skill that carries the editing rules lives in this same repo at
 `skills/mama-video-auto/SKILL.md`. This folder is the installable copy of it. Never edit the
@@ -49,5 +49,6 @@ hermes -p mama -q "Read task.md in the current folder and summarise the job in t
 
 ## How it reaches mom
 
-Only `mamactl submit <job>`. Nothing else. If the profile ever needs mail to work, the design
-is broken, not the profile.
+It does not. The worker mails after the gate, with a one-time link to the review page; in a chat
+run Jure asked for, `mamactl submit <job>` takes the same path. If the profile ever needs mail to
+work, the design is broken, not the profile.
