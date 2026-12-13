@@ -135,13 +135,15 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
     target = versions.latest(job) + 1
     corrections = review.task_lines(job, target) if versions.latest(job) else []
     if corrections:
-        # Decision D16: Jure watched version v{n} on the review page and pinned these to its timeline.
+        # Decision D16: Jure, or mom through the link in the mail, watched version v{n} on the review page and
+        # pinned these to its timeline.
         lines += ["", f"## Jure's corrections for version v{target}", "",
                   f"The current config.json and decision.json made version v{target - 1} "
                   f"(kept in versions/v{target - 1}/). Times below are seconds of that version's output; "
                   "the source second is already worked out for you (seconds of the config's src). "
                   "Change only what these corrections ask, keep every other decision exactly as it is, "
-                  "then plan, look, render and submit as usual.", ""] + corrections
+                  "then plan and look as usual and end: the worker renders it, runs the gate and mails it "
+                  "as the next version.", ""] + corrections
     if reasons:
         lines += ["", "## Gate reasons (second chance, fix exactly these)", "", reasons]
     lines += ["", "## Files", "",
@@ -478,14 +480,20 @@ def stage_failed(job: Path, con, stage: str, exc: Exception) -> str:
 def advance(job: Path, con) -> str | None:
     """Run stages until Hermes has ended the job (submit or hold), or the job is held, failed or waits to retry."""
     if state_of(con, job) == "revise":
-        # Jure asked for the next version on the review page (D16): one new session, his corrections in task.md.
+        # A new version was asked for on the review page (D16, from Jure or from mom through the link in the
+        # mail): one new session, the corrections in task.md.
         try:
             write_task(job)
             hermes(job, con)
         except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
             transition(con, job.name, "failed", hold_reason=f"hermes (nova verzija): {exc}"[:500])
             return "failed"
-        return state_of(con, job)
+        if state_of(con, job) != "revise":
+            return state_of(con, job)  # the session held the job, or hermes() did because nothing was rewritten
+        # hermes() left `revise` untouched, which means THIS session rewrote decision.json and config.json
+        # (decision D3). Leave `revise` now, or the next pass starts yet another session and never renders;
+        # the loop below renders the newer config, runs the gate and mails it as the next version.
+        db.set_state(con, job.name, "hermes")
     if state_of(con, job) == "needs_fix":
         # Exactly one repair session gets the original gate reasons in its task.md.
         reasons_path = job / "work" / "gate_reasons.json"

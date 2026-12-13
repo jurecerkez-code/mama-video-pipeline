@@ -109,6 +109,52 @@ def test_the_next_hermes_session_gets_the_corrections_in_source_seconds(job: Pat
     assert db.get_job(con, job.name)["state"] == "held"
 
 
+def test_a_revision_that_decided_is_rendered_gated_and_mailed_once(job: Path, tmp_path: Path, monkeypatch):
+    """Decision D3 with D16: the revise session only writes decision.json and config.json. The worker must then
+    leave `revise`, render that newer config and hand it to the gate, not start one session after another."""
+    import os
+    import time
+    from pipeline import send
+    con = db.connect(tmp_path)
+    versions.save(job, "prva")
+    review.add(job, 1, 10.5, "makni ovaj dio")
+    db.set_state(con, job.name, "done")
+    review.request_revision(job, con)
+    old = time.time() - 600
+    for name in ("decision.json", "config.json", "out.mp4"):
+        os.utime(job / name, (old, old))
+    (job / "src.mp4").write_bytes(b"src")
+    (job / "work" / "tr.json").write_text("[]", encoding="utf-8")
+    (job / "work" / "sheet_start.png").write_bytes(b"png")
+    (job / "work" / "candidates.png").write_bytes(b"png")
+    calls = {"hermes": 0, "render": 0, "submit": 0}
+
+    def fake_run(cmd, **kw):  # the Hermes session: a new decision and a real config
+        calls["hermes"] += 1
+        (job / "decision.json").write_text('{"v": 2}', encoding="utf-8")
+        (job / "config.json").write_text(json.dumps({"src": "src.mp4", "start": 2, "end": 22, "title": "ULJE"}),
+                                         encoding="utf-8")
+        return sp.CompletedProcess(cmd, 0)
+
+    def fake_render(j, c=None):
+        calls["render"] += 1
+        (j / "out.mp4").write_bytes(b"video two")
+
+    def fake_submit(j, c, env=None):
+        calls["submit"] += 1
+        db.set_state(c, j.name, "done")
+        return 0, []
+
+    monkeypatch.setattr(stages.subprocess, "run", fake_run)
+    monkeypatch.setattr(stages, "render", fake_render)
+    monkeypatch.setattr(send, "submit", fake_submit)
+    stages.advance(job, con)
+    assert calls == {"hermes": 1, "render": 1, "submit": 1}
+    assert db.get_job(con, job.name)["state"] == "done"
+    stages.advance(job, con)
+    assert calls["hermes"] == 1, "a finished revision never starts another session"
+
+
 def test_without_a_correction_task_md_has_no_correction_section(job: Path):
     stages.write_task(job)
     assert "corrections" not in (job / "task.md").read_text(encoding="utf-8")
