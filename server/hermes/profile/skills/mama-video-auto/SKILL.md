@@ -18,6 +18,8 @@ The skill folder in the repo is `skill_dir` in `task.md`: `references/` and `scr
   - `references/style-srce.md`: a talking head where she shows and drinks something, with one insert. All 20 sentences kept; three pauses kept whole for the action and a punchline (7.39 s); 1.80 words per second.
   - `references/style-jetrica.md`: a recipe. Talking intro at 1x, every overhead step she names at 1x whole, wordless work at 2x to 5x, repeats dropped, notes for amounts she does not say, the card moved off the food.
 
+**Insert (E18).** A cut piece may take its picture from another clip while her sound keeps playing: `{"talk": [10.80, 15.70], "insert": {"src": "<absolute path to the b-roll>", "from": 9.00, "to": 13.90}}`. The two spans must be the same length, the b-roll is mirrored by default (the camera records mirrored), and the transcript follows the talk. The approved srce video does exactly this.
+
 ## Title on top, the specific line under it
 
 Jure's approved videos put the claim on top and the concrete thing under it: the title raises the question, the
