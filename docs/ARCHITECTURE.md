@@ -212,20 +212,21 @@ Every video that passes the gate is kept as `versions/v<n>/` in the job folder b
 The inbox also serves a review page (`server/inbox/review_routes.py`), so it is reachable only over Tailscale:
 
 ```text
-end of every video mail  --+
-                           +->  one time link (10 minutes, one browser)  ->  /review (session cookie, 30 days)
-mamactl review-link  ------+
+end of every video mail  ->  link valid 30 days, can be opened again  --+
+                                                                           +->  /review (session cookie, 30 days)
+mamactl review-link      ->  one time link, 10 minutes  -------------------+
 /review/<job>        player with one tab per version, a timeline with the cuts, the words to click,
                      comments pinned to a second, "Napravi v<n+1>"
 ```
 
-Both links come from `review.link` (a code from `review.new_code`, swapped once for a cookie by `/review/login`), so
-the mail and `mamactl review-link` cannot drift apart: `gate.mail` appends it to every video mail, and in `auto`
-mode that mail goes to mom, so she can pin the second that is wrong herself. A device token does not open the page.
+Both links come from `review.link` (a code from `review.new_code`, swapped for a cookie by `/review/login`), so
+the mail and `mamactl review-link` cannot drift apart; only the lifetime differs (`review.MAIL_LINK_DAYS` and
+`one_time=False` for the mail). `gate.mail` appends it to every video mail, and in `auto` mode that mail goes to
+mom, so she can pin the second that is wrong herself. A device token does not open the page.
 
 "Napravi v<n+1>" calls `review.request_revision`: the open comments become sent and the job moves to `revise`. The worker starts one new Hermes session; `task.md` lists every correction with the second in the old version, the source second it comes from (worked out from `plan.json`) and the words she says there, and the skill section "Corrections" tells Hermes to change only those places and end. The session's new config is newer than `out.mp4`, so the worker renders it, runs the gate and mails it as the next version, with the corrections as its note and a new link. Changing one cut still needs one render of the whole video, but no decision is made again.
 
-Known limits (13 Dec 2026): the code in the mail is valid for 10 minutes from the moment the mail is sent, so a mail opened later shows "Link je istekao" and tells her to run a command on the server; and the page answers only on the tailnet, so the link works on mom's laptop, not on a phone outside it.
+Known limit (13 Dec 2026): the page answers only on the tailnet, so the link works on mom's laptop, not on a phone outside it. (The mailed code was a 10 minute one time code until 13 Dec, dead by the time she read the mail; it now lives 30 days and survives being opened, and an expired page tells her to open her latest video mail.)
 
 Later (D16, option C): try `v2` (FACTS P7) on the Linux server host as a second viewer; never `v2 push` mom's footage.
 
@@ -337,7 +338,7 @@ A failed measurement goes back to Hermes once, like the checks above.
 
 - Dedicated Gmail account for sending, 2 Step Verification on, app password in `.env`, SMTP `smtp.gmail.com:587` STARTTLS.
 - One mail per video; a series sends one mail per part, subject from UX_COPY_HR.md.
-- Every video mail ends with a one-time link to the review page (section 5, versions and the review page).
+- Every video mail ends with a link to the review page, valid 30 days (section 5, versions and the review page).
 - Attachment only in v1. The editor's size target is lowered from Claude's 28.5 MB to 25 MB (`max_mb` in config, decision D4) because Gmail's SMTP server takes messages up to 35,882,577 bytes after base64 encoding (about 1.37 times the file, FACTS M2).
 - If Gmail ever drops app passwords, switch the sender to Gmail API with OAuth; the deliver stage is the only code that changes.
 
@@ -406,6 +407,6 @@ mamactl client sync             publish the exe of the newest client-v* GitHub r
 mamactl client status           the published client version and its SHA 256
 mamactl maintenance [--apply]   devices silent for 7 days (Telegram), client sync, retention (daily timer); dry run unless --apply
 mamactl test-mail | test-telegram | test-llm
-mamactl review-link             one time link that opens the review page in a browser on the tailnet (D16), the same link the mail carries
+mamactl review-link             one time link (10 minutes) that opens the review page in a browser on the tailnet (D16); the mail carries a 30 day one
 mamactl versions <job>          the versions of one job, their notes and the open comments
 ```

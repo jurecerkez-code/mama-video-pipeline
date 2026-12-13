@@ -68,7 +68,7 @@ Both: title = the hook on the cover and the banner, same text, natural spoken wo
 Fix and plan again. Text is burned in by the render, so every word must be final now.
 
 ## 7. Render, one at a time (chat only)
-In a pipeline job the session stops after section 6: it writes `decision.json` and `config.json` and ends, and the worker renders, runs the gate and mails the video with a one-time link to the review page (decision D3). In the chat: `render` in the background, poll for `DONE`. Never two renders or a render and whisper at the same time on 2 CPUs (OOM kills ffmpeg without an error). About 10 to 13 min per 2 min video in the cloud workspace.
+In a pipeline job the session stops after section 6: it writes `decision.json` and `config.json` and ends, and the worker renders, runs the gate and mails the video with a link to the review page (decision D3). In the chat: `render` in the background, poll for `DONE`. Never two renders or a render and whisper at the same time on 2 CPUs (OOM kills ffmpeg without an error). About 10 to 13 min per 2 min video in the cloud workspace.
 
 ## 8. Verify the file
 - Frames: 0 (cover), just after the intro (banner, captions, name tag), the card, the last second (smiling, no hand to the camera), and 2 s around every join and every kept pause longer than 0.6 s (5 fps strip).

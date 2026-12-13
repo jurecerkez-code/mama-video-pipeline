@@ -20,21 +20,28 @@ The skill folder in the repo is `skill_dir` in `task.md`: `references/` and `scr
 
 ## Title on top, the specific line under it
 
-Jure's approved videos put the claim on the banner and the concrete promise in the hook: banner
-"NAJBOLJA STVAR ZA SRCE I KRVNE ŽILE", hook "Žlica maslinovog ulja natašte". A session that swaps them puts the
-narrow line on top and the broad claim under it, and the video stops looking like hers.
+Jure's approved videos put the claim on top and the concrete thing under it: the title raises the question, the
+subtitle answers it. A session that swapped the srce pair put the narrow line on top and the broad claim under
+it, and the video stopped looking like hers. Measured on the approved videos:
 
-- `title` = the claim, in her words, no question mark, one line.
-- `intro.title` = the same claim, short enough for one line.
-- `intro.sub` or the hook = the specific thing she promises (amount, action, result), taken from her own sentence.
-- The intro overlay leaves when her first sentence ends (`until_word`), and it may not sit over her second
-  sentence: the approved opening sentence runs about 5 to 6 seconds.
+| Video | `title` = `intro.title` | `subtitle` = `intro.sub` | `until_word`, intro leaves at |
+|---|---|---|---|
+| srce | NAJBOLJA STVAR ZA SRCE I KRVNE ŽILE | Žlica maslinovog ulja natašte | "žile.", out 4.15 |
+| jetrica | SUPLEMENT BROJ 1 | Domaća pašteta od pureće jetrice | "jetrice?", out 5.24 |
+| akne | ŠTO MLADE TJERA U OČAJ? | Akne, šećer i crijeva | "Akne." |
+
+- `title` and `intro.title` are the same text: the claim, in her words; a question is fine when the video answers
+  it (akne). The editor fits it in at most 2 lines on the cover.
+- `subtitle` and `intro.sub` are the same text: the specific thing (a food, an amount, an action, a result), from
+  her own sentence.
+- The intro overlay leaves when her first sentence ends (`until_word`), never over her second sentence.
 
 ## The cut decisions that make it hers, in order of what the eye notices
 
 1. The first frame: her face to the lens, the hook readable, nothing over her face.
 2. The first six seconds: one sentence, one hook, no extra text stacked.
-3. The breathing: about 1.8 words per second with the same sentences as the reference; faster reads as rushed.
+3. The breathing: the words per second of the reference of the same kind, and its length within 2.0 s with the
+   same sentences (srce 1.80, akne 2.19, jetrica's talk 2.08); faster reads as rushed.
 4. Speedups only on work without words (hands, walking, waiting), never on her face while she speaks, never
    on the ending.
 5. The ending: air after her last word, then the card, never a stop on the last syllable.
@@ -165,7 +172,7 @@ narrow line on top and the broad claim under it, and the video stops looking lik
 
 ## Corrections (a new version)
 
-When `task.md` has a section "Jure's corrections for version vN", someone watched the previous version on the review page and pinned comments to its timeline (decision D16): Jure, or mom through the one-time link at the end of every video mail. This is a repair, not a new edit:
+When `task.md` has a section "Jure's corrections for version vN", someone watched the previous version on the review page and pinned comments to its timeline (decision D16): Jure, or mom through the link at the end of every video mail. This is a repair, not a new edit:
 1. Start from the current `config.json` and `decision.json`: they made the previous version, and a copy of both is in `versions/v<N-1>/`. Keep title, cover, cuts and ending exactly as they are unless a correction asks to change them.
 2. Every line gives the second in the previous version's output, the source second (seconds of the config's `src`, already worked out from `work/plan.json`) and the words she says there. Find the place by the source second and the words in `work/tr.json`, never by the output second alone.
 3. What a correction usually means:

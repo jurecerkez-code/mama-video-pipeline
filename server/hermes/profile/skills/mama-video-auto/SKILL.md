@@ -18,6 +18,34 @@ The skill folder in the repo is `skill_dir` in `task.md`: `references/` and `scr
   - `references/style-srce.md`: a talking head where she shows and drinks something, with one insert. All 20 sentences kept; three pauses kept whole for the action and a punchline (7.39 s); 1.80 words per second.
   - `references/style-jetrica.md`: a recipe. Talking intro at 1x, every overhead step she names at 1x whole, wordless work at 2x to 5x, repeats dropped, notes for amounts she does not say, the card moved off the food.
 
+## Title on top, the specific line under it
+
+Jure's approved videos put the claim on top and the concrete thing under it: the title raises the question, the
+subtitle answers it. A session that swapped the srce pair put the narrow line on top and the broad claim under
+it, and the video stopped looking like hers. Measured on the approved videos:
+
+| Video | `title` = `intro.title` | `subtitle` = `intro.sub` | `until_word`, intro leaves at |
+|---|---|---|---|
+| srce | NAJBOLJA STVAR ZA SRCE I KRVNE ŽILE | Žlica maslinovog ulja natašte | "žile.", out 4.15 |
+| jetrica | SUPLEMENT BROJ 1 | Domaća pašteta od pureće jetrice | "jetrice?", out 5.24 |
+| akne | ŠTO MLADE TJERA U OČAJ? | Akne, šećer i crijeva | "Akne." |
+
+- `title` and `intro.title` are the same text: the claim, in her words; a question is fine when the video answers
+  it (akne). The editor fits it in at most 2 lines on the cover.
+- `subtitle` and `intro.sub` are the same text: the specific thing (a food, an amount, an action, a result), from
+  her own sentence.
+- The intro overlay leaves when her first sentence ends (`until_word`), never over her second sentence.
+
+## The cut decisions that make it hers, in order of what the eye notices
+
+1. The first frame: her face to the lens, the hook readable, nothing over her face.
+2. The first six seconds: one sentence, one hook, no extra text stacked.
+3. The breathing: the words per second of the reference of the same kind, and its length within 2.0 s with the
+   same sentences (srce 1.80, akne 2.19, jetrica's talk 2.08); faster reads as rushed.
+4. Speedups only on work without words (hands, walking, waiting), never on her face while she speaks, never
+   on the ending.
+5. The ending: air after her last word, then the card, never a stop on the last syllable.
+
 ## Inputs in the job folder
 - `task.md`: job id, mode, editor path, the **kind** (`single`, `series` with name and number of parts, `recipe` with name), and on a second chance the gate's reasons
 - `package/manifest.json`: kind, name, parts and mom's scripts (for a series either one per part, or one text with all parts when `scripts_combined` is true)
@@ -144,7 +172,7 @@ The skill folder in the repo is `skill_dir` in `task.md`: `references/` and `scr
 
 ## Corrections (a new version)
 
-When `task.md` has a section "Jure's corrections for version vN", someone watched the previous version on the review page and pinned comments to its timeline (decision D16): Jure, or mom through the one-time link at the end of every video mail. This is a repair, not a new edit:
+When `task.md` has a section "Jure's corrections for version vN", someone watched the previous version on the review page and pinned comments to its timeline (decision D16): Jure, or mom through the link at the end of every video mail. This is a repair, not a new edit:
 1. Start from the current `config.json` and `decision.json`: they made the previous version, and a copy of both is in `versions/v<N-1>/`. Keep title, cover, cuts and ending exactly as they are unless a correction asks to change them.
 2. Every line gives the second in the previous version's output, the source second (seconds of the config's `src`, already worked out from `work/plan.json`) and the words she says there. Find the place by the source second and the words in `work/tr.json`, never by the output second alone.
 3. What a correction usually means:

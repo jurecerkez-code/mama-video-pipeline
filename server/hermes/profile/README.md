@@ -49,6 +49,6 @@ hermes -p mama -q "Read task.md in the current folder and summarise the job in t
 
 ## How it reaches mom
 
-It does not. The worker mails after the gate, with a one-time link to the review page; in a chat
+It does not. The worker mails after the gate, with a link to the review page; in a chat
 run Jure asked for, `mamactl submit <job>` takes the same path. If the profile ever needs mail to
 work, the design is broken, not the profile.

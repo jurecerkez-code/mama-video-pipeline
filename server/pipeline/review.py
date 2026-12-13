@@ -6,9 +6,10 @@ A comment is "open" until Jure asks for a new version; then every open comment o
 with the number of the version it went into, and the job moves to state `revise`, which the worker hands to a
 new Hermes session with the comments in task.md (stages.write_task).
 
-Login to the review page: `link()` makes a one time code (10 minutes) that the page swaps for a session cookie
-(30 days). `mamactl review-link` prints it for Jure, and `gate.mail` puts it at the end of every video mail, so in
-`auto` mode mom can pin a correction herself. Only hashes of both are stored. The page is served by the inbox and so only over
+Login to the review page: `link()` makes a code that the page swaps for a session cookie (30 days).
+`mamactl review-link` prints a one time code for Jure (10 minutes); `gate.mail` puts a code at the end of every
+video mail that lives MAIL_LINK_DAYS and survives being opened, so mom can pin a correction herself when she
+reads the mail, hours later and on her phone. Only hashes of codes and sessions are stored. The page is served by the inbox and so only over
 Tailscale (ARCHITECTURE section 10).
 """
 from __future__ import annotations
