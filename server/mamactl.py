@@ -30,7 +30,8 @@ def tell(cfg: dict, text: str) -> bool:
 
 def review_base(cfg: dict) -> str:
     """Where the review page answers: REVIEW_BASE_URL, else the inbox address."""
-    return (cfg.get("REVIEW_BASE_URL") or f"http://{cfg.get('INBOX_BIND', '127.0.0.1')}:{cfg.get('INBOX_PORT', '8787')}").rstrip("/")
+    from pipeline import review
+    return review.base(cfg)
 
 
 def main(argv: list[str] | None = None) -> None:

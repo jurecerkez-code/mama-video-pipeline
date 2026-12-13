@@ -226,8 +226,19 @@ def send_message(env: dict, subject: str, body: str, to: str, attachment: Path |
     return to
 
 
-def mail(job: Path, cfg: dict, env: dict) -> str:
-    """One mail with the video attached; returns the recipient."""
+def mail(job: Path, cfg: dict, env: dict, con=None) -> str:
+    """One mail with the video attached; returns the recipient.
+
+    With a connection it also carries a one-time link to the review page, so she can watch the video and pin
+    a correction on the timeline without an app and without a password (decision D16).
+    """
     to = env.get("MAIL_JURE") if env.get("PIPELINE_MODE") != "auto" else (env.get("MAIL_MOM") or env.get("MAIL_JURE"))
     body = f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n"
+    if con is not None:
+        try:
+            from . import review
+            body += (f"\nAko želiš nešto promijeniti, otvori video na stranici za pregled i označi točno taj dio.\n"
+                     f"Link vrijedi 10 minuta i samo jednom: {review.link(con, env)}\n")
+        except Exception:  # a mail without the link is still a good mail
+            pass
     return send_message(env, f"Tvoj video je gotov: {cfg['title']}", body, to, attachment=job / "out.mp4")

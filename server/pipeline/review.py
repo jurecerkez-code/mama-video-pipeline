@@ -66,6 +66,17 @@ def session_ok(con, token: str | None) -> bool:
 
 
 # ---------------------------------------------------------------- comments
+def base(env: dict) -> str:
+    """Where the review page answers: REVIEW_BASE_URL if set, else the inbox address."""
+    return (env.get("REVIEW_BASE_URL")
+            or f"http://{env.get('INBOX_BIND', '127.0.0.1')}:{env.get('INBOX_PORT', '8787')}").rstrip("/")
+
+
+def link(con, env: dict) -> str:
+    """One-time link into the review page (D16): ten minutes, one browser, no password to remember."""
+    return f"{base(env)}/review/login?code={new_code(con)}"
+
+
 def _path(job: Path) -> Path:
     return job / "review" / "comments.json"
 

@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "server"))
 
-from pipeline import gate  # noqa: E402
+from pipeline import db, gate  # noqa: E402
 
 WORDS = [
     ("Popiješ", 1.3, 1.6), ("samo", 1.6, 1.9), ("jednu", 1.9, 2.2), ("čašu", 2.2, 2.5),
@@ -105,6 +105,22 @@ def test_mail_refuses_without_smtp_instead_of_sending_nothing(job: Path):
     with pytest.raises(RuntimeError, match="SMTP"):
         gate.mail(job, cfg(), {"PIPELINE_MODE": "shadow"})
 
+
+def test_the_mail_carries_a_one_time_review_link(job: Path, tmp_path: Path, monkeypatch):
+    """Decision D16 with no app: she opens the link from the mail and pins the correction on the video."""
+    (job / "out.mp4").write_bytes(b"x")
+    con = db.connect(tmp_path)
+    body = {}
+
+    def fake_send(env, subject, text, to, attachment=None):
+        body["text"] = text
+        return to
+
+    monkeypatch.setattr(gate, "send_message", fake_send)
+    env = {"PIPELINE_MODE": "shadow", "MAIL_JURE": "jure@example.com", "INBOX_BIND": "10.0.0.5", "INBOX_PORT": "8787"}
+    gate.mail(job, cfg(), env, con)
+    assert "/review/login?code=" in body["text"], "a mail without the link leaves her no way to ask for a change"
+    assert "http://10.0.0.5:8787" in body["text"]
 
 class FakeSMTP:
     """smtplib.SMTP stand in: advertises a SIZE limit like smtp.gmail.com and records what was sent."""

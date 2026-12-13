@@ -45,7 +45,7 @@ def submit(job: Path, con, env: dict | None = None) -> tuple[int, list[str]]:
     n = versions.save(job, note, feedback=[c["id"] for c in fixed])
     print(f"{job.name}: verzija v{n} spremljena", flush=True)
     try:
-        to = gate.mail(job, cfg, env)
+        to = gate.mail(job, cfg, env, con)
     except (RuntimeError, OSError) as exc:  # smtplib errors are OSError subclasses
         transition(con, job.name, "checked", hold_reason=f"mail nije poslan: {exc}"[:500])
         print(f"{job.name}: gate prošao, mail nije poslan: {exc}", flush=True)
