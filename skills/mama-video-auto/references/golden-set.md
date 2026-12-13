@@ -18,7 +18,7 @@ differs. Measured pairs, so you can see what a divergence looks like:
    | Pizza | 445 s | 199 s | 186 s, 215 s, 239 s | the 186 and 239 kept the wrong sentences |
    | Pašteta od jetrica | 374 s | 148 s | | |
    | Kruh bez glutena i kvasca | 288 s | 170 s | 165.7 s | close, the cover was wrong |
-   | Srce i krvne žile | 135 s | 103 s | 96 s | 7 s short: one sentence of hers missing |
+   | Srce i krvne žile | 135 s | 103 s | 96 s | all 19 sentences kept, 186 of 187 words: the 7 s is pacing, not content |
    | Akne | 147 s | 118 s | | |
 2. **Sentences.** Transcribe the reference and your `out.mp4` and diff the words. Anything in the reference
    that is not in yours is a sentence you cut, anything extra is a sentence the reference cut. Both are errors.
