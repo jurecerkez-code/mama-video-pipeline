@@ -158,8 +158,11 @@ def visual_reasons(job: Path, env: dict) -> list[str]:
     # The cover is the video's first frame, so judge that frame: a still built from the source differs
     # by sharpening and colour and the model reads a different face.
     cover = job / "work" / "cover.png"
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", "0", "-i", str(job / "out.mp4"),
-                    "-frames:v", "1", "-vf", "scale=540:-1", str(cover)], check=False)
+    try:
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", "0", "-i", str(job / "out.mp4"),
+                        "-frames:v", "1", "-vf", "scale=540:-1", str(cover)], check=False)
+    except OSError:
+        pass  # no ffmpeg here: fall back to the still below instead of failing the whole gate
     if not cover.exists() and (job / "work" / "first_frame.png").exists():
         cover.write_bytes((job / "work" / "first_frame.png").read_bytes())  # no video yet: judge the still
     checks = [

@@ -186,12 +186,8 @@ Done when: the `server-install` job is green on GitHub.
 
 **Block 3.5 Heals and cleans itself** (decision D20)
 - [x] Daily maintenance timer: render layers deleted 7 days after `done`, raw clips after 30 days (the command exists), journald capped at 500 MB, package and pip caches, Hermes logs older than 30 days; disk guard: below 15 % free it cleans at once and sends a Telegram, below 5 GB the inbox answers `507` and the app waits
-- [ ] Hardware watchdog, the Healthchecks ping every 5 minutes, a weekly Telegram health report (free disk, disk health, battery, jobs, versions)
+- [ ] Hardware watchdog, the Healthchecks ping every 5 minutes, a weekly Telegram health report (free disk, disk health, battery, jobs, versions). On the Windows build machine the same idea is done: `tools/inbox_dev.cmd` and `tools/uploader_dev.cmd` restart the inbox and the uploader ten seconds after any exit, and two Startup entries run those at logon (a Windows Update restart at 05:25 on 13 Dec had left both dead; killing the inbox proved it listens again 18 s later)
 - [x] Nightly update from the newest `server-v*` tag: `install.sh`, then `mamactl e2e`; on a failure back to the previous tag and a Telegram; every week finals and versions are copied to the archive disk (D20) or to Jure's laptop over Tailscale
-
-- [x] On the Windows build machine the inbox and the uploader come back by themselves: `tools/inbox_dev.cmd`
-  and `tools/uploader_dev.cmd` loop them, two Startup entries run those at logon. Proven by killing the
-  inbox and watching it listen again 18 seconds later, after a Windows Update restart had left both dead
 
 Done when: in the `server-install` job a filled disk is cleaned by the timer, a broken tag is rolled back by itself, and the health report reaches Telegram.
 
