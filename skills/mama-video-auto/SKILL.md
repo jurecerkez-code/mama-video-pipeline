@@ -15,6 +15,27 @@ Before you decide a cut, a length or a title, read `references/golden-set.md`. I
 
 For a talking head, `references/style-akne.md` is the approved acne cut written as rules: every sentence it kept with its source second and the rule that would have cut one, what is never sped up, the air left (0.23 s per pause, 0.66 s before the first word, 1.01 s after the last), how the cover second was chosen, the hook and title pair, and 2.19 words per second. That video keeps 80 % of the raw clip and cut none of her sentences: in a single take, a sentence goes only when a rule there fires, never to reach a length.
 
+## Title on top, the specific line under it
+
+Jure's approved videos put the claim on the banner and the concrete promise in the hook: banner
+"NAJBOLJA STVAR ZA SRCE I KRVNE ŽILE", hook "Žlica maslinovog ulja natašte". A session that swaps them puts the
+narrow line on top and the broad claim under it, and the video stops looking like hers.
+
+- `title` = the claim, in her words, no question mark, one line.
+- `intro.title` = the same claim, short enough for one line.
+- `intro.sub` or the hook = the specific thing she promises (amount, action, result), taken from her own sentence.
+- The intro overlay leaves when her first sentence ends (`until_word`), and it may not sit over her second
+  sentence: the approved opening sentence runs about 5 to 6 seconds.
+
+## The cut decisions that make it hers, in order of what the eye notices
+
+1. The first frame: her face to the lens, the hook readable, nothing over her face.
+2. The first six seconds: one sentence, one hook, no extra text stacked.
+3. The breathing: about 1.8 words per second with the same sentences as the reference; faster reads as rushed.
+4. Speedups only on work without words (hands, walking, waiting), never on her face while she speaks, never
+   on the ending.
+5. The ending: air after her last word, then the card, never a stop on the last syllable.
+
 ## Inputs in the job folder
 - `task.md`: job id, mode, editor path, the **kind** (`single`, `series` with name and number of parts, `recipe` with name), and on a second chance the gate's reasons
 - `package/manifest.json`: kind, name, parts and mom's scripts (for a series either one per part, or one text with all parts when `scripts_combined` is true)
