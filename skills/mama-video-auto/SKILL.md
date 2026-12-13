@@ -13,6 +13,8 @@ A pause is not automatically a cut: her breath between sentences, the air after 
 
 Before you decide a cut, a length or a title, read `references/golden-set.md`. It is the measuring tape: her finished videos are the target, so with the same sentences your version has to land within about 2 seconds of the reference, keep the same order, and open on the same kind of frame. It also lists which of her topics have an approved video and how her titles and series numbers read.
 
+For a talking head, the six `references/style-*.md` files (sentences, speed, breathing, cover, text, numbers) are the rules measured on the approved acne cut: which sentences go and why, what is never sped up, how many seconds of air stay (0.23 s per pause, 0.66 s lead in, 1.01 s tail), how the cover frame is picked, how hook, banner and card word are chosen, and the target length and word count. Apply them as thresholds, not as suggestions.
+
 ## Inputs in the job folder
 - `task.md`: job id, mode, editor path, the **kind** (`single`, `series` with name and number of parts, `recipe` with name), and on a second chance the gate's reasons
 - `package/manifest.json`: kind, name, parts and mom's scripts (for a series either one per part, or one text with all parts when `scripts_combined` is true)
