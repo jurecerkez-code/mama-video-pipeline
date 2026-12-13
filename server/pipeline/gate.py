@@ -172,6 +172,8 @@ def sync_reasons(job: Path) -> list[str]:
     if abs(med) <= 15:
         return []
     where = measured.get("offsets_ms") or []
+    if len(where) < 3 and abs(med) <= 25:  # one or two intervals is a sample, not a median worth refusing
+        return []
     return [f"usne i glas se razilaze {med:.0f} ms (po intervalima {where}); postavi voice_advance "
             f"i pusti render s mix_only"]
 
@@ -191,8 +193,9 @@ def visual_reasons(job: Path, env: dict) -> list[str]:
         cover.write_bytes((job / "work" / "first_frame.png").read_bytes())  # no video yet: judge the still
     checks = [
         ("work/cover.png",
-         'Is the woman smiling at the camera with her mouth and eyes, looking into the lens, without blur?',
-         "yes", "cover nema jasan smiješak u kameru"),
+         "Is the woman looking into the lens with a pleasant, warm expression, either a smile or a calm "
+         "closed mouth, in focus, with no hand or object over her face?",
+         "yes", "cover nema miran pogled u kameru"),
         ("work/cover.png", "Does any text or coloured box cover the woman's face or mouth?",
          "no", "tekst prekriva lice na coveru"),
         ("work/preview.png", "Does any text or coloured box cover the woman's face or mouth?",

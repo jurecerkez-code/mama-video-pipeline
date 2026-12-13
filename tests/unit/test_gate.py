@@ -204,3 +204,13 @@ def test_a_synced_video_passes_and_an_unmeasured_one_is_not_a_reason(job: Path):
 def test_a_broken_sync_file_is_a_reason_not_a_crash(job: Path):
     (job / "work" / "sync.json").write_text("{ne json", encoding="utf-8")
     assert "ne može pročitati" in gate.sync_reasons(job)[0]
+
+
+def test_a_single_interval_of_twenty_ms_is_a_sample_not_a_drift(job: Path):
+    """The srce second pass measured 20 ms on one interval: that is not a median worth a re-render."""
+    (job / "work" / "sync.json").write_text(json.dumps({"median_ms": 20, "offsets_ms": [20]}), encoding="utf-8")
+    assert gate.sync_reasons(job) == []
+    (job / "work" / "sync.json").write_text(json.dumps({"median_ms": 20, "offsets_ms": [18, 20, 22]}),
+                                           encoding="utf-8")
+    assert gate.sync_reasons(job) == ["usne i glas se razilaze 20 ms (po intervalima [18, 20, 22]); "
+                                      "postavi voice_advance i pusti render s mix_only"]
