@@ -6,7 +6,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import signal
 import sys
+import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,6 +36,29 @@ def review_base(cfg: dict) -> str:
     """Where the review page answers: REVIEW_BASE_URL, else the inbox address."""
     from pipeline import review
     return review.base(cfg)
+
+
+
+def _watch_code(every: int = 60) -> threading.Thread:
+    """The inbox serves the routes it loaded at start. After a pull the mail's review link answered {"detail":"Not
+    Found"} because the process had been up since the morning. Watch the files it loaded and exit cleanly when one
+    changes, so the autostart loop starts the new code instead of nobody noticing."""
+    server = Path(__file__).resolve().parent
+    watched = [p for d in ("inbox", "pipeline") for p in (server / d).glob("*.py") if p.exists()]
+    stamps = {p: p.stat().st_mtime for p in watched}
+
+    def loop() -> None:
+        while True:
+            time.sleep(every)
+            for path, stamp in stamps.items():
+                if path.exists() and path.stat().st_mtime != stamp:
+                    print(f"kod se promijenio ({path.name}), gasim se da petlja učita novi", flush=True)
+                    os.kill(os.getpid(), signal.SIGINT)
+                    return
+
+    thread = threading.Thread(target=loop, name="code-watch", daemon=True)
+    thread.start()
+    return thread
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -126,6 +153,7 @@ def main(argv: list[str] | None = None) -> None:
         from inbox.app import create_app
         host, port = cfg.get("INBOX_BIND", "127.0.0.1"), int(cfg.get("INBOX_PORT", "8787"))
         print(f"inbox on http://{host}:{port}  data: {data}  env: {config.env_path()}")
+        _watch_code()  # a running inbox must not outlive the code it loaded: the review link answered Not Found
         uvicorn.run(create_app(data), host=host, port=port, log_level="info")
         return
     con = db.connect(data)
