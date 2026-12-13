@@ -18,8 +18,9 @@ Feature: Jure corrects a video on its timeline and gets the next version
     And the task tells Hermes to change only what the corrections ask
 
   @block-2.4 @server
-  Scenario: Only Jure can open the review page
+  Scenario: The review page opens only through a link that was handed out
     Given the review page runs in the inbox
     Then a request without a login is refused
     And a device token from the upload app is refused
     And a one time link from mamactl review-link works once
+    And the link in the mail works for thirty days and can be opened more than once, so mom can use it from her phone

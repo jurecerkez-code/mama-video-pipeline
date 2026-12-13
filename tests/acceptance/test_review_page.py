@@ -112,6 +112,18 @@ def device_token(ctx):
     assert ctx["client"].get("/review", headers={"Authorization": f"Bearer {token}"}).status_code == 401
 
 
+@then("the link in the mail works for thirty days and can be opened more than once, so mom can use it from her phone")
+def mail_link(ctx):
+    """Jure's own links are short and one time; the one mom gets in the mail lives as long as the mail."""
+    env = {"MAIL_JURE": "jure@example.com", "PIPELINE_MODE": "shadow",
+           "INBOX_BIND": "127.0.0.1", "INBOX_PORT": "8787"}
+    link = review.link(ctx["con"], env, minutes=review.MAIL_LINK_DAYS * 24 * 60, one_time=False)
+    code = link.split("code=")[1]
+    for attempt in (1, 2):
+        r = ctx["client"].get(f"/review/login?code={code}", follow_redirects=False)
+        assert r.status_code == 303, f"open {attempt} of the mailed link was refused"
+
+
 @then("a one time link from mamactl review-link works once")
 def once(ctx):
     code = review.new_code(ctx["con"])
