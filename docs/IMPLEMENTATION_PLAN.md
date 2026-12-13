@@ -15,11 +15,19 @@ The eight phases in one sentence: **make it Safe, teach the Editor, give it a Br
 
 ## Now: before the trip (22 Dec)
 
-Jure flies to Croatia on 22 December and is back on 27 January. Before he leaves, finish what cannot be fixed from Berlin later: the mail, mom's app updating itself, a server that heals and cleans itself, the real camera, and the Tailscale rehearsal. Hermes' editing quality (Blocks 1.4 to 2.5) can be improved remotely after the install, because in shadow mode every video goes to Jure first. `python tools/next.py` takes these blocks first, in this order:
+Jure flies to Croatia on 22 December and is back on 27 January. Before he leaves, finish what cannot be fixed from Berlin later: the editing quality against Claude's, the Tailscale rehearsal, a bootstrap proven on a clean Ubuntu, and the install at mom's. `python tools/next.py` takes these blocks first, in this order:
 
-Now order: 0.1, 5.4, 3.5, 5.3, 4.3, 6.1
+Now order: 2.4, 2.5, 4.3, 6.1, 6.3
 
-Then the plan's own order. Plan of 12 December 2026 (decisions D17 to D20): new Blocks 1.4, 1.5, 2.2, 2.3, 3.5 and 7.2; the former Blocks 2.2 and 2.3 are now 2.4 and 2.5 (BUILD_LOG keeps the old numbers in its history).
+Why this order: on the night of 13 December one real job (`01M8YQAJXF`) went through the whole chain almost alone. That showed what still stands between this build and mom: the editing quality (2.4, 2.5), the Tailscale path rehearsed (4.3), a bootstrap proven on a clean machine (6.1), and the install at her place (6.3). The rest of the older now-list was finished or fixed that night: 0.1 (mail and models work), 5.4 (updates), 3.5 (the inbox and the uploader restart themselves on Windows), 5.3 (the real Pocket 3 reached the mail twice).
+
+Findings from 13 December, each one now a rule in the code:
+
+1. **The worker stopped after Hermes' decision.** `next_stage` ended at `decision.json`, so nothing rendered and nothing mailed, and every job ended `held`. The worker now renders (`stages.render`), then runs the gate and mails through `pipeline/send.py` (Block 3.1).
+2. **A render outlives a session.** A render takes about an hour, the session budget is 45 minutes, so a session that renders always ends held. `task.md` now says: write the config, do not start a render, do not submit.
+3. **The cover check judged the wrong picture.** It read a still built from the source, not frame zero of the MP4; the model saw a neutral face on the still and a smile in the video. The gate now cuts the cover out of `out.mp4` (Block 3.2).
+4. **A Windows Update restart killed the pipeline.** At 05:25 `MoUsoCoreWorker.exe` restarted the laptop and nothing brought the inbox or the uploader back. Two loops in `tools/` with two Startup entries do that now (Block 3.5).
+5. **A session's timeline can be shifted by a second.** Its first word sat at 0.46 instead of 1.46, so `start: 0` was a frame before her smile. The cover has to be judged on the rendered frame, and `start` has to come from the job's own transcript, not from the previous job.
 
 ## Schedule
 
@@ -112,8 +120,9 @@ Done when: a title change on golden video 1 renders in a few minutes instead of 
 
 **Block 2.1 Hermes edits one video**
 - [x] Hermes profile `mama`: Nebius tool calling model plus a Nebius vision model as `auxiliary.vision`, the `mama-video-auto` skill, `approvals.deny` list, no mail, messaging or web tools
-- [ ] Decide stage (decision D3): the worker starts `hermes -p mama chat --oneshot -s mama-video-auto` with `task.md` and no secret in its environment (done 4 Dec); Hermes writes `decision.json` and `config.json`, runs `plan`, looks, and ends without rendering or sending; the skill loses render, submit and the interactive lessons; `tools/profile.py` copies the whole skill folder
-- [ ] Run it on golden video 1
+- [x] Decide stage (decision D3): the worker starts `hermes -p mama chat --oneshot -s mama-video-auto` with `task.md` and no secret in its environment (done 4 Dec); Hermes writes `decision.json` and `config.json`, runs `plan`, looks, and ends without rendering or sending; the skill loses render, submit and the interactive lessons; `tools/profile.py` copies the whole skill folder
+- [ ] Run it on golden video 1 (on 13 Dec it ran on a real job instead, 01M8YQAJXF: the session
+  edited alone and stopped honestly when the render did not fit its budget)
 
 Done when: Hermes, started by the worker with nobody typing, produced a valid `decision.json` and `config.json` for golden video 1 and ended without rendering, and the worker's render of it is one you would send.
 
@@ -148,21 +157,21 @@ Done when: the golden series comes out as the right number of parts in the right
 ## Phase 3: Factory, jobs run, are checked and sent by themselves
 
 **Block 3.1 Queue and stages**
-- [ ] SQLite queue and stage runner: prepare, analyze, candidates, Hermes, then check and render by the worker (decision D3); resume after a crash (done 4 Dec: running states picked up again, atomic `src.mp4`, 2 retries with a wait, Telegram on held and failed)
-- [ ] `mamactl status | jobs | show | retry | enqueue` (all but `enqueue` done 4 Dec)
+- [x] SQLite queue and stage runner: prepare, analyze, candidates, Hermes, then check and render by the worker (decision D3); resume after a crash (done 4 Dec: running states picked up again, atomic `src.mp4`, 2 retries with a wait, Telegram on held and failed)
+- [x] `mamactl status | jobs | show | retry | enqueue` (all but `enqueue` done 4 Dec)
 - [ ] Kill the worker during analyze and Hermes during render, restart, the job continues
 
 Done when: `mamactl enqueue ~/golden/1` ends with Hermes' `out.mp4`, even after a forced restart.
 
 **Block 3.2 The gate**
-- [ ] `mamactl submit <job>`: validates every `decision.json`, runs the rule and image checks before the render and on frames cut from `out.mp4` after it, measures loudness, lip sync, size and duration against `plan.json`, reads its limits only from the `.env` file, and moves a job whose vision model gave no answer to `gate_retry` (ARCHITECTURE section 7)
-- [ ] A failed submit returns the reasons to a new Hermes session for one fix; a second failure holds the job
+- [x] `mamactl submit <job>`: validates every `decision.json`, runs the rule and image checks before the render and on frames cut from `out.mp4` after it, measures loudness, lip sync, size and duration against `plan.json`, reads its limits only from the `.env` file, and moves a job whose vision model gave no answer to `gate_retry` (ARCHITECTURE section 7)
+- [x] A failed submit returns the reasons to a new Hermes session for one fix; a second failure holds the job
 - [ ] Break one golden package on purpose (cut script lines) and see it held
 
 Done when: good jobs pass the gate, the broken one is held with a readable reason.
 
 **Block 3.3 Sending and alerts**
-- [ ] A passed submit sends the mail, one per video (shadow mode: to Jure); Telegram on done, held, failed
+- [x] A passed submit sends the mail, one per video (shadow mode: to Jure); Telegram on done, held, failed
 - [ ] `mamactl test-mail`, `test-telegram` (both exist), `test-llm`, `resend`, `approve`
 - [ ] Optional Healthchecks ping
 
@@ -179,6 +188,10 @@ Done when: the `server-install` job is green on GitHub.
 - [x] Daily maintenance timer: render layers deleted 7 days after `done`, raw clips after 30 days (the command exists), journald capped at 500 MB, package and pip caches, Hermes logs older than 30 days; disk guard: below 15 % free it cleans at once and sends a Telegram, below 5 GB the inbox answers `507` and the app waits
 - [ ] Hardware watchdog, the Healthchecks ping every 5 minutes, a weekly Telegram health report (free disk, disk health, battery, jobs, versions)
 - [x] Nightly update from the newest `server-v*` tag: `install.sh`, then `mamactl e2e`; on a failure back to the previous tag and a Telegram; every week finals and versions are copied to the archive disk (D20) or to Jure's laptop over Tailscale
+
+- [x] On the Windows build machine the inbox and the uploader come back by themselves: `tools/inbox_dev.cmd`
+  and `tools/uploader_dev.cmd` loop them, two Startup entries run those at logon. Proven by killing the
+  inbox and watching it listen again 18 seconds later, after a Windows Update restart had left both dead
 
 Done when: in the `server-install` job a filled disk is cleaned by the timer, a broken tag is rolled back by itself, and the health report reaches Telegram.
 
@@ -222,9 +235,9 @@ Done when: plugging the stick produces a job and empties the stick's `DCIM` only
 Done when: after a reboot the app opens by itself and all three kinds work end to end on your laptop.
 
 **Block 5.3 Real camera**
-- [ ] Pocket 3 with D9 settings, record 2 test clips, plug into your Windows laptop
-- [ ] Confirm drive, folder and file names and the label of the file transfer option; hard code them; add the E1 picture
-- [ ] Full run to a mail
+- [x] Pocket 3 with D9 settings, record 2 test clips, plug into your Windows laptop
+- [x] Confirm drive, folder and file names and the label of the file transfer option; hard code them; add the E1 picture
+- [x] Full run to a mail
 
 Done when: a real Pocket 3 recording reaches your inbox as a finished video.
 
