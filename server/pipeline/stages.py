@@ -250,9 +250,10 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
     tool limits and context belong to this video only. `-p` is a global option and goes before `chat`;
     `-s` preloads the skill (Hermes CLI reference, FACTS H14). The session gets no secret (hermes_env).
 
-    Until Block 2.1 moves the render to the worker (decision D3), the session ends the job itself with
-    `mamactl submit` or `mamactl hold`. A session that ends without either holds the job, and a gate that
-    refused once leaves `needs_fix` for advance(), never a silent state nobody picks up.
+    Decision D3: the session decides and stops. `advance()` then renders the config here and mails it, so a
+    session that ends with a decision and a real config is a success even though it never submitted. A
+    session that ends without a decision, or leaving the provisional config prepare wrote, holds the job
+    with what its gate reasons say.
     """
     exe = os.environ.get("MAMA_HERMES") or "hermes"
     task = job / "task.md"
@@ -299,7 +300,27 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
         return  # the gate refused once; advance() starts one new session with the reasons
     if r.returncode != 0:
         raise RuntimeError(f"hermes exited {r.returncode}, see work/hermes.log")
-    transition(con, job.name, "held", hold_reason="Hermes je završio bez slanja i bez holda (nije pokrenuo mamactl submit)")
+    # Decision D3: the session decides and stops, the worker renders. It did its job when decision.json is
+    # there and config.json is past the provisional version prepare wrote.
+    cfg_path = job / "config.json"
+    real = False
+    if cfg_path.exists():
+        try:
+            real = not json.loads(cfg_path.read_text(encoding="utf-8")).get("provisional")
+        except ValueError:
+            real = False
+    decided = (job / "decision.json").exists()
+    if decided and real:
+        return
+    reasons = ""
+    gate_path = job / "work" / "gate_reasons.json"
+    if gate_path.exists():
+        try:
+            reasons = " Razlozi gatea: " + "; ".join(json.loads(gate_path.read_text(encoding="utf-8")))[:300]
+        except ValueError:
+            reasons = ""
+    why = "nema decision.json" if not decided else "config.json je još provizoran, rez nije odlučen"
+    transition(con, job.name, "held", hold_reason=f"Hermes je završio, ali {why}{reasons}")
 
 
 def run_stage(name: str, job: Path, con=None) -> None:

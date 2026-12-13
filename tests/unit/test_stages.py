@@ -206,7 +206,23 @@ def test_hermes_gets_no_secret(job: Path, tmp_path: Path, monkeypatch):
     assert env.get("WHISPER_THREADS") == "4"
 
 
-def test_a_session_that_ends_without_submit_or_hold_holds_the_job(job: Path, tmp_path: Path, monkeypatch):
+def test_a_session_that_decides_is_done_even_though_it_never_submitted(job: Path, tmp_path: Path, monkeypatch):
+    """Decision D3: the session writes the decision and stops; the worker renders it."""
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "hermes")
+    _before_hermes(job)  # the artifacts before the decision, so next_stage can reach the config
+
+    def decide():
+        (job / "decision.json").write_text('{"hold": false, "title": "NASLOV"}', encoding="utf-8")
+        (job / "config.json").write_text('{"start": 1.2, "end": 100}', encoding="utf-8")
+
+    fake_hermes(monkeypatch, job, {}, does=decide)
+    stages.hermes(job, con)
+    assert db.get_job(con, "01JOB")["state"] == "hermes", "no hold: the worker takes it from here"
+    assert stages.next_stage(job) == "render", "the config the session wrote asks for the render"
+
+
+def test_a_session_that_leaves_no_decision_holds_the_job(job: Path, tmp_path: Path, monkeypatch):
     con = db.connect(tmp_path)
     db.set_state(con, "01JOB", "hermes")
     told = []
@@ -214,8 +230,23 @@ def test_a_session_that_ends_without_submit_or_hold_holds_the_job(job: Path, tmp
     fake_hermes(monkeypatch, job, {})
     stages.hermes(job, con)
     row = db.get_job(con, "01JOB")
-    assert row["state"] == "held" and "bez slanja" in row["hold_reason"]
+    assert row["state"] == "held" and "nema decision.json" in row["hold_reason"]
     assert told and told[0][0] == "held", "Jure hears about it"
+
+
+def test_a_provisional_config_is_not_a_decision(job: Path, tmp_path: Path, monkeypatch):
+    """prepare writes a provisional config so candidates can run; rendering that would ship the whole clip."""
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "hermes")
+
+    def decide_half():
+        (job / "decision.json").write_text("{}", encoding="utf-8")
+        (job / "config.json").write_text('{"provisional": true, "start": 0, "end": 135}', encoding="utf-8")
+
+    fake_hermes(monkeypatch, job, {}, does=decide_half)
+    stages.hermes(job, con)
+    row = db.get_job(con, "01JOB")
+    assert row["state"] == "held" and "provizoran" in row["hold_reason"]
 
 
 def test_a_refused_gate_is_not_overwritten_and_gets_one_new_session(job: Path, tmp_path: Path, monkeypatch):
