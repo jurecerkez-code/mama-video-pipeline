@@ -357,6 +357,31 @@ def enqueue(data: Path, con, folder: Path, kind: str = "single", name: str = "",
     return pid
 
 
+def e2e(data: Path, con, folder: Path, *, kind: str = "single", scripts: list[str] | None = None) -> dict:
+    """One folder of clips all the way to a sent video, in one command (Blocks 3.5 and 6.2).
+
+    The nightly update runs it after installing a new tag, and the server host runs it after a restart with
+    the lid closed: if this returns `done`, the inbox, the worker, Hermes, the render, the gate and the mail
+    all worked. It is slow on purpose, a real job takes about an hour, so it prints every stage it finishes.
+    """
+    import time
+    pid = enqueue(data, con, folder, kind=kind, scripts=scripts)
+    job = data / "jobs" / pid
+    t0 = time.monotonic()
+    advance(job, con)
+    row = db.get_job(con, pid) or {}
+    runs = db.stage_history(con, pid)
+    report = {"job": pid, "state": row.get("state"), "hold_reason": row.get("hold_reason") or "",
+              "seconds": round(time.monotonic() - t0, 1),
+              "stages": [{"stage": r["stage"], "ms": r["duration_ms"], "ok": bool(r["ok"])} for r in runs]}
+    print(f"{pid}: {report['state']} za {report['seconds']} s", flush=True)
+    for s in report["stages"]:
+        print(f"  {s['stage']:10} {(s['ms'] or 0) / 1000:8.1f} s  {'ok' if s['ok'] else 'FAILED'}", flush=True)
+    if report["state"] != "done":
+        print(f"  razlog: {report['hold_reason']}", flush=True)
+    return report
+
+
 def open_job(data: Path, job_id: str) -> Path:
     job = data / "jobs" / job_id
     if not (job / "package" / "manifest.json").exists():

@@ -70,6 +70,10 @@ def main(argv: list[str] | None = None) -> None:
     eq.add_argument("--name", default="")
     eq.add_argument("--script", action="append", default=[], help="repeatable, mom's own words")
     eq.add_argument("--move", action="store_true", help="move the clips instead of copying them")
+    e2 = sub.add_parser("e2e", help="one folder of clips all the way to a sent video (Blocks 3.5, 6.2)")
+    e2.add_argument("folder")
+    e2.add_argument("--kind", default="single")
+    e2.add_argument("--script", action="append", default=[])
     hd = sub.add_parser("hold", help="stop a job and keep it for Jure, with one Croatian sentence")
     hd.add_argument("job")
     hd.add_argument("reason")
@@ -296,6 +300,10 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(2)
         stage, moved = stages.retry(job, con, args.from_stage)
         print(f"{job.name}: ponovno od faze {stage}; maknuto u retry_*: {', '.join(moved) or 'ništa'}")
+    elif args.cmd == "e2e":
+        from pipeline import stages
+        report = stages.e2e(data, con, Path(args.folder), kind=args.kind, scripts=args.script)
+        raise SystemExit(0 if report["state"] == "done" else 1)
     elif args.cmd == "enqueue":
         from pipeline import stages
         stages.enqueue(data, con, Path(args.folder), kind=args.kind, name=args.name,

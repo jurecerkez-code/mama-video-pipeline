@@ -350,3 +350,22 @@ def test_enqueue_makes_a_job_out_of_a_folder_so_the_chain_runs_without_the_camer
     assert stages.next_stage(job) == "prepare"
     row = db.get_job(con, pid)
     assert row["state"] == "received", "the worker picks it up like any real package"
+
+
+def test_e2e_reports_one_folder_onwards_to_a_sent_video(tmp_path: Path, monkeypatch):
+    """`mamactl e2e` is what 3.5 and 6.2 stand on: if it says done, the whole chain worked."""
+    clips = tmp_path / "clips"
+    clips.mkdir()
+    (clips / "DJI_0001.MP4").write_bytes(b"x" * 16)
+    data = tmp_path / "data"
+    con = db.connect(data)
+
+    def fake_advance(job: Path, c) -> str:
+        db.set_state(c, job.name, "done", title="Test")
+        return "done"
+
+    monkeypatch.setattr(stages, "advance", fake_advance)
+    report = stages.e2e(data, con, clips, scripts=["Jedna rečenica."])
+    assert report["state"] == "done", "a done report is the whole point of e2e"
+    assert report["job"].startswith("TEST") and report["seconds"] >= 0
+    assert (data / "jobs" / report["job"] / "package" / "manifest.json").exists()

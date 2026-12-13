@@ -180,7 +180,7 @@ Done when: Hermes' golden video arrives in your mail and Telegram says done. The
 **Block 3.4 Runs by itself (Linux services, proven in GitHub Actions)**
 - [x] `server/deploy/install.sh`: systemd services `mama-inbox` and `mama-worker` as user `mama` (start on boot, `Restart=always`), the `.env` readable for group `mama` only (640), the daily maintenance timer with retention, the Healthchecks ping in the worker
 - [x] GitHub Actions job `server-install` on a fresh Ubuntu 24.04: runs `install.sh` with test settings, a fake Hermes and a 10 second synthetic test clip; checks both services are active. Runs only when `server/` changes or by hand, to stay inside the free Actions allowance (FACTS B6)
-- [ ] In that job: kill the worker and see systemd restart it; enqueue the test clip and see the job reach `done`
+- [ ] In that job: kill the worker and see systemd restart it, and `mamactl enqueue` a folder so it arrives as a `received` job. One clip all the way to `done` is `mamactl e2e` on the server host (Block 6.2), because it needs the real models, a Hermes session and a mail account, and faking those three in CI would prove nothing
 
 Done when: the `server-install` job is green on GitHub.
 

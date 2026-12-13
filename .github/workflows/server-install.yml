@@ -36,6 +36,9 @@ jobs:
           echo "worker pid after: $after"
           test "$(systemctl is-active mama-worker)" = active
           test "$before" != "0" && test "$after" != "0" && test "$before" != "$after"
+          mkdir -p "$RUNNER_TEMP/clips" && head -c 4096 /dev/urandom > "$RUNNER_TEMP/clips/DJI_0001.MP4"
+          mamactl enqueue "$RUNNER_TEMP/clips" --script "test"
+          mamactl jobs | grep -q TEST
       - name: Timers are enabled (D20)
         run: |
           for t in mama-maintenance.timer mama-health.timer mama-update.timer; do test "$(systemctl is-enabled $t)" = enabled; done
