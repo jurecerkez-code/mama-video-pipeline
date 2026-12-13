@@ -22,6 +22,7 @@ from .notify import transition
 
 ROOT = Path(__file__).resolve().parents[2]
 EDITOR = ROOT / "server" / "editor" / "mama_video.py"
+SKILL_DIR = ROOT / "skills" / "mama-video-auto"
 
 # States the worker moves on by itself. A stage name means that stage was running and starts again.
 ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "render",
@@ -112,6 +113,9 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         f"editor_python: {Path(editor_python()).as_posix()}",
         f"mamactl: {mamactl_cmd()}",
         f"job_dir: {job.as_posix()}",
+        # The installed profile carries SKILL.md alone (tools/profile.py), so references/ and scripts/ are read
+        # from the repo: without this line a session never sees golden-set.md or the style files.
+        f"skill_dir: {SKILL_DIR.as_posix()}",
         f"kind: {m.get('kind', 'single')}",
     ]
     if m.get("name"):
@@ -498,15 +502,33 @@ def advance(job: Path, con) -> str | None:
         # Exactly one repair session gets the original gate reasons in its task.md.
         reasons_path = job / "work" / "gate_reasons.json"
         reasons = "\n".join(json.loads(reasons_path.read_text(encoding="utf-8"))) if reasons_path.exists() else ""
+
+        def stamp(p: Path) -> float | None:
+            return p.stat().st_mtime if p.exists() else None
+
+        before = {n: stamp(job / n) for n in ("decision.json", "config.json")}
         try:
             write_task(job, reasons)
             hermes(job, con)
         except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
             transition(con, job.name, "failed", hold_reason=f"hermes: {exc}"[:500])
             return "failed"
-        if state_of(con, job) == "needs_fix":
+        if state_of(con, job) != "needs_fix":
+            return state_of(con, job)  # the session held the job, or submitted it itself in a chat run
+        if not all(stamp(job / n) is not None and stamp(job / n) != before[n] for n in before):
             transition(con, job.name, "held",
                        hold_reason=("druga Hermes sesija nije poslala ispravljen video. Razlozi gatea: " + reasons)[:500])
+            return state_of(con, job)
+        # Decision D3: the repair session wrote a new decision and config and stopped, it never submits. Holding
+        # it as unsent threw every good repair away; render it here and give it to the gate once more. The state
+        # stays `needs_fix` for that gate, so a second refusal holds the job instead of starting a third session.
+        try:
+            run_stage("render", job, con)
+        except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
+            return stage_failed(job, con, "render", exc)
+        db.set_state(con, job.name, "needs_fix")
+        from . import send
+        send.submit(job, con)
         return state_of(con, job)
     while True:
         stage = next_stage(job)

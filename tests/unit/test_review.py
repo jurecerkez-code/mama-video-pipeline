@@ -155,6 +155,15 @@ def test_a_revision_that_decided_is_rendered_gated_and_mailed_once(job: Path, tm
     assert calls["hermes"] == 1, "a finished revision never starts another session"
 
 
+def test_task_md_names_the_skill_folder_so_the_session_can_read_its_references(job: Path):
+    """The installed profile carries SKILL.md alone; golden-set.md and the style files live next to it in the repo."""
+    stages.write_task(job)
+    task = (job / "task.md").read_text(encoding="utf-8")
+    line = next(x for x in task.splitlines() if x.startswith("skill_dir: "))
+    folder = Path(line.split(": ", 1)[1])
+    assert (folder / "SKILL.md").is_file() and (folder / "references" / "golden-set.md").is_file()
+
+
 def test_without_a_correction_task_md_has_no_correction_section(job: Path):
     stages.write_task(job)
     assert "corrections" not in (job / "task.md").read_text(encoding="utf-8")

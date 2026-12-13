@@ -265,6 +265,37 @@ def test_a_refused_gate_is_not_overwritten_and_gets_one_new_session(job: Path, t
     assert "tekst preko lica" in row["hold_reason"]
 
 
+def test_a_repair_session_that_decides_is_rendered_and_gated_once_more(job: Path, tmp_path: Path, monkeypatch):
+    """Decision D3: the repair session writes a new decision and config and stops; the worker renders and runs the
+    gate. A second refusal then holds the job (send.submit sees `needs_fix`), never a third session."""
+    import os
+    import time
+    from pipeline import send
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "needs_fix", hold_reason="lice")
+    (job / "work" / "gate_reasons.json").write_text('["tekst preko lica"]', encoding="utf-8")
+    (job / "decision.json").write_text("{}", encoding="utf-8")
+    seen = []
+
+    def fake_hermes(j, c=None, **kw):
+        seen.append("hermes")
+        later = time.time() + 5
+        for n in ("decision.json", "config.json"):
+            (job / n).write_text('{"start": 0, "end": 100}', encoding="utf-8")
+            os.utime(job / n, (later, later))
+
+    def fake_submit(j, c, env=None):
+        seen.append(("submit", db.get_job(c, j.name)["state"]))
+        return 0, []
+
+    monkeypatch.setattr(stages, "hermes", fake_hermes)
+    monkeypatch.setattr(stages, "render", lambda j, c=None: seen.append("render"))
+    monkeypatch.setattr(send, "submit", fake_submit)
+    stages.advance(job, con)
+    assert seen == ["hermes", "render", ("submit", "needs_fix")]
+    assert "tekst preko lica" in (job / "task.md").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("refusal", [
     "hermes: error: unrecognized arguments: --run-budget 2700",  # argparse in a Hermes older than the flag
     "Unsupported gateway CLI options: --run-budget. No local fallback or policy changes were made.",  # transport client
