@@ -803,66 +803,100 @@ def plan(cfg):
 
 
 def _piece(p):
-    """One assemble piece: [s, e] for the talk, or {"talk": [s, e], "insert": {"src", "from", "to", "hflip"}}.
+    """One assemble piece. Accepted shapes:
 
-    E18: an insert takes its picture from another clip while the sound keeps playing from the talk, exactly
-    as the approved srce video does (b-roll 9.00 to 13.90 over the talk's 10.80 to 15.70). Camera clips are
-    mirrored (E14), so an insert is mirrored by default; pass hflip: false for footage that already is not.
+    [s, e]                                        the talk at 1x
+    {"talk": [s, e], "insert": {"src", "from", "to", "hflip"}}   E18: picture from another clip, sound from the talk
+    {"talk": [s, e], "speed": 2.5}                E10: the piece plays 2.5x, its sound time-stretched quieter
+
+    Camera clips are mirrored (E14), so an insert is mirrored by default; pass hflip: false for footage that is not.
     """
     if isinstance(p, (list, tuple)):
-        return float(p[0]), float(p[1]), None
+        return {"talk": [float(p[0]), float(p[1])], "insert": None, "speed": 1.0}
     talk = p.get("talk") or [p.get("s"), p.get("e")]
-    ins = p.get("insert")
     if not talk or talk[0] is None:
         raise SystemExit(f"piece bez vremena: {p}")
-    return float(talk[0]), float(talk[1]), ins
+    return {"talk": [float(talk[0]), float(talk[1])], "insert": p.get("insert"),
+            "speed": float(p.get("speed") or 1.0)}
+
+
+def _atempo(f: float) -> str:
+    """atempo takes 0.5 to 2.0 per instance in older builds; chain it for the faster pieces."""
+    parts, left = [], f
+    while left > 2.0:
+        parts.append("atempo=2.0")
+        left /= 2.0
+    parts.append(f"atempo={left:.6f}")
+    return ",".join(parts)
 
 
 def assemble(base, out, segs):
     """Several clips / reordered parts: base has src.mp4 + work/ from analyze (clips joined first). Builds out/src.mov
-    from source segments [[s,e],...] in play order and shifts the transcript and regions (no re-transcription).
-    A piece may carry an insert (E18): its picture comes from another clip, its sound from the talk."""
+    from source pieces in play order and shifts the transcript and regions (no re-transcription).
+
+    A piece may carry an insert (E18) or a speed (E10). A sped piece is shorter: its words and regions are divided
+    by the factor and the captions follow, which is what the approved jetrica video does with nine pieces at 2x to
+    5x. Its sound is time stretched and dropped to 0.4, because the noise of work done fast is not worth hearing."""
     os.makedirs(f"{out}/work", exist_ok=True); fc = []; ins = []
     pieces = [_piece(p) for p in segs]
     inp = 0
-    # one seeked input per segment: trimming one input out of order buffers every frame in RAM (OOM)
-    for k, (s, e, insert) in enumerate(pieces):
+    outs = []
+    for k, piece in enumerate(pieces):
+        s, e = piece["talk"]
         dur = e - s
-        if not insert:
-            ins += ["-ss", f"{s}", "-t", f"{dur}", "-i", f"{base}/src.mp4"]
+        speed = piece["speed"]
+        out_dur = round((dur / speed) * FPS) / FPS  # whole frames, so the concat never drifts
+        outs.append(out_dur)
+        insert = piece["insert"]
+        if insert:
+            if abs((insert["to"] - insert["from"]) - dur) > 0.06:
+                raise SystemExit(f"umetak {insert['from']}..{insert['to']} traje {insert['to'] - insert['from']:.2f}s, "
+                                 f"a govor pod njim {dur:.2f}s; moraju biti jednaki")
+            flip = "hflip," if insert.get("hflip", True) else ""
+            ins += ["-ss", f"{insert['from']}", "-t", f"{dur}", "-i", insert["src"]]
             fc.append(f"[{inp}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,"
-                      f"setsar=1,format=yuv420p,fps={FPS},setpts=PTS-STARTPTS[v{k}];"
-                      f"[{inp}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                      f"asetpts=PTS-STARTPTS[a{k}]")
-            inp += 1
+                      f"setsar=1,{flip}fps={FPS},format=yuv420p,setpts=PTS-STARTPTS[v{k}]")
+            ins += ["-ss", f"{s}", "-t", f"{dur}", "-i", f"{base}/src.mp4"]
+            fc.append(f"[{inp + 1}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                      + (f"{_atempo(speed)},volume=0.4," if speed != 1.0 else "")
+                      + f"atrim=end={out_dur:.6f},asetpts=PTS-STARTPTS[a{k}]")
+            inp += 2
             continue
-        if abs((insert["to"] - insert["from"]) - dur) > 0.06:
-            raise SystemExit(f"umetak {insert['from']}..{insert['to']} traje {insert['to'] - insert['from']:.2f}s, "
-                             f"a govor pod njim {dur:.2f}s; moraju biti jednaki")
-        flip = "hflip," if insert.get("hflip", True) else ""
-        ins += ["-ss", f"{insert['from']}", "-t", f"{dur}", "-i", insert["src"]]
         ins += ["-ss", f"{s}", "-t", f"{dur}", "-i", f"{base}/src.mp4"]
-        fc.append(f"[{inp}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,"
-                  f"setsar=1,{flip}fps={FPS},format=yuv420p,setpts=PTS-STARTPTS[v{k}]")
-        fc.append(f"[{inp + 1}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                  f"asetpts=PTS-STARTPTS[a{k}]")
-        inp += 2
+        if speed == 1.0:
+            fc.append(f"[{inp}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,"
+                      f"setsar=1,format=yuv420p,fps={FPS},setpts=PTS-STARTPTS[v{k}]")
+        else:
+            fc.append(f"[{inp}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,"
+                      f"setsar=1,format=yuv420p,fps={FPS},setpts=(PTS-STARTPTS)/{speed:.6f},"
+                      f"trim=end_frame={round(out_dur * FPS)},setpts=PTS-STARTPTS[v{k}]")
+        fc.append(f"[{inp}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                  + (f"{_atempo(speed)},volume=0.4," if speed != 1.0 else "")
+                  + f"atrim=end={out_dur:.6f},asetpts=PTS-STARTPTS[a{k}]")
+        inp += 1
     fc.append("".join(f"[v{k}][a{k}]" for k in range(len(pieces))) + f"concat=n={len(pieces)}:v=1:a=1[v][a]")
     run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
          "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-r", "30", "-c:a", "pcm_s16le", f"{out}/src.mov"])
     tr = json.load(open(f"{base}/work/tr.json")); rg = json.load(open(f"{base}/work/regions.json"))
     words, regs, off = [], [], 0.0
-    for s, e, _insert in pieces:
+    for k, piece in enumerate(pieces):
+        s, e = piece["talk"]
+        speed = piece["speed"]
+        conv = (lambda t: (t - s) / speed + off)
         for seg in tr:
             for w in seg["words"]:
-                if s <= (w["s"] + w["e"]) / 2 <= e: words.append({**w, "s": max(0, w["s"] - s) + off, "e": min(e, w["e"]) - s + off})
+                if s <= (w["s"] + w["e"]) / 2 <= e:
+                    words.append({**w, "s": conv(max(s, w["s"])), "e": conv(min(e, w["e"]))})
         for a, b in rg["regions"]:
             a2, b2 = max(a, s), min(b, e)
-            if b2 - a2 > 0.1: regs.append([a2 - s + off, b2 - s + off])
-        off += e - s
+            if b2 - a2 > 0.1:
+                regs.append([conv(a2), conv(b2)])
+        off += outs[k]
     json.dump([{"text": "", "words": words}], open(f"{out}/work/tr.json", "w"), ensure_ascii=False, indent=1)
     json.dump({**rg, "regions": regs, "duration": off}, open(f"{out}/work/regions.json", "w"))
-    print(f"{out}: {off:.2f}s, {len(words)} words, {sum(1 for *_, i in pieces if i)} umetaka; "
+    sped = sum(1 for p in pieces if p["speed"] != 1.0)
+    umetaka = sum(1 for p in pieces if p["insert"])
+    print(f"{out}: {off:.2f}s, {len(words)} words, {umetaka} umetaka, {sped} ubrzanih; "
           f"use src.mov, start 0, end {off:.2f}")
 
 

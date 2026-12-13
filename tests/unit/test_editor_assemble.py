@@ -76,3 +76,30 @@ def test_an_insert_shorter_than_its_talk_span_is_refused(clips: Path, tmp_path: 
     r = subprocess.run([str(PY), str(EDITOR), "assemble", str(clips), str(out), json.dumps(pieces)],
                        capture_output=True, text=True, cwd=str(ROOT / "server" / "editor"))
     assert r.returncode != 0 and "moraju biti jednaki" in (r.stdout + r.stderr)
+
+
+def test_a_sped_piece_is_shorter_quieter_and_its_words_follow(clips: Path, tmp_path: Path):
+    """E10: the jetrica video has nine pieces at 2x to 5x; the captions must not stay where they were."""
+    out = tmp_path / "out3"
+    pieces = [{"talk": [1, 3]}, {"talk": [4, 6], "speed": 2}]
+    r = subprocess.run([str(PY), str(EDITOR), "assemble", str(clips), str(out), json.dumps(pieces)],
+                       capture_output=True, text=True, cwd=str(ROOT / "server" / "editor"))
+    assert r.returncode == 0, r.stderr[-800:]
+    mov = out / "src.mov"
+    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                str(mov)], capture_output=True, text=True).stdout)
+    assert abs(dur - 3.0) < 0.1, "2 s at 1x plus 2 s at 2x is 3 s"
+    words = json.loads((out / "work" / "tr.json").read_text(encoding="utf-8"))[0]["words"]
+    assert abs(words[1]["s"] - 2.25) < 0.05, f"the word at 4.5 s of the source lands at 2.25 s, not {words[1]['s']}"
+    assert mean_volume(mov, 2.2, 0.6) < mean_volume(mov, 0.3, 0.6) - 4, "the sped sound is dropped, not just faster"
+
+
+def test_a_speed_piece_keeps_whole_frames_so_the_concat_does_not_drift(clips: Path, tmp_path: Path):
+    out = tmp_path / "out4"
+    pieces = [{"talk": [1, 2.5], "speed": 3}] * 3  # 1.5 s / 3 = 0.5 s each
+    r = subprocess.run([str(PY), str(EDITOR), "assemble", str(clips), str(out), json.dumps(pieces)],
+                       capture_output=True, text=True, cwd=str(ROOT / "server" / "editor"))
+    assert r.returncode == 0, r.stderr[-800:]
+    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                str(out / "src.mov")], capture_output=True, text=True).stdout)
+    assert abs(dur - 1.5) < 0.05
