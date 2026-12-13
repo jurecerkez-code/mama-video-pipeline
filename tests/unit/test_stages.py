@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "server"))
 
-from pipeline import db, stages  # noqa: E402
+from pipeline import db, send, stages  # noqa: E402
 
 MANIFEST = {
     "package_id": "01JOB",
@@ -61,7 +61,8 @@ def test_task_md_gives_hermes_absolute_paths_and_her_script(job: Path):
     assert "mamactl: " in task and "mamactl.py" in task
     assert f"job_dir: {posix(job)}" in task
     assert "Popiješ jednu čašu vina" in task
-    assert f"mamactl submit {job.name}" in task
+    assert f"mamactl submit {job.name}" not in task, "the worker submits now, not the session"
+    assert "Do not start a render" in task and f"hold {job.name}" in task
 
 
 def test_task_md_names_the_gate_reasons_on_a_second_chance(job: Path):
@@ -124,12 +125,17 @@ def test_a_half_written_source_is_never_taken_for_a_finished_one(job: Path, monk
     assert stages.next_stage(job) == "prepare"
 
 
-def test_retry_moves_the_outputs_aside_and_starts_again(job: Path, tmp_path: Path):
+def test_retry_renders_a_held_job_and_redoing_the_decision_moves_it_aside(job: Path, tmp_path: Path):
     con = db.connect(tmp_path)
     for rel in ("src.mp4", "work/tr.json", "work/sheet_start.png", "work/candidates.png", "decision.json", "config.json"):
         (job / rel).write_text("x", encoding="utf-8")
     db.set_state(con, "01JOB", "held", hold_reason="tekst preko lica", attempts=2)
-    stage, moved = stages.retry(job, con)
+    stage, _moved = stages.retry(job, con)
+    assert stage == "render", "a held job with a config renders that config instead of deciding again"
+    assert (job / "decision.json").exists() and (job / "config.json").exists(), "the render needs them"
+
+    db.set_state(con, "01JOB", "held", hold_reason="tekst preko lica", attempts=2)
+    stage, moved = stages.retry(job, con, "hermes")
     assert stage == "hermes" and set(moved) == {"decision.json", "config.json"}
     assert stages.next_stage(job) == "hermes"
     kept = next(job.glob("retry_*"))
@@ -271,3 +277,55 @@ def test_any_other_hermes_failure_is_not_retried_without_run_budget(job: Path, t
     with pytest.raises(RuntimeError):
         stages.hermes(job, con)
     assert len(runs) == 1 and "--run-budget" in runs[0]
+
+
+def _before_hermes(job: Path) -> None:
+    """A job whose transcript, sheets, candidates and decision are all there."""
+    (job / "src.mp4").write_bytes(b"")
+    (job / "work" / "tr.json").write_text("[]", encoding="utf-8")
+    (job / "work" / "sheet_start.png").write_bytes(b"")
+    (job / "work" / "candidates.png").write_bytes(b"")
+    (job / "decision.json").write_text("{}", encoding="utf-8")
+
+
+def test_a_written_config_waits_for_the_worker_to_render_it(job: Path):
+    """The session decides and exits; the render outlives a session, so the worker owns it."""
+    _before_hermes(job)
+    (job / "config.json").write_text("{}", encoding="utf-8")
+    assert stages.next_stage(job) == "render", "a config without a video asks for the render stage"
+    (job / "out.mp4").write_bytes(b"")
+    (job / "out.mp4").touch()
+    import os
+    import time
+    later = time.time() + 5
+    os.utime(job / "out.mp4", (later, later))
+    assert stages.next_stage(job) is None, "a video newer than its config is the last thing the worker does"
+
+
+def test_a_config_written_after_the_render_renders_the_video_again(job: Path):
+    """A repair session rewrites the config; the old video must not slip through the gate."""
+    _before_hermes(job)
+    (job / "out.mp4").write_bytes(b"")
+    (job / "config.json").write_text("{}", encoding="utf-8")
+    import os
+    import time
+    older = time.time() - 60
+    os.utime(job / "out.mp4", (older, older))
+    assert stages.next_stage(job) == "render"
+
+
+def test_the_worker_mails_a_rendered_job_instead_of_holding_it(job: Path, tmp_path: Path, monkeypatch):
+    _before_hermes(job)
+    (job / "config.json").write_text("{}", encoding="utf-8")
+    (job / "out.mp4").write_bytes(b"")
+    import os
+    import time
+    later = time.time() + 5
+    os.utime(job / "out.mp4", (later, later))
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "hermes")
+    mailed: list[str] = []
+    monkeypatch.setattr(send, "submit", lambda j, c, env=None: (mailed.append(j.name), (0, []))[1])
+    monkeypatch.setattr(stages, "transition", lambda c, j, st, **f: (db.set_state(c, j, st, **f), st)[1])
+    stages.advance(job, con)
+    assert mailed == ["01JOB"], "a rendered job goes to the gate and the mail without a session"

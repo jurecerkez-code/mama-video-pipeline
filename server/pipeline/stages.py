@@ -24,8 +24,9 @@ ROOT = Path(__file__).resolve().parents[2]
 EDITOR = ROOT / "server" / "editor" / "mama_video.py"
 
 # States the worker moves on by itself. A stage name means that stage was running and starts again.
-ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "needs_fix", "revise")
-ORDER = ("prepare", "analyze", "candidates", "hermes")
+ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "render",
+          "needs_fix", "revise")
+ORDER = ("prepare", "analyze", "candidates", "hermes", "render")
 RETRIED = ("prepare", "analyze", "candidates")  # Hermes has its own second chance through the gate
 BACKOFF_S = (60, 240)  # wait before the second and the third try; after that the job is failed
 # What each stage writes; `mamactl retry --from S` moves these aside for S and every later stage.
@@ -35,6 +36,7 @@ OUTPUTS = {
     "candidates": ["work/candidates.png"],
     "hermes": ["decision.json", "config.json", "out.mp4", "task.md", "work/gate_reasons.json",
                "work/first_frame.png", "work/preview.png"],
+    "render": ["out.mp4", "work/subs.ass", "work/first_frame.png", "work/cover.png", "work/preview.png"],
 }
 # Environment names Hermes never gets (ARCHITECTURE section 6, Isolation). Its own Nebius key is in its profile.
 SECRET_PREFIXES = ("SMTP_", "MAIL_", "TELEGRAM_", "HEALTHCHECK")
@@ -147,7 +149,14 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
               "- work/regions.json: speech regions and pauses",
               "- work/sheet_start.png, work/sheet_end.png: 5 fps contact sheets",
               "- work/candidates.png: face crops labelled with source seconds",
-              "", f"Submit only with: mamactl submit {job.name}", ""]
+              "",
+              "## When you are done",
+              "",
+              "Your job ends when decision.json and config.json exist and work/first_frame.png shows the cover.",
+              "Do not start a render. It takes about an hour, longer than one session may live, and the worker",
+              "renders it, runs the gate and mails the video as soon as you exit. Do not run mamactl submit.",
+              f"If you must stop early, hold it: {mamactl_cmd()} hold {job.name} \"reason\"",
+              ""]
     p = job / "task.md"
     p.write_text("\n".join(lines), encoding="utf-8")
     return p
@@ -295,9 +304,10 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
 
 def run_stage(name: str, job: Path, con=None) -> None:
     """One stage by name; the worker calls them in order and stops where the job waits for Hermes."""
-    fn = {"prepare": prepare, "analyze": analyze, "candidates": candidates, "hermes": hermes}.get(name)
+    fn = {"prepare": prepare, "analyze": analyze, "candidates": candidates, "hermes": hermes,
+          "render": render}.get(name)
     if fn is None:
-        raise SystemExit(f"unknown stage {name}; use prepare, analyze, candidates or hermes")
+        raise SystemExit(f"unknown stage {name}; use prepare, analyze, candidates, hermes or render")
     if con is not None:
         db.set_state(con, job.name, name)
         db.time_stage(con, job.name, name, lambda _: fn(job, con))
@@ -313,6 +323,20 @@ def open_job(data: Path, job_id: str) -> Path:
     return job
 
 
+RENDER_TIMEOUT_S = 3 * 3600  # a long one, with room for a slow disk; measured renders take 40 to 60 minutes
+
+
+def render(job: Path, con=None) -> None:
+    """Render the video the config describes. The session decides, the machine renders.
+
+    A render takes about an hour, longer than one Hermes session may live, so it cannot be part of the
+    session: every job used to end held with a render still running and nobody there to submit it.
+    """
+    if not (job / "config.json").exists():
+        raise RuntimeError("config.json ne postoji, nema što renderirati")
+    run_editor(job, "render", "config.json", log=job / "work" / "render.log", timeout=RENDER_TIMEOUT_S)
+
+
 def next_stage(job: Path) -> str | None:
     """The first stage whose output is missing, chosen from artifacts so a restart never repeats work."""
     if not (job / "src.mp4").exists():
@@ -323,6 +347,11 @@ def next_stage(job: Path) -> str | None:
         return "candidates"
     if not (job / "decision.json").exists():
         return "hermes"
+    cfg, out = job / "config.json", job / "out.mp4"
+    if cfg.exists() and (not out.exists() or out.stat().st_mtime < cfg.stat().st_mtime):
+        # A render is longer than one Hermes session may live, so the session writes the config and the
+        # worker renders it. A config written after the last render (a revision, a repair) renders again.
+        return "render"
     return None
 
 
@@ -373,6 +402,12 @@ def advance(job: Path, con) -> str | None:
     while True:
         stage = next_stage(job)
         if stage is None:
+            if (job / "out.mp4").exists() and (job / "config.json").exists():
+                # Everything is there and rendered: the worker runs the gate and mails it, so a job
+                # finishes without anybody watching.
+                from . import send
+                send.submit(job, con)
+                return state_of(con, job)
             # Hermes' decision is there but the job was never sent: the worker stopped after the session.
             transition(con, job.name, "held",
                        hold_reason="posao je stao nakon Hermesove odluke i nije poslan; pogledaj i pokreni mamactl retry")
