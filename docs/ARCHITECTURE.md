@@ -159,46 +159,49 @@ flowchart TD
   R[received] --> P["prepare: join clips, probe streams"]
   P --> A["analyze: whisper, regions, contact sheets"]
   A --> C["candidates: face scan, smile frames"]
-  C --> D["decide: Hermes writes decision.json and config.json"]
-  D --> K["check: plan again, rules, cover and preview questions"]
-  K --> RN["render: out.mp4"]
-  RN --> G["gate: frames cut from out.mp4, measurements"]
-  G -->|pass| DEL["send: mail, Telegram, finals"]
-  K -->|fail, first time| D
+  C --> D["hermes: the session writes decision.json and config.json, then ends"]
+  D --> RN["render: out.mp4"]
+  RN --> G["gate and send (send.submit): rules and measurements on out.mp4"]
+  G -->|pass| DEL["version v<n>, mail with a one-time review link, Telegram"]
   G -->|fail, first time| D
-  K -->|fail again| H["held: needs Jure"]
-  G -->|fail again| H
-  D -->|hold in decision, or no decision in 60 min| H
+  G -->|fail again| H["held: needs Jure"]
+  D -->|hold, no decision, or 60 min| H
   DEL --> DONE[done]
+  DONE -->|review page: Napravi v<n+1>| RV[revise]
+  RV --> D
   H --> N["Telegram to Jure; in auto mode mail mom: video kasni"]
 ```
+
+The stage names above are what the code runs (`stages.ORDER`: prepare, analyze, candidates, hermes, render; then
+`send.submit`). The rows `check` and `gate` below, and the state `gate_retry`, describe the planned split of the
+gate around the render; today one gate runs after the render (section 7, "What runs today").
 
 | Stage | Who | Does | Writes | Typical time (build machine; an old laptop can take 2 to 3 times longer) |
 |---|---|---|---|---|
 | prepare | worker | copy package into the job folder, write the text of each attached `.docx` or `.txt` to `package/prilozi/<name>.txt` (an unreadable file holds the job with `attachment_unreadable`), `ffprobe` every clip (held with `stream_format` if not 1080x1920), `mama_video.py join` in recording order | `src.mp4`, `prilozi/*.txt` | < 1 min |
 | analyze | worker | `mama_video.py analyze src.mp4` (faster whisper, int8, CPU) | `work/tr.json`, `work/regions.json`, `work/sheet_*.png` | 3 to 6 min for 1 to 2 min of speech |
 | candidates | worker | provisional `config.json` (`start` 0, `end` = duration, `provisional: true`), `mama_video.py candidates` | `work/candidates.png` | 1 min |
-| decide | Hermes | follows `skills/mama-video-auto`: writes `decision.json` and `config.json`, runs `assemble` if needed and `plan`, looks at `first_frame.png` and `preview.png`, fixes them, ends. It does not render and does not send | `decision.json`, `config.json`, `work/hermes.log` | 5 to 15 min |
-| check | worker | runs `plan` itself (fresh `first_frame.png`, `preview.png`, `plan.json`, `captions.json`, E4), then the gate's checks before the render (section 7) | `work/checks_before.json` | 1 min |
+| hermes (decide) | Hermes | follows `skills/mama-video-auto`: writes `decision.json` and `config.json`, runs `assemble` if needed and `plan`, looks at `first_frame.png` and `preview.png`, fixes them, ends. It does not render and does not send (D3) | `decision.json`, `config.json`, `work/hermes.log` | 5 to 15 min |
+| check (planned, not built) | worker | runs `plan` itself (fresh `first_frame.png`, `preview.png`, `plan.json`, `captions.json`, E4), then the gate's checks before the render (section 7) | `work/checks_before.json` | 1 min |
 | render | worker | `mama_video.py render config.json` (a series: once per part) | `out.mp4` (`out_<n>.mp4`) | 10 to 40 min, less after E11 |
-| gate | worker (`mamactl submit`) | cuts its own frames from `out.mp4` (E12), runs the checks after the render (section 7), on a pass mails and copies to `finals/` | `checks.json`, `work/gate/*` | < 2 min |
+| gate | worker, `send.submit` (the same code as `mamactl submit`) | `gate.check` on config, decision, transcript and `out.mp4` (section 7, what runs today); on a pass keeps `versions/v<n>/` and mails the video with a one-time review link (`gate.mail`, `review.link`) | `work/gate_reasons.json`, `versions/v<n>/` | < 2 min |
 
-Retries: prepare, analyze, candidates and render are tried again up to 2 times with a growing wait, then the job is `failed`. The gate's first refusal starts one new Hermes session with the reasons in `task.md`; the second refusal holds the job. A vision model that gives no valid answer moves the job to `gate_retry`: it is asked again every 10 minutes, up to 6 times, then held. That does not use up Hermes' second chance.
+Retries: prepare, analyze, candidates and render are tried again up to 2 times with a growing wait, then the job is `failed`. The gate's first refusal moves the job to `needs_fix` and starts one new Hermes session with the reasons in `task.md`; the second refusal holds the job. Known gap (13 Dec 2026): under D3 that repair session only writes a new config, and `advance()` holds every `needs_fix` job whose session did not submit, so a repair never reaches the render; it needs the same move to render that `revise` got, plus a marker that it is the second attempt. Planned, not built: a vision model that gives no valid answer moves the job to `gate_retry`, asked again every 10 minutes, up to 6 times, then held.
 
 ### Job states
 
 | State | Meaning | Moved on by |
 |---|---|---|
 | `received` | the package is complete on the server | worker |
-| `prepare`, `analyze`, `candidates`, `decide`, `check`, `render`, `gate` | that stage is running; after a crash or restart the worker starts it again from its missing output | worker |
+| `prepare`, `analyze`, `candidates`, `hermes`, `render` | that stage is running; after a crash or restart the worker starts it again from its missing output (a config newer than `out.mp4` renders again) | worker |
 | `prepared`, `analyzed` | that stage finished | worker |
 | `needs_fix` | the gate refused once; a new Hermes session comes next | worker |
-| `gate_retry` | the vision model did not answer; asked again later | worker |
+| `gate_retry` | planned, not built: the vision model did not answer; asked again later | worker |
 | `checked` | the gate passed but the mail failed | Jure: `mamactl resend` |
 | `held` | needs Jure; the reason is in `hold_reason` | Jure: `mamactl retry` or `approve` |
 | `failed` | a stage failed three times | Jure: `mamactl retry` |
-| `done` | the video was mailed | nobody, or Jure asks for a new version on the review page |
-| `revise` | Jure asked for the next version on the review page (D16); a new Hermes session with his corrections comes next | worker |
+| `done` | the video was mailed | nobody, or a new version is asked for on the review page |
+| `revise` | the next version was asked for on the review page (D16), by Jure or by mom through the link in the mail; one new Hermes session with the corrections comes next, then the worker renders, gates and mails it as `v<n+1>` | worker |
 
 Every move into `done`, `checked`, `held` or `failed` sends Jure a Telegram message with the job id and the reason.
 
@@ -206,15 +209,23 @@ Every move into `done`, `checked`, `held` or `failed` sends Jure a Telegram mess
 
 Every video that passes the gate is kept as `versions/v<n>/` in the job folder before it is mailed: `config.json` and `decision.json` (what made it), `plan.json` and `captions.json` (the timeline as data, editor change E4: every kept source interval with its place in the output, every word with its output time), `out.mp4`, `first_frame.png` and `meta.json` (when, who, why). Nothing in `versions/` is changed or deleted by the pipeline.
 
-The inbox also serves a review page, so it is reachable only over Tailscale:
+The inbox also serves a review page (`server/inbox/review_routes.py`), so it is reachable only over Tailscale:
 
 ```text
-mamactl review-link  ->  one time link (10 minutes)  ->  /review (session cookie, 30 days)
+end of every video mail  --+
+                           +->  one time link (10 minutes, one browser)  ->  /review (session cookie, 30 days)
+mamactl review-link  ------+
 /review/<job>        player with one tab per version, a timeline with the cuts, the words to click,
                      comments pinned to a second, "Napravi v<n+1>"
 ```
 
-"Napravi v<n+1>" marks the open comments as sent and moves the job to `revise`. The worker starts one new Hermes session; `task.md` lists every correction with the second in the old version, the source second it comes from (worked out from `plan.json`) and the words she says there, and the skill section "Jure's corrections" tells Hermes to change only those places. The result goes through the gate like any edit and becomes the next version, with the corrections as its note. Changing one cut still needs one render of the whole video (a few minutes), but no decision is made again.
+Both links come from `review.link` (a code from `review.new_code`, swapped once for a cookie by `/review/login`), so
+the mail and `mamactl review-link` cannot drift apart: `gate.mail` appends it to every video mail, and in `auto`
+mode that mail goes to mom, so she can pin the second that is wrong herself. A device token does not open the page.
+
+"Napravi v<n+1>" calls `review.request_revision`: the open comments become sent and the job moves to `revise`. The worker starts one new Hermes session; `task.md` lists every correction with the second in the old version, the source second it comes from (worked out from `plan.json`) and the words she says there, and the skill section "Corrections" tells Hermes to change only those places and end. The session's new config is newer than `out.mp4`, so the worker renders it, runs the gate and mails it as the next version, with the corrections as its note and a new link. Changing one cut still needs one render of the whole video, but no decision is made again.
+
+Known limits (13 Dec 2026): the code in the mail is valid for 10 minutes from the moment the mail is sent, so a mail opened later shows "Link je istekao" and tells her to run a command on the server; and the page answers only on the tailnet, so the link works on mom's laptop, not on a phone outside it.
 
 Later (D16, option C): try `v2` (FACTS P7) on the Linux server host as a second viewer; never `v2 push` mom's footage.
 
@@ -265,7 +276,24 @@ What Hermes reads: `task.md`, `work/tr.json`, `work/regions.json`, `package/mani
 
 The gate is code that the worker runs in two steps. Hermes checks its own work, and the gate checks it again independently: different code, frames that code made (the worker's own `plan` before the render, frames cut from `out.mp4` after it), and image questions sent straight to the vision model without Hermes' reasoning. Its limits come only from the `.env` file, never from the environment of the process that started it. A video reaches mom only if both agree.
 
-### Before the render (stage `check`)
+### What runs today (`gate.check`, called by `send.submit` after the render)
+
+| Check | Threshold | On a refusal |
+|---|---|---|
+| decision | not `hold`; `decision.json` passes the schema; `config.json` is not the provisional one, has a title, and its title and subtitle equal the decision's | `needs_fix`, then held |
+| speech | at least 5 s of speech regions between `start` and `end`; at least one word inside; the last shown word ends before `end` | same |
+| script coverage | at least 70 % of the script's words in the transcript | same |
+| caption words | every shown word with p below 0.5 is in `fixes`, `checked_words` or the script | same |
+| invented words | no 3 word phrase repeated back to back; no shown word after her last speech region | same |
+| file | `out.mp4` exists, at most `MAX_MAIL_MB` (25), video 1080x1920, an audio stream | same |
+| length | within 20 s of `end - start` | same |
+| loudness | integrated within 1.5 LU of -14 LUFS | same |
+| pictures (only with `MAMA_VLM_GATE=1`) | `work/cover.png` smiling, no box over the face on it and on `preview.png`, no hand to the camera on both sheets | same |
+
+Not checked yet: lip sync (`mama_video.py sync`, E15), the planned split around the render below, and the
+measurements table at the end of this section.
+
+### Before the render (stage `check`, planned)
 | Check | How | Fail action |
 |---|---|---|
 | decision valid | `decision.json` passes the JSON schema; `config.json` matches it; `config.json` is not the provisional one | back to Hermes |
@@ -277,7 +305,7 @@ The gate is code that the worker runs in two steps. Hermes checks its own work, 
 | title length | hook fits 2 lines (editor already shrinks font; check font size >= 80) | back to Hermes |
 | overlays clear of face | VLM on `first_frame.png` and `preview.png`: text over face or mouth? | back to Hermes |
 
-### After the render (stage `gate`)
+### After the render (stage `gate`, planned)
 | Check | How | Fail action |
 |---|---|---|
 | cover survived the render | VLM on the first frame of `out.mp4`: smiling, no text over the face | back to Hermes |

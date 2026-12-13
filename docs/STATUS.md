@@ -18,7 +18,7 @@ The pipeline exists end to end in code, but not yet end to end in practice. Mom'
 | | 0.2 Build machine | ✅ | | |
 | 1 Editor | 1.1 Install the editor | ✅ | editor runs on Windows, fonts bundled | |
 | | 1.2 Reproduce a known video | almost | config and render done | side by side comparison by Jure |
-| | 1.3 Editor changes | partly | E1, E7; the `veryfast` render (SSIM 0.982) is off again since 7 Dec, back to Claude's `medium` | E2 (Croatian model choice), E3, E4, E8 to E12 |
+| | 1.3 Editor changes | partly | E1, E7, E13 to E16 (name tag and card, `--hflip`, lip sync, music track); E8 not needed; the `veryfast` render (SSIM 0.982) is off again since 7 Dec, back to Claude's `medium` | E2 (Croatian model choice), E4, E9 to E12, E17 |
 | 2 Brain | 2.1 Hermes edits one video | partly | profile `mama`, worker starts Hermes with `task.md` | run it on golden video 1 under the revised D3 (Hermes decides, code renders) |
 | | 2.2 Golden comparison | not started | | 3 of 3 golden videos you would send |
 | | 2.3 Series and recipes | not started | skill has recipe lessons | mom's recipe recording |

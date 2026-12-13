@@ -1,4 +1,4 @@
-"""Review: Jure's timed corrections on a version, and asking for the next version (decision D16).
+"""Review: timed corrections on a version, and asking for the next version (decision D16).
 
 Comments live in the job folder, review/comments.json, next to the versions they point at:
   {"id": "c3", "version": 1, "t": 23.4, "text": "makni ovaj dio", "created": "...", "status": "open"}
@@ -6,8 +6,9 @@ A comment is "open" until Jure asks for a new version; then every open comment o
 with the number of the version it went into, and the job moves to state `revise`, which the worker hands to a
 new Hermes session with the comments in task.md (stages.write_task).
 
-Login to the review page: `mamactl review-link` prints a one time code (10 minutes); the page swaps it for a
-session cookie (30 days). Only hashes of both are stored. The page is served by the inbox and so only over
+Login to the review page: `link()` makes a one time code (10 minutes) that the page swaps for a session cookie
+(30 days). `mamactl review-link` prints it for Jure, and `gate.mail` puts it at the end of every video mail, so in
+`auto` mode mom can pin a correction herself. Only hashes of both are stored. The page is served by the inbox and so only over
 Tailscale (ARCHITECTURE section 10).
 """
 from __future__ import annotations
