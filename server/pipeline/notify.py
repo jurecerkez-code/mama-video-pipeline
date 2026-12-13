@@ -52,3 +52,16 @@ def transition(con, job_id: str, state: str, **fields) -> None:
         if state == "done" and env.get("REVIEW_BASE_URL"):
             hint += f" Pregled i ispravci: {env['REVIEW_BASE_URL'].rstrip('/')}/review/{job_id}"
         job_notice(env, state, job_id, title=row.get("title") or "", reason=(reason[:300] + hint).strip())
+
+
+def healthcheck(env: dict, timeout: int = 10) -> bool:
+    """Ping HEALTHCHECK_URL (Healthchecks.io): when the pings stop, Healthchecks mails Jure (decision D20)."""
+    url = (env.get("HEALTHCHECK_URL") or "").strip()
+    if not url.startswith("https://"):
+        return False
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            return r.status == 200
+    except Exception:  # noqa: BLE001 - a missed ping is exactly what Healthchecks is there to notice
+        return False

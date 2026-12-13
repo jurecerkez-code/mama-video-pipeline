@@ -110,11 +110,28 @@ Hermes asks before commands it treats as dangerous. Read what it wants to run an
 1. Tailscale admin console: tag the machine `video-server`, rename it `video-server`, disable key expiry by hand (tagging does not do it), set the policy ([SETUP section 2](../../docs/SETUP.md#2-tailscale-15-min)).
 2. From Windows: `scp -r ~\golden video-server:golden`. If the report says the Croatian model was not converted (less than 16 GB RAM), copy the one your Windows laptop converted in Block 1.3: `scp -r <its folder from WHISPER_MODEL in your Windows .env> video-server:/tmp/whisper-hr`, then `ssh video-server "sudo server/deploy/install.sh --whisper-from /tmp/whisper-hr"`.
 3. `ssh video-server "mamactl e2e"`, then `ssh video-server "sudo reboot"` with the lid closed, wait 3 minutes, `mamactl e2e` again. Both PASS means Block 6.2 is done.
+4. **BIOS, once, at the laptop** (decision D20): set "power on after AC loss" (the name differs by vendor: "AC Power Recovery", "Restore on AC Power Loss", "Power On with AC Attach") to on, so the server starts by itself after a power cut. If the BIOS has a battery charge limit, set it to 80 %; `mamactl health` shows whether a limit is active.
+5. **Archive disk** (optional, D20): plug the portable disk into the server, then on the server:
+
+   ```bash
+   lsblk -f                                         # find it, e.g. sdb1 (check the size, this erases it)
+   sudo mkfs.ext4 -L mama-arhiva /dev/sdb1
+   sudo mkdir -p /mnt/arhiva
+   echo 'LABEL=mama-arhiva /mnt/arhiva ext4 defaults,nofail 0 2' | sudo tee -a /etc/fstab
+   sudo mount /mnt/arhiva && sudo touch /mnt/arhiva/.mama-archive && sudo chown -R $USER /mnt/arhiva
+   sudo sed -i 's#^ARCHIVE_DIR=.*#ARCHIVE_DIR=/mnt/arhiva#' /etc/mama-pipeline/.env || echo 'ARCHIVE_DIR=/mnt/arhiva' | sudo tee -a /etc/mama-pipeline/.env
+   ```
+
+   The daily maintenance copies every final video and its versions there. `nofail` lets the server start without the disk; without the `.mama-archive` marker nothing is copied and you get a Telegram.
 
 The ProBook instead of an old laptop: skip parts A and B (it keeps its Ubuntu and Tailscale) and start at part C.
 
 ## Updating the server host later
 
+By itself (decision D20): push a tag `server-v<number>` on GitHub, for example `server-v1.1.0`. Every night at 04:30 the server takes the newest such tag, runs `install.sh` (tests and both services) and, once Block 4.2 exists, `mamactl e2e`. If anything fails it goes back to the version before and tells you on Telegram. By hand, right now:
+
 ```bash
-ssh video-server "cd ~/mama-video-pipeline && git pull && sudo server/deploy/install.sh && mamactl e2e"
+ssh video-server "sudo ~/mama-video-pipeline/server/deploy/update.sh"
 ```
+
+What runs by itself on the server: `systemctl list-timers 'mama-*'` (daily maintenance 03:30, nightly update 04:30, weekly health report Sunday 09:00 on Telegram).

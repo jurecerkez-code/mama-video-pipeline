@@ -41,4 +41,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/client-v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create ${{ github.ref_name }} client/dist/MamaUploader.exe client/install.ps1 --title "${{ github.ref_name }}" --notes "Mama Uploader ${{ github.ref_name }}"
+        shell: pwsh
+        run: |
+          # The server's mamactl client sync checks the download against this file (Block 5.4)
+          (Get-FileHash client/dist/MamaUploader.exe -Algorithm SHA256).Hash.ToLower() + "  MamaUploader.exe" | Set-Content -NoNewline client/dist/MamaUploader.exe.sha256
+          gh release create ${{ github.ref_name }} client/dist/MamaUploader.exe client/dist/MamaUploader.exe.sha256 client/install.ps1 --title "${{ github.ref_name }}" --notes "Mama Uploader ${{ github.ref_name }}"

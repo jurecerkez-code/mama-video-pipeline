@@ -1,5 +1,7 @@
 # Status review, 5 December 2026 (updated 7 December)
 
+Block numbers below are those of 5 and 7 December. The plan of 12 December added six blocks and renumbered 2.2 and 2.3 to 2.4 and 2.5 (IMPLEMENTATION_PLAN, section Now; decisions D17 to D20).
+
 A full pass over the repository against everything Jure asked for on 5 December. Read this when you want the real state in one page; `python tools/next.py` stays the source for the next step.
 
 ## In one paragraph
@@ -109,4 +111,4 @@ What Jure wants: watch a version, point at a second, say what is wrong, get a ne
 | B. Own review page | The inbox serves one page per job over Tailscale: player, version list (v1, v2, ...), click on the timeline to leave a comment; comments go into `feedback.json`; a new Hermes session changes only the cuts at those times; each version keeps its `config.json`, `decision.json` and a short "what changed and why" | works on Windows and the server, no new tool, versions live in the job folder | about two evenings of work |
 | C. Both, in order | B now (simple, ours), try A on the server once it runs in Zagreb | | |
 
-Built the same day (part B): versions, the review page, the `revise` state and the skill section; 13 new tests. To try it: Block 2.2 in BUILD_GUIDE.
+Built the same day (part B): versions, the review page, the `revise` state and the skill section; 13 new tests. To try it: Block 2.4 in BUILD_GUIDE.

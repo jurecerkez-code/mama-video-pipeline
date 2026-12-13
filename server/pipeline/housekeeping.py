@@ -1,0 +1,205 @@
+"""The server cleans and watches itself (decision D20, Block 3.5).
+
+Daily, from `mamactl maintenance --apply` (timer `mama-maintenance.timer`):
+- render layers of jobs done more than LAYER_DAYS (7) days ago: the big intermediate files of a render
+  (`work/native.mkv`, `work/zoomed.mkv`, the voice and music wavs, two pass logs, `asm/*.mov`). Kept: `out.mp4`,
+  `versions/`, `src.mp4`, `config.json`, `decision.json`, every `.json` and `.png` in `work/`. Seven days is the
+  window for mom's changes, which reuse the layers (D18, D19); later a change renders them again.
+- logs: Hermes logs older than LOG_DAYS (30) days.
+- disk guard: below GUARD_PCT (15 %) free, render layers of every finished job go at once and Jure gets a
+  Telegram; below MIN_FREE_GB (5 GB) the inbox refuses new uploads with 507 and the app keeps the clips.
+
+Weekly (`mamactl health --send`, timer `mama-health.timer`): one Telegram with free disk, disk health
+(smartctl when installed), battery, jobs per state, and the versions of the app and the server.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+import platform
+import shutil
+import subprocess
+from pathlib import Path
+
+
+LAYER_DAYS = 7
+LOG_DAYS = 30
+GUARD_PCT = 15.0
+MIN_FREE_GB = 5.0
+FINISHED = ("done", "checked", "held", "failed")
+LAYER_FILES = ("work/native.mkv", "work/zoomed.mkv", "work/voice_raw.wav", "work/voice.wav", "work/music.wav")
+LAYER_GLOBS = ("work/p2*", "asm/*.mov", "work/*.part")
+
+
+def _parse(ts: str | None) -> dt.datetime | None:
+    try:
+        t = dt.datetime.fromisoformat(ts or "")
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+
+def layer_files(job: Path) -> list[Path]:
+    out = [job / rel for rel in LAYER_FILES if (job / rel).is_file()]
+    for pattern in LAYER_GLOBS:
+        out += [p for p in job.glob(pattern) if p.is_file()]
+    for sub in job.glob("retry_*"):   # retried stages keep their own copies of the same layers
+        if sub.is_dir():
+            out += layer_files(sub)
+    return sorted(set(out))
+
+
+def clean_layers(data: Path, con, days: float = LAYER_DAYS, apply: bool = False,
+                 now: dt.datetime | None = None, states=FINISHED) -> list[dict]:
+    """[{job, files, bytes}] for every finished job older than `days` that still has render layers."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    marks = ",".join("?" * len(states))
+    out = []
+    for r in con.execute(f"SELECT id, updated_at FROM jobs WHERE state IN ({marks}) ORDER BY updated_at", states):
+        t = _parse(r["updated_at"])
+        if t is None or now - t < dt.timedelta(days=days):
+            continue
+        job = data / "jobs" / r["id"]
+        files = layer_files(job) if job.is_dir() else []
+        if not files:
+            continue
+        size = sum(p.stat().st_size for p in files)
+        if apply:
+            for p in files:
+                p.unlink(missing_ok=True)
+        out.append({"job": r["id"], "files": [str(p.relative_to(job)) for p in files], "bytes": size})
+    return out
+
+
+def clean_logs(roots: list[Path], days: int = LOG_DAYS, apply: bool = False) -> list[Path]:
+    """`*.log` files (and rotated ones) under these roots older than `days`."""
+    cutoff = dt.datetime.now().timestamp() - days * 86400
+    old = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for p in root.rglob("*.log*"):
+            try:
+                if p.is_file() and p.stat().st_mtime < cutoff:
+                    old.append(p)
+            except OSError:
+                continue
+    if apply:
+        for p in old:
+            p.unlink(missing_ok=True)
+    return old
+
+
+def hermes_log_roots() -> list[Path]:
+    """Where Hermes keeps logs for the users that run it (the video profile runs as mamaedit)."""
+    roots = []
+    for home in (Path("/home/mamaedit"), Path.home()):
+        roots += [home / ".hermes" / "logs", home / ".hermes" / "profiles" / "mama" / "logs"]
+    return roots
+
+
+def disk(data: Path) -> dict:
+    target = data if data.exists() else data.parent
+    u = shutil.disk_usage(target)
+    return {"free_gb": round(u.free / 1e9, 1), "total_gb": round(u.total / 1e9, 1),
+            "free_pct": round(100 * u.free / u.total, 1) if u.total else 0.0}
+
+
+def min_free_gb(env: dict) -> float:
+    try:
+        return float(env.get("MAMA_MIN_FREE_GB") or MIN_FREE_GB)
+    except ValueError:
+        return MIN_FREE_GB
+
+
+def guard(data: Path, con, env: dict, apply: bool = False) -> dict:
+    """Below GUARD_PCT free: clean every finished job's layers now. Returns the disk state and what it did."""
+    pct = float(env.get("MAMA_GUARD_PCT") or GUARD_PCT)
+    state = disk(data)
+    state["guard_pct"] = pct
+    state["cleaned"] = []
+    if state["free_pct"] < pct:
+        state["cleaned"] = clean_layers(data, con, days=0, apply=apply)
+        state["after"] = disk(data) if apply else state
+    return state
+
+
+def _run(cmd: list[str], timeout: int = 20) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def battery() -> str:
+    """Capacity, charge and status from /sys (Linux laptops); empty elsewhere."""
+    for b in sorted(Path("/sys/class/power_supply").glob("BAT*")):
+        def read(name):
+            try:
+                return (b / name).read_text().strip()
+            except OSError:
+                return ""
+        full, design = read("energy_full") or read("charge_full"), read("energy_full_design") or read("charge_full_design")
+        health = f", zdravlje {100 * int(full) // int(design)} %" if full.isdigit() and design.isdigit() and int(design) else ""
+        stop = read("charge_control_end_threshold")
+        limit = f", puni do {stop} %" if stop else ", bez ograničenja punjenja"
+        return f"{read('capacity')} % ({read('status')}){health}{limit}"
+    return ""
+
+
+def smart() -> str:
+    """One line from smartctl -H for the first disk, when smartmontools is installed."""
+    if not shutil.which("smartctl"):
+        return ""
+    for dev in ("/dev/nvme0", "/dev/sda"):
+        out = _run(["smartctl", "-H", dev])
+        for line in out.splitlines():
+            if "overall-health" in line or "SMART Health Status" in line:
+                return f"{dev}: {line.split(':', 1)[1].strip()}"
+    return ""
+
+
+def health_text(data: Path, con, root: Path) -> str:
+    d = disk(data)
+    states = {r["state"]: r["n"] for r in con.execute("SELECT state, COUNT(*) AS n FROM jobs GROUP BY state")}
+    from . import clients
+    pub = clients.latest(data)
+    version = _run(["git", "-C", str(root), "describe", "--tags", "--always"]) or "?"
+    lines = [
+        f"mama-pipeline tjedni izvještaj ({platform.node()})",
+        f"disk: {d['free_gb']} GB slobodno od {d['total_gb']} GB ({d['free_pct']} %)",
+        f"poslovi: " + (", ".join(f"{k} {v}" for k, v in sorted(states.items())) or "nijedan"),
+        f"server: {version}; aplikacija objavljena: {pub['version'] if pub else 'nijedna'}",
+    ]
+    for dev in clients.devices(con):
+        if dev.get("reported_at"):
+            lines.append(f"{dev['name']}: verzija {dev.get('client_version')}, čeka {dev.get('pending')}, "
+                         f"slobodno {dev.get('free_gb')} GB, javio se {dev['reported_at'][:16]}")
+    if b := battery():
+        lines.append(f"baterija: {b}")
+    if s := smart():
+        lines.append(f"zdravlje diska: {s}")
+    return "\n".join(lines)
+
+
+def archive(data: Path, target: Path, apply: bool = False) -> list[str]:
+    """Copy every final video and the versions folder to the archive disk (D20). Only when the disk carries the
+    marker file `.mama-archive`, so an unplugged disk never fills the folder it was mounted on. Returns what
+    is new there; existing copies are left as they are."""
+    if not (target / ".mama-archive").exists():
+        raise FileNotFoundError(f"{target} has no .mama-archive marker (disk not plugged in or not prepared)")
+    new = []
+    for job in sorted((data / "jobs").glob("*")):
+        files = [p for p in job.glob("out*.mp4") if p.is_file()]
+        files += [p for p in (job / "versions").rglob("*") if p.is_file()] if (job / "versions").is_dir() else []
+        for src in files:
+            dest = target / "videi" / job.name / src.relative_to(job)
+            if dest.exists() and dest.stat().st_size == src.stat().st_size:
+                continue
+            new.append(str(dest.relative_to(target)))
+            if apply:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                tmp = dest.with_name(dest.name + ".part")
+                shutil.copy2(src, tmp)
+                os.replace(tmp, dest)
+    return new

@@ -273,6 +273,60 @@ What changed:
 
 Surprises: the camera recorded every clip of 9 Dec mirrored; whisper large-v3 on 8 GB is OOM killed above about 4 min of audio even window by window in one process; a whole recipe segment as one region stretches the captions over it.
 
+## 2026-12-12 · Plan of 12 December: decisions D17 to D20, six new blocks, a Now order
+
+| | |
+|---|---|
+| Commits | branch `plan-dec-12` (on top of PR #6) |
+| Machine | none (cloud) |
+| Check | `pytest -q tests`: 169 passed |
+| Result | plan only; no code changed except `tools/next.py` |
+
+What changed (Jure's choices in chat on 12 Dec):
+- D17 two keys: Hermes in two sessions (decide, then verify the finished video with stills into `review.json`), the code measures the whole video into `quality.json`, the mail needs both. Blocks 2.2 and 2.3.
+- D18 brand kit with fixed assets (name tag, booking cards, a 2 s outro Jure chose, music beds) checked by hash, and render in layers so a text change costs minutes. Blocks 1.4 and 1.5.
+- D19 mom asks for changes by replying to the mail; the hackathon Gmail becomes the pipeline Gmail (replaces D14 before the server reads mail). Block 7.2; Block 0.1 sets the account up.
+- D20 the server heals and cleans itself (watchdog, Healthchecks, maintenance timer, disk guard, nightly update with rollback, archive disk). Block 3.5. Mom's laptop copies stay until Jure decides; the 14 day deletion is out of Block 5.1.
+- The former Blocks 2.2 and 2.3 are now 2.4 and 2.5; older entries in this log keep the old numbers. 29 blocks.
+- `IMPLEMENTATION_PLAN` section **Now** with `Now order: 0.1, 5.4, 3.5, 5.3, 4.3, 6.1`: what cannot be fixed from Berlin after the trip on 22 Dec comes first. `tools/next.py` reads it and picks the first unfinished block of that order.
+- `docs/claude/mama-video-SKILL.md` refreshed to the skill's latest version (10 Dec, 16:11): `card_top`, mirror check, long sources in windows, recipes from one long take, batch delivery.
+
+## 2026-12-12 · Block 5.4: reports and the remote update of mom's app
+
+| | |
+|---|---|
+| Commits | branch `plan-dec-12` (PR #7) |
+| Machine | none (cloud), tests on Linux with a real inbox on a free port |
+| Check | `pytest -q tests`: 183 passed (11 unit, 3 acceptance new) |
+| Result | tasks 1 and 2 of Block 5.4 done; task 3 needs the installed exe on Jure's Windows laptop and a first `client-v*` release |
+
+What changed:
+- Server: `/v1/devices/report`, `/v1/client/latest`, `/v1/client/download/{version}` (byte ranges) in `server/inbox/client_routes.py`; `pipeline/clients.py` publishes exes into `/data/client/` (keeps the one before for a fallback), syncs the newest non draft `client-v*` release of the public repo through the GitHub REST API (no `gh` login, FACTS B9) and checks it against the release's `MamaUploader.exe.sha256`; stores reports; finds devices silent for 7 days.
+- `mamactl devices [--log]`, `mamactl client publish|sync|status`; `mamactl maintenance --apply` now also sends a Telegram for a silent device and runs `client sync`.
+- Client: `mama_uploader/update.py`. Report and update check one minute after start and every hour; download into `update/` with resume, size and SHA 256 checked; switch only while idle (no camera clips, nothing sending, the send lock free): the running exe is renamed to `MamaUploader.old.exe`, the new one put in place, the single instance lock handed over, the new exe started with `--after-update <marker>`; it confirms once it watches for the camera and the old process exits. No confirmation within 60 s: the old exe goes back, the version is remembered as bad, the report says so. From source it only reports.
+- GitHub Actions: the release now carries `MamaUploader.exe.sha256`.
+
+Next for Jure: merge PR #7, push the tag `client-v0.1.0` (the first release with the updater), install it with `install.ps1` on the Windows laptop, then follow BUILD_GUIDE 5.4 "Check" with a `client-v0.2.0`.
+
+## 2026-12-12 · Block 3.5: the server heals and cleans itself
+
+| | |
+|---|---|
+| Commits | branch `plan-dec-12` (PR #7) |
+| Machine | none (cloud); GitHub Actions `Server install` on a fresh Ubuntu 24.04 |
+| Check | `pytest -q tests`: 190 passed; `Server install` green with the new steps |
+| Result | tasks 1 and 3 done and proven in CI; task 2 (watchdog, Healthchecks, weekly report) is built, but a real Telegram and a real Healthchecks mail can only be seen on the server host |
+
+What changed:
+- `pipeline/housekeeping.py` and `mamactl maintenance --apply`: render layers of finished jobs after 7 days (out.mp4, versions, src.mp4 and the decisions stay), Hermes logs after 30 days, the disk guard (below `MAMA_GUARD_PCT` 15 % free: every finished job's layers at once and a Telegram), the archive copy onto a disk that carries `.mama-archive` (`ARCHIVE_DIR`).
+- The inbox answers `507` below `MAMA_MIN_FREE_GB` (5 GB); the app keeps the clips and sends them later.
+- The worker pings `HEALTHCHECK_URL` every 5 minutes from a thread while its loop has come round in the last 3 hours, so a long Hermes session does not look like a dead server.
+- `mamactl health [--send]`: free disk, jobs per state, versions, device reports, battery (and its charge limit) and disk health (smartctl). `mamactl notify`. A failing Telegram never stops a command.
+- `install.sh`: timers `mama-maintenance` (03:30), `mama-update` (04:30, root), `mama-health` (Sunday 09:00), journald capped at 500 MB, `RuntimeWatchdogSec=60` (active where `/dev/watchdog` exists; the GitHub runner has none), smartmontools.
+- `server/deploy/update.sh`: newest `server-v*` tag, `install.sh` as the test (and `mamactl e2e` once it exists), back to the previous commit on failure, Telegram either way; refuses to update a repo with local changes.
+- CI proves: timers enabled; an old job's layers cleaned while a fresh one keeps them; the guard cleans the fresh one when forced; a tag with a broken `install.sh` is rolled back with both services still active; a good tag is taken; a second run says up to date.
+- HANDOVER: BIOS "power on after AC loss", the archive disk in five commands, updates by tag.
+
 ## 2026-12-12 · Lip sync (editor E15) and Jure's music track (E16)
 
 | | |
