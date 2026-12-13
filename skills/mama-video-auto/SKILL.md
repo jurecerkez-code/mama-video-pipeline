@@ -13,6 +13,8 @@ A pause is not automatically a cut: her breath between sentences, the air after 
 
 Before you decide a cut, a length or a title, read `references/golden-set.md`. It is the measuring tape: her finished videos are the target, so with the same sentences your version has to land within about 2 seconds of the reference, keep the same order, and open on the same kind of frame. It also lists which of her topics have an approved video and how her titles and series numbers read.
 
+For a talking head, `references/style-akne.md` is the approved acne cut written as rules: every sentence it kept with its source second and the rule that would have cut one, what is never sped up, the air left (0.23 s per pause, 0.66 s before the first word, 1.01 s after the last), how the cover second was chosen, the hook and title pair, and 2.19 words per second. That video keeps 80 % of the raw clip and cut none of her sentences: in a single take, a sentence goes only when a rule there fires, never to reach a length.
+
 ## Inputs in the job folder
 - `task.md`: job id, mode, editor path, the **kind** (`single`, `series` with name and number of parts, `recipe` with name), and on a second chance the gate's reasons
 - `package/manifest.json`: kind, name, parts and mom's scripts (for a series either one per part, or one text with all parts when `scripts_combined` is true)
@@ -34,7 +36,7 @@ Before you decide a cut, a length or a title, read `references/golden-set.md`. I
    | `src` | `src.mp4`, or `asm/src.mov` after assemble |
    | `start`, `end`, `fixes`, `keep_pauses`, `card_from_word` | same names |
    | `title`, `subtitle` | `title`, `subtitle` |
-   | `intro` | `{"title": title, "sub": subtitle, "y": intro_y, "until_word": until_word, "credentials": credentials, "tags": []}` |
+   | `intro` | `{"title": title, "sub": subtitle, "y": intro_y, "until_word": until_word, "tags": []}` (no `credentials`: her titles are the E13 name tag) |
    | `series` | `series_label` (series only) |
    | `notes` | `notes` (recipe only) |
    | `zoom`, `max_mb`, `out` | `"punch"`, `25`, `"out.mp4"` (series: `"out_<n>.mp4"`) |
@@ -52,7 +54,7 @@ Before you decide a cut, a length or a title, read `references/golden-set.md`. I
 9. **In a pipeline job you do not render.** Write `config.json`, look at the cover and `preview.png`, and end: the worker runs `render`, then the gate, then the mail (decision D3, `stages.render` and `pipeline/send.py`). A render takes about an hour, longer than one session may live, so a session that renders always ends held with nobody to send it. Render by hand only when Jure asked for this video in chat, with `python3 <editor> render config.json` (25 to 40 minutes on Jure's build laptop, not 10: the zoom pass walks every frame in Python on a single core, about 7400 frames for four minutes of video). In that case run it in the background, poll the log for `DONE`, and start it so it survives the session ending. Freeze `title`, `subtitle`, `notes` and `intro_y` BEFORE this command: the render bakes every text into the picture, so a text-only change costs another full pass. The cover check in step 8 is the last chance to change words.
    - Pre-flight the gate rules that do not read `out.mp4`, because a refusal after the render wastes the whole pass: `scripts` must be empty for a recipe whose text is an attachment, and `end - start` must be within 20 s of the duration the cut will produce.
    - If Jure asks how long it will take while it runs, answer with a number taken from the on-disk progress (`work/zoomed.mkv` grows about 20 MB per minute and ends near 900 MB for four minutes of video), not from the clock: he is waiting on it and a vague answer reads as a stuck job.
-   - After `DONE`, run `python3 <editor> sync config.json` (E15). The median of voice against lips must be within 15 ms. If it is not, set the `voice_advance` it prints and run render again with `"mix_only": true` in `config.json` (only the final mix, a few minutes), never a full pass for it. A check at the start alone misses drift: `sync` covers every interval.
+   - In a chat render, after `DONE`, run `python3 <editor> sync config.json` (E15); in a pipeline job the worker renders and nothing runs `sync` yet (ARCHITECTURE, not built). The median of voice against lips must be within 15 ms. If it is not, set the `voice_advance` it prints and run render again with `"mix_only": true` in `config.json` (only the final mix, a few minutes), never a full pass for it. A check at the start alone misses drift: `sync` covers every interval.
    - A change to the music or its level only (Jure: "glazba se slabo čuje"): set `"mix_only": true` and render again; remove the key before any change to cuts, texts or zoom.
    - `max_mb` is always 25, the same as the gate's `MAX_MAIL_MB`: the largest file Jure's Gmail still sends as an attachment, and the closest to Claude's approved 28.5 MB. It sets the bitrate, so never lower it to make a render faster or smaller.
 10. Look at the first frame and the last second of `out.mp4` (extract them with ffmpeg). The last second must not show her reaching for the camera, and her last word must not land on the final frame: keep about 1 s of air after it, because an end that stops exactly on the last word reads as a hard stop even with the editor's 0.3 s fade.
@@ -72,7 +74,7 @@ Before you decide a cut, a length or a title, read `references/golden-set.md`. I
 
 ## How to choose each field
 
-**start**: a source second where she smiles at the camera, usually 0.3 to 0.8 s before her first word. Prefer a candidate tile that shows a real smile with eyes. Never a frame where her hand is near the camera or her face is moving fast.
+**start**: a source second where she smiles at the camera, usually 0.3 to 0.8 s before her first word (acne: 2.00, 0.66 s before it; how it beat its neighbours is in `references/style-akne.md`). Prefer a candidate tile that shows a real smile with eyes. Never a frame where her hand is near the camera or her face is moving fast.
 
 **end**: about 1.0 to 1.2 s after her last word, BEFORE she reaches to stop the camera (look at `sheet_end.png`). Never cut inside a word.
 
@@ -86,7 +88,7 @@ Before you decide a cut, a length or a title, read `references/golden-set.md`. I
 
 **until_word**: the exact transcript token, with punctuation, that ends her first sentence.
 
-**intro_y**: top of the hook in output pixels (1080x1920), over her shirt, below the chin. Measure it, never assume a default: the editor's YuNet box returns (x, y, w, h) at `start`, so her chin is `y + h` and the hook top goes 10 to 30 px below that. Her framing moves between recordings and a value that looks safe can lay the band across her mouth. Usual range 820 to 1000.
+**intro_y**: top of the hook in output pixels (1080x1920), over her shirt, below the chin. Measure it, never assume a default: the editor's YuNet box returns (x, y, w, h) at `start`, so her chin is `y + h` and the hook top goes 10 to 30 px below that. Her framing moves between recordings and a value that looks safe can lay the band across her mouth. Measured range 820 to 1110 (acne 1110, chin at about 1080).
 
 **card_from_word**: first word of her closing sentence (often "Zapamtite", "Uglavnom" or "Sljedeći"). Empty string if there is no clear closing sentence.
 - The booking card covers y 1355 to 1611. Look at `work/preview.png`: when the food the video is about sits in that band (a bowl or plate held low, spreading on a plate, overhead), set `card_top` 450 (under the banner, over her shirt) but only when her face is not in the frame at that time; in a wide talking shot keep the default and pick a later closing word instead, so the card covers the plate only while she eats.
@@ -95,7 +97,7 @@ Before you decide a cut, a length or a title, read `references/golden-set.md`. I
 **fixes**: replace mis-transcribed tokens, using the script as reference when it has the sentence.
 - Standard Croatian spelling even when she says dialect: tanjur (not tanjir), krumpir (not krompir), inzulin (not insulin). List dialect corrections in `notes_for_jure`.
 - Known misses: "crjeva" to crijeva, "crvjena" to crijevna, "uvinu" to uginu, "Šla u fi" to Šlaufi, "obseg" to opseg, "gladoanja" to gladovanja, "ostavlja gladni" to ostavlja gladnim.
-- Whisper invents "Hvala što pratite kanal" after her last word, and a last token like "Mmmmm" beyond `end` still reaches the captions. Do not try to delete a word with a fix whose `to` is `[]`: `plan` divides by the number of replacement tokens and dies on an empty list. Delete that one word from `work/tr.json` and run `plan` again.
+- Whisper invents "Hvala što pratite kanal" after her last word, and a last token like "Mmmmm" beyond `end` still reaches the captions. Delete them with a fix whose `to` is `[]` (the acne cut did this for "Hvala što pratite kanal."; `plan` only prints a numpy warning, verified 13 Dec).
 - Add missing sentence punctuation ("ulju" to "ulju."); captions split on it.
 - Keep her own words. Fix only what she clearly said differently from the transcript, never rewrite her content.
 
@@ -133,11 +135,11 @@ Before you decide a cut, a length or a title, read `references/golden-set.md`. I
 - Slow wordless parts that must stay visible: with the plain cutter keep them only if they carry a spoken word, otherwise they are cut. Do not invent `keep_pauses` for long silent gaps, it only brings dead air back. The visible steps come from the speedup source instead, where those long gaps are exactly what you keep at 6 to 8x.
 - **`card_from_word` must be a word she says once.** "Znači" appears four times in a recipe and the card would start in the wrong place; pick the unique word of the closing sentence ("Ovako", "ova").
 - A word that makes no sense for what is on screen ("lišće" while she pours seeds) is misheard: do not guess; if it matters for the recipe, hold and ask for her exact words in the reason.
-- Whisper likes to invent a last word after she stops ("Mmmmm"). If it sits beyond `end`, it still reaches the captions. Removing it with a fix whose `to` is `[]` crashes `plan` (division by zero); delete that one word from `work/tr.json` and run `plan` again.
+- Whisper likes to invent a last word after she stops ("Mmmmm"). If it sits beyond `end`, it still reaches the captions: remove it with a fix whose `to` is `[]`.
 
-## Jure's corrections (a new version)
+## Corrections (a new version)
 
-When `task.md` has a section "Jure's corrections for version vN", Jure watched the previous version on the review page and pinned comments to its timeline (decision D16). This is a repair, not a new edit:
+When `task.md` has a section "Jure's corrections for version vN", someone watched the previous version on the review page and pinned comments to its timeline (decision D16): Jure, or mom through the one-time link at the end of every video mail. This is a repair, not a new edit:
 1. Start from the current `config.json` and `decision.json`: they made the previous version, and a copy of both is in `versions/v<N-1>/`. Keep title, cover, cuts and ending exactly as they are unless a correction asks to change them.
 2. Every line gives the second in the previous version's output, the source second (seconds of the config's `src`, already worked out from `work/plan.json`) and the words she says there. Find the place by the source second and the words in `work/tr.json`, never by the output second alone.
 3. What a correction usually means:
@@ -147,14 +149,14 @@ When `task.md` has a section "Jure's corrections for version vN", Jure watched t
    - the title, subtitle or a recipe note: those fields, then check the cover again (step 8)
    - the ending or the cover: `end` or `start`, then the checks of steps 8 and 10
 4. In `notes_for_jure` write one short Croatian sentence per correction: what you changed. When the footage cannot do what a correction asks (the word she should say is not in it), say so there, do the rest, and still submit.
-5. Then plan, look, render and submit as usual. The previous version stays in `versions/`, so nothing is lost when this one is worse.
+5. Then plan and look as usual and end. Do not render and do not submit: the worker renders the new config, runs the gate and mails it as the next version, with the same link. The previous version stays in `versions/`, so nothing is lost when this one is worse.
 
 ## Lessons from Claude's edits (Dec 2026)
 
 Full step by step reasoning: `references/claude-workflow.md`. The short rules:
 - **Mirrored recording.** Zoom into the shirt logo in every clip: when "NutricentarZg" reads backwards, the camera recorded mirrored (all clips of 9 Dec, talking and overhead). Rebuild the source with `python3 <editor> join --hflip src.mp4 <clips in play order>` (E14). Audio and timing do not change, so the transcript stays valid. Say it in `notes_for_jure`.
 - **Holes in the transcript.** Whisper can skip a whole stretch without an error (the first 30 s of a 1:50 clip). Compare the speech regions with the words: speech without words is a hole, not silence. Sources over about 4 min also get whisper OOM killed on 8 GB; transcribe in windows of 15 to 70 s cut in silences, one process per window.
-- **Invented phrases.** In near silence and over kitchen noise whisper writes YouTube lines that she never says: "Hvala što pratite kanal", "Pogledajte naš kanal", "Uvijek će se uvijek učiniti", "ću ću ću". Delete those words from `work/tr.json` (until E8 is built a fix with an empty `to` crashes `plan`).
+- **Invented phrases.** In near silence and over kitchen noise whisper writes YouTube lines that she never says: "Hvala što pratite kanal", "Pogledajte naš kanal", "Uvijek će se uvijek učiniti", "ću ću ću". Delete them with a fix whose `to` is `[]`.
 - **An uncertain word.** Transcribe 8 to 25 s around it again WITHOUT loudnorm, first with no prompt, then with each candidate sentence as `initial_prompt`; the highest `avg_logprob` wins. When the winner is nonsense for the topic ("na krvni život"), write the word that fits the meaning ("na krvne žile") and list it in `notes_for_jure`. "na druće ulje" over hot oil is "Na vruće ulje".
 - **Her words win over grammar and over the recipe.** "puno kolagen", "Idemo na pečenje" (not "ide"), "jedna žličica soli" stay as she says them. Mom corrects captions that differ from her voice.
 - **keep_pauses must be exact.** A pair is [END of the previous region, START of the next one]. One wide pair over several small regions (a swallow sound in the middle of a pause) is ignored; give one pair per gap and check `Edit(cfg).iv`.

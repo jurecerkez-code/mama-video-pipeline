@@ -46,6 +46,8 @@ Talking video:
 - Cut false starts with `assemble` segments (a 1 to 1.5 s fragment survives the cleaner).
 - `keep_pauses`: the silence before her first word, an action she shows (pouring and drinking the spoon of oil), a beat after a punchline ("Pecka u grlu."). One pair per gap, exactly [end of previous region, start of next region]; check `Edit(cfg).iv`.
 
+Talking head in one take: no sentence is cut unless a rule of `style-akne.md` section 2 fires; the acne cut kept all 24 sentences and 80 % of the clip.
+
 Recipe video (the cut is built by hand, segment by segment, in source seconds):
 - Talking intro: speed 1, the normal silence cutter.
 - Overhead parts where she names a step: speed 1 and kept whole (her pauses while she pours stay, mom asks for that). Whole does not mean one region: keep the energy regions so the captions snap to her real speech, and keep every gap inside with `keep_pauses`. One region per segment stretched the captions over the whole segment, up to 10 s late.
@@ -59,7 +61,7 @@ Both: title = the hook on the cover and the banner, same text, natural spoken wo
 
 ## 6. Check before the expensive render
 `plan`, then read every region line as a sentence, and look at:
-- `work/first_frame.png`: the cover. She smiles, the hook starts below her chin (her framing changes between recordings: 830 in a wide shot, 1060 in a close one), nothing over her mouth.
+- `work/first_frame.png`: the cover. She smiles, the hook starts below her chin (her framing changes between recordings: 830 in a wide shot, 1060 and 1110 (acne) in close ones), nothing over her mouth.
 - `work/preview.png`: booking card at the bottom, captions clear of it and of her face, the food visible.
 - `work/name_tag_preview.png`: name tag lower left under the captions.
 Fix and plan again. Text is burned in by the render, so every word must be final now.
@@ -69,8 +71,8 @@ Fix and plan again. Text is burned in by the render, so every word must be final
 
 ## 8. Verify the file
 - Frames: 0 (cover), just after the intro (banner, captions, name tag), the card, the last second (smiling, no hand to the camera), and 2 s around every join and every kept pause longer than 0.6 s (5 fps strip).
-- Loudness `ebur128`: about -14 LUFS.
-- Lip sync: correlate the 10 ms energy envelopes of output and source inside the first uncut interval only (`Edit(cfg).iv[0]`); a cut inside the window looks like a fake lag equal to the cut. Within 35 ms is fine.
+- Loudness `ebur128`: about -14 LUFS (acne: -14.3), with Jure's track from `MAMA_MUSIC` at -24.5 (E16).
+- Lip sync: `python3 <editor> sync config.json` (E15) measures voice against source in every kept interval; the median must be within 15 ms. A check on the first interval only is not enough: before E15 the picture lost one frame per cut and the acne video drifted to 560 ms by its end while its first interval looked fine.
 
 ## 9. Deliver
 - File name from the title in normal Croatian ("Najbolja stvar za srce i krvne žile.mp4"); no `/` (Windows), "1/4" becomes "1 od 4".
