@@ -206,3 +206,22 @@ def test_comment_seek_and_revise_through_the_page(client):
     assert db.get_job(con, "01REV")["state"] == "revise"
     assert c.post("/review/01REV/revise", json={}).status_code == 409
     assert c.get("/review/..%2Fsecret/data").status_code in (400, 404)
+
+
+def test_the_mailed_link_lasts_a_month_and_opens_more_than_once(tmp_path: Path):
+    """Mom reads the mail hours later and often on her phone: a ten minute one time code is a dead link."""
+    con = db.connect(tmp_path)
+    env = {"MAIL_JURE": "jure@example.com", "PIPELINE_MODE": "shadow",
+           "INBOX_BIND": "10.0.0.5", "INBOX_PORT": "8787"}
+    link = review.link(con, env, minutes=review.MAIL_LINK_DAYS * 24 * 60, one_time=False)
+    assert "/review/login?code=" in link and "10.0.0.5" in link
+    code = link.split("code=")[1]
+    assert review.redeem(con, code), "first open works"
+    assert review.redeem(con, code), "and the same link still works later, from another device"
+
+
+def test_jures_own_links_stay_one_time_and_short(tmp_path: Path):
+    con = db.connect(tmp_path)
+    code = review.new_code(con)
+    assert review.redeem(con, code)
+    assert review.redeem(con, code) is None, "a link in a chat is used up"

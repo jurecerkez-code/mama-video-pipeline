@@ -237,8 +237,9 @@ def mail(job: Path, cfg: dict, env: dict, con=None) -> str:
     if con is not None:
         try:
             from . import review
-            body += (f"\nAko želiš nešto promijeniti, otvori video na stranici za pregled i označi točno taj dio.\n"
-                     f"Link vrijedi 10 minuta i samo jednom: {review.link(con, env)}\n")
+            link = review.link(con, env, minutes=review.MAIL_LINK_DAYS * 24 * 60, one_time=False)
+            body += ("\nAko želiš nešto promijeniti, otvori video na stranici za pregled i označi točno taj "
+                     f"dio koji smeta.\nLink vrijedi {review.MAIL_LINK_DAYS} dana: {link}\n")
         except Exception:  # a mail without the link is still a good mail
             pass
     return send_message(env, f"Tvoj video je gotov: {cfg['title']}", body, to, attachment=job / "out.mp4")

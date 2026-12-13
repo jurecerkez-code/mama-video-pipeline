@@ -35,21 +35,28 @@ def _iso(t: dt.datetime) -> str:
 
 
 # ---------------------------------------------------------------- login
-def new_code(con) -> str:
+def new_code(con, minutes: int | None = None, one_time: bool = True) -> str:
+    """A code for the review page. Jure's own links are one time and short; the one in the mail is not.
+
+    Mom opens her mail hours later and often on another device, so the mailed code stays valid for weeks
+    and survives being used: a ten minute one time code in a mail is a link that mostly does not work.
+    """
     code = secrets.token_urlsafe(16)
     con.execute("DELETE FROM review_codes WHERE expires_at < ?", (_iso(_now()),))
-    con.execute("INSERT INTO review_codes(code_hash, expires_at) VALUES(?,?)",
-                (db.hash_token(code), _iso(_now() + dt.timedelta(minutes=CODE_MINUTES))))
+    ttl = CODE_MINUTES if minutes is None else minutes
+    con.execute("INSERT INTO review_codes(code_hash, expires_at, one_time) VALUES(?,?,?)",
+                (db.hash_token(code), _iso(_now() + dt.timedelta(minutes=ttl)), 1 if one_time else 0))
     con.commit()
     return code
 
 
 def redeem(con, code: str) -> str | None:
-    """A valid code is used up and becomes a session token; an old or unknown code gives None."""
+    """A valid code becomes a session token; an old or unknown code gives None."""
     h = db.hash_token(code or "")
-    row = con.execute("SELECT expires_at FROM review_codes WHERE code_hash=?", (h,)).fetchone()
-    con.execute("DELETE FROM review_codes WHERE code_hash=?", (h,))
-    con.commit()
+    row = con.execute("SELECT expires_at, one_time FROM review_codes WHERE code_hash=?", (h,)).fetchone()
+    if row and row["one_time"]:
+        con.execute("DELETE FROM review_codes WHERE code_hash=?", (h,))
+        con.commit()
     if not row or row["expires_at"] < _iso(_now()):
         return None
     token = secrets.token_urlsafe(32)
@@ -73,9 +80,12 @@ def base(env: dict) -> str:
             or f"http://{env.get('INBOX_BIND', '127.0.0.1')}:{env.get('INBOX_PORT', '8787')}").rstrip("/")
 
 
-def link(con, env: dict) -> str:
-    """One-time link into the review page (D16): ten minutes, one browser, no password to remember."""
-    return f"{base(env)}/review/login?code={new_code(con)}"
+def link(con, env: dict, minutes: int | None = None, one_time: bool = True) -> str:
+    """Link into the review page (D16): no password to remember, one browser."""
+    return f"{base(env)}/review/login?code={new_code(con, minutes, one_time)}"
+
+
+MAIL_LINK_DAYS = 30  # the one that goes by mail: she reads it later, and often on her phone
 
 
 def _path(job: Path) -> Path:

@@ -28,7 +28,8 @@ def now() -> str:
 
 
 # Columns added after the first queue.sqlite files existed; connect() adds them to an older file.
-LATER_COLUMNS = {"jobs": [("attempts", "INTEGER DEFAULT 0"), ("next_try_at", "TEXT")]}
+LATER_COLUMNS = {"jobs": [("attempts", "INTEGER DEFAULT 0"), ("next_try_at", "TEXT")],
+                 "review_codes": [("one_time", "INTEGER DEFAULT 1")]}
 
 
 def connect(data_dir: Path) -> sqlite3.Connection:

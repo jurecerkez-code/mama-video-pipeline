@@ -50,8 +50,9 @@ def mount(app: FastAPI, con, data: Path) -> None:
     def login(code: str = ""):
         token = review.redeem(con, code)
         if not token:
-            return HTMLResponse("<p>Link je istekao ili je već iskorišten. Na serveru: <code>mamactl review-link</code></p>",
-                                status_code=401)
+            return HTMLResponse(
+                "<p>Ovaj link više ne vrijedi. Otvori zadnji mail o videu i klikni link u njemu, "
+                "ili zamoli Jureta da ti pošalje novi.</p>", status_code=401)
         r = RedirectResponse("/review", status_code=303)
         r.set_cookie(COOKIE, token, max_age=review.SESSION_DAYS * 86400, httponly=True, samesite="strict")
         return r
