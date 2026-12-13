@@ -400,3 +400,33 @@ def test_e2e_reports_one_folder_onwards_to_a_sent_video(tmp_path: Path, monkeypa
     assert report["state"] == "done", "a done report is the whole point of e2e"
     assert report["job"].startswith("TEST") and report["seconds"] >= 0
     assert (data / "jobs" / report["job"] / "package" / "manifest.json").exists()
+
+
+def test_the_worker_render_gate_and_mail_follow_a_session_that_decided(job: Path, tmp_path: Path, monkeypatch):
+    """The first real job stopped at hermes with the video never rendered: advance() returned there."""
+    import os
+    import time
+    for rel in ("src.mp4", "work/tr.json", "work/sheet_start.png", "work/candidates.png"):
+        (job / rel).parent.mkdir(parents=True, exist_ok=True)
+        (job / rel).write_bytes(b"x")  # everything before the decision, and no decision.json yet
+    con = db.connect(tmp_path)
+    db.set_state(con, "01JOB", "hermes")
+    seen: list[str] = []
+
+    def fake_hermes(j, c=None, **kw):
+        (job / "decision.json").write_text('{"hold": false}', encoding="utf-8")
+        (job / "config.json").write_text('{"start": 0, "end": 100}', encoding="utf-8")
+
+    def fake_render(j, c=None):
+        seen.append("render")
+        out = job / "out.mp4"
+        out.write_bytes(b"x")
+        later = time.time() + 5
+        os.utime(out, (later, later))
+
+    monkeypatch.setattr(stages, "hermes", fake_hermes)
+    monkeypatch.setattr(stages, "render", fake_render)
+    monkeypatch.setattr(send, "submit", lambda j, c, env=None: (seen.append("mail"), (0, []))[1])
+    monkeypatch.setattr(stages, "transition", lambda c, j, st, **f: (db.set_state(c, j, st, **f), st)[1])
+    stages.advance(job, con)
+    assert seen == ["render", "mail"], "no second session after the decision: the worker finishes the job"

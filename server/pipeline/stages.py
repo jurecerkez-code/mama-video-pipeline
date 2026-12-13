@@ -263,6 +263,12 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
            "-s", "mama-video-auto", "--max-turns", str(max_turns), "--run-budget", str(budget)]
     print("$ " + " ".join(cmd), flush=True)
     log_path = job / "work" / "hermes.log"
+    # What the session must produce: a decision and a real config, both written by THIS session. A revision
+    # starts with the previous ones in the folder, so their age is the only honest proof that it worked.
+    def stamp(p: Path) -> float | None:
+        return p.stat().st_mtime if p.exists() else None
+
+    before = {name: stamp(job / name) for name in ("decision.json", "config.json")}
     try:
         with open(log_path, "a", encoding="utf-8") as log:
             log.write(f"=== job {job.name} ===\n")
@@ -300,8 +306,8 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
         return  # the gate refused once; advance() starts one new session with the reasons
     if r.returncode != 0:
         raise RuntimeError(f"hermes exited {r.returncode}, see work/hermes.log")
-    # Decision D3: the session decides and stops, the worker renders. It did its job when decision.json is
-    # there and config.json is past the provisional version prepare wrote.
+    # Decision D3: the session decides and stops, the worker renders. It did its job when THIS session wrote
+    # decision.json and a config that is past the provisional version prepare leaves behind.
     cfg_path = job / "config.json"
     real = False
     if cfg_path.exists():
@@ -310,7 +316,9 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
         except ValueError:
             real = False
     decided = (job / "decision.json").exists()
-    if decided and real:
+    fresh = {name: stamp(job / name) for name in ("decision.json", "config.json")}
+    rewritten = all(fresh[n] is not None and fresh[n] != before[n] for n in fresh)
+    if decided and real and rewritten:
         return
     reasons = ""
     gate_path = job / "work" / "gate_reasons.json"
@@ -319,7 +327,12 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
             reasons = " Razlozi gatea: " + "; ".join(json.loads(gate_path.read_text(encoding="utf-8")))[:300]
         except ValueError:
             reasons = ""
-    why = "nema decision.json" if not decided else "config.json je još provizoran, rez nije odlučen"
+    if not decided:
+        why = "nema decision.json"
+    elif not real:
+        why = "config.json je još provizoran, rez nije odlučen"
+    else:
+        why = "ovaj put nije prepisao odluku (stare datoteke su ostale)"
     transition(con, job.name, "held", hold_reason=f"Hermes je završio, ali {why}{reasons}")
 
 
@@ -507,7 +520,11 @@ def advance(job: Path, con) -> str | None:
             return stage_failed(job, con, stage, exc)
         db.set_state(con, job.name, state_of(con, job), attempts=0, next_try_at=None)
         if stage == "hermes":
-            return state_of(con, job)
+            st = state_of(con, job)
+            if st in ("held", "failed", "needs_fix", "done", "checked"):
+                return st  # the session stopped the job itself, or the gate needs one repair
+            # The session decided and stopped (decision D3): the loop goes on to the render, the gate and
+            # the mail, so a job finishes without anybody typing.
 
 
 def retry(job: Path, con, from_stage: str | None = None) -> tuple[str, list[str]]:
