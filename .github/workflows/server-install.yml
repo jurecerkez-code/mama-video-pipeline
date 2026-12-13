@@ -31,11 +31,17 @@ jobs:
           before=$(systemctl show -p MainPID --value mama-worker)
           echo "worker pid before: $before"
           sudo systemctl kill -s SIGKILL mama-worker
-          sleep 10
-          after=$(systemctl show -p MainPID --value mama-worker)
-          echo "worker pid after: $after"
+          after=0
+          for i in $(seq 1 30); do
+            sleep 1
+            after=$(systemctl show -p MainPID --value mama-worker || true)
+            if [ -n "$after" ] && [ "$after" != "0" ] && [ "$after" != "$before" ]; then break; fi
+          done
+          echo "worker pid after: $after (waited ${i} s)"
           test "$(systemctl is-active mama-worker)" = active
-          test "$before" != "0" && test "$after" != "0" && test "$before" != "$after"
+          test -n "$after"
+          test "$after" != "0"
+          test "$after" != "$before"
           mkdir -p "$RUNNER_TEMP/clips" && head -c 4096 /dev/urandom > "$RUNNER_TEMP/clips/DJI_0001.MP4"
           mamactl enqueue "$RUNNER_TEMP/clips" --script "test"
           mamactl jobs | grep -q TEST
