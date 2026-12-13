@@ -45,12 +45,39 @@ prepositions and cases in her speech (pod became od, "pod jezik" became "od jezi
 subtitle. Read the whole caption list from top to bottom as text before you end, and fix every line that does not read
 as a sentence she would say.
 
+## Measured on the approved videos, so nobody has to guess
+
+Four approved finals, measured on 13 Dec 2026 with whisper on the first five seconds and the face box from YuNet, the
+face width as a fraction of the frame:
+
+| video | first sentence | face at 1 s | face mid | face at end |
+|---|---|---|---|---|
+| srce | Najbolja stvar za srce i krvne žile. Žlica maslinovog ulja natašte. | 0.28 | 0.36 | 0.34 |
+| kruh | Kruh od zobenog brašna sa suncokretovim i laninim sjemenkama. | 0.21 | shows food | 0.20 |
+| jetrica | Jeste li ikada probali domaću paštetu od pureće jetrice? | 0.20 | shows food | 0.20 |
+| akne | Što mlade ljude tjera u očaj? Akne. | 0.21 | 0.22 | 0.23 |
+
+Three things follow, and they replace asking Jure:
+
+1. **The opening sentence names the topic or asks the question.** All four do. "Odlično je." does not, even though it is a
+   grammatical sentence, so it is a fragment for this purpose: drop it and open on the sentence that names the topic.
+2. **Her face stays to the end.** 0.20 to 0.34 of the frame at the last frame, the same as in the middle. Never end on a
+   frame without her face unless the approved video of that same topic does.
+3. **The closing line is whole and at 1x, with air after it.** Only the movement toward the lens is removed.
+
 ## The first sentence must stand on its own
 
-Her first words in the source are often the tail of a thought from before the camera rolled: "Odlično je.", "Evo ga.", "Dakle.". A
-video that opens on that reads as cut mid-sentence, and Jure hears it as "the start begins with a c, she probably says jetrica
-and it was cut". Drop the leading fragment and open on the first sentence that stands alone, on a frame 0.3 to 0.8 s before
-its first word. Never start inside a word, and never open on a fragment that only makes sense with something off camera.
+Her first words in the source are often the tail of a thought from before the camera rolled. A video that opens on that
+reads as cut mid-sentence, and Jure hears it as "the start begins with a c, she probably says jetrica and it was cut".
+
+Jure's rule, 13 Dec 2026: keep her first sentence when it stands on its own, drop only the fragments. The test is whether a
+person who just opened the video understands it:
+- stands alone, keep: "Ovo je recept od mojeg prijatelja Jure.", "Jetrica mora biti organska." The subject is named inside
+  the sentence.
+- a fragment, drop: "Odlično je.", "Evo ga.", "Dakle." What is excellent, here, or the consequence, sits outside the frame
+  (a pronoun or a demonstrative with nothing to point at).
+
+Open on the first sentence that passes the test, on a frame 0.3 to 0.8 s before its first word. Never start inside a word.
 
 ## The walk to the camera is not part of the video
 
