@@ -266,6 +266,8 @@ def test_any_other_hermes_failure_is_not_retried_without_run_budget(job: Path, t
         return sp.CompletedProcess(cmd, 1)
 
     monkeypatch.setattr(stages.subprocess, "run", fake_run)
+    # no fallback model on this machine: the retry with an independent model must not fire
+    monkeypatch.setattr(stages.config, "load", lambda: {})
     with pytest.raises(RuntimeError):
         stages.hermes(job, con)
     assert len(runs) == 1 and "--run-budget" in runs[0]

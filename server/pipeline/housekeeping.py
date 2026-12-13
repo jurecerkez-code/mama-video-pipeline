@@ -196,7 +196,7 @@ def archive(data: Path, target: Path, apply: bool = False) -> list[str]:
             dest = target / "videi" / job.name / src.relative_to(job)
             if dest.exists() and dest.stat().st_size == src.stat().st_size:
                 continue
-            new.append(str(dest.relative_to(target)))
+            new.append(dest.relative_to(target).as_posix())
             if apply:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 tmp = dest.with_name(dest.name + ".part")
