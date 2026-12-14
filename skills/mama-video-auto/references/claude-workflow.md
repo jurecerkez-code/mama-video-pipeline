@@ -45,7 +45,7 @@ Talking video:
 - `end` about 1 s after her last word, before she reaches for the camera (end contact sheet).
 - Cut false starts with `assemble` segments (a 1 to 1.5 s fragment survives the cleaner).
 - `keep_pauses`: the silence before her first word, an action she shows (pouring and drinking the spoon of oil), a beat after a punchline ("Pecka u grlu."). One pair per gap, exactly [end of previous region, start of next region]; check `Edit(cfg).iv`. Thinking pauses with a still face go to 0.23 s, even 3 s ones. The srce edit with every second: `style-srce.md`.
-- Inserts: when mom sends b-roll for a spot (bottle and spoon over the pour, 12 Dec), the insert's picture replaces that stretch and her voice from the talk plays on under it. Built by hand in the chat; the editor has no command for it yet (E18).
+- Inserts: when mom sends b-roll for a spot (bottle and spoon over the pour, 12 Dec), the insert's picture replaces that stretch and her voice from the talk plays on under it. Built by hand in the chat on 12 Dec; since E18 the editor does it as an `assemble` insert piece (shape in SKILL.md).
 
 Talking head in one take: no sentence is cut unless a rule of `style-akne.md` section 2 fires; the acne cut kept all 24 sentences and 80 % of the clip.
 
