@@ -11,7 +11,7 @@ from pathlib import Path
 import requests
 from PIL import Image
 
-MODEL = "nvidia/Nemotron-3.5-Super-VL"
+MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017"  # sees images on Nebius (FACTS H15)
 
 
 class VisionUnavailable(RuntimeError):
@@ -33,12 +33,12 @@ def answer(path: Path, question: str, env: dict) -> dict:
     if not key:
         raise VisionUnavailable("NEBIUS_API_KEY nedostaje za slikovnu provjeru")
     body = {
-        "model": env.get("LLM_VISION_MODEL") or MODEL,
+        "model": env.get("LLM_VISION_MODEL") or env.get("LLM_TEXT_MODEL") or MODEL,
         "messages": [{"role": "user", "content": [
             {"type": "text", "text": question + ' Return only JSON {"answer": "yes" or "no", "why": "short reason"}.'},
             {"type": "image_url", "image_url": {"url": image_payload(path)}},
         ]}],
-        "max_tokens": 1600,  # VLMs return hidden reasoning before a short JSON answer; small limits truncate them
+        "max_tokens": 4000,  # reasoning models think first (DeepSeek used 400 to 700 tokens on one frame); small limits truncate them
 
         "temperature": 0,
     }

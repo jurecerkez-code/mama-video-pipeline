@@ -173,3 +173,14 @@ Jure (12 Dec 2026): the server laptop is wiped and used only for this; it must r
 - 🔁 **Mom's laptop copies** (`Videos\Nutricentar`): stay until Jure decides; the device report warns when her disk runs low.
 - Block 3.5.
 
+## D21 One Nebius model sees, edits and checks; corrections become general rules; plan to the trip ✅
+Jure (14 Dec 2026), after the audit of 14 Dec (13 Dec jobs: three of four title pairs swapped or retold, fewer zoom jumps than the approved videos because the source was cut into segments before the editor, sessions that render though `task.md` forbids it).
+- **Christmas:** shadow mode. Every video goes to Jure first; he forwards it until five in a row need no change (Block 7.1), then `mamactl mode auto`.
+- **Model:** `deepseek-ai/DeepSeek-V4.1-Flash-1017` for editing, for looking at frames and for the gate. It takes images on Nebius (FACTS H15); Nemotron leaves the profile. No Kimi (too expensive for what it gave Jure). No model bake off: the held out test videos are the check.
+- **The finished video is looked at before it is sent** (replaces session B of D17): the code cuts stills from the rendered video and asks the same model directly with fixed questions; one Hermes repair, then a hold. The cookbook copy of D17 (`references/kuharica.md`) is dropped.
+- **The skill is cleaned, not rewritten:** the existing `mama-video-auto` skill loses its contradictions, the chat run instructions and the answers of the test videos (those move to test data). What is always the same is computed by code (`intro_y`, `until_word`, `end` before a reach, a unique `card_from_word`, the pause rule, the mirror check); a single take is never cut into segments.
+- **Corrections become general rules, approved by Jure:** when Jure tells Hermes a small thing, Hermes proposes how an existing rule changes (not a new line), and the skill changes only after Jure says yes. A measurable rule goes into the gate as a number instead.
+- **Disk on the server:** only finished videos and their versions stay; raw clips and working files go 7 days after the mail, and the finals are copied to Jure. Changes D20's 30 days.
+- **Brand assets made once:** name tag, booking card, banner and intro style, the music, and a 2 s outro (draft now, mom approves it at Christmas).
+- Plan: IMPLEMENTATION_PLAN section Now (14 Dec).
+

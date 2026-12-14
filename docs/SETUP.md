@@ -41,7 +41,7 @@ Your tailnet today probably uses the default policy, which lets every device rea
 - [ ] Python 3.12, ffmpeg, Git, `gh` with winget; the repo; Hermes on Windows with your Nebius key. Exact commands: [BUILD_GUIDE Block 0.2](BUILD_GUIDE.md#block-02-build-machine).
 - [ ] `%LOCALAPPDATA%\mama-pipeline\.env` from `.env.example`, filled once in Block 0.1 (accounts and keys); later blocks only read it.
 - [ ] Nothing Linux on the laptop: the Linux parts are proven by GitHub Actions (Blocks 3.4 and 6.1).
-- [ ] Hermes profile `mama` with a Nebius tool calling model, a Nebius vision model as `auxiliary.vision`, and the skill `skills/mama-video-auto` (Block 2.1).
+- [ ] Hermes profile `mama` with DeepSeek V4.1 Flash on Nebius for editing and looking (FACTS H15), and the skill `skills/mama-video-auto` (Block 2.1).
 
 ## 3b. Server host (Blocks 6.1 and 6.2, decision D8)
 

@@ -178,6 +178,21 @@ def sync_reasons(job: Path) -> list[str]:
             f"i pusti render s mix_only"]
 
 
+def stale_sheets(job: Path) -> list[str]:
+    """The start and end sheets must show the video that is sent. On 13 Dec the kruh job was judged on sheets
+    from the raw source (13:55) while its out.mp4 was rendered at 16:05: the source tail showed her walking
+    off, the video did not, and the gate could not tell either way. A sheet older than out.mp4 is a reason."""
+    out_mp4 = job / "out.mp4"
+    if not out_mp4.exists():
+        return []
+    reasons = []
+    for name in ("sheet_start.png", "sheet_end.png"):
+        sheet = job / "work" / name
+        if sheet.exists() and sheet.stat().st_mtime < out_mp4.stat().st_mtime:
+            reasons.append(f"work/{name} je stariji od out.mp4: provjera bi gledala sirovu snimku, ne video")
+    return reasons
+
+
 def visual_reasons(job: Path, env: dict) -> list[str]:
     """One picture per question, just as ARCHITECTURE 7 says. Fail closed when the model cannot answer."""
     from . import vision
@@ -208,8 +223,19 @@ def visual_reasons(job: Path, env: dict) -> list[str]:
          "Is anyone reaching toward the camera lens to touch, adjust, stop or cover the recording, "
          "or is the camera shaking? Holding or showing food to the viewer does not count.",
          "no", "posezanje za kamerom na završetku"),
+        # 14 Dec 2026: the reach question does not cover her walking out of the frame or toward the lens at
+        # the end. On her raw tails (kruh, pizza, jetrica) this question said yes 7 of 9 times, on five
+        # finished videos it said no 12 of 12 times (DeepSeek V4.1 Flash, FACTS H15).
+        ("work/sheet_end.png",
+         "These are the last seconds of a video, frames in reading order. Does the woman walk, turn away, "
+         "step aside, leave the frame or move toward the camera, instead of standing in place talking, eating "
+         "or showing food?",
+         "no", "na kraju odlazi iz kadra ili hoda prema kameri"),
     ]
     out = []
+    stale = stale_sheets(job)
+    if stale:
+        return out + stale
     for rel, question, expected, fail in checks:
         path = job / rel
         if not path.exists():

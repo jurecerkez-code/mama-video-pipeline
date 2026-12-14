@@ -37,7 +37,7 @@ SKILL_DST = DIST / "skills" / "mama-video-auto" / "SKILL.md"
 PROFILE = "mama"
 
 DEFAULT_TEXT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
-DEFAULT_VISION_MODEL = "nvidia/Nemotron-3.5-Super-VL"
+DEFAULT_VISION_MODEL = DEFAULT_TEXT_MODEL  # 14 Dec 2026: one model edits and looks (FACTS H15)
 
 
 def env_path() -> Path:
@@ -73,7 +73,7 @@ def sync_files(env: dict[str, str]) -> tuple[str, str]:
     shutil.copy2(SKILL_SRC, SKILL_DST)
 
     text_model = env.get("LLM_TEXT_MODEL") or DEFAULT_TEXT_MODEL
-    vision_model = env.get("LLM_VISION_MODEL") or DEFAULT_VISION_MODEL
+    vision_model = env.get("LLM_VISION_MODEL") or text_model
     cfg_path = DIST / "config.yaml"
     cfg = cfg_path.read_text(encoding="utf-8")
     new = re.sub(r"(?m)^(  default: ).*$", lambda m: m.group(1) + text_model, cfg, count=1)
