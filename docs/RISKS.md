@@ -43,7 +43,7 @@ Each row: what can go wrong, how we notice, what the system does.
 | R29 | Hermes gets stuck or loops | no submit after 60 min | Hermes stopped, job held, Telegram |
 | R30 | Hermes does something outside the job | profile limited to the job folder, no mail or message tools | the only way out is `mamactl submit` through the gate |
 | R31 | A Hermes update changes flags or behaviour | weekly self test | Telegram on Sunday; pin the Hermes version on the server if needed |
-| R32 | Hermes cannot see images with a Nebius model | Block 2.1 check | main model with tool calling plus a Nebius vision model as `auxiliary.vision` (FACTS H4); the gate's own image checks still run |
+| R32 | Hermes cannot see images with a Nebius model | Block 2.1 check | DeepSeek V4.1 Flash sees images natively in the profile (FACTS H15, tested 14 Dec); the gate's own image checks still run |
 
 ## Delivery
 | # | Failure | Detection | Handling |

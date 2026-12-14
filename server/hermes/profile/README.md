@@ -27,8 +27,9 @@ After a `git pull` that changed the skill or the profile, the same command is th
 
 - toolsets: `terminal`, `file`, `vision`, `skills`. Everything else is disabled.
 - model: `LLM_TEXT_MODEL` from the pipeline `.env`, provider `nebius-token-factory`.
-- vision: `LLM_VISION_MODEL` from the pipeline `.env`, so frames are read as pixels before
-  the editing model writes a decision.
+- vision: the editing model itself (`supports_vision: true`, `image_input_mode: native`,
+  FACTS H15). `auxiliary.vision` is `LLM_VISION_MODEL` (default: the editing model) and only
+  describes an image when the native path is refused.
 - `approvals.deny` blocks delete, upload, ssh, git push, scheduled tasks and process kills
   even if approvals were ever turned off.
 - memory is off: the job folder is the only state.

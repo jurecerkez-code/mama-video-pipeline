@@ -13,21 +13,26 @@ Progress: tick the boxes in this file and commit. `python tools/next.py` reads t
 
 The eight phases in one sentence: **make it Safe, teach the Editor, give it a Brain, build the Factory, open the Door, ship the App, visit Mom, go Live.** Later, only if mom wants it: **Publish** and **Learn**.
 
-## Now: before the trip (22 Dec)
+## Now: before the trip (22 Dec), plan of 14 December
 
-Jure flies to Croatia on 22 December and is back on 27 January. Before he leaves, finish what cannot be fixed from Berlin later: the editing quality against Claude's, the Tailscale rehearsal, a bootstrap proven on a clean Ubuntu, and the install at mom's. `python tools/next.py` takes these blocks first, in this order:
+Jure flies to Croatia on 22 December and is back on 27 January. Decisions of 14 December: D21. One thing a day, at most three. Quality does not block the trip (shadow mode, only Jure sees the videos); the install does.
 
-Now order: 2.4, 2.5, 4.3, 6.1, 6.3
+Now order: 2.2, 2.4, 1.4, 3.5, 6.1, 4.3
 
-Why this order: on the night of 13 December one real job (`01M8YQAJXF`) went through the whole chain almost alone. That showed what still stands between this build and mom: the editing quality (2.4, 2.5), the Tailscale path rehearsed (4.3), a bootstrap proven on a clean machine (6.1), and the install at her place (6.3). The rest of the older now-list was finished or fixed that night: 0.1 (mail and models work), 5.4 (updates), 3.5 (the inbox and the uploader restart themselves on Windows), 5.3 (the real Pocket 3 reached the mail twice).
+| Day | What | Done when |
+|---|---|---|
+| 1 (14 Dec) | Hermes sees pixels: DeepSeek V4.1 Flash in the profile with `supports_vision` and `image_input_mode: native`, the gate on the same model, two new gate checks (walking out of the frame at the end, sheets older than `out.mp4`) | done in code and tested against the 13 Dec jobs (BUILD_LOG 14 Dec); on the laptop: `python tools/profile.py`, then one job whose `hermes.log` shows a native image |
+| 2 | Look before sending (Block 2.2): stills from the rendered video, fixed questions to the same model, one repair, then hold | a copy that ends with her reaching for the camera is held by itself |
+| 3 | Clean skill and starting config from code (Block 2.4): no contradictions, no chat run text, test answers out of the skill, segments forbidden for a single take, the rule for Jure's corrections | the skill is about as long as Claude's, zoom jumps per minute match the approved videos |
+| 4 | Brand assets made once (Block 1.4): name tag, booking card, banner and intro style, music, draft outro | a video is assembled from those files, nothing is drawn again |
+| 5 | Disk (Block 3.5): 7 days for raw and working files, finals copied to Jure, disk guard | the CI job fills a disk and the server cleans itself |
+| 6 | Bootstrap and one handover prompt for Hermes on the Linux laptop (Block 6.1) | a clean Ubuntu in CI installs twice in a row without an error |
+| 7 | Whole chain on kruh, pizza and one new video, Tailscale with the MacBook (Block 4.3) | three videos Jure would send to mom |
+| 8 | Reserve | |
 
-Findings from 13 December, each one now a rule in the code:
+In Zagreb: Blocks 6.2 and 6.3 (server laptop, mom's laptop, camera), mom approves the outro. Open: which old laptop becomes the server (Jure asks his brother by about 18 Dec).
 
-1. **The worker stopped after Hermes' decision.** `next_stage` ended at `decision.json`, so nothing rendered and nothing mailed, and every job ended `held`. The worker now renders (`stages.render`), then runs the gate and mails through `pipeline/send.py` (Block 3.1).
-2. **A render outlives a session.** A render takes about an hour, the session budget is 45 minutes, so a session that renders always ends held. `task.md` now says: write the config, do not start a render, do not submit.
-3. **The cover check judged the wrong picture.** It read a still built from the source, not frame zero of the MP4; the model saw a neutral face on the still and a smile in the video. The gate now cuts the cover out of `out.mp4` (Block 3.2).
-4. **A Windows Update restart killed the pipeline.** At 05:25 `MoUsoCoreWorker.exe` restarted the laptop and nothing brought the inbox or the uploader back. Two loops in `tools/` with two Startup entries do that now (Block 3.5).
-5. **A session's timeline can be shifted by a second.** Its first word sat at 0.46 instead of 1.46, so `start: 0` was a frame before her smile. The cover has to be judged on the rendered frame, and `start` has to come from the job's own transcript, not from the previous job.
+Findings from 13 December that are rules in the code since then: the worker renders and mails (`stages.render`, `pipeline/send.py`); a render never runs inside a session; the cover is judged on frame zero of `out.mp4`; the inbox and the uploader restart after a Windows Update restart; `start` comes from the job's own transcript.
 
 ## Schedule
 

@@ -7,12 +7,16 @@ model:
   provider: nebius-token-factory
   base_url: https://api.tokenfactory.nebius.com/v1
   api_mode: chat_completions
+  # DeepSeek V4.1 Flash on Nebius takes images (live model list: text+image->text) and accepts
+  # them inside tool results (tested 14 Dec 2026). Declaring it here lets vision_analyze hand the
+  # frame to the editing model as pixels instead of a description (FACTS H4, H15).
+  supports_vision: true
 auxiliary:
-  # Frames are analysed before they reach the main model: the editing model reads text,
-  # the vision model reads pixels.
+  # Only a fallback describer now: with image_input_mode native and supports_vision true the
+  # editing model sees the pixels itself. Same model as the editor, so nothing is lost if it is used.
   vision:
     provider: nebius-token-factory
-    model: nvidia/Nemotron-3.5-Super-VL
+    model: deepseek-ai/DeepSeek-V4.1-Flash-1017
 # The allowlist. Four toolsets, nothing else exists for this profile.
 # `local` is here because a desktop session spawns children with that platform name.
 platform_toolsets:
@@ -28,6 +32,9 @@ platform_toolsets:
     - vision
 agent:
   max_turns: 80
+  # native: images go to the main model as pixels. In auto, the explicit auxiliary.vision above
+  # would force the text description path (Hermes agent/image_routing.py, FACTS H15).
+  image_input_mode: native
   # Terminal, file, vision and skills only. No web, no browser, no mail, no messaging,
   # no delegation, no memory. The editor reaches mom through mamactl and nothing else.
   disabled_toolsets:

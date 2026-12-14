@@ -67,10 +67,62 @@ def test_visual_gate_passes_good_answers_and_rejects_bad_cover(tmp_path, monkeyp
         from PIL import Image
         Image.new("RGB", (100, 100), "blue").save(tmp_path / "work" / name)
     replies = iter(({"answer": "yes", "why": "ok"}, {"answer": "no", "why": "clear"},
-                    {"answer": "no", "why": "clear"}, {"answer": "no", "why": "still"}, {"answer": "no", "why": "still"}))
+                    {"answer": "no", "why": "clear"}, {"answer": "no", "why": "still"}, {"answer": "no", "why": "still"},
+                    {"answer": "no", "why": "stays"}))
     monkeypatch.setattr(vision, "answer", lambda *_a, **_kw: next(replies))
     assert gate.visual_reasons(tmp_path, {"NEBIUS_API_KEY": "test"}) == []
 
     monkeypatch.setattr(vision, "answer", lambda *_a, **_kw: {"answer": "no", "why": "no smile"})
     reasons = gate.visual_reasons(tmp_path, {"NEBIUS_API_KEY": "test"})
     assert reasons and "cover" in reasons[0]
+
+
+def _frames(job: Path) -> None:
+    from PIL import Image
+    (job / "work").mkdir(exist_ok=True)
+    for name in ("first_frame.png", "preview.png", "sheet_start.png", "sheet_end.png"):
+        Image.new("RGB", (100, 100), "blue").save(job / "work" / name)
+
+
+def test_walking_out_of_the_frame_at_the_end_is_a_reason(tmp_path, monkeypatch):
+    _frames(tmp_path)
+
+    def answer(_path, question, _env):
+        if "walk" in question:
+            return {"answer": "yes", "why": "she turns away and leaves"}
+        return {"answer": "yes" if "pleasant" in question else "no", "why": "ok"}
+
+    monkeypatch.setattr(vision, "answer", answer)
+    reasons = gate.visual_reasons(tmp_path, {"NEBIUS_API_KEY": "test"})
+    assert len(reasons) == 1 and "odlazi iz kadra" in reasons[0]
+
+
+def test_sheets_older_than_the_video_are_refused_before_any_question(tmp_path, monkeypatch):
+    import os
+    out = tmp_path / "out.mp4"
+    out.write_bytes(b"video")
+    _frames(tmp_path)
+    now = out.stat().st_mtime
+    os.utime(tmp_path / "work" / "sheet_start.png", (now + 5, now + 5))
+    old = now - 3600
+    os.utime(tmp_path / "work" / "sheet_end.png", (old, old))
+    asked = []
+    monkeypatch.setattr(vision, "answer", lambda *a, **_kw: asked.append(a) or {"answer": "no", "why": "x"})
+    monkeypatch.setattr(gate.subprocess, "run", lambda *_a, **_kw: None)
+    reasons = gate.visual_reasons(tmp_path, {"NEBIUS_API_KEY": "test"})
+    assert reasons == ["work/sheet_end.png je stariji od out.mp4: provjera bi gledala sirovu snimku, ne video"]
+    assert asked == []
+
+
+def test_the_vision_model_defaults_to_the_editing_model(monkeypatch, tmp_path):
+    seen = {}
+
+    def post(url, **kw):
+        seen["model"] = kw["json"]["model"]
+        return Reply('{"answer":"no","why":"clear"}')
+
+    monkeypatch.setattr(vision.requests, "post", post)
+    vision.answer(jpeg(tmp_path), "q", {"NEBIUS_API_KEY": "t", "LLM_TEXT_MODEL": "deepseek-ai/DeepSeek-V4.1-Flash-1017"})
+    assert seen["model"] == "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+    vision.answer(jpeg(tmp_path), "q", {"NEBIUS_API_KEY": "t"})
+    assert seen["model"] == vision.MODEL == "deepseek-ai/DeepSeek-V4.1-Flash-1017"

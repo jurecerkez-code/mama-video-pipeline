@@ -342,3 +342,17 @@ What changed:
 - Hermes skill: `sync` after every render, `mix_only` for music changes, the music rules. Claude's skill copy in `docs/claude/` updated; step by step log in `docs/worklogs/2026-12-12_claude_acne_lip_sync_music.md`.
 
 Jure does himself: download the track from Pixabay (track 149473) to the build machine and the server host and set `MAMA_MUSIC` in both `.env` files.
+
+## 2026-12-14 · Audit, plan to the trip (D21), Hermes sees pixels
+
+| | |
+|---|---|
+| Commit | this branch, `claude/plan-14-dec-hermes-native-vision` |
+| Machine | Claude cloud workspace; read only access to `%LOCALAPPDATA%\mama-pipeline` and `~\golden` on Jure's laptop |
+| Check | `pytest -q tests`: 215 passed, 5 skipped; DeepSeek V4.1 Flash asked the gate's questions on the 13 Dec jobs |
+| Result | pass in code; the profile install on the laptop is Jure's step (`python tools/profile.py`) |
+
+What changed: the audit found Hermes judging frames through Nemotron's descriptions because our profile named an explicit `auxiliary.vision`; Hermes' source (`agent/image_routing.py`) forces the text path in that case. DeepSeek V4.1 Flash takes images on Nebius, in a user message and inside a tool result (FACTS H15), so the profile now sets `model.supports_vision: true` and `agent.image_input_mode: native`, and the gate's default model is the same DeepSeek (`max_tokens` 4000, it reasons first). Measured with DeepSeek on the 13 Dec jobs: 20 of 20 gate answers right on the four finished videos; the pizza plate Nemotron had called a reach for the camera is now "showing food"; a box over her eyes caught 3 of 3, a frame while she drinks failed the cover 2 of 2, her reach on the raw pizza tail 3 of 3. Her walking out of the frame on the raw kruh and jetrica tails was missed by the reach question, so a sixth check asks about walking, turning away or leaving the frame: 7 of 9 on the raw tails, 12 of 12 right on finished endings. Second new check: `stale_sheets` refuses sheets older than `out.mp4` (the 13 Dec kruh job was judged on sheets of the raw source from 13:55 while its video was rendered at 16:05; that render predates the `sheets out.mp4` step, later jobs are fine).
+
+Surprises: two of my first negative test images were not negative at all (no reach in that tail, the box sat above her head). DeepSeek was right and the test was wrong; looked at every test image before trusting a miss.
+

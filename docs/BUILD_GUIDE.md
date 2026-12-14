@@ -323,7 +323,7 @@ The BUILD_LOG entry shows both times; a title change is a few minutes.
 This is the heart of the project: Hermes doing for mom's videos what Claude does today with the `mama-video` skill, started by the worker, with nobody typing. Decision D3: Hermes decides (title, cuts, cover, `plan`, looking at the frames) and ends; the worker renders and the gate sends.
 
 **You:**
-1. Create the `.env` from `.env.example` and fill the Nebius lines (skip if done in Block 0.1): `NEBIUS_API_KEY`, `LLM_TEXT_MODEL` (Hermes' main model, must support tool calling, for example Qwen3.5-397B-A17B) and `LLM_VISION_MODEL` (sees images, for example Qwen2.5-VL-72B-Instruct; Hermes uses it as `auxiliary.vision` and the gate asks it directly).
+1. Create the `.env` from `.env.example` and fill the Nebius lines (skip if done in Block 0.1): `NEBIUS_API_KEY`, `LLM_TEXT_MODEL=deepseek-ai/DeepSeek-V4.1-Flash-1017` (Hermes' main model: tool calling and image input) and `LLM_VISION_MODEL` with the same name (the gate asks it directly; decision D21, FACTS H15).
 
    ```powershell
    mkdir $env:LOCALAPPDATA\mama-pipeline
@@ -331,15 +331,15 @@ This is the heart of the project: Hermes doing for mom's videos what Claude does
    notepad $env:LOCALAPPDATA\mama-pipeline\.env
    ```
 
-2. Check that Hermes really "sees": in a `mama` session ask it to describe `~/golden/1/work/sheet_start.png` with its vision tool. The answer must name what is in the frames (mom, the kitchen, the banner area). With Nebius this works through `auxiliary.vision` ([FACTS H4](FACTS.md#hermes-agent)).
+2. Check that Hermes really "sees": in a `mama` session ask it to describe `~/golden/1/work/sheet_start.png` with its vision tool. The answer must name what is in the frames (mom, the kitchen, the banner area). Since 14 Dec the editing model sees the pixels itself (`supports_vision: true`, `image_input_mode: native`, [FACTS H15](FACTS.md#hermes-agent)); `work/hermes.log` shows "Image loaded into your context" for a native look.
 
 **Agent prompt:**
 
 ```
 Read docs/FACTS.md (Hermes and Nebius rows) first. Create a separate Hermes
 profile "mama" (own config and memory, not Alfred's): main model = the
-Nebius tool calling model from the .env, auxiliary.vision = the Nebius
-vision model from the .env, skill skills/mama-video-auto from this repo,
+Nebius tool calling model from the .env that also takes images
+(FACTS H15: supports_vision true, image_input_mode native), skill skills/mama-video-auto from this repo,
 toolsets terminal, file, vision and skills only, approvals.deny list per
 docs/ARCHITECTURE.md section 6 (the profile exists: server/hermes/profile).
 Then finish the decide stage in server/pipeline/stages.py per section 6
