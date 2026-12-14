@@ -1,6 +1,6 @@
 Feature: Every video follows the approved recipe and is checked twice before it is sent
-  The brand layers come from one approved kit, Hermes checks the finished video with stills,
-  and the code measures the whole video. The mail goes only when both agree (decisions D17, D18).
+  The brand layers come from one approved kit, the gate looks at frames cut from the finished video
+  with the editing model, and the code measures the whole video (decisions D17, D18, D21).
 
   @block-1.4 @server
   Scenario: Brand layers come from the approved kit
@@ -25,18 +25,17 @@ Feature: Every video follows the approved recipe and is checked twice before it 
     And the picture is the same as a full render
 
   @block-2.2 @server
-  Scenario: Hermes decides in one session and checks the finished video in another
-    Given a received job
-    When the worker runs it
-    Then session A writes decision.json and config.json and ends
-    And the worker renders out.mp4 and cuts the stills from it
-    And session B writes review.json with a verdict and a still for every point of the checklist
+  Scenario: The finished video is judged on its own frames
+    Given a rendered video whose booking card starts at 91.3 s
+    When the gate looks at it
+    Then the cover and the card are cut from out.mp4
+    And the questions go to the editing model, at most 6 images
 
   @block-2.2 @server
-  Scenario: A failed check goes back once, then the job is held
-    Given a finished video whose last second shows her reaching for the camera
-    When session B checks it
-    Then the job goes back to session A once with the reason
+  Scenario: A failed look goes back once with the frames, then the job is held
+    Given a finished video whose last seconds show her walking out of the frame
+    When the gate refuses it
+    Then the repair session's task names the reason and the frames it was judged on
     And when the second video fails too, the job is held with a Croatian reason
 
   @block-2.3 @server

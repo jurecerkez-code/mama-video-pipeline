@@ -150,6 +150,11 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
                   "as the next version.", ""] + corrections
     if reasons:
         lines += ["", "## Gate reasons (second chance, fix exactly these)", "", reasons]
+        from . import gate
+        frames = gate.judged_frames(job)
+        if frames:
+            lines += ["", "The gate judged these frames of out.mp4. Look at each one with your vision tool before you "
+                      "change anything, and change only what they show is wrong:", ""] + [f"- {f}" for f in frames]
     lines += ["", "## Files", "",
               "- work/tr.json: transcript, words with s, e and p",
               "- work/regions.json: speech regions and pauses",

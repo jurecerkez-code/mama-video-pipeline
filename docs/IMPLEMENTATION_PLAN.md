@@ -131,12 +131,12 @@ Done when: a title change on golden video 1 renders in a few minutes instead of 
 
 Done when: Hermes, started by the worker with nobody typing, produced a valid `decision.json` and `config.json` for golden video 1 and ended without rendering, and the worker's render of it is one you would send.
 
-**Block 2.2 Hermes in two sessions** (decision D17)
-- [ ] New `SOUL.md` (role, five phases, two keys, never ask, hold when unsure) and the skill split into the procedure (`SKILL.md`), `references/kuharica.md` (the approved style, word for word from Claude's `mama-video` skill; a test keeps the two equal), `references/fields.md` and `references/checklist.md`
-- [ ] The worker starts session A (analyse and decide; ends with `decision.json` and `config.json`), renders itself, cuts the stills from `out.mp4` (cover, after the intro, name tag, card, outro, last second, every join), then starts session B (verify; writes `review.json` by `contracts/review.schema.json`)
-- [ ] A point that fails in session B sends the job back to session A once with the reasons; a second failure holds it
+**Block 2.2 Look before sending** (decisions D17, D21)
+- [x] The gate judges frames cut from `out.mp4` (cover, booking card, start and end sheets) with the editing model, at most 6 images; sheets older than the video are refused; walking out of the frame at the end is a reason
+- [x] A refusal gives one Hermes repair session the reasons and the frames they were judged on; a second refusal holds the job
+- [ ] Frames around every cut: measure her face size before and after each cut in code (editor change E19), because one question over a sheet of all cuts missed a reach 3 of 3 times (BUILD_LOG 14 Dec)
 
-Done when: golden video 1 goes through both sessions with nobody typing, `review.json` has a verdict and a still for every point, and a copy whose end shows her reaching for the camera is held by session B.
+Done when: on the build machine a copy of golden video 1 whose end shows her walking to the camera is held by the gate with the reason, and the repair session's `task.md` lists the frames.
 
 **Block 2.3 Quality card and two keys** (decision D17)
 - [ ] `pipeline/quality.py` measures the whole video into `quality.json`: format, size, loudness and true peak, black or frozen frames, sharpness against the source, lip sync, cuts inside words, zoom timing, text in the safe zone and off her face, caption reading speed, time to her first word, dead air, length, card and outro time
