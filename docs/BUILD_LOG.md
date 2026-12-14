@@ -356,3 +356,14 @@ What changed: the audit found Hermes judging frames through Nemotron's descripti
 
 Surprises: two of my first negative test images were not negative at all (no reach in that tail, the box sat above her head). DeepSeek was right and the test was wrong; looked at every test image before trusting a miss.
 
+## 2026-12-14 · The installed skill was newer than the repo
+
+| | |
+|---|---|
+| Commit | branch `claude/skill-drift-back-to-repo` |
+| Machine | Jure's Windows laptop, read through the Claude desktop app |
+| Check | the installed `%LOCALAPPDATA%\hermes\profiles\mama\skills\mama-video-auto\SKILL.md` (13 Dec 21:47) against `skills/mama-video-auto/SKILL.md` at `244d12b` |
+| Result | 7 lines differed; the installed copy matches the editor (E10 speed pieces, E12 sheets of the last 15 s from `out.mp4`, E18 inserts, the calm cover look of `gate.py`) |
+
+What changed: the installed copy was edited in the profile after `profile.py` ran at 21:05 and never came back to the repo, so the next `python tools/profile.py` would have put the stale text (the editor "cannot place an insert yet", sheets "until E12 is built") back into the profile. The installed text is now the repo skill and its profile copy; `golden-set.md` and `claude-workflow.md` lose the same stale E18 lines. On the laptop the profile `config.yaml` was updated by hand to exactly the repo distribution (D21 vision settings) plus Hermes' own `_default_plugins_installed` block, old file in `backups/config.yaml.prije-14-12`; `profile.py` was not run because of this drift. Rule kept: edit the skill in the repo, never the copy.
+

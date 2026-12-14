@@ -37,8 +37,8 @@ says you are off.
 - The raw clips of gluten, probava, heljda, laktoza, leća, cips, POST and šuškavci are gone; only finals are
   left. Finals are the archive, so they must be kept and named; a render layer is not an archive.
 - She records inserts separately: `VID_20261211_105108` is 18 s of hands, a bottle and a spoon, no speech at
-  all. The approved srce video uses 4.9 s of it over her own voice (`style-srce.md`); the editor cannot place an
-  insert yet (planned E18 in `server/editor/README.md`), so such a job holds.
+  all. The approved srce video uses 4.9 s of it over her own voice (`style-srce.md`); the editor places it as an
+  `assemble` insert piece (E18, shape in SKILL.md).
 - Her Word script exists for about eight topics and she approved videos without one (burnout). The script is
   good for coverage and for amount boxes, not a precondition.
 - The camera writes `VID_YYYYMMDD_HHMMSS` and she renames the finished file by the topic. That mapping, not
