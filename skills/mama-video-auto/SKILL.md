@@ -96,6 +96,8 @@ always plays at 1x, whole, with air after it.
    on the ending.
 5. The ending: air after her last word, then the card, never a stop on the last syllable.
 
+For a talking head, the six `references/style-*.md` files (sentences, speed, breathing, cover, text, numbers) are the rules measured on the approved acne cut: which sentences go and why, what is never sped up, how many seconds of air stay (0.23 s per pause, 0.66 s lead in, 1.01 s tail), how the cover frame is picked, how hook, banner and card word are chosen, and the target length and word count. Apply them as thresholds, not as suggestions.
+
 ## Inputs in the job folder
 - `task.md`: job id, mode, editor path, the **kind** (`single`, `series` with name and number of parts, `recipe` with name), and on a second chance the gate's reasons
 - `package/manifest.json`: kind, name, parts and mom's scripts (for a series either one per part, or one text with all parts when `scripts_combined` is true)
