@@ -364,37 +364,34 @@ Get-Content ~\golden\1\work\hermes.log -Tail 40   # Hermes read the skill, looke
 
 Watch `out.mp4`. You typed nothing between starting the worker and the finished video.
 
-### Block 2.2: Hermes in two sessions
+### Block 2.2: Look before sending
 
 | | |
 |---|---|
 | Step | **9 of 29** |
 | Where | Build machine |
-| Who | Agent |
-| Time | 1 to 2 evenings |
+| Who | Agent; you look at the held copy |
+| Time | 1 evening |
 
-Why: one long Hermes session that decides, renders, polls and checks is slow and hard to follow. Session A decides, the worker renders, session B checks the finished video point by point with stills as proof (decision D17). Hermes still cannot mail anyone.
+Why: the session writes `config.json` without seeing the result, so the video has to be looked at after the render and before the mail. Since D21 that look is the gate itself: it cuts the cover, the booking card and the start and end sheets from `out.mp4` and asks the editing model (DeepSeek V4.1 Flash, which sees images, FACTS H15) fixed questions. A refusal goes to one Hermes repair session with the frames; a second refusal holds the job. A second Hermes session for checking (D17) is dropped.
 
 **Agent prompt:**
 
 ```
-Build Block 2.2 from docs/IMPLEMENTATION_PLAN.md and decision D17: a new
-server/hermes/profile/SOUL.md; the skill split into SKILL.md (procedure),
-references/kuharica.md (copied word for word from docs/claude/mama-video-SKILL.md,
-with a test that fails when they differ), references/fields.md and
-references/checklist.md; contracts/review.schema.json; the worker running
-session A, its own render, the stills from out.mp4 and session B; one
-return from B to A with the reasons, a second failure holds the job. Run it
-on ~/golden/1, then on a copy whose end shows her reaching for the camera.
+Build the open task of Block 2.2 from docs/IMPLEMENTATION_PLAN.md and decision
+D21: editor change E23, a `faces out.mp4` command that measures her face box
+(YuNet, as face_scan does) 0.4 s before and after every cut of plan.json and of
+the assemble segments, and writes work/faces.json; the gate refuses a cut where
+the face width jumps by more than half or the face leaves the frame. Then make
+a copy of ~/golden/1 whose last seconds show her walking to the camera and show
+the gate holds it.
 ```
 
 **Check**
 
 ```powershell
-cd $HOME\mama-video-pipeline\server; .venv\Scripts\python mamactl.py show <job>    # review.json: every point with a verdict and a still
+cd $HOME\mama-video-pipeline\server; .venv\Scripts\python mamactl.py show <job>    # held, reason "na kraju odlazi iz kadra", task.md lists the frames
 ```
-
-The copy with the reaching hand ends as `held`, with the reason in Croatian.
 
 ---
 

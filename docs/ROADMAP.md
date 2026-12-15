@@ -27,7 +27,7 @@ Each step is one block. The full "how" for every step (machine, your part, the a
 | 7 | [1.5 Render in layers](BUILD_GUIDE.md#block-15-render-in-layers) | a title change in minutes, faster zoom | agent | same picture, title change in minutes |
 | | **2 · Brain** | | | |
 | 8 | [2.1 Hermes edits one video](BUILD_GUIDE.md#block-21-hermes-edits-one-video) | Hermes edits with nobody typing | you + agent | `out.mp4` from Hermes alone |
-| 9 | [2.2 Hermes in two sessions](BUILD_GUIDE.md#block-22-hermes-in-two-sessions) | Hermes decides, the worker renders, Hermes checks with stills | agent | reaching hand at the end is held |
+| 9 | [2.2 Look before sending](BUILD_GUIDE.md#block-22-look-before-sending) | Hermes decides, the worker renders, the gate looks at frames of the video with the same model | agent | walking out of the frame at the end is held |
 | 10 | [2.3 Quality card and two keys](BUILD_GUIDE.md#block-23-quality-card-and-two-keys) | the whole video measured; mail only when Hermes and the code agree | agent | 3 broken copies fail on the right line |
 | 11 | [2.4 Golden comparison](BUILD_GUIDE.md#block-24-golden-comparison) | Hermes as good as you on 3 single videos | you judge | 3 of 3 you would send |
 | 12 | [2.5 Series and recipes](BUILD_GUIDE.md#block-25-series-and-recipes) | series and recipes | you judge | right parts in the right order; recipe you would send |

@@ -367,6 +367,19 @@ Surprises: two of my first negative test images were not negative at all (no rea
 
 What changed: the installed copy was edited in the profile after `profile.py` ran at 21:05 and never came back to the repo, so the next `python tools/profile.py` would have put the stale text (the editor "cannot place an insert yet", sheets "until E12 is built") back into the profile. The installed text is now the repo skill and its profile copy; `golden-set.md` and `claude-workflow.md` lose the same stale E18 lines. On the laptop the profile `config.yaml` was updated by hand to exactly the repo distribution (D21 vision settings) plus Hermes' own `_default_plugins_installed` block, old file in `backups/config.yaml.prije-14-12`; `profile.py` was not run because of this drift. Rule kept: edit the skill in the repo, never the copy.
 
+## 2026-12-14 · Block 2.2 Look before sending, first two tasks
+
+| | |
+|---|---|
+| Commit | branch `claude/day2-look-before-sending` |
+| Machine | Claude cloud workspace; the 13 Dec jobs on Jure's laptop, read only |
+| Check | `pytest -q tests`: 217 passed (new `tests/acceptance/test_look_before_sending.py`); DeepSeek on the cards of the four finished 13 Dec videos |
+| Result | two of three tasks done; the cut check needs E23 |
+
+What changed: the booking card is judged on a frame of `out.mp4` one second into the card (`gate.card_frame`), not on `preview.png`, which `plan` draws on a source frame; DeepSeek called all four finished cards clear of her face. A refusal now lists the frames it was judged on in the repair session's `task.md`, so the session (which sees pixels since FACTS H15) looks before it changes anything. Distinct images per gate attempt: cover, card, start and end sheets, within D15's 6. Scenarios of Block 2.2 rewritten for D21 (no second Hermes session).
+
+Not built, on purpose: one question over a contact sheet of the frames around every cut (`scdet` finds the cuts and zoom punches in about 30 s per video). On a copy of the srce video with her raw pizza reach spliced in, DeepSeek said "no reach" 3 of 3 times, with two wordings, while the sheet does show her face suddenly close to the lens. A check that misses what it is for would only give false comfort, so the open task is E23: measure her face box before and after every cut in code.
+
 ## 2026-12-15 · Natural pauses (editor E19) and captions (E20)
 
 | | |
