@@ -367,3 +367,15 @@ Surprises: two of my first negative test images were not negative at all (no rea
 
 What changed: the installed copy was edited in the profile after `profile.py` ran at 21:05 and never came back to the repo, so the next `python tools/profile.py` would have put the stale text (the editor "cannot place an insert yet", sheets "until E12 is built") back into the profile. The installed text is now the repo skill and its profile copy; `golden-set.md` and `claude-workflow.md` lose the same stale E18 lines. On the laptop the profile `config.yaml` was updated by hand to exactly the repo distribution (D21 vision settings) plus Hermes' own `_default_plugins_installed` block, old file in `backups/config.yaml.prije-14-12`; `profile.py` was not run because of this drift. Rule kept: edit the skill in the repo, never the copy.
 
+## 2026-12-15 · Natural pauses (editor E19) and captions (E20)
+
+| | |
+|---|---|
+| Commit | branch `claude/e19-natural-pauses` |
+| Machine | Claude cloud workspace; read only access to `~\golden` on Jure's laptop |
+| Check | golden video 1 rendered with the old and the new cut: 18 cuts and 87.2 s against 3 cuts and 93.7 s; `sync` median 5 ms and 10 ms; both -14.2 LUFS; `pytest -q tests` |
+| Result | measured; Jure judges the rhythm by ear |
+
+What changed: Jure hears Hermes' videos as too fast, with cuts where none belong. The cutter turned every pause over 0.35 s into 0.23 s, the same inside a sentence, after a comma and after a full stop, and 8 of the 18 cuts on golden video 1 saved 0.27 s or less, one of them in the middle of "To je tvar koja se prirodno nalazi". The editor now reads the punctuation (E19). The skill and the references lose the 0.23 s rule and the rule that length lands within 2 s of the reference, because the references were cut the old way.
+
+Not tested yet: a recipe, a series, srce and akne with the new cut. `"pace": "tight"` in `config.json` brings the old cut back for one video. On the laptop: `python tools/profile.py` after the merge, so the installed skill matches.

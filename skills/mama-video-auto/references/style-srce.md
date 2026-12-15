@@ -1,5 +1,9 @@
 # Style reference: "Najbolja stvar za srce i krvne žile" (talking head with one insert)
 
+> **Pauses: superseded by E19 (15 Dec 2026).** This video was cut when every pause over 0.35 s became 0.23 s. The pause,
+> length and words per second numbers below describe that cut; they are no longer targets. The editor sets the
+> pauses now. Sentences, order, cover, inserts, speeds and kept actions below still hold.
+
 The approved edit, written so that a session can repeat it from the raw clips alone. Never copy, cut or take a
 frame from the finished video: it is the measuring tape, not material.
 
@@ -94,9 +98,9 @@ says so in `notes_for_jure`.
 | 24.58 | 1.68 | 1.68 | beat after "Pecka u grlu.", a three word punchline before "Što je dobro?" |
 | 131.87-132.85 | 0.98 | 0.98 | tail after the last word, then the 0.3 s fade |
 
-Rule, with thresholds: keep a pause whole when (a) she does something the viewer must see (pour, drink, taste,
+Rule for `keep_pauses`: keep a pause whole when (a) she does something the viewer must see (pour, drink, taste,
 show), or (b) it follows a sentence of 3 words or fewer that answers or sets up the next one. Every other pause
-longer than 0.35 s becomes 0.23 s. The kept pauses here sum to 7.39 s, 7.2 % of the video.
+is the editor's (E19; 0.23 s in this cut). The kept pauses here sum to 7.39 s, 7.2 % of the video.
 
 Output pause profile: 30 pauses, median 0.23 s, 90th percentile 0.50 s, sum 14.30 s.
 
@@ -110,9 +114,7 @@ Output pause profile: 30 pauses, median 0.23 s, 90th percentile 0.50 s, sum 14.3
 | Bone: every pause 0.23 s, lead 0.08, tail 0.15 | 86.86 + 30 × 0.23 + 0.23 = 93.99 s | 185 | 1.97 |
 
 Hermes lost exactly the three kept pauses: its 96 s equals the approved cut with those pauses shortened. The
-allowed gap is **2.0 s either way** with the same sentences (100.9 to 104.9 s, 1.76 to 1.83 words per second). The
-5 % band in `golden-set.md` would have accepted 97.9 s, which still drops two of the three kept pauses, so it is
-not the test: the kept pauses above are.
+test is those kept pauses, never the length: since E19 the same sentences run longer than 102.87 s.
 
 ## Cover (frame 0 = raw 0.20)
 

@@ -152,6 +152,7 @@ class Edit:
         # E15: snap every cut to the frame grid so video and audio are cut at exactly the same instants (no drift)
         iv = [[round(s * FPS) / FPS, round(e * FPS) / FPS] for s, e in iv]
         self.iv = iv
+        self.cuts = sum(b[0] - a[1] > 0.5 / FPS for a, b in zip(iv, iv[1:]))   # real cuts; a zoom change removes no time
         self.DUR = sum(e - s for s, e in iv)
         self.TW = [(w, self.remap(s), self.remap(e)) for w, s, e in self.timed]
         zs, z, last = [], False, 0.0       # punch-in toggles only at real pauses, at most every 1.8 s
@@ -503,7 +504,7 @@ def render(cfg):
     from PIL import Image
     ed = Edit(cfg); src = cfg["src"]; iv, DUR = ed.iv, ed.DUR
     ed.subs()
-    print(f"{len(iv)} cuts, {DUR:.2f}s", flush=True)
+    print(f"{ed.cuts} cuts, {DUR:.2f}s", flush=True)
     if cfg.get("mix_only") and all(os.path.exists(f) for f in ("work/voice.wav", "work/zoomed.mkv")): return mix(cfg, ed)
     # voice: clean + two pass loudnorm (-14 LUFS: a bit louder, she records quietly)
     fc = [f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={e - s - 0.02:.3f}:d=0.02[a{i}]" for i, (s, e) in enumerate(iv)]
@@ -795,7 +796,7 @@ def write_timeline(ed, card):
     for s, e in ed.iv:
         segs.append({"src_s": round(s, 3), "src_e": round(e, 3), "out_s": round(acc, 3), "out_e": round(acc + e - s, 3)})
         acc += e - s
-    json.dump({"duration": round(ed.DUR, 3), "cuts": len(ed.iv), "card": round(card, 3),
+    json.dump({"duration": round(ed.DUR, 3), "cuts": ed.cuts, "card": round(card, 3),
                "intro_end": round(getattr(ed, "intro_T", 0.0), 3), "camera_noise": getattr(ed, "reg_log", []),
                "segments": segs}, open("work/plan.json", "w"), ensure_ascii=False, indent=1)
     json.dump([{"w": w, "s": round(s, 3), "e": round(e, 3)} for w, s, e in ed.TW],
@@ -859,7 +860,7 @@ def plan(cfg):
     for r, idx in sorted(ed.groups.items()):
         print(f"{ed.REG[r][0]:6.2f}-{ed.REG[r][1]:6.2f}", " ".join(ed.words[k][0] for k in idx))
     toggles = sum(1 for a, b in zip(ed.zs, ed.zs[1:]) if a != b)
-    print(f"\n{len(ed.iv)} cuts, {ed.DUR:.2f}s, card from {card:.2f}s, zoom toggles {toggles}")
+    print(f"\n{ed.cuts} cuts, {ed.DUR:.2f}s, card from {card:.2f}s, zoom toggles {toggles}")
     write_timeline(ed, card)
     # preview: a source frame near the card time with all overlays
     t_src = next((s + (card - ed.remap(s)) for s, e in ed.iv if ed.remap(s) <= card <= ed.remap(e)), cfg["start"])
