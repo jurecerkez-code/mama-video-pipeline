@@ -102,6 +102,13 @@ def main(argv: list[str] | None = None) -> None:
     e2.add_argument("folder")
     e2.add_argument("--kind", default="single")
     e2.add_argument("--script", action="append", default=[])
+    st = sub.add_parser("selftest", help="mamactl e2e on SELFTEST_DIR from the .env; exit 3 when it is not set (Block 4.2)")
+    st.add_argument("--send", action="store_true", help="the result to Jure on Telegram")
+    co = sub.add_parser("correction", help="the notebook of corrections: list, add, rule or drop one (D22)")
+    co.add_argument("action", choices=["list", "add", "rule", "drop"])
+    co.add_argument("what", nargs="?", default="", help="add: the text; rule and drop: its number")
+    co.add_argument("--note", default="", help="rule: the pull request it became; drop: why not")
+    co.add_argument("--all", action="store_true", help="list: closed ones too")
     hd = sub.add_parser("hold", help="stop a job and keep it for Jure, with one Croatian sentence")
     hd.add_argument("job")
     hd.add_argument("reason")
@@ -182,20 +189,41 @@ def main(argv: list[str] | None = None) -> None:
                     print(f"nova verzija aplikacije objavljena: {info['version']}")
             except Exception as exc:  # noqa: BLE001 - maintenance goes on without GitHub
                 print(f"client sync preskočen: {type(exc).__name__}: {exc}")
-        rows = retention.run(data, con, days=args.days, apply=args.apply)
+        # The archive first: a done job loses its clips only after its video is on the archive disk.
+        from pipeline import housekeeping
+        archive = Path(cfg["ARCHIVE_DIR"]) if cfg.get("ARCHIVE_DIR") else None
+        if archive:
+            try:
+                new = housekeeping.archive(data, archive, apply=args.apply)
+                print(f"arhiva: {len(new)} {'kopirano' if args.apply else 'za kopirati'}")
+            except OSError as exc:
+                print(f"arhiva preskočena: {exc}")
+                if args.apply:
+                    tell(cfg, f"mama-pipeline: arhivski disk nije dostupan ({exc})")
+        stuck = retention.stuck_to_warn(data, con)
+        if stuck:
+            msg = (f"mama-pipeline: {len(stuck)} zaustavljenih poslova čeka više od "
+                   f"{retention.STUCK_DAYS - retention.WARN_DAYS} dana: {', '.join(stuck)}. Za {retention.WARN_DAYS} dana "
+                   "brišem njihove snimke sa servera. Ako ih trebaš: mamactl show <posao>")
+            print(msg)
+            if args.apply and tell(cfg, msg):   # the clock to deleting starts only when Jure was really told
+                retention.mark_warned(data, stuck)
+        rows = retention.run(data, con, days=args.days, apply=args.apply, archive=archive)
         for r in rows:
             print(f"{r['job']}: {len(r['files'])} datoteka, {r['bytes'] / 1e9:.2f} GB")
             for problem in r["problems"]:
-                print(f"  nije obrisano: {problem}")
+                print(f"  ostaje: {problem}")
         total = sum(r["bytes"] for r in rows)
         if not rows:
             print(f"nema sirovih snimaka starijih od {args.days} dana nakon done")
         elif args.apply:
-            print(f"obrisano {total / 1e9:.2f} GB sirovih snimaka; out.mp4, versions/ i src.mp4 ostaju")
+            print(f"obrisano {total / 1e9:.2f} GB sirovih snimaka; gotovi videi i verzije ostaju")
         else:
             print(f"probno: obrisalo bi se {total / 1e9:.2f} GB; ništa nije obrisano, pokreni s --apply")
-        # decision D20: render layers after 7 days, old Hermes logs, the disk guard, the archive disk
-        from pipeline import housekeeping
+        # decision D20: render layers after 7 days, old self tests, old Hermes logs, the disk guard
+        tests = housekeeping.clean_selftests(data, con, apply=args.apply)
+        if tests:
+            print(f"stari samotestovi: {len(tests)} {'obrisano' if args.apply else 'za obrisati'}")
         layers = housekeeping.clean_layers(data, con, apply=args.apply)
         if layers:
             gb = sum(r["bytes"] for r in layers) / 1e9
@@ -213,14 +241,6 @@ def main(argv: list[str] | None = None) -> None:
             print(msg)
             if args.apply:
                 tell(cfg, msg)
-        if cfg.get("ARCHIVE_DIR"):
-            try:
-                new = housekeeping.archive(data, Path(cfg["ARCHIVE_DIR"]), apply=args.apply)
-                print(f"arhiva: {len(new)} {'kopirano' if args.apply else 'za kopirati'}")
-            except OSError as exc:
-                print(f"arhiva preskočena: {exc}")
-                if args.apply:
-                    tell(cfg, f"mama-pipeline: arhivski disk nije dostupan ({exc})")
         return
     if args.cmd == "health":
         from pipeline import housekeeping
@@ -230,6 +250,43 @@ def main(argv: list[str] | None = None) -> None:
             print("Telegram nije poslan (TELEGRAM_BOT_TOKEN i TELEGRAM_CHAT_ID u .env)")
             raise SystemExit(2)
         return
+    if args.cmd == "correction":
+        from pipeline import corrections
+        try:
+            if args.action == "add":
+                print("zapisano: " + corrections.line(corrections.add(data, args.what)))
+            elif args.action in ("rule", "drop"):
+                c = corrections.close(data, int(args.what), {"rule": "rule", "drop": "dropped"}[args.action], args.note)
+                print(f"{c['id']}: {c['status']} {c['note']}".rstrip())
+            else:
+                items = corrections.load(data, None if args.all else "open")
+                for c in items:
+                    print(corrections.line(c) + (f"  [{c['status']}] {c['note']}" if args.all else ""))
+                if not items:
+                    print("nema otvorenih ispravaka")
+        except ValueError as exc:
+            print(exc)
+            raise SystemExit(2)
+        return
+    if args.cmd == "selftest":
+        from pipeline import stages
+        folder = (cfg.get("SELFTEST_DIR") or "").strip()
+        if not folder or not Path(folder).is_dir():
+            print(f"samotest preskočen: SELFTEST_DIR {'ne postoji: ' + folder if folder else 'nije podešen u .env'}")
+            if args.send:
+                tell(cfg, "mama-pipeline: samotest nije napravljen, SELFTEST_DIR nije podešen ili mapa ne postoji")
+            raise SystemExit(3)
+        try:
+            report = stages.e2e(data, con, Path(folder))
+        except (RuntimeError, OSError) as exc:
+            report = {"state": "failed", "hold_reason": str(exc), "seconds": 0}
+        ok = report["state"] == "done"
+        text = (f"mama-pipeline samotest: {'PROŠAO' if ok else 'PAO'} za {report['seconds'] / 60:.0f} min"
+                + ("" if ok else f". {report['hold_reason'][:300]}"))
+        print(text)
+        if args.send:
+            tell(cfg, text)
+        raise SystemExit(0 if ok else 1)
     if args.cmd == "notify":
         print("poslano" if tell(cfg, args.text) else "nije poslano")
         return

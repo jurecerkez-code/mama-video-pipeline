@@ -90,6 +90,52 @@ def clean_logs(roots: list[Path], days: int = LOG_DAYS, apply: bool = False) -> 
     return old
 
 
+def clean_selftests(data: Path, con, apply: bool = False) -> list[str]:
+    """The weekly self test leaves a whole job each time. The newest finished one stays to look at, the rest go."""
+    import json
+    from .stages import ACTIVE, SELFTEST
+    rows = con.execute("SELECT j.id, j.state FROM jobs j JOIN packages p ON p.id=j.package_id WHERE p.device=? "
+                       "ORDER BY j.created_at DESC, j.id DESC", (SELFTEST,)).fetchall()
+    gone = []
+    for r in [r for r in rows if r["state"] not in ACTIVE][1:]:
+        job = data / "jobs" / r["id"]
+        try:  # the folder itself must say that it is a self test; the queue alone never deletes a whole job
+            ours = json.loads((job / "package" / "manifest.json").read_text(encoding="utf-8")).get("device") == SELFTEST
+        except (OSError, ValueError):
+            ours = False
+        if not ours:
+            continue
+        gone.append(r["id"])
+        if apply:
+            shutil.rmtree(job, ignore_errors=True)
+    return gone
+
+
+def is_selftest(job: Path) -> bool:
+    import json
+    from .stages import SELFTEST
+    try:
+        return json.loads((job / "package" / "manifest.json").read_text(encoding="utf-8")).get("device") == SELFTEST
+    except (OSError, ValueError):
+        return False
+
+
+def skill_state(root: Path, homes: list[Path] | None = None) -> str:
+    """Does the installed Hermes skill match the repo? It drifted once (BUILD_LOG 14 Dec 2026)."""
+    ours = root / "skills" / "mama-video-auto" / "SKILL.md"
+    rel = Path("profiles") / "mama" / "skills" / "mama-video-auto" / "SKILL.md"
+    local = os.environ.get("LOCALAPPDATA")
+    homes = homes or [Path("/home/mamaedit/.hermes"), Path.home() / ".hermes"] + ([Path(local) / "hermes"] if local else [])
+    for h in homes:
+        try:
+            installed = (h / rel).read_text(encoding="utf-8")
+        except OSError:
+            continue
+        same = installed.replace("\r\n", "\n") == ours.read_text(encoding="utf-8").replace("\r\n", "\n")
+        return "isti kao u repou" if same else "RAZLIKUJE SE od repoa, pokreni tools/profile.py"
+    return ""
+
+
 def hermes_log_roots() -> list[Path]:
     """Where Hermes keeps logs for the users that run it (the video profile runs as mamaedit)."""
     roots = []
@@ -175,6 +221,13 @@ def health_text(data: Path, con, root: Path) -> str:
         if dev.get("reported_at"):
             lines.append(f"{dev['name']}: verzija {dev.get('client_version')}, čeka {dev.get('pending')}, "
                          f"slobodno {dev.get('free_gb')} GB, javio se {dev['reported_at'][:16]}")
+    if s := skill_state(root.parent if root.name == "server" else root):
+        lines.append(f"Hermesov skill: {s}")
+    from . import corrections
+    if todo := corrections.load(data, "open"):
+        lines.append(f"otvoreni ispravci: {len(todo)}")
+        lines += ["  " + corrections.line(c) for c in todo[-5:]]
+        lines.append('  Reci Hermesu: "predloži jedno pravilo iz ispravaka"')
     if b := battery():
         lines.append(f"baterija: {b}")
     if s := smart():
@@ -190,6 +243,8 @@ def archive(data: Path, target: Path, apply: bool = False) -> list[str]:
         raise FileNotFoundError(f"{target} has no .mama-archive marker (disk not plugged in or not prepared)")
     new = []
     for job in sorted((data / "jobs").glob("*")):
+        if is_selftest(job):
+            continue
         files = [p for p in job.glob("out*.mp4") if p.is_file()]
         files += [p for p in (job / "versions").rglob("*") if p.is_file()] if (job / "versions").is_dir() else []
         for src in files:

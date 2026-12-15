@@ -1,4 +1,5 @@
-"""Retention (ARCHITECTURE section 10): raw clips go 30 days after done, the finished video stays."""
+"""Retention (ARCHITECTURE section 10, D21, D22): raw clips go 7 days after done, the joined source after 30,
+clips of stopped jobs only after a warning, and the finished video stays."""
 import datetime as dt
 import json
 import sys
@@ -44,10 +45,10 @@ def data(tmp_path):
     return tmp_path
 
 
-def test_only_jobs_done_for_more_than_30_days_are_due(data):
+def test_only_jobs_done_for_more_than_7_days_are_due(data):
     con = db.connect(data)
-    make_job(data, con, "OLD_DONE", "done", 31)
-    make_job(data, con, "NEW_DONE", "done", 29)
+    make_job(data, con, "OLD_DONE", "done", 8)
+    make_job(data, con, "NEW_DONE", "done", 6)
     make_job(data, con, "OLD_HELD", "held", 90)
     make_job(data, con, "OLD_FAILED", "failed", 90)
     assert retention.due(con, now=NOW) == ["OLD_DONE"]
@@ -55,7 +56,7 @@ def test_only_jobs_done_for_more_than_30_days_are_due(data):
 
 def test_a_dry_run_deletes_nothing(data):
     con = db.connect(data)
-    job = make_job(data, con, "OLD_DONE", "done", 40)
+    job = make_job(data, con, "OLD_DONE", "done", 20)
     report = retention.run(data, con, now=NOW)
     assert len(report) == 1 and len(report[0]["files"]) == 4 and report[0]["bytes"] == 4000
     assert (job / "package" / "DJI_0001.MP4").exists() and (data / "inbox" / "OLD_DONE" / "DJI_0002.MP4").exists()
@@ -64,7 +65,7 @@ def test_a_dry_run_deletes_nothing(data):
 
 def test_apply_deletes_only_the_raw_clips_and_keeps_everything_else(data):
     con = db.connect(data)
-    job = make_job(data, con, "OLD_DONE", "done", 40)
+    job = make_job(data, con, "OLD_DONE", "done", 20)
     young = make_job(data, con, "NEW_DONE", "done", 3)
     retention.run(data, con, apply=True, now=NOW)
     for name in ("DJI_0001.MP4", "DJI_0002.MP4"):
@@ -125,3 +126,44 @@ def test_mamactl_maintenance_takes_the_days_from_the_env(data, monkeypatch, caps
     mamactl.main(["maintenance"])
     assert "WEEK_OLD" in capsys.readouterr().out, "8 days is past the 7 days the .env sets"
     assert (job / "package" / "DJI_0001.MP4").exists()
+
+
+def test_the_joined_source_stays_as_long_as_the_correction_link_in_the_mail(data):
+    from pipeline import review
+    assert retention.SRC_DAYS == review.MAIL_LINK_DAYS, "a link that lives longer than the source promises too much"
+    con = db.connect(data)
+    month, week = make_job(data, con, "MONTH", "done", 31), make_job(data, con, "WEEK", "done", 10)
+    retention.run(data, con, apply=True, now=NOW)
+    assert not (month / "src.mp4").exists() and (month / "out.mp4").exists() and (week / "src.mp4").exists()
+
+
+def test_a_done_job_without_its_video_keeps_everything(data):
+    con = db.connect(data)
+    job = make_job(data, con, "NO_VIDEO", "done", 60)
+    (job / "out.mp4").unlink()
+    report = retention.run(data, con, apply=True, now=NOW)
+    assert report[0]["problems"] == ["nema gotovog videa"]
+    assert (job / "package" / "DJI_0001.MP4").exists() and (job / "src.mp4").exists()
+
+
+def test_with_an_archive_disk_the_clips_wait_for_the_copy(data):
+    con = db.connect(data)
+    job, disk = make_job(data, con, "J", "done", 10), data / "disk"
+    assert "arhivskom" in retention.run(data, con, apply=True, now=NOW, archive=disk)[0]["problems"][0]
+    assert (job / "package" / "DJI_0001.MP4").exists()
+    (disk / "videi" / "J").mkdir(parents=True)
+    (disk / "videi" / "J" / "out.mp4").write_bytes((job / "out.mp4").read_bytes())
+    retention.run(data, con, apply=True, now=NOW, archive=disk)
+    assert not (job / "package" / "DJI_0001.MP4").exists()
+
+
+def test_a_stopped_job_loses_its_clips_only_a_week_after_jure_was_told(data):
+    con = db.connect(data)
+    job = make_job(data, con, "HELD", "held", 40)
+    assert retention.stuck_to_warn(data, con, NOW) == ["HELD"]
+    assert retention.run(data, con, apply=True, now=NOW) == [], "nobody was told, so nothing goes"
+    retention.mark_warned(data, ["HELD"], NOW)
+    assert retention.stuck_to_warn(data, con, NOW) == [] and retention.run(data, con, apply=True, now=NOW) == []
+    later = NOW + dt.timedelta(days=8)
+    retention.run(data, con, apply=True, now=later)
+    assert not (job / "package" / "DJI_0001.MP4").exists() and not (job / "src.mp4").exists()

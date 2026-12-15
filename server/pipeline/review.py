@@ -145,7 +145,13 @@ def request_revision(job: Path, con) -> int:
     todo = [c for c in items if c["status"] == "open"]
     if not todo:
         raise ValueError("nema otvorenih komentara")
+    if not (job / "src.mp4").exists():
+        raise ValueError("snimka za ovaj video više nije na serveru, pa se ne može napraviti nova verzija; "
+                         "pošalji snimku ponovno iz aplikacije")
     target = versions.latest(job) + 1
+    from . import corrections
+    for c in todo:
+        corrections.add(job.parents[1], c["text"], "review", job.name, c["version"], c["t"])
     for c in todo:
         c["status"] = "sent"
         c["into"] = target

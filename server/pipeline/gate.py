@@ -314,7 +314,12 @@ def mail(job: Path, cfg: dict, env: dict, con=None) -> str:
     With a connection it also carries a one-time link to the review page, so she can watch the video and pin
     a correction on the timeline without an app and without a password (decision D16).
     """
-    to = env.get("MAIL_JURE") if env.get("PIPELINE_MODE") != "auto" else (env.get("MAIL_MOM") or env.get("MAIL_JURE"))
+    # To mom only when the pipeline is on auto AND this job came in on auto. A self test, a folder Jure enqueued
+    # and a job from the shadow weeks carry mode "shadow": they go to Jure, whatever the .env says now (D22).
+    from . import db
+    row = db.get_job(con, job.name) if con is not None else None
+    for_mom = env.get("PIPELINE_MODE") == "auto" and (row is None or row.get("mode") == "auto")
+    to = (env.get("MAIL_MOM") or env.get("MAIL_JURE")) if for_mom else env.get("MAIL_JURE")
     body = f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n"
     if con is not None:
         try:
