@@ -13,6 +13,7 @@ import json, re, subprocess, sys, os
 import numpy as np
 
 W, H, FPS = 1080, 1920, 30
+LEAN = set("U I A O S SA NA OD DO ZA IZ PO PRI KOD BEZ ILI ALI PA NI NE DA JER KAO KAD KOJA KOJI KOJE".split())
 GREEN = "&H0057D97E&"              # current word highlight
 BOX = "&H00418E3E&"                # banner / card green
 # E13 (decision D6, Dec 2026): on every video a name tag after the intro and a booking card at the end
@@ -145,13 +146,8 @@ class Edit:
         self.words = self.fixed_words()
         if cfg.get("clean_regions", True): self.clean_regions()
         self.timed = self.snap()
-        pre, post = cfg.get("pre", 0.08), cfg.get("post", 0.15)
-        iv = []
-        for s, e in self.REG:
-            s2, e2 = max(S, s - pre), min(E, e + post)
-            keep = iv and any(iv[-1][1] <= a + post + 0.01 and s2 >= b - pre - 0.01 for a, b in cfg.get("keep_pauses", []))
-            if iv and (s2 - iv[-1][1] < 0.12 or keep): iv[-1][1] = e2
-            else: iv.append([s2, e2])
+        natural = cfg.get("pace", "natural") == "natural"
+        iv = self.natural_iv(S, E) if natural else self.tight_iv(S, E)
         iv[0][0] = S; iv[-1][1] = E
         # E15: snap every cut to the frame grid so video and audio are cut at exactly the same instants (no drift)
         iv = [[round(s * FPS) / FPS, round(e * FPS) / FPS] for s, e in iv]
@@ -160,9 +156,61 @@ class Edit:
         self.TW = [(w, self.remap(s), self.remap(e)) for w, s, e in self.timed]
         zs, z, last = [], False, 0.0       # punch-in toggles only at real pauses, at most every 1.8 s
         for i, (s, e) in enumerate(iv):
-            if i > 0 and s - iv[i - 1][1] >= 0.30 and self.remap(s) - last >= 1.8: z = not z; last = self.remap(s)
+            # natural pace: only between sentences and at most every 4 s; tight pace: at every long cut, 1.8 s
+            turn = i in self.turns if natural else i > 0 and s - iv[i - 1][1] >= 0.30
+            if turn and self.remap(s) - last >= (4.0 if natural else 1.8): z = not z; last = self.remap(s)
             zs.append(z)
         self.zs = zs
+
+    def tight_iv(self, S, E):
+        """`"pace": "tight"`: the cut before E19, every pause over 0.35 s becomes 0.23 s."""
+        cfg = self.c
+        pre, post = cfg.get("pre", 0.08), cfg.get("post", 0.15)
+        iv = []
+        for s, e in self.REG:
+            s2, e2 = max(S, s - pre), min(E, e + post)
+            keep = iv and any(iv[-1][1] <= a + post + 0.01 and s2 >= b - pre - 0.01 for a, b in cfg.get("keep_pauses", []))
+            if iv and (s2 - iv[-1][1] < 0.12 or keep): iv[-1][1] = e2
+            else: iv.append([s2, e2])
+        return iv
+
+    def natural_iv(self, S, E):
+        """E19: a pause keeps the length its place in the sentence asks for, so the video breathes.
+        Sentence end up to `pause_sentence` (0.70 s), after a question or a line of 3 words or fewer up to
+        `pause_beat` (0.90), comma up to `pause_comma` (0.45), no punctuation up to `pause_inside` (0.40).
+        A cut that would save less than `min_cut` (0.30 s) is not made: every cut is a visible jump of her
+        face, and 0.1 to 0.2 s is not worth one. What goes is the middle of the pause: 60 % of the air
+        stays after her word (the sound of it dies out, she breathes), 40 % before the next one."""
+        c, R = self.c, self.REG
+        keep = c.get("keep_pauses", [])
+        lim = {"beat": c.get("pause_beat", 0.90), "sentence": c.get("pause_sentence", 0.70),
+               "comma": c.get("pause_comma", 0.45), "inside": c.get("pause_inside", 0.40)}
+        idx_of = {r: max(v) for r, v in self.groups.items()}   # last word said in each region
+        iv = [[S, E]]; self.cut_log = []; self.turns = set(); last = None
+        for r in range(len(R) - 1):
+            last = idx_of.get(r, last)
+            a, b = R[r][1], R[r + 1][0]; gap = b - a
+            kind = "inside" if last is None else self.pause_kind(last)
+            turn = kind in ("sentence", "beat")
+            if any(a >= k0 - 0.16 and b <= k1 + 0.16 for k0, k1 in keep) or gap - lim[kind] < c.get("min_cut", 0.30):
+                if turn and gap >= 0.30:      # no time is removed, the zoom may change as her next sentence starts
+                    iv[-1][1] = b - 0.1; iv.append([b - 0.1, E]); self.turns.add(len(iv) - 1)
+                continue
+            iv[-1][1] = a + 0.6 * lim[kind]; iv.append([b - 0.4 * lim[kind], E])
+            if turn: self.turns.add(len(iv) - 1)
+            self.cut_log.append((a, gap, lim[kind], kind, self.words[last][0] if last is not None else ""))
+        return iv
+
+    def pause_kind(self, k):
+        """What the pause after word k is: beat, sentence, comma or inside, read from the punctuation."""
+        bare = [w[0].strip("\u201e\u201c\"") for w in self.words]
+        end = bare[k][-1:]
+        if end not in ".?!":
+            return "comma" if end in ",:;" and end else "inside"
+        n, j = 1, k - 1
+        while j >= 0 and bare[j][-1:] not in (".", "?", "!"):
+            n += 1; j -= 1
+        return "beat" if end == "?" or n <= 3 else "sentence"
 
     def fixed_words(self):
         raw = [[w["w"].strip(), w["s"], w["e"]] for s in json.load(open("work/tr.json")) for w in s["words"]]
@@ -232,7 +280,9 @@ class Edit:
         ch, cur = [], []
         for i, (w, s, e) in enumerate(TW):
             if cur and (len(cur) == 3 or len(" ".join(clean(TW[j][0]) for j in cur + [i])) > 17 or s - TW[cur[-1]][2] > 0.45):
-                ch.append(cur); cur = []
+                # E20: a caption never ends on a word that belongs to the next one ("NALAZI U" / "NAŠEM TIJELU")
+                carry = [cur.pop()] if len(cur) > 1 and clean(TW[cur[-1]][0]) in LEAN else []
+                ch.append(cur); cur = carry
             cur.append(i)
             if re.search(r"[.,:;?!]“?$", w): ch.append(cur); cur = []
         if cur: ch.append(cur)
