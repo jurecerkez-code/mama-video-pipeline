@@ -9,4 +9,4 @@ m = WhisperModel("large-v3", device="cpu", compute_type="int8", cpu_threads=2)
 segs, _ = m.transcribe(audio, language="hr", word_timestamps=True, beam_size=5, condition_on_previous_text=False,
                        no_repeat_ngram_size=4, initial_prompt=prompt or None)
 res = [{"text": s.text, "lp": s.avg_logprob, "words": [{"w": w.word.strip(), "s": w.start + a, "e": w.end + a, "p": w.probability} for w in s.words]} for s in segs]
-json.dump(res, open(out, "w"), ensure_ascii=False)
+json.dump(res, open(out, "w", encoding="utf-8"), ensure_ascii=False)

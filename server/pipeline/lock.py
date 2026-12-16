@@ -14,7 +14,7 @@ class WorkerLock:
     def take(self) -> bool:
         """True when this process is now the only worker."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        f = open(self.path, "a+")
+        f = open(self.path, "a+", encoding="utf-8")
         try:
             if os.name == "nt":
                 import msvcrt

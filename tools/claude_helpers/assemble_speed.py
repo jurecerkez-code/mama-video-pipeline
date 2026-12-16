@@ -31,7 +31,7 @@ def assemble_speed(base, out, segs):
     fc.append("".join(f"[v{i}][a{i}]" for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=1[v][a]")
     run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
          "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-r", "30", "-c:a", "pcm_s16le", f"{out}/src.mov"])
-    tr = json.load(open(f"{base}/work/tr.json")); rg = json.load(open(f"{base}/work/regions.json"))
+    tr = json.load(open(f"{base}/work/tr.json", encoding="utf-8")); rg = json.load(open(f"{base}/work/regions.json", encoding="utf-8"))
     words, regs, keep, off = [], [], [], 0.0
     for s, e, k, whole in segs:
         L = (e - s) / k
@@ -52,9 +52,9 @@ def assemble_speed(base, out, segs):
                 keep += [[round(edges[i], 3), round(edges[i + 1], 3)] for i in range(0, len(edges), 2) if edges[i + 1] - edges[i] > 0.01]
         print(f"{off:7.2f}-{off + L:7.2f}  src {s:7.2f}-{e:7.2f}  x{k}{'  whole' if whole or k != 1 else ''}")
         off += L
-    json.dump([{"text": "", "words": words}], open(f"{out}/work/tr.json", "w"), ensure_ascii=False, indent=1)
-    json.dump({**rg, "regions": regs, "duration": off}, open(f"{out}/work/regions.json", "w"))
-    json.dump(keep, open(f"{out}/keep_pauses.json", "w"))   # paste into config keep_pauses
+    json.dump([{"text": "", "words": words}], open(f"{out}/work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump({**rg, "regions": regs, "duration": off}, open(f"{out}/work/regions.json", "w", encoding="utf-8"))
+    json.dump(keep, open(f"{out}/keep_pauses.json", "w", encoding="utf-8"))   # paste into config keep_pauses
     print(f"{out}: {off:.2f}s, {len(words)} words; use src.mov, start 0, end {off:.2f}")
 
 
