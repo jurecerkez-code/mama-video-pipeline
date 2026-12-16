@@ -78,6 +78,14 @@ def test_her_text_cannot_become_code():
     assert "<script>alert" not in page and "&lt;script&gt;" in page
 
 
+def test_a_list_without_drawings_is_numbered_and_never_ticked_off():
+    symptoms = {"kind": "list", "items": [{"t": 1, "text": "nesanica", "icon": "dot"}, {"t": 2, "text": "tjeskoba"}]}
+    page = gfx.page(symptoms, [0.1, 1.1], 5)
+    assert '<div class="no">1</div>' in page and '<div class="no">2</div>' in page and "<svg" not in page
+    mixed = gfx.page({"kind": "list", "items": [{"t": 1, "text": "riba", "icon": "fish"}, {"t": 2, "text": "ostalo"}]}, [0.1, 1.1], 5)
+    assert "<svg" not in mixed
+
+
 def test_every_demo_passes_the_schema_and_every_icon_is_named_in_the_skill():
     jsonschema = pytest.importorskip("jsonschema")
     schema = json.loads((ROOT / "contracts/edit_decision.schema.json").read_text(encoding="utf-8"))["properties"]["graphics"]
@@ -87,3 +95,16 @@ def test_every_demo_passes_the_schema_and_every_icon_is_named_in_the_skill():
     skill = (ROOT / "skills/mama-video-auto/SKILL.md").read_text(encoding="utf-8")
     missing = [i for i in gfx.ICONS if not re.search(rf"`{i}`", skill)]
     assert missing == []
+
+
+def test_a_badly_written_graphic_never_holds_a_video(tmp_path):
+    sys.path.insert(0, str(ROOT / "server"))
+    from pipeline import gate
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "regions.json").write_text(json.dumps({"regions": [[1.0, 9.0]]}), encoding="utf-8")
+    (tmp_path / "work" / "tr.json").write_text(json.dumps([{"text": "", "words": [{"w": "Riba.", "s": 1.0, "e": 9.0, "p": 0.99}]}]), encoding="utf-8")
+    dec = {"hold": False, "title": "RIBA", "subtitle": "svaki tjedan", "start": 0.5, "end": 10.0, "until_word": "Riba.", "intro_y": 1100,
+           "card_from_word": "", "fixes": [], "keep_pauses": [], "segments": [], "notes_for_jure": "", "graphics": [{"kind": "circus"}] * 5}
+    reasons = gate.check(tmp_path, {"title": "RIBA", "subtitle": "svaki tjedan"}, dec, {"MAMA_VLM_GATE": "0", "scripts": []})
+    assert not [r for r in reasons if "shemu" in r]
+    assert [r for r in gate.check(tmp_path, {"title": "RIBA", "subtitle": "svaki tjedan"}, {**dec, "title": 5}, {"MAMA_VLM_GATE": "0", "scripts": []}) if "shemu" in r]

@@ -207,7 +207,7 @@ Done when: a folder from Windows becomes a job and a mail, with one forced conne
 
 **Block 4.2 Weekly self test**
 - [ ] `mamactl selftest`: uploads golden video 1 through the inbox as device `selftest`, waits for Hermes and the gate, prints pass or fail with timings; self test jobs only ever mail Jure; the fake editor (`MAMA_FAKE_EDITOR=1`) for the module tests
-- [ ] Weekly timer (Sunday 06:00) that runs it and posts the result on Telegram; `server-install` checks it is installed and enabled
+- [x] Weekly timer (Sunday 06:00) that runs it and posts the result on Telegram; `server-install` checks it is installed and enabled
 - [ ] Break something on purpose (wrong model name in `.env`) and see the self test fail with a clear reason
 
 Done when: `mamactl selftest` passes on your laptop and posts to Telegram, the broken run fails with a clear reason, and the timer is enabled in `server-install`.

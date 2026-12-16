@@ -32,7 +32,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FONTS = HERE.parent / "editor" / "fonts"
-VERSION = 1                     # change it when a template changes, so old clips are drawn again
+VERSION = 2                     # change it when a template changes, so old clips are drawn again
 W, H, TOP, FPS = 1080, 300, 1335, 30   # the band under the captions (they end at 1320) and above the app's buttons
 MAX = 3
 KINDS = ("list", "compare", "number", "tip", "warn")
@@ -57,7 +57,7 @@ ICONS = {   # our own line drawings, viewBox 0 0 140 120
     "oil": f'<path d="M58 56H82L92 70V108H48V70Z" fill="#d9b93a"/><path d="M60 10H80V34L92 56V108H48V56L60 34ZM60 24H80" {L}/>',
     "chips": f'<g fill="#f2b632"><path d="M18 70C22 40 78 36 92 60C82 84 32 94 18 70Z"/><path d="M50 92C56 64 108 58 124 82C112 106 62 112 50 92Z"/><path d="M52 40C60 16 108 12 122 34C112 54 64 60 52 40Z"/></g><path d="M18 70C22 40 78 36 92 60C82 84 32 94 18 70ZM50 92C56 64 108 58 124 82C112 106 62 112 50 92ZM52 40C60 16 108 12 122 34C112 54 64 60 52 40Z" {L}/>',
     "potato": f'<path d="M14 68C12 34 48 16 84 20C118 24 132 50 126 76C118 104 76 108 48 102C28 98 15 88 14 68Z" fill="#c99a5b"/><g fill="#7d5626"><circle cx="46" cy="54" r="5"/><circle cx="84" cy="42" r="4.5"/><circle cx="100" cy="74" r="5"/><circle cx="62" cy="82" r="4.5"/></g><path d="M14 68C12 34 48 16 84 20C118 24 132 50 126 76C118 104 76 108 48 102C28 98 15 88 14 68Z" {L}/>',
-    "dot": f'<circle cx="70" cy="60" r="44" fill="{GREEN}"/><path d="M48 62L64 78L94 44" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="ln"/>',
+    "dot": "",        # no drawing: the tile carries its number, 1 to 4. Never a check mark: a list can be symptoms
     "heart": f'<path d="M70 106C20 72 18 24 48 22C60 21 68 30 70 40C72 30 80 21 92 22C122 24 120 72 70 106Z" fill="#c9483b"/><path d="M70 106C20 72 18 24 48 22C60 21 68 30 70 40C72 30 80 21 92 22C122 24 120 72 70 106Z" {L}/>',
 }
 CHECK = '<path d="M34 64L60 90L108 34" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="ln"/>'
@@ -73,12 +73,14 @@ CSS = f"""@font-face{{font-family:IB;src:url(fonts/Inter-Black.ttf)}}
 .side b{{display:block;font:62px/1 IB}}.side .lab{{position:absolute;left:26px;right:26px;bottom:24px;font:36px/1 IX;text-align:right}}
 #sign{{position:absolute;left:490px;top:95px;width:100px;height:100px;border-radius:50%;background:{INK};border:6px solid {CREAM};color:{CREAM};font:54px/82px IB;text-align:center}}
 #num b{{font:124px/1 IB;color:{GREEN};font-variant-numeric:tabular-nums}}#num i{{font:52px/1 IX;font-style:normal;margin-left:14px}}#num p{{font:38px/1.1 IX;margin-top:14px}}
+.no{{width:96px;height:96px;margin:24px auto 14px;border-radius:50%;background:{INK};color:{CREAM};font:54px/96px IB}}
 .say{{display:flex;align-items:center;text-align:left;padding:0 44px 0 34px;gap:32px}}.badge{{flex:none;width:130px;height:130px;border-radius:50%}}.badge svg{{width:112px;height:96px;margin:17px auto}}
 .say p{{font:46px/1.15 IX}}"""
 
 
 def esc(s) -> str:
-    return html.escape(str(s))
+    """Safe in HTML, and a short word (u, i, na) stays on the line of the word it leans on."""
+    return html.escape(re.sub(r"\b(\w{1,2}) (?=\w)", "\\1\u00a0", str(s)))
 
 
 def icon(name) -> str:
@@ -98,9 +100,15 @@ def draw(g: dict, at: list[float]) -> tuple[str, str]:
         items, gap = g["items"], 20
         w = 232 if len(items) > 2 else 300
         x0 = (W - len(items) * w - (len(items) - 1) * gap) // 2
-        fs = lambda t: 28 if len(t) <= 12 else 23
-        body = "".join(f'<div class="card" id="k{i}" style="left:{x0 + i * (w + gap)}px;width:{w}px;font-size:{fs(it["text"])}px">'
-                       f'{icon(it.get("icon") or "dot")}{esc(it["text"])}</div>' for i, it in enumerate(items))
+        drawn = all((it.get("icon") or "dot") != "dot" for it in items)     # drawings for all, or numbers for all
+
+        def tile(i, it):
+            longest = max(len(word) for word in it["text"].split())
+            size = (28 if len(it["text"]) <= 12 else 23) if drawn else (31 if longest <= 10 else 25)
+            top = icon(it["icon"]) if drawn else f'<div class="no">{i + 1}</div>'
+            return (f'<div class="card" id="k{i}" style="left:{x0 + i * (w + gap)}px;width:{w}px;font-size:{size}px;line-height:1.12">'
+                    f'{top}{esc(it["text"])}</div>')
+        body = "".join(tile(i, it) for i, it in enumerate(items))
         return body, "".join(enter(f"#k{i}", at[i]) for i in range(len(items)))
     if k == "compare":
         one = lambda i, s: (f'<div class="card side" id="k{i}" style="left:{48 if i == 0 else 576}px;width:456px">{icon(s.get("icon"))}'

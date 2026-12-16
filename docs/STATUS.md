@@ -74,6 +74,8 @@ Not changed on purpose: the sudo rule (Hermes still needs `mamactl submit` until
 
 ## Technical feasibility
 
+Newer and measured: [FEASIBILITY.md](FEASIBILITY.md), 16 December. The table below is from 5 December.
+
 | Piece | Verdict |
 |---|---|
 | App, upload, Tailscale, wipe | proven on Jure's laptop; low risk |

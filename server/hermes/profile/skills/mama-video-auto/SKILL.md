@@ -213,7 +213,8 @@ A small drawing under the captions, only where it makes her sentence clearer. Mo
 
 - `t` is the second in `src` when she starts that word (`s` in `tr.json`). Every part of a list comes with its own word.
 - Only her words and her numbers, in correct Croatian. The editor leaves out a graphic with a number she never said, and one where most words are not hers. Never add a medical claim.
-- Signs for `compare`: `=`, `≠`, `>`, `<`, `vs`. Icons: `jar`, `salami`, `fish`, `wine`, `bread`, `apple`, `leaf`, `milk`, `egg`, `cheese`, `nut`, `water`, `oil`, `chips`, `potato`, `dot`, `heart`. No icon fits: use `dot`.
+- Signs for `compare`: `=`, `≠`, `>`, `<`, `vs`. Icons: `jar`, `salami`, `fish`, `wine`, `bread`, `apple`, `leaf`, `milk`, `egg`, `cheese`, `nut`, `water`, `oil`, `chips`, `potato`, `dot`, `heart`. When one thing in a list has no fitting icon, use `dot` for it: the whole list then carries numbers (1, 2, 3) instead of drawings. `tip` has a green check mark, so never use it for a symptom or a danger: that is `warn` or a numbered list.
+- A numbered list shows everything she counts. When the title or she says five and only four fit, leave the list out: the viewer counts too.
 - `plan` prints `graphic 1 18.13-25.77` for each one that is drawn and `LEFT OUT` with the reason for the others. The usual reason is time: the name tag, the booking card and the graphics share one band, so a graphic waits until the name tag has gone and ends before the card. Move it to another sentence or drop it.
 - Not over food she shows at the bottom of the picture (look at the frame at `t`), and not in a recipe where a `notes` box is on screen at the same time.
 - A graphic that cannot be drawn never stops a video: it is left out, the reason is in `work/graphics.json`.

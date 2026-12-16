@@ -71,7 +71,8 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     if cfg.get("provisional"):
         reasons.append("config.json je još privremen iz faze candidates, Hermes ga nije napisao")
     try:
-        jsonschema.validate(dec, json.loads(SCHEMA.read_text(encoding="utf-8")))
+        # graphics are left out of this check: a bad one was already left out of the picture by gfx.py (E22)
+        jsonschema.validate({k: v for k, v in dec.items() if k != "graphics"}, json.loads(SCHEMA.read_text(encoding="utf-8")))
     except jsonschema.ValidationError as exc:
         reasons.append(f"decision.json ne prolazi shemu: {exc.message} ({'/'.join(map(str, exc.path))})")
     if not cfg.get("title"):

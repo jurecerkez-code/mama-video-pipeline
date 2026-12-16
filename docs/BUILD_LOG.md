@@ -392,3 +392,24 @@ Not built, on purpose: one question over a contact sheet of the frames around ev
 What changed: Jure hears Hermes' videos as too fast, with cuts where none belong. The cutter turned every pause over 0.35 s into 0.23 s, the same inside a sentence, after a comma and after a full stop, and 8 of the 18 cuts on golden video 1 saved 0.27 s or less, one of them in the middle of "To je tvar koja se prirodno nalazi". The editor now reads the punctuation (E19). The skill and the references lose the 0.23 s rule and the rule that length lands within 2 s of the reference, because the references were cut the old way.
 
 Not tested yet: a recipe, a series, srce and akne with the new cut. `"pace": "tight"` in `config.json` brings the old cut back for one video. On the laptop: `python tools/profile.py` after the merge, so the installed skill matches.
+
+## 2026-12-16 · A server that keeps itself right, graphics, the mirror check (D22; Blocks 3.5, 4.2; E11, E21, E22)
+
+| | |
+|---|---|
+| Commit | branch `claude/self-running-system`, which also holds `claude/day2-look-before-sending` and `claude/e19-natural-pauses` |
+| Machine | Claude cloud workspace; raw golden 1 and 4 copied from Jure's laptop (read only); GitHub Actions |
+| Check | `pytest -q tests`; `Server install` green on a fresh Ubuntu 24.04, with graphics drawn and the text reader loaded there; golden 1 and golden 4 rendered whole, `sync` median 10 ms for both, -14.2 LUFS |
+| Result | pass in code and on two recordings; Hermes himself, the mail and the self test video still have to run on Jure's machines ([FEASIBILITY.md](FEASIBILITY.md)) |
+
+What changed: pauses, captions and look before sending from the two open branches; HyperFrames graphics from five templates; a mirrored recording is turned back in `prepare`; OpenCV zoom; `mamactl selftest` and `correction`; retention that waits for the finished video and the archive; one click update for the laptop.
+
+Wrong in the code before, found while reading it for this:
+- the nightly update called `mamactl e2e` without the folder it needs, so every update would have been rolled back
+- in `auto` mode the self test would have mailed its video to mom
+- the self test and the worker could take the same job at the same time
+- after an update the services kept running the old code, and the inbox, which ends itself when its code changes, would not have come back
+- the joined recording and everything of held and failed jobs was never deleted
+- maintenance deleted before it archived
+
+Surprises: the two approved videos histamin and burnout went out mirrored; nobody saw that the diploma and the shirt read backwards. On the first render of golden 4 a list of symptoms had green check marks, as if insomnia were good: lists without drawings carry numbers now. RapidOCR would have overwritten the headless OpenCV, so it is installed without its dependencies.

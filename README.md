@@ -21,7 +21,7 @@
 
 **Agent on Jure's Windows laptop in Berlin? Start with [HERMES_START.md](docs/HERMES_START.md)** (what Jure pastes into a new Hermes session, the machine's state, what is built ahead).
 
-**Where does it really stand?** [STATUS.md](docs/STATUS.md): the review of 5 December 2026, requirement by requirement.
+**Where does it really stand?** [STATUS.md](docs/STATUS.md): the review of 5 December 2026, requirement by requirement. What is proven and what is not: [FEASIBILITY.md](docs/FEASIBILITY.md), 16 December.
 
 **Correcting a video:** `mamactl review-link` opens the review page: versions, a timeline, comments pinned to a second, "Napravi v2" (decision D16).
 
