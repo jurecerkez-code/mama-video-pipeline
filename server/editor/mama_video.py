@@ -137,6 +137,12 @@ def analyze(src):
 
 
 # ---------------------------------------------------------------- timeline
+def broken_letters(text: str) -> str:
+    """The first word whose letters went through the wrong encoding ("MOĹ˝DA" for "MOŽDA"), else empty. UTF-8 read as
+    cp1250 turns every č, ć, đ, š and ž into Ĺ or Ä and a second sign; no Croatian word has either letter."""
+    return next((w for w in str(text).split() if "Ĺ" in w or "Ä" in w), "")
+
+
 class Edit:
     def __init__(self, cfg):
         self.c = cfg
@@ -144,6 +150,9 @@ class Edit:
         S, E = cfg["start"], cfg["end"]
         self.REG = [x for x in r["regions"] if x[1] > S and x[0] < E]
         self.words = self.fixed_words()
+        bad = broken_letters(" ".join([str(cfg.get("title", "")), str(cfg.get("subtitle", ""))] + [w[0] for w in self.words]))
+        if bad:
+            sys.exit(f"broken letters: {bad}. tr.json and config.json must be UTF-8")
         if cfg.get("clean_regions", True): self.clean_regions()
         self.timed = self.snap()
         natural = cfg.get("pace", "natural") == "natural"

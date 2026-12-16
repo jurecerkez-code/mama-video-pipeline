@@ -32,3 +32,11 @@ def test_the_editor_is_started_in_utf8(monkeypatch):
     from pipeline import config, stages
     monkeypatch.setattr(config, "load", lambda: {})
     assert stages.clean_env()["PYTHONUTF8"] == "1" and stages.hermes_env()["PYTHONUTF8"] == "1"
+
+
+def test_broken_letters_stop_the_render_instead_of_reaching_mom():
+    sys.path.insert(0, str(ROOT / "server" / "editor"))
+    import mama_video
+    assert mama_video.broken_letters("MOŽDA NIJE MAMURLUK, đak šećer čaj ćup žlica") == ""
+    for word in ("MOŽDA", "otežano", "šećer", "čaj", "ćup", "đak", "NAŠE", "ČAŠA", "ĐAK", "ĆUP"):
+        assert mama_video.broken_letters("nije " + word.encode("utf-8").decode("cp1250", "replace")), word
