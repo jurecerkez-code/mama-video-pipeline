@@ -34,8 +34,11 @@ def python_of(repo: Path) -> str:
 def settings(out: Path) -> None:
     """Everything that could reach the outside world or the real queue is switched off before the code is loaded."""
     os.environ.update({"MAMA_HERMES_PROFILE": "mama-test", "DATA_DIR": str(out), "PIPELINE_MODE": "shadow",
-                       "MAIL_MOM": "", "MAIL_JURE": "", "SMTP_USER": "", "SMTP_APP_PASSWORD": "",
-                       "TELEGRAM_BOT_TOKEN": "", "HEALTHCHECK_URL": "", "ARCHIVE_DIR": "", "MAMA_FAKE_EDITOR": "0"})
+                       # real words, not empty ones: Windows drops an empty variable for the programs started from
+                       # here, and they would read the true address from the .env
+                       "MAIL_MOM": "nobody@example.invalid", "MAIL_JURE": "nobody@example.invalid",
+                       "SMTP_HOST": "mail.invalid", "SMTP_USER": "off", "SMTP_APP_PASSWORD": "off",
+                       "TELEGRAM_BOT_TOKEN": "off", "TELEGRAM_CHAT_ID": "off", "MAMA_FAKE_EDITOR": "0"})
     os.environ.setdefault("MAMA_EDITOR_PY", python_of(HOME_REPO))
     os.environ.pop("PYTHONPATH", None)
 

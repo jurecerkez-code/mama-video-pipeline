@@ -7,7 +7,7 @@ set BRANCH=origin/claude/self-running-system
 set PYTHONPATH=
 git -C "%REPO%" fetch origin || goto bad
 git -C "%REPO%" rev-parse --verify -q %BRANCH% >nul || set BRANCH=origin/main
-if exist "%TEST%\.git" (git -C "%TEST%" checkout -q --detach %BRANCH%) else (git -C "%REPO%" worktree add --detach "%TEST%" %BRANCH%)
+if exist "%TEST%\.git" (git -C "%TEST%" checkout -q -f --detach %BRANCH%) else (git -C "%REPO%" worktree add --detach "%TEST%" %BRANCH%)
 if errorlevel 1 goto bad
 set MAMA_REPO=%REPO%
 set PY=%REPO%\server\.venv\Scripts\python.exe
