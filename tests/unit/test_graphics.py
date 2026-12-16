@@ -103,8 +103,9 @@ def test_a_badly_written_graphic_never_holds_a_video(tmp_path):
     (tmp_path / "work").mkdir()
     (tmp_path / "work" / "regions.json").write_text(json.dumps({"regions": [[1.0, 9.0]]}), encoding="utf-8")
     (tmp_path / "work" / "tr.json").write_text(json.dumps([{"text": "", "words": [{"w": "Riba.", "s": 1.0, "e": 9.0, "p": 0.99}]}]), encoding="utf-8")
+    CFG = {"title": "RIBA", "subtitle": "svaki tjedan", "start": 0.5, "end": 10.0, "fixes": [], "keep_pauses": [], "card_from_word": ""}
     dec = {"hold": False, "title": "RIBA", "subtitle": "svaki tjedan", "start": 0.5, "end": 10.0, "until_word": "Riba.", "intro_y": 1100,
            "card_from_word": "", "fixes": [], "keep_pauses": [], "segments": [], "notes_for_jure": "", "graphics": [{"kind": "circus"}] * 5}
-    reasons = gate.check(tmp_path, {"title": "RIBA", "subtitle": "svaki tjedan"}, dec, {"MAMA_VLM_GATE": "0", "scripts": []})
+    reasons = gate.check(tmp_path, CFG, dec, {"MAMA_VLM_GATE": "0", "scripts": []})
     assert not [r for r in reasons if "shemu" in r]
-    assert [r for r in gate.check(tmp_path, {"title": "RIBA", "subtitle": "svaki tjedan"}, {**dec, "title": 5}, {"MAMA_VLM_GATE": "0", "scripts": []}) if "shemu" in r]
+    assert [r for r in gate.check(tmp_path, CFG, {**dec, "title": 5}, {"MAMA_VLM_GATE": "0", "scripts": []}) if "shemu" in r]
