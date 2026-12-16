@@ -37,6 +37,7 @@ def job(tmp_path: Path) -> Path:
     (j / "work" / "plan.json").write_text(json.dumps(PLAN), encoding="utf-8")
     (j / "work" / "captions.json").write_text(json.dumps(WORDS), encoding="utf-8")
     (j / "out.mp4").write_bytes(b"video one")
+    (j / "src.mp4").write_bytes(b"source")
     return j
 
 

@@ -3,6 +3,8 @@ The missing chat is logged by the caller, never interpreted as success.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import requests
 
 
@@ -44,6 +46,11 @@ def transition(con, job_id: str, state: str, **fields) -> None:
     (ARCHITECTURE section 5, Job states) and never from mom first."""
     from . import config, db
     db.set_state(con, job_id, state, **fields)
+    if state in ("held", "failed"):
+        from . import housekeeping
+        queue = con.execute("PRAGMA database_list").fetchone()[2]      # the jobs live next to their queue file
+        if queue:
+            housekeeping.drop_layers(Path(queue).parent / "jobs" / job_id)
     if state in TELLS_JURE:
         row = db.get_job(con, job_id) or {}
         reason = fields.get("hold_reason") or ("" if state == "done" else row.get("hold_reason") or "")

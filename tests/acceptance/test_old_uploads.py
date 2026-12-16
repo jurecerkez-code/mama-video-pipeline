@@ -24,7 +24,7 @@ def context():
     return {}
 
 
-@given("a raw package finished more than 30 days ago")
+@given("a raw package finished more than 7 days ago")
 def old_package(context, tmp_path):
     con = db.connect(tmp_path)
     job = tmp_path / "jobs" / "PKG1"
@@ -36,7 +36,7 @@ def old_package(context, tmp_path):
     (job / "package" / "manifest.json").write_text(json.dumps({"clips": [{"name": n} for n in CLIPS]}))
     (job / "out.mp4").write_bytes(b"final")
     db.set_state(con, "PKG1", "done")
-    old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=31)).isoformat(timespec="seconds")
+    old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=8)).isoformat(timespec="seconds")
     con.execute("UPDATE jobs SET updated_at=? WHERE id='PKG1'", (old,))
     con.commit()
     retention.run(tmp_path, con, apply=True)  # what the daily mamactl maintenance --apply does

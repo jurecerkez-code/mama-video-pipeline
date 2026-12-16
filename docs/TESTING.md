@@ -25,7 +25,7 @@ The contracts that make handshakes testable live in [`contracts/`](../contracts)
 
 ## The end to end tests
 
-Each one is longer than the one before. Run them in this order the first time; afterwards `mamactl e2e` (E2E 6) covers most of the chain every week.
+Each one is longer than the one before. Run them in this order the first time; afterwards `mamactl selftest` (E2E 6) covers most of the chain every week.
 
 ### E2E 1 · Golden (step 11)
 | | |
@@ -55,7 +55,7 @@ Each one is longer than the one before. Run them in this order the first time; a
 | | |
 |---|---|
 | Covers | Inbox → Mail, the same way a real upload goes, as device `selftest` |
-| Start | `mamactl e2e`, or the timer every Sunday 06:00 |
+| Start | `mamactl selftest`, or the timer every Sunday 06:00 |
 | Pass when | it prints PASS with the time of every stage and Telegram says PASS |
 | Why forever | it catches what breaks silently: expired app password, renamed model, full disk, Hermes update |
 
@@ -92,7 +92,7 @@ A system that runs alone must survive the usual accidents. Each drill is part of
 | Restart | CI kills the worker (`server-install`); on the server host a reboot with the lid closed | services back by themselves, a job still mails | 12, 20 |
 | Server down | `systemctl stop mama-worker` on the server host | Healthchecks mails you within about 15 min | 20 |
 | Connection drop | inbox stopped with Ctrl+C mid upload | upload resumes from the last chunk | 13 |
-| Broken model | wrong model name in `.env`, `mamactl e2e` | FAIL with a reason naming the model | 14 |
+| Broken model | wrong model name in `.env`, `mamactl selftest` | FAIL with a reason naming the model | 14 |
 | Camera pulled | unplug the stick during copying | nothing deleted, copy starts again on reconnect | 15 |
 | No internet at mom's | laptop offline, plug camera | screen E5, camera not wiped, uploads later by itself | 16 |
 | Bad update | publish a broken exe | the app falls back to the previous version | 18 |
@@ -116,7 +116,7 @@ The success criterion in [features/00_success.feature](../features/00_success.fe
 | Moment | Run |
 |---|---|
 | every push | docs, unit, acceptance tests (GitHub Actions, about 1 minute) |
-| after changing the skill or the editor | golden set (`~/golden/report.md`) and `mamactl e2e` |
-| after every block from Block 3.3 on | `mamactl e2e` |
+| after changing the skill or the editor | golden set (`~/golden/report.md`) and `mamactl selftest` |
+| after every block from Block 3.3 on | `mamactl selftest` |
 | every Sunday | E2E 6 by itself |
 | after any change on mom's laptop | ask her for one real video, or wait for the next one in shadow mode |

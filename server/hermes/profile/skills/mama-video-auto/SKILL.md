@@ -9,12 +9,12 @@ You are Hermes, profile `mama`, on Jure's video server. The worker started you i
 
 Nobody is watching and nobody answers questions. When you are not sure the result is publishable, hold the job (see "When to hold"). Holding is cheap; a bad video in mom's inbox is not.
 
-A pause is not automatically a cut. Keep a pause whole when she does something the viewer must see (pour, drink, taste, show the food) or when it follows a short punchline of 3 words or fewer ("Pecka u grlu."); every other pause longer than 0.35 s becomes the cutter's 0.23 s, thinking pauses of 3 s included. What has no speech and no meaning (setup, repeated stirring, walking, a reach for the phone) is sped up or cut. On the srce video the three kept pauses are 7.39 s, and a session that cut them came out 6.7 s short and was rejected as too fast.
+A pause is not automatically a cut. Keep a pause whole when she does something the viewer must see (pour, drink, taste, show the food) or when it follows a short punchline of 3 words or fewer ("Pecka u grlu."); put those in `keep_pauses`. Every other pause is the editor's job (E19), never yours: it keeps up to 0.70 s after a sentence, 0.90 s after a question or a short line, 0.45 s after a comma, 0.40 s inside a sentence, and makes no cut that would save less than 0.30 s. Never cut a sentence or a pause to make a video shorter. What has no speech and no meaning (setup, repeated stirring, walking, a reach for the phone) is sped up or cut. On the srce video the three kept pauses are 7.39 s, and a session that cut them came out 6.7 s short and was rejected as too fast.
 
 The skill folder in the repo is `skill_dir` in `task.md`: `references/` and `scripts/` below are relative to it (the installed profile carries this file alone). Before you decide a cut, a length or a title, read there:
-- `references/golden-set.md`: the measuring tape. Her finished videos are the target, so with the same sentences your version lands within 2.0 s of the reference, keeps the same order and opens on the same kind of frame. It also lists which of her topics have an approved video and how her titles and series numbers read.
+- `references/golden-set.md`: the measuring tape. Her finished videos are the target, so your version keeps the same sentences in the same order and opens on the same kind of frame. Its length follows from that: the references were cut before E19 with shorter pauses, so yours may run longer. It also lists which of her topics have an approved video and how her titles and series numbers read.
 - The approved edits written out second by second, every sentence kept or cut with its rule, speeds, air, cover, title pair and words per second. When your video is of the same kind, their tables are the defaults; leave them only for a reason you write into `notes_for_jure`:
-  - `references/style-akne.md`: a talking head in one take, no props. Keeps 80 % of the raw clip and none of her sentences is cut: in a single take, a sentence goes only when a rule there fires, never to reach a length. Air 0.23 s per pause, 0.66 s before the first word, 1.01 s after the last; 2.19 words per second.
+  - `references/style-akne.md`: a talking head in one take, no props. Keeps 80 % of the raw clip and none of her sentences is cut: in a single take, a sentence goes only when a rule there fires, never to reach a length. 0.66 s before the first word, 1.01 s after the last; 2.19 words per second.
   - `references/style-srce.md`: a talking head where she shows and drinks something, with one insert. All 20 sentences kept; three pauses kept whole for the action and a punchline (7.39 s); 1.80 words per second.
   - `references/style-jetrica.md`: a recipe. Talking intro at 1x, every overhead step she names at 1x whole, wordless work at 2x to 5x, repeats dropped, notes for amounts she does not say, the card moved off the food.
 
@@ -90,8 +90,8 @@ always plays at 1x, whole, with air after it.
 
 1. The first frame: her face to the lens, the hook readable, nothing over her face.
 2. The first six seconds: one sentence, one hook, no extra text stacked.
-3. The breathing: the words per second of the reference of the same kind, and its length within 2.0 s with the
-   same sentences (srce 1.80, akne 2.19, jetrica's talk 2.08); faster reads as rushed.
+3. The breathing: the editor's pauses (E19). Never faster than the reference of the same kind (srce 1.80 words per
+   second, akne 2.19, jetrica's talk 2.08); slower is fine, faster reads as rushed. Length is never a target.
 4. Speedups only on work without words (hands, walking, waiting), never on her face while she speaks, never
    on the ending.
 5. The ending: air after her last word, then the card, never a stop on the last syllable.
@@ -120,6 +120,7 @@ always plays at 1x, whole, with air after it.
    | `intro` | `{"title": title, "sub": subtitle, "y": intro_y, "until_word": until_word, "tags": []}` (no `credentials`: her titles are the E13 name tag) |
    | `series` | `series_label` (series only) |
    | `notes` | `notes` (recipe only) |
+   | `graphics` | `graphics` (optional, see Graphics below) |
    | `zoom`, `max_mb`, `out` | `"punch"`, `25`, `"out.mp4"` (series: `"out_<n>.mp4"`) |
 
    A series has one `decision_<n>.json` and one `config_<n>.json` per part.
@@ -198,6 +199,26 @@ always plays at 1x, whole, with air after it.
 
 **missing_script_lines**: script sentences that are not in the transcript.
 
+## Graphics (E22, optional, at most 3)
+
+A small drawing under the captions, only where it makes her sentence clearer. Most videos need 1 or 2, some none: no graphic is better than a weak one. Write them as `graphics` in `decision.json` and copy the same list into `config.json`. The editor draws them from five fixed templates; you never write HTML and never draw yourself.
+
+| kind | when she | example |
+|---|---|---|
+| `list` | names 2 to 4 things one after another | `{"kind": "list", "items": [{"t": 17.4, "text": "fermentirano", "icon": "jar"}, {"t": 20.1, "text": "riba", "icon": "fish"}]}` |
+| `compare` | compares two things | `{"kind": "compare", "sign": "=", "left": {"t": 30.2, "big": "37 g", "text": "čipsa"}, "right": {"t": 32.0, "big": "230 g", "text": "krumpira"}}` |
+| `number` | says one number that matters | `{"kind": "number", "t": 41.0, "big": "200", "unit": "kcal", "text": "u obje porcije"}` |
+| `tip` | gives advice to remember | `{"kind": "tip", "t": 70.3, "text": "Svježe meso, riba, riža i povrće"}` |
+| `warn` | says when to see a doctor or what to avoid | `{"kind": "warn", "t": 49.2, "text": "Otežano disanje: hitna medicinska pomoć"}` |
+
+- `t` is the second in `src` when she starts that word (`s` in `tr.json`). Every part of a list comes with its own word.
+- Only her words and her numbers, in correct Croatian. The editor leaves out a graphic with a number she never said, and one where most words are not hers. Never add a medical claim.
+- Signs for `compare`: `=`, `≠`, `>`, `<`, `vs`. Icons: `jar`, `salami`, `fish`, `wine`, `bread`, `apple`, `leaf`, `milk`, `egg`, `cheese`, `nut`, `water`, `oil`, `chips`, `potato`, `dot`, `heart`. When one thing in a list has no fitting icon, use `dot` for it: the whole list then carries numbers (1, 2, 3) instead of drawings. `tip` has a green check mark, so never use it for a symptom or a danger: that is `warn` or a numbered list.
+- A numbered list shows everything she counts. When the title or she says five and only four fit, leave the list out: the viewer counts too.
+- `plan` prints `graphic 1 18.13-25.77` for each one that is drawn and `LEFT OUT` with the reason for the others. The usual reason is time: the name tag, the booking card and the graphics share one band, so a graphic waits until the name tag has gone and ends before the card. Move it to another sentence or drop it.
+- Not over food she shows at the bottom of the picture (look at the frame at `t`), and not in a recipe where a `notes` box is on screen at the same time.
+- A graphic that cannot be drawn never stops a video: it is left out, the reason is in `work/graphics.json`.
+
 ## Series (kind `series`)
 - The task gives the series name, the number of parts N and the scripts: one per part (some or all may be empty), or, when `scripts_combined` is true, one text holding all parts. Split a combined text into parts first (headings like "Dio 1" or "1.", or where the topic changes), then match each part's text to the clips by the transcript. If the texts and the recording do not line up into N parts, hold and say what you found.
 - The clips are usually consecutive paragraphs recorded in order, not retakes: join them in recording order.
@@ -210,7 +231,7 @@ always plays at 1x, whole, with air after it.
 ## Recipe videos (kind `recipe`)
 - Mostly overhead shots of the steps; mom talks into the camera at the start and the end. The talking intro is often recorded last: put it first anyway (it carries the smiling cover), then the steps in recording order, then her closing words.
 - **The recipe document is an attachment, never `scripts`.** The gate measures how much of `scripts` she actually says; a written recipe with amounts lands at about 46 % and the job is refused. Put the text in `package/prilozi` only and leave `scripts` empty.
-- **The gate wants `out.mp4` within 20 s of `end - start`.** The silence cutter drops every pause, so a decision spanning 400 s of source can never pass. Build `segments` from the speech regions (with the junk clips removed) so the source is already the cut, then `end` is simply the assembled duration. A pre-cut source gives few or no cuts and no zoom toggles; that is expected.
+- **The gate wants `out.mp4` within 20 s of `end - start`.** The silence cutter shortens every long pause, so a decision spanning 400 s of source can never pass. Build `segments` from the speech regions (with the junk clips removed) so the source is already the cut, then `end` is simply the assembled duration. A pre-cut source gives few or no cuts and no zoom toggles; that is expected.
 - Compare her recipe text (if any) with the footage step by step. If a step has no footage, hold and name the step and the clip times on both sides. Never write that a part was cut when it was never recorded.
 - **Fill `notes` on every recipe.** The amounts, the oven temperature and the times are almost never spoken, so each step gets an orange Note box under the banner: `{"t": <seconds in the source you use>, "dur": <output seconds>, "text": "200 g bademovog brašna\\N3 jušne žlice psilijuma"}`. Separate lines with `\N`, never with a real newline. After `assemble`, `t` must be rewritten into the assembled timeline or every box lands on the wrong step. Skip a box when she says the number herself, and keep the boxes from overlapping: the next `t` starts after the previous `t + dur`.
 - **The hook is usually her first sentence.** For a recipe take her opening line as it is spoken, uppercase, punctuation kept ("TKO KAŽE DA NE SMIJEMO PIZZU?"), and put the concrete angle in the subtitle ("Verzija s prebioticima"). When her first sentence already names the dish ("Jeste li ikada probali domaću paštetu od pureće jetrice?"), it is the answer: it becomes the subtitle and the title is her claim line ("SUPLEMENT BROJ 1"), see `references/style-jetrica.md`.
@@ -237,7 +258,7 @@ When `task.md` has a section "Jure's corrections for version vN", someone watche
 ## Lessons from Claude's edits (Dec 2026)
 
 Full step by step reasoning: `references/claude-workflow.md`. The short rules:
-- **Mirrored recording.** Zoom into the shirt logo in every clip: when "NutricentarZg" reads backwards, the camera recorded mirrored (all clips of 9 Dec, talking and overhead). Rebuild the source with `python3 <editor> join --hflip src.mp4 <clips in play order>` (E14). Audio and timing do not change, so the transcript stays valid. Say it in `notes_for_jure`.
+- **Mirrored recording (E21).** The prepare stage reads the diplomas and the shirt and turns a mirrored recording back by itself; `task.md` says so in the line `mirror:`. When it says `turned back`, `src.mp4` is already right: never flip it again. When it says `not checked`, no text was readable: zoom into the shirt logo or any writing in the room, and only when it reads backwards rebuild the source with `python3 <editor> join --hflip src.mp4 <clips in play order>` (E14). Audio and timing do not change. Say it in `notes_for_jure`.
 - **Holes in the transcript.** Whisper can skip a whole stretch without an error (the first 30 s of a 1:50 clip). Compare the speech regions with the words: speech without words is a hole, not silence. Sources over about 4 min also get whisper OOM killed on 8 GB; transcribe in windows of 15 to 70 s cut in silences, one process per window.
 - **Invented phrases.** In near silence and over kitchen noise whisper writes YouTube lines that she never says: "Hvala što pratite kanal", "Pogledajte naš kanal", "Uvijek će se uvijek učiniti", "ću ću ću". Delete them with a fix whose `to` is `[]`.
 - **An uncertain word.** Transcribe 8 to 25 s around it again WITHOUT loudnorm, first with no prompt, then with each candidate sentence as `initial_prompt`; the highest `avg_logprob` wins. When the winner is nonsense for the topic ("na krvni život"), write the word that fits the meaning ("na krvne žile") and list it in `notes_for_jure`. "na druće ulje" over hot oil is "Na vruće ulje".

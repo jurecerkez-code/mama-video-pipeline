@@ -364,37 +364,34 @@ Get-Content ~\golden\1\work\hermes.log -Tail 40   # Hermes read the skill, looke
 
 Watch `out.mp4`. You typed nothing between starting the worker and the finished video.
 
-### Block 2.2: Hermes in two sessions
+### Block 2.2: Look before sending
 
 | | |
 |---|---|
 | Step | **9 of 29** |
 | Where | Build machine |
-| Who | Agent |
-| Time | 1 to 2 evenings |
+| Who | Agent; you look at the held copy |
+| Time | 1 evening |
 
-Why: one long Hermes session that decides, renders, polls and checks is slow and hard to follow. Session A decides, the worker renders, session B checks the finished video point by point with stills as proof (decision D17). Hermes still cannot mail anyone.
+Why: the session writes `config.json` without seeing the result, so the video has to be looked at after the render and before the mail. Since D21 that look is the gate itself: it cuts the cover, the booking card and the start and end sheets from `out.mp4` and asks the editing model (DeepSeek V4.1 Flash, which sees images, FACTS H15) fixed questions. A refusal goes to one Hermes repair session with the frames; a second refusal holds the job. A second Hermes session for checking (D17) is dropped.
 
 **Agent prompt:**
 
 ```
-Build Block 2.2 from docs/IMPLEMENTATION_PLAN.md and decision D17: a new
-server/hermes/profile/SOUL.md; the skill split into SKILL.md (procedure),
-references/kuharica.md (copied word for word from docs/claude/mama-video-SKILL.md,
-with a test that fails when they differ), references/fields.md and
-references/checklist.md; contracts/review.schema.json; the worker running
-session A, its own render, the stills from out.mp4 and session B; one
-return from B to A with the reasons, a second failure holds the job. Run it
-on ~/golden/1, then on a copy whose end shows her reaching for the camera.
+Build the open task of Block 2.2 from docs/IMPLEMENTATION_PLAN.md and decision
+D21: editor change E23, a `faces out.mp4` command that measures her face box
+(YuNet, as face_scan does) 0.4 s before and after every cut of plan.json and of
+the assemble segments, and writes work/faces.json; the gate refuses a cut where
+the face width jumps by more than half or the face leaves the frame. Then make
+a copy of ~/golden/1 whose last seconds show her walking to the camera and show
+the gate holds it.
 ```
 
 **Check**
 
 ```powershell
-cd $HOME\mama-video-pipeline\server; .venv\Scripts\python mamactl.py show <job>    # review.json: every point with a verdict and a still
+cd $HOME\mama-video-pipeline\server; .venv\Scripts\python mamactl.py show <job>    # held, reason "na kraju odlazi iz kadra", task.md lists the frames
 ```
-
-The copy with the reaching hand ends as `held`, with the reason in Croatian.
 
 ---
 
@@ -623,10 +620,10 @@ Why: the server stays at mom's for a month without you. It must restart what han
 ```
 Build Block 3.5 from docs/IMPLEMENTATION_PLAN.md and decision D20:
 mama-maintenance.timer (cleanup of render layers after 7 days, raw clips
-after 30, journald cap 500 MB, caches, old Hermes logs, the disk guard with
+after 7, journald cap 500 MB, caches, old Hermes logs, the disk guard with
 Telegram and 507), the hardware watchdog, the Healthchecks ping, a weekly
 Telegram health report, the nightly update from the newest server-v* tag
-with mamactl e2e and a rollback to the previous tag on failure, and the
+with mamactl selftest and a rollback to the previous tag on failure, and the
 weekly copy of finals and versions to the archive disk. Prove each in the
 server-install job: fill the disk, push a broken tag, see the report.
 ```
@@ -684,19 +681,19 @@ Why: things break silently (an app password expires, Nebius renames a model, a H
 **Agent prompt:**
 
 ```
-Build mamactl e2e and the weekly mama-e2e.timer from docs/ARCHITECTURE.md
+Build mamactl selftest and the weekly mama-selftest.timer from docs/ARCHITECTURE.md
 sections 9 and 12. Self test jobs must only ever mail Jure.
 ```
 
 **Check**
 
 ```powershell
-mamactl e2e                              # PASS, with the time of every stage
+mamactl selftest                              # PASS, with the time of every stage
 ```
 
 The weekly timer itself is Linux: the `server-install` job on GitHub checks it is installed and enabled.
 
-Then put a wrong model name in `.env`, run `mamactl e2e` again: FAIL, with a reason that names the model. Put it back.
+Then put a wrong model name in `.env`, run `mamactl selftest` again: FAIL, with a reason that names the model. Put it back.
 
 ### Block 4.3: Tailscale path, rehearsed in Berlin
 
@@ -874,7 +871,7 @@ server lines itself (DATA_DIR=/data, PIPELINE_MODE=shadow, INBOX_BIND = this
 machine's Tailscale IP), writes /etc/mama-pipeline/.env (owner root:mama, mode 640),
 deletes FILE, and prints only the key names it filled, never a value. --ci mode: secrets
 from environment, fake Hermes, no Tailscale login. Add the GitHub Actions job
-bootstrap: fresh ubuntu-24.04, bootstrap.sh --ci, pytest, mamactl e2e, then
+bootstrap: fresh ubuntu-24.04, bootstrap.sh --ci, pytest, mamactl selftest, then
 bootstrap.sh --ci a second time with no changes and e2e again. Keep
 server/deploy/HANDOVER.md in step with the script.
 ```
@@ -903,9 +900,9 @@ Everything you built on the build machine moves to the machine that runs it for 
 **Check**
 
 ```bash
-ssh video-server "mamactl e2e"           # PASS, with the time of every stage
+ssh video-server "mamactl selftest"           # PASS, with the time of every stage
 ssh video-server "sudo reboot"           # lid closed; wait 3 minutes
-ssh video-server "mamactl e2e"           # PASS again, nothing started by hand
+ssh video-server "mamactl selftest"           # PASS again, nothing started by hand
 ```
 
 > [!NOTE]

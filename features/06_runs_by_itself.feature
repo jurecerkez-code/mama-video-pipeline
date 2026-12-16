@@ -30,7 +30,7 @@ Feature: Set up once, then it runs by itself
 
   @block-3.4
   Scenario: Old uploads are cleaned up
-    Given a raw package finished more than 30 days ago
+    Given a raw package finished more than 7 days ago
     Then it is deleted from the server
     And its finished video is kept
 

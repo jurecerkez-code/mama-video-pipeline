@@ -3,7 +3,7 @@ Feature: The server heals and cleans itself
 
   @block-3.5 @server
   Scenario: Leftovers are cleaned before the disk fills up
-    Given render layers of a job done 8 days ago and raw clips of a job done 31 days ago
+    Given render layers of a job done 8 days ago and raw clips of a job done 8 days ago
     When the daily maintenance runs
     Then both are deleted and the finals and versions stay
 
@@ -20,6 +20,12 @@ Feature: The server heals and cleans itself
     When the nightly update runs
     Then the server goes back to the previous tag
     And Jure gets a Telegram with the failing stage
+
+  @block-3.5 @server
+  Scenario: A correction still works while its link is alive
+    Given a video done 8 days ago whose raw clips are gone
+    When mom opens the link in the mail and asks for a change
+    Then the new version is made from the joined recording that is kept for 30 days
 
   @block-3.5 @server
   Scenario: A silent server is noticed

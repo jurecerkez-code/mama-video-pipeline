@@ -30,6 +30,7 @@ def ctx(tmp_path):
     (job / "work" / "plan.json").write_text(json.dumps(PLAN))
     (job / "work" / "captions.json").write_text(json.dumps(WORDS))
     (job / "out.mp4").write_bytes(b"first render")
+    (job / "src.mp4").write_bytes(b"source")
     con = db.connect(tmp_path)
     db.set_state(con, job.name, "done")
     return {"job": job, "con": con, "data": tmp_path}

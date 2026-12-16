@@ -28,7 +28,7 @@ GUARD_PCT = 15.0
 MIN_FREE_GB = 5.0
 FINISHED = ("done", "checked", "held", "failed")
 LAYER_FILES = ("work/native.mkv", "work/zoomed.mkv", "work/voice_raw.wav", "work/voice.wav", "work/music.wav")
-LAYER_GLOBS = ("work/p2*", "asm/*.mov", "work/*.part")
+LAYER_GLOBS = ("work/p2*", "asm/*.mov", "work/*.part", "work/gfx/*.mov", "work/gfx/*.part")
 
 
 def _parse(ts: str | None) -> dt.datetime | None:
@@ -45,8 +45,24 @@ def layer_files(job: Path) -> list[Path]:
         out += [p for p in job.glob(pattern) if p.is_file()]
     for sub in job.glob("retry_*"):   # retried stages keep their own copies of the same layers
         if sub.is_dir():
-            out += layer_files(sub)
+            out += layer_files(sub) + [p for p in (sub / "src.mp4", sub / "src.part.mp4", sub / "src_ext.mp4") if p.is_file()]
     return sorted(set(out))
+
+
+def drop_layers(job: Path) -> int:
+    """A job that stopped or failed gives back its render layers at once (2 to 3 GB): a retry renders from the start
+    anyway. Her clips, the joined recording, the decision and the logs stay, they are needed to go on. Bytes freed."""
+    freed = 0
+    for p in layer_files(job):
+        if p.parent.name == "asm":
+            continue        # the assembled source: a retry from the render reads it
+        try:
+            n = p.stat().st_size
+            p.unlink()
+        except OSError:
+            continue        # still open or not ours: the nightly maintenance takes it
+        freed += n
+    return freed
 
 
 def clean_layers(data: Path, con, days: float = LAYER_DAYS, apply: bool = False,
@@ -88,6 +104,52 @@ def clean_logs(roots: list[Path], days: int = LOG_DAYS, apply: bool = False) -> 
         for p in old:
             p.unlink(missing_ok=True)
     return old
+
+
+def clean_selftests(data: Path, con, apply: bool = False) -> list[str]:
+    """The weekly self test leaves a whole job each time. The newest finished one stays to look at, the rest go."""
+    import json
+    from .stages import ACTIVE, SELFTEST
+    rows = con.execute("SELECT j.id, j.state FROM jobs j JOIN packages p ON p.id=j.package_id WHERE p.device=? "
+                       "ORDER BY j.created_at DESC, j.id DESC", (SELFTEST,)).fetchall()
+    gone = []
+    for r in [r for r in rows if r["state"] not in ACTIVE][1:]:
+        job = data / "jobs" / r["id"]
+        try:  # the folder itself must say that it is a self test; the queue alone never deletes a whole job
+            ours = json.loads((job / "package" / "manifest.json").read_text(encoding="utf-8")).get("device") == SELFTEST
+        except (OSError, ValueError):
+            ours = False
+        if not ours:
+            continue
+        gone.append(r["id"])
+        if apply:
+            shutil.rmtree(job, ignore_errors=True)
+    return gone
+
+
+def is_selftest(job: Path) -> bool:
+    import json
+    from .stages import SELFTEST
+    try:
+        return json.loads((job / "package" / "manifest.json").read_text(encoding="utf-8")).get("device") == SELFTEST
+    except (OSError, ValueError):
+        return False
+
+
+def skill_state(root: Path, homes: list[Path] | None = None) -> str:
+    """Does the installed Hermes skill match the repo? It drifted once (BUILD_LOG 14 Dec 2026)."""
+    ours = root / "skills" / "mama-video-auto" / "SKILL.md"
+    rel = Path("profiles") / "mama" / "skills" / "mama-video-auto" / "SKILL.md"
+    local = os.environ.get("LOCALAPPDATA")
+    homes = homes or [Path("/home/mamaedit/.hermes"), Path.home() / ".hermes"] + ([Path(local) / "hermes"] if local else [])
+    for h in homes:
+        try:
+            installed = (h / rel).read_text(encoding="utf-8")
+        except OSError:
+            continue
+        same = installed.replace("\r\n", "\n") == ours.read_text(encoding="utf-8").replace("\r\n", "\n")
+        return "isti kao u repou" if same else "RAZLIKUJE SE od repoa, pokreni tools/profile.py"
+    return ""
 
 
 def hermes_log_roots() -> list[Path]:
@@ -159,6 +221,20 @@ def smart() -> str:
     return ""
 
 
+def extras_state(env: dict) -> str:
+    """The two helpers that switch themselves off quietly when something is missing (E21, E22): say so once a week."""
+    from . import stages
+    off = []
+    if (env.get("MAMA_GRAPHICS") or "1") != "0":
+        gfx = Path(__file__).resolve().parents[1] / "graphics" / "gfx.py"
+        if "graphics: ok" not in _run([stages.editor_python(), str(gfx), "doctor"], timeout=120):
+            off.append("grafike (python server/graphics/gfx.py install)")
+    if (env.get("MAMA_MIRROR") or "1") != "0":
+        if "ok" not in _run([stages.editor_python(), "-c", "from rapidocr_onnxruntime import RapidOCR; print('ok')"], timeout=60):
+            off.append("provjera zrcalne slike (pip install --no-deps -r server/editor/requirements-nodeps.txt)")
+    return "NE RADE, videi idu bez toga: " + "; ".join(off) if off else "grafike i provjera zrcalne slike rade"
+
+
 def health_text(data: Path, con, root: Path) -> str:
     d = disk(data)
     states = {r["state"]: r["n"] for r in con.execute("SELECT state, COUNT(*) AS n FROM jobs GROUP BY state")}
@@ -175,6 +251,15 @@ def health_text(data: Path, con, root: Path) -> str:
         if dev.get("reported_at"):
             lines.append(f"{dev['name']}: verzija {dev.get('client_version')}, čeka {dev.get('pending')}, "
                          f"slobodno {dev.get('free_gb')} GB, javio se {dev['reported_at'][:16]}")
+    if s := skill_state(root.parent if root.name == "server" else root):
+        lines.append(f"Hermesov skill: {s}")
+    from . import config
+    lines.append(f"dodaci: {extras_state(config.load())}")
+    from . import corrections
+    if todo := corrections.load(data, "open"):
+        lines.append(f"otvoreni ispravci: {len(todo)}")
+        lines += ["  " + corrections.line(c) for c in todo[-5:]]
+        lines.append('  Reci Hermesu: "predloži jedno pravilo iz ispravaka"')
     if b := battery():
         lines.append(f"baterija: {b}")
     if s := smart():
@@ -190,6 +275,8 @@ def archive(data: Path, target: Path, apply: bool = False) -> list[str]:
         raise FileNotFoundError(f"{target} has no .mama-archive marker (disk not plugged in or not prepared)")
     new = []
     for job in sorted((data / "jobs").glob("*")):
+        if is_selftest(job):
+            continue
         files = [p for p in job.glob("out*.mp4") if p.is_file()]
         files += [p for p in (job / "versions").rglob("*") if p.is_file()] if (job / "versions").is_dir() else []
         for src in files:

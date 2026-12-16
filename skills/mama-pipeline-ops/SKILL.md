@@ -15,6 +15,8 @@ mamactl status
 mamactl jobs --last 20
 mamactl show <job>
 mamactl test-mail | test-telegram | test-llm
+mamactl selftest               # a whole test video through the pipeline; mails nobody
+mamactl correction list        # what Jure and mom corrected, and what came of it
 ```
 
 ## Commands that change something (ask Jure first, state what will happen)
@@ -43,7 +45,19 @@ Never send anything to mom without Jure's explicit yes in this conversation.
 | `stream_format` | camera set to 16:9, D-Log M or HLG | camera settings must be fixed (docs/DECISIONS.md D9); the job can still render, ask Jure |
 | `smtp_auth` | Gmail app password rejected | Jure must create a new app password; then `resend` |
 | `llm_*` | Nebius error or model gone | `test-llm`; swap model name in `.env` |
-| `disk_space` | server disk full | tell Jure the free space; propose deleting raw packages older than 30 days |
+| `disk_space` | server disk full | tell Jure the free space; propose deleting finished raw clips (maintenance does it after 7 days) |
+
+## The notebook of corrections: how the videos get better
+Every correction Jure or mom pins on the review page is saved by itself (`mamactl correction list`). A correction Jure says in chat you add with `mamactl correction add "<his words>"`.
+
+Once a week, when Jure asks or the weekly health message shows open corrections:
+1. Read the open ones. Look for the same remark in two or more videos. One remark about one video is already fixed in that video and is not a rule: `mamactl correction drop <id> "<why>"`.
+2. Pick at most ONE. Write it as one short rule in `skills/mama-video-auto/SKILL.md`, next to the rule it changes. Change an old sentence rather than adding a new one.
+3. Copy the skill to `server/hermes/profile/skills/mama-video-auto/SKILL.md`, run the tests, and run `plan` on three approved videos with the new rule. Compare the cuts and the length with the approved ones.
+4. Branch, pull request, and tell Jure in two sentences: what she or he said, what changes. He merges, never you.
+5. After the merge: `mamactl correction rule <id> "<the rule>"`. The nightly update brings it to the server.
+
+Never change the skill straight on the server: the weekly health message reports that difference, and the next update cannot carry it.
 
 ## Do not
 - Delete anything in `/data` or on mom's laptop.

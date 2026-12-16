@@ -5,3 +5,9 @@ scipy
 pillow
 faster-whisper==1.2.1
 opencv-python-headless
+nodejs-wheel==24.19.0   # Node for the graphics (E22), from pip so Windows and Linux install it the same way
+# for the text reader of the mirror check (E21); the reader itself is in requirements-nodeps.txt
+pyclipper
+shapely
+six
+pyyaml

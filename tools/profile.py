@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "server" / "hermes" / "profile"
 SKILL_SRC = ROOT / "skills" / "mama-video-auto" / "SKILL.md"
 SKILL_DST = DIST / "skills" / "mama-video-auto" / "SKILL.md"
-PROFILE = "mama"
+PROFILE = os.environ.get("MAMA_HERMES_PROFILE") or "mama"   # another name only for tools/try_hermes.py
 
 DEFAULT_TEXT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
 DEFAULT_VISION_MODEL = DEFAULT_TEXT_MODEL  # 14 Dec 2026: one model edits and looks (FACTS H15)
@@ -84,7 +84,7 @@ def sync_files(env: dict[str, str]) -> tuple[str, str]:
 
 
 def install() -> None:
-    cmd = ["hermes", "profile", "install", str(DIST), "--force", "-y"]
+    cmd = ["hermes", "profile", "install", str(DIST), "--force", "-y"] + (["--name", PROFILE] if PROFILE != "mama" else [])
     print("$", " ".join(cmd))
     res = subprocess.run(cmd, capture_output=True, text=True)
     out = (res.stdout + res.stderr).strip()

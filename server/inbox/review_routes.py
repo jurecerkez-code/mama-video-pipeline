@@ -93,7 +93,7 @@ def mount(app: FastAPI, con, data: Path) -> None:
         return JSONResponse({"job": job.name, "state": row.get("state"), "title": row.get("title"),
                              "hold_reason": row.get("hold_reason"), "versions": out,
                              "comments": review.comments(job),
-                             "can_revise": row.get("state") in review.REVISABLE})
+                             "can_revise": row.get("state") in review.REVISABLE and (job / "src.mp4").exists()})
 
     @app.get("/review/{job_id}/v/{n}/video")
     def video(job_id: str, n: int, request: Request):

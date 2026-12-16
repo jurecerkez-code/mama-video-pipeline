@@ -21,7 +21,7 @@
 
 **Agent on Jure's Windows laptop in Berlin? Start with [HERMES_START.md](docs/HERMES_START.md)** (what Jure pastes into a new Hermes session, the machine's state, what is built ahead).
 
-**Where does it really stand?** [STATUS.md](docs/STATUS.md): the review of 5 December 2026, requirement by requirement.
+**Where does it really stand?** [STATUS.md](docs/STATUS.md): the review of 5 December 2026, requirement by requirement. What is proven and what is not: [FEASIBILITY.md](docs/FEASIBILITY.md), 16 December.
 
 **Correcting a video:** `mamactl review-link` opens the review page: versions, a timeline, comments pinned to a second, "Napravi v2" (decision D16).
 
@@ -141,7 +141,7 @@ This is what "set up once" means in practice. After Phase 6 none of these needs 
 | Tailscale on both machines | key expiry disabled | set at install ([SETUP 2](docs/SETUP.md#2-tailscale-15-min)) |
 | Inbox and worker on the server | systemd services, `Restart=always`, start on boot | Healthchecks mails Jure |
 | The whole chain | weekly self test every Sunday through upload, Hermes, gate and mail | Telegram says what failed, before mom notices |
-| Old raw uploads | daily retention timer, 30 days | disk check warns on Telegram |
+| Old raw uploads | daily retention timer, 7 days after the video is done | disk check warns on Telegram |
 | Decisions and checks | rules in the skill file, versioned in git | held job, Telegram to Jure |
 
 ---

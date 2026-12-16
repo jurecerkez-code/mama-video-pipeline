@@ -1,5 +1,9 @@
 # Style: the approved acne video, as rules
 
+> **Pauses: superseded by E19 (15 Dec 2026).** This video was cut when every pause over 0.35 s became 0.23 s. The pause,
+> length and words per second numbers below describe that cut; they are no longer targets. The editor sets the
+> pauses now. Sentences, order, cover, inserts, speeds and kept actions below still hold.
+
 Raw clip `VID_20261212_152323.mp4` (147.15 s, one take, talking head, no props, no script).
 Finished "Akne sto mlade tjera u ocaj.mp4" (118.40 s), edited 12 Dec 2026 by Claude, approved by Jure.
 Source seconds are raw clip time; output seconds are finished video time. Every number below was measured on that
@@ -194,9 +198,9 @@ LUFS (the file measures -14.3), `voice_advance` 0.05 with `sync` median 0 ms (E1
 
 | Measure | Target | Tolerance |
 |---|---|---|
-| Length | 118.40 s | 2 s (`golden-set.md`) |
+| Length | 118.40 s before E19 | never shorter; longer is the pauses |
 | Sentences | the 24 of section 2, in that order | none missing, none added |
 | Words (Whisper on your out.mp4) | 255 | diff the words: a missing or extra sentence is an error |
-| Words per second | 2.15 (Whisper) | 5 % (`golden-set.md`) |
+| Words per second | 2.15 (Whisper) before E19 | never faster |
 | First frame | source 1.6 to 2.2 s, teeth smile, eyes on the lens | |
-| Longest pause in the video | 0.63 s before "Akne." | every other pause 0.20 to 0.33 s |
+| Longest pause in the video | 0.63 s before "Akne." | since E19 the editor sets the others, up to 0.90 s |

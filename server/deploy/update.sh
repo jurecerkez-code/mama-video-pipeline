@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Nightly update of the server host (decision D20, Block 3.5), run as root by mama-update.timer.
-# Takes the newest server-v* tag, runs install.sh (which runs the tests and checks both services) and,
-# from Block 4.2 on, mamactl e2e. Anything fails: back to the commit that ran before, install.sh again,
+# Takes the newest server-v* tag, runs install.sh (which runs the tests, restarts and checks both services) and
+# mamactl selftest. Anything fails: back to the commit that ran before, install.sh again,
 # and a Telegram to Jure. Nothing to do when the newest tag is already checked out.
 set -euo pipefail
 
@@ -26,11 +26,14 @@ install_now() {
     MAMA_ADMIN_USER="$OWNER" DATA_DIR="$(data_dir)" bash "$ROOT/server/deploy/install.sh"
 }
 self_test() {
-    # mamactl e2e arrives with Block 4.2; until then install.sh (tests and both services) is the test
-    if as_owner mamactl e2e --help >/dev/null 2>&1; then
-        as_owner mamactl e2e
-    fi
+    # One real video through the new version, mailed to Jure only. Exit 3: no SELFTEST_DIR in the .env; then the
+    # tests and both services in install.sh are the test, and the Telegram says so.
+    local rc=0
+    as_owner mamactl selftest || rc=$?
+    if [[ $rc -eq 3 ]]; then SELF_TEST="bez pravog videa, SELFTEST_DIR nije podešen"; return 0; fi
+    return $rc
 }
+SELF_TEST="i probni video"
 
 if [[ "${1:-}" != "--offline" ]]; then
     git_ fetch --tags --force --quiet origin || { notify "mama-update: git fetch nije uspio, ostajem na trenutnoj verziji"; exit 0; }
@@ -53,7 +56,7 @@ fi
 previous="$(git_ rev-parse HEAD)"
 echo "updating $current -> $newest"
 if git_ checkout --quiet --detach "$newest" && install_now && self_test; then
-    notify "mama-update: server je na $newest (prije $current), testovi prošli"
+    notify "mama-update: server je na $newest (prije $current), testovi prošli ($SELF_TEST)"
     exit 0
 fi
 

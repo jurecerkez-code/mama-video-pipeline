@@ -11,8 +11,9 @@ This file is not a style guide. It is the measuring tape you use to see that you
 
 For a job whose reference exists, compare after `plan`, before the render:
 
-1. **Length.** The reference length is a fact, not a band. Deviating by more than 2 seconds means the cut
-differs. Measured pairs, so you can see what a divergence looks like:
+1. **Length.** Never a target. The references were cut before E19, when every pause over 0.35 s became 0.23 s, so
+with the same sentences yours runs longer. Shorter than the reference means a sentence or an action is missing.
+Measured pairs, all from before E19:
    | Job | Raw | Reference | A cut of mine that kept | verdict |
    |---|---|---|---|---|
    | Pizza | 445 s | 199 s | 186 s, 215 s, 239 s | the 186 and 239 kept the wrong sentences |
@@ -29,7 +30,7 @@ differs. Measured pairs, so you can see what a divergence looks like:
 
 How much of a recording a reference keeps is a *consequence* of the sentences it kept, never a target:
 pizza 45 %, jetrica 39 %, kruh 59 %, srce 76 %, akne 80 %. If your version keeps far more than the reference,
-you left pauses or work in; if far less, you cut her sentences. The reference decides, the percentage only
+look for work or retakes left in (longer pauses are E19, not an error); if far less, you cut her sentences. The reference decides, the percentage only
 says you are off.
 
 ## What the folder also teaches about the job
@@ -57,13 +58,12 @@ So:
   the second after the last word: that is not dead time to be cut, it is the rhythm she approves.
 - **Cut or speed up what has no speech and no meaning**: the setup before she starts, walking in and out,
   waiting, eating, a camera being reached for. Long dead air goes, the breath between sentences stays.
-- **Pace against the reference, not against the clock.** With the same sentences, a version more than 2.0 s
-  shorter or longer than the reference is a different cut (srce: 100.9 to 104.9 s, 1.76 to 1.83 words per
-  second). A 5 percent band is too wide: it would accept 97.9 s on srce, which still drops two of the three
-  pauses Jure wanted. The test is the pauses themselves: keep a pause whole where she does something on camera
-  (pour, drink, taste, show) or after a punchline of 3 words or fewer; never add words she did not say.
+- **The editor sets the pauses (E19, 15 Dec 2026).** Jure still heard the videos as too fast when they matched the
+  references. A version faster than the reference is wrong; a slower one is not. What you decide is the pause that
+  must stay whole: where she does something on camera (pour, drink, taste, show) or after a punchline of 3 words
+  or fewer. Never add words she did not say.
 - **The last word gets its air.** A cut that ends exactly on the last word sounds like a hard stop even with
   the fade; the references keep 0.98 s (srce) and 0.30 s (jetrica, still holding the bowl).
 
 The number to look at before a render is not "how much did I cut" but "does this breathe like the reference":
-same sentences, same order, about the same words per second, the same hook on the first frame.
+same sentences, same order, never more words per second, the same hook on the first frame.

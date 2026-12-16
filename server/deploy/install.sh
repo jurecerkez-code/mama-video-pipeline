@@ -28,6 +28,10 @@ run_as() {
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq python3 python3-venv ffmpeg git curl rsync smartmontools
+# What the browser behind the graphics needs (E22). Never fatal: without it videos go out without graphics.
+apt-get install -y -qq --no-install-recommends libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 \
+    libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 ||
+    echo "WARNING: browser libraries for the graphics are missing"
 "$PYTHON" --version
 ffmpeg -version | sed -n '1p'
 if [[ ! -x "$VENV/bin/python" ]]; then
@@ -35,6 +39,11 @@ if [[ ! -x "$VENV/bin/python" ]]; then
 fi
 run_as "$OWNER" "$VENV/bin/python" -m pip install -q --upgrade pip
 run_as "$OWNER" "$VENV/bin/python" -m pip install -q -r "$ROOT/server/requirements.txt" -r "$ROOT/server/editor/requirements.txt" pytest pytest-bdd pyyaml requests httpx
+run_as "$OWNER" "$VENV/bin/python" -m pip install -q --no-deps -r "$ROOT/server/editor/requirements-nodeps.txt" ||
+    echo "WARNING: no text reader; a mirrored recording is not noticed by itself (E21)"
+OWNER_HOME="$(getent passwd "$OWNER" | cut -d: -f6)"
+run_as "$OWNER" env HOME="$OWNER_HOME" PYTHONPATH= "$VENV/bin/python" "$ROOT/server/graphics/gfx.py" install ||
+    echo "WARNING: no graphics on this machine; videos go out without them (E22)"
 
 # One command for Jure and Hermes; no editing of shell profiles or secrets is needed.
 cat > /usr/local/bin/mamactl <<EOF
@@ -68,7 +77,8 @@ Group=$OWNER
 WorkingDirectory=$ROOT
 EnvironmentFile=/etc/mama-pipeline/.env
 ExecStart=/usr/local/bin/mamactl $command
-Restart=on-failure
+# always, not on-failure: the inbox ends itself cleanly when its code changes, and must come back
+Restart=always
 RestartSec=10
 TimeoutStopSec=30
 
@@ -112,6 +122,7 @@ EOF
 }
 write_timer mama-maintenance "*-*-* 03:30:00" "$OWNER" "/usr/local/bin/mamactl maintenance --apply"
 write_timer mama-health "Sun *-*-* 09:00:00" "$OWNER" "/usr/local/bin/mamactl health --send"
+write_timer mama-selftest "Sun *-*-* 06:00:00" "$OWNER" "/usr/local/bin/mamactl selftest --send"
 write_timer mama-update "*-*-* 04:30:00" root "/bin/bash $ROOT/server/deploy/update.sh"
 
 # Logs never grow past 500 MB.
@@ -129,8 +140,10 @@ else
 fi
 
 systemctl daemon-reload
-systemctl enable --now mama-inbox mama-worker
-systemctl enable --now mama-maintenance.timer mama-health.timer mama-update.timer
+systemctl enable mama-inbox mama-worker
+# restart, not only start: after an update the running processes still hold the old code. A job in work continues.
+systemctl restart mama-inbox mama-worker
+systemctl enable --now mama-maintenance.timer mama-health.timer mama-update.timer mama-selftest.timer
 PYTHONPATH= "$VENV/bin/python" -m pytest -q "$ROOT/tests"
 # A service is "activating" for a moment after start; wait for it, and show why when it does not come up.
 for svc in mama-inbox mama-worker; do
@@ -144,10 +157,10 @@ for svc in mama-inbox mama-worker; do
         exit 1
     fi
 done
-for tmr in mama-maintenance.timer mama-health.timer mama-update.timer; do
+for tmr in mama-maintenance.timer mama-health.timer mama-update.timer mama-selftest.timer; do
     [[ "$(systemctl is-enabled "$tmr" || true)" == enabled ]] || { echo "$tmr is not enabled" >&2; exit 1; }
 done
 echo "install.sh OK. Services and timers:"
 systemctl is-active mama-inbox mama-worker
 systemctl list-timers 'mama-*' --no-pager || true
-echo "Check handover: mamactl devices && mamactl jobs (mamactl e2e follows with Block 4.2)"
+echo "Check handover: mamactl devices, mamactl jobs, then mamactl selftest"

@@ -60,7 +60,8 @@ def clean_env() -> dict:
     """Child processes must not inherit this laptop's Hermes site-packages (they shadow numpy, PIL)."""
     e = dict(os.environ)
     e.pop("PYTHONPATH", None)
-    for key in ("WHISPER_MODEL", "WHISPER_THREADS", "WHISPER_GLOSSARY", "MAMA_RENDER_PRESET", "MAMA_BATCH_FRAMES", "MAMA_MUSIC"):
+    for key in ("WHISPER_MODEL", "WHISPER_THREADS", "WHISPER_GLOSSARY", "MAMA_RENDER_PRESET", "MAMA_BATCH_FRAMES", "MAMA_MUSIC",
+                "MAMA_GRAPHICS", "HYPERFRAMES_BROWSER_PATH"):
         value = config.load().get(key)
         if value:
             e[key] = value
@@ -118,6 +119,11 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         f"skill_dir: {SKILL_DIR.as_posix()}",
         f"kind: {m.get('kind', 'single')}",
     ]
+    try:
+        seen = json.loads((job / "work" / "mirror.json").read_text(encoding="utf-8")).get("verdict")
+        lines.append(f"mirror: {MIRROR_LINE.get(seen, MIRROR_LINE['unknown'])}")
+    except (OSError, ValueError):
+        pass  # a job from before E21
     if m.get("name"):
         lines.append(f"name: {m['name']}")
     lines.append(f"parts: {m.get('parts', 1)}")
@@ -150,6 +156,11 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
                   "as the next version.", ""] + corrections
     if reasons:
         lines += ["", "## Gate reasons (second chance, fix exactly these)", "", reasons]
+        from . import gate
+        frames = gate.judged_frames(job)
+        if frames:
+            lines += ["", "The gate judged these frames of out.mp4. Look at each one with your vision tool before you "
+                      "change anything, and change only what they show is wrong:", ""] + [f"- {f}" for f in frames]
     lines += ["", "## Files", "",
               "- work/tr.json: transcript, words with s, e and p",
               "- work/regions.json: speech regions and pauses",
@@ -193,6 +204,26 @@ def attachments_text(pkg: Path) -> list[str]:
     return out
 
 
+def mirror(job: Path, video: Path) -> dict:
+    """E21: did the camera record mirrored? The answer goes to work/mirror.json and into task.md. The check never
+    stops a job: without a clear answer the picture stays as it was recorded. MAMA_MIRROR=0 switches it off."""
+    out = {"verdict": "unknown"}
+    if (config.load().get("MAMA_MIRROR") or "1") != "0":
+        try:
+            r = subprocess.run([editor_python(), str(EDITOR.with_name("mirror.py")), str(video)], capture_output=True,
+                               text=True, encoding="utf-8", errors="replace", timeout=600, env=clean_env())
+            out = json.loads(r.stdout.strip().splitlines()[-1])
+        except (OSError, ValueError, IndexError, subprocess.SubprocessError) as exc:
+            out["note"] = f"check failed: {exc}"[:200]
+    (job / "work" / "mirror.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    return out
+
+
+MIRROR_LINE = {"mirrored": "turned back: the camera recorded mirrored, src.mp4 is already right. Never flip it again",
+               "normal": "right way round, checked on text in the frame",
+               "unknown": "not checked: no readable text in the frame. If a logo reads backwards, say it in notes_for_jure"}
+
+
 def prepare(job: Path, con=None) -> None:
     """Join the clips into src.mp4 and write task.md."""
     m = manifest_of(job)
@@ -211,6 +242,8 @@ def prepare(job: Path, con=None) -> None:
     if part.exists():
         part.unlink()
     run_editor(job, "join", str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
+    if mirror(job, part)["verdict"] == "mirrored":   # E21: turned back before anything looks at the picture
+        run_editor(job, "join", "--hflip", str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
     os.replace(part, job / "src.mp4")
     write_task(job)
     if con is not None:
@@ -265,7 +298,7 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
     task = job / "task.md"
     if not task.exists():
         write_task(job)
-    cmd = [exe, "-p", "mama", "chat", "--oneshot", "-Q", "--query-file", task.as_posix(),
+    cmd = [exe, "-p", os.environ.get("MAMA_HERMES_PROFILE") or "mama", "chat", "--oneshot", "-Q", "--query-file", task.as_posix(),
            "-s", "mama-video-auto", "--max-turns", str(max_turns), "--run-budget", str(budget)]
     print("$ " + " ".join(cmd), flush=True)
     log_path = job / "work" / "hermes.log"
@@ -356,7 +389,7 @@ def run_stage(name: str, job: Path, con=None) -> None:
 
 
 def enqueue(data: Path, con, folder: Path, kind: str = "single", name: str = "", scripts: list[str] | None = None,
-            move: bool = False) -> str:
+            move: bool = False, device: str = "enqueue") -> str:
     """Make a job out of a folder of clips, exactly as if the window had uploaded them (Block 3.1).
 
     CI and Jure use this to test the whole chain without the camera: the worker finds the job in `received`
@@ -385,35 +418,54 @@ def enqueue(data: Path, con, folder: Path, kind: str = "single", name: str = "",
         entries.append({"name": src.name, "size": dest.stat().st_size, "sha256": h.hexdigest(),
                         "recorded_at": dt.datetime.fromtimestamp(src.stat().st_mtime).isoformat(timespec="seconds")})
     manifest = {"package_id": pid, "created_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-                "device": "enqueue", "client_version": "0", "kind": kind, "name": name, "parts": 1,
+                "device": device, "client_version": "0", "kind": kind, "name": name, "parts": 1,
                 "scripts": list(scripts or []), "clips": entries}
     (pkg / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     if con is not None:
         con.execute("INSERT INTO packages(id, device, manifest_json, received_at) VALUES(?,?,?,?)",
-                    (pid, "enqueue", json.dumps(manifest, ensure_ascii=False), db.now()))
+                    (pid, device, json.dumps(manifest, ensure_ascii=False), db.now()))
         con.commit()
         db.add_job(con, pid, mode="shadow")
     print(f"{pid}: {len(entries)} snimaka, čeka radnika", flush=True)
     return pid
 
 
-def e2e(data: Path, con, folder: Path, *, kind: str = "single", scripts: list[str] | None = None) -> dict:
-    """One folder of clips all the way to a sent video, in one command (Blocks 3.5 and 6.2).
+SELFTEST = "selftest"   # the device name of a self test package; housekeeping keeps only the newest one
 
-    The nightly update runs it after installing a new tag, and the server host runs it after a restart with
-    the lid closed: if this returns `done`, the inbox, the worker, Hermes, the render, the gate and the mail
-    all worked. It is slow on purpose, a real job takes about an hour, so it prints every stage it finishes.
+
+def e2e(data: Path, con, folder: Path, *, kind: str = "single", scripts: list[str] | None = None,
+        limit_s: float = 4 * 3600, every: float = 20) -> dict:
+    """One folder of clips all the way to a sent video, in one command (Blocks 3.5, 4.2 and 6.2).
+
+    The nightly update runs it after installing a new tag, the weekly timer runs it on Sunday, and Jure runs it
+    after a restart: if this returns `done`, the queue, the worker, Hermes, the render, the gate and the mail all
+    worked. The mail goes to Jure, never to mom (gate.mail). When the worker service is running it does the work
+    and this only waits: two processes on one job would overwrite each other. Otherwise the job is run here,
+    through every retry and the one repair a real job gets.
     """
     import time
-    pid = enqueue(data, con, folder, kind=kind, scripts=scripts)
+    from .lock import WorkerLock
+    pid = enqueue(data, con, folder, kind=kind, scripts=scripts, device=SELFTEST)
     job = data / "jobs" / pid
     t0 = time.monotonic()
-    advance(job, con)
+    lock = WorkerLock(data)
+    mine = lock.take()
+    try:
+        while state_of(con, job) in ACTIVE and time.monotonic() - t0 < limit_s:
+            wait = (db.get_job(con, pid) or {}).get("next_try_at") or ""
+            if mine and wait <= db.now():
+                advance(job, con)
+            else:
+                time.sleep(every)
+    finally:
+        lock.release()
     row = db.get_job(con, pid) or {}
     runs = db.stage_history(con, pid)
     report = {"job": pid, "state": row.get("state"), "hold_reason": row.get("hold_reason") or "",
               "seconds": round(time.monotonic() - t0, 1),
               "stages": [{"stage": r["stage"], "ms": r["duration_ms"], "ok": bool(r["ok"])} for r in runs]}
+    if report["state"] in ACTIVE:
+        report["hold_reason"] = f"nije gotov nakon {limit_s / 3600:.0f} h, stoji na: {report['state']}"
     print(f"{pid}: {report['state']} za {report['seconds']} s", flush=True)
     for s in report["stages"]:
         print(f"  {s['stage']:10} {(s['ms'] or 0) / 1000:8.1f} s  {'ok' if s['ok'] else 'FAILED'}", flush=True)
@@ -599,6 +651,13 @@ def worker(data: Path, con, once: bool = False, every: int = 60) -> None:
     """Advance every job that is not finished yet. --once is one pass, used by tests and by hand."""
     import threading
     import time
+    from .lock import WorkerLock
+    lock = WorkerLock(data)
+    if not lock.take():
+        print("drugi radnik već radi na ovoj mapi", flush=True)
+        if once:
+            return
+        raise SystemExit(1)   # systemd tries again in 10 s; the lock is free as soon as the other one ends
     beat = [time.monotonic()]
     if not once:
         threading.Thread(target=_pinger, args=(beat,), name="healthcheck", daemon=True).start()
@@ -618,5 +677,6 @@ def worker(data: Path, con, once: bool = False, every: int = 60) -> None:
             progressed = True
         if once or not progressed:
             if once:
+                lock.release()
                 return
             time.sleep(every)

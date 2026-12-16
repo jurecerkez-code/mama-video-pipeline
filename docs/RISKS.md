@@ -44,6 +44,9 @@ Each row: what can go wrong, how we notice, what the system does.
 | R30 | Hermes does something outside the job | profile limited to the job folder, no mail or message tools | the only way out is `mamactl submit` through the gate |
 | R31 | A Hermes update changes flags or behaviour | weekly self test | Telegram on Sunday; pin the Hermes version on the server if needed |
 | R32 | Hermes cannot see images with a Nebius model | Block 2.1 check | DeepSeek V4.1 Flash sees images natively in the profile (FACTS H15, tested 14 Dec); the gate's own image checks still run |
+| R35 | The phone records mirrored, a diploma or logo reads backwards | mirror check in `prepare` (E21) | turned back by itself; without readable text `task.md` says "not checked" |
+| R36 | Graphics cannot be drawn (Node, browser, a bad entry) | `work/graphics.json`, weekly health message | the video goes out without them; `python server/graphics/gfx.py install` |
+| R37 | Hermes edits his installed skill instead of the repo | weekly health message compares the two | bring the change back as a pull request, then `python tools/profile.py` |
 
 ## Delivery
 | # | Failure | Detection | Handling |

@@ -71,7 +71,8 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     if cfg.get("provisional"):
         reasons.append("config.json je još privremen iz faze candidates, Hermes ga nije napisao")
     try:
-        jsonschema.validate(dec, json.loads(SCHEMA.read_text(encoding="utf-8")))
+        # graphics are left out of this check: a bad one was already left out of the picture by gfx.py (E22)
+        jsonschema.validate({k: v for k, v in dec.items() if k != "graphics"}, json.loads(SCHEMA.read_text(encoding="utf-8")))
     except jsonschema.ValidationError as exc:
         reasons.append(f"decision.json ne prolazi shemu: {exc.message} ({'/'.join(map(str, exc.path))})")
     if not cfg.get("title"):
@@ -178,6 +179,34 @@ def sync_reasons(job: Path) -> list[str]:
             f"i pusti render s mix_only"]
 
 
+CARD_AFTER_S = 1.0  # the booking card has faded in fully one second after it starts
+
+
+def card_frame(job: Path) -> str:
+    """The booking card as the viewer sees it: a frame of out.mp4 one second into the card (Block 2.2, D21).
+    `work/preview.png` is drawn by `plan` on a source frame; it stays the fallback before a render."""
+    plan, out_mp4, card = job / "work" / "plan.json", job / "out.mp4", job / "work" / "card.png"
+    try:
+        start = float(json.loads(plan.read_text(encoding="utf-8")).get("card") or 0)
+    except (OSError, ValueError, TypeError):
+        start = 0.0
+    if start > 0 and out_mp4.exists():
+        try:
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{start + CARD_AFTER_S:.2f}",
+                            "-i", str(out_mp4), "-frames:v", "1", "-vf", "scale=540:-1", str(card)], check=False)
+        except OSError:
+            pass
+        if card.exists() and card.stat().st_mtime >= out_mp4.stat().st_mtime:
+            return "work/card.png"
+    return "work/preview.png"
+
+
+def judged_frames(job: Path) -> list[str]:
+    """The images the gate asked about, for the repair session to look at (it sees pixels, FACTS H15)."""
+    names = ("cover.png", "card.png", "preview.png", "sheet_start.png", "sheet_end.png")
+    return [f"work/{n}" for n in names if (job / "work" / n).exists()]
+
+
 def stale_sheets(job: Path) -> list[str]:
     """The start and end sheets must show the video that is sent. On 13 Dec the kruh job was judged on sheets
     from the raw source (13:55) while its out.mp4 was rendered at 16:05: the source tail showed her walking
@@ -206,6 +235,7 @@ def visual_reasons(job: Path, env: dict) -> list[str]:
         pass  # no ffmpeg here: fall back to the still below instead of failing the whole gate
     if not cover.exists() and (job / "work" / "first_frame.png").exists():
         cover.write_bytes((job / "work" / "first_frame.png").read_bytes())  # no video yet: judge the still
+    card = card_frame(job)
     checks = [
         ("work/cover.png",
          "Is the woman looking into the lens with a pleasant, warm expression, either a smile or a calm "
@@ -213,7 +243,7 @@ def visual_reasons(job: Path, env: dict) -> list[str]:
          "yes", "cover nema miran pogled u kameru"),
         ("work/cover.png", "Does any text or coloured box cover the woman's face or mouth?",
          "no", "tekst prekriva lice na coveru"),
-        ("work/preview.png", "Does any text or coloured box cover the woman's face or mouth?",
+        (card, "Does any text or coloured box cover the woman's face or mouth?",
          "no", "tekst prekriva lice kod kartice"),
         ("work/sheet_start.png",
          "Is anyone reaching toward the camera lens to touch, adjust, stop or cover the recording, "
@@ -285,7 +315,12 @@ def mail(job: Path, cfg: dict, env: dict, con=None) -> str:
     With a connection it also carries a one-time link to the review page, so she can watch the video and pin
     a correction on the timeline without an app and without a password (decision D16).
     """
-    to = env.get("MAIL_JURE") if env.get("PIPELINE_MODE") != "auto" else (env.get("MAIL_MOM") or env.get("MAIL_JURE"))
+    # To mom only when the pipeline is on auto AND this job came in on auto. A self test, a folder Jure enqueued
+    # and a job from the shadow weeks carry mode "shadow": they go to Jure, whatever the .env says now (D22).
+    from . import db
+    row = db.get_job(con, job.name) if con is not None else None
+    for_mom = env.get("PIPELINE_MODE") == "auto" and (row is None or row.get("mode") == "auto")
+    to = (env.get("MAIL_MOM") or env.get("MAIL_JURE")) if for_mom else env.get("MAIL_JURE")
     body = f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n"
     if con is not None:
         try:

@@ -27,7 +27,7 @@ Each step is one block. The full "how" for every step (machine, your part, the a
 | 7 | [1.5 Render in layers](BUILD_GUIDE.md#block-15-render-in-layers) | a title change in minutes, faster zoom | agent | same picture, title change in minutes |
 | | **2 · Brain** | | | |
 | 8 | [2.1 Hermes edits one video](BUILD_GUIDE.md#block-21-hermes-edits-one-video) | Hermes edits with nobody typing | you + agent | `out.mp4` from Hermes alone |
-| 9 | [2.2 Hermes in two sessions](BUILD_GUIDE.md#block-22-hermes-in-two-sessions) | Hermes decides, the worker renders, Hermes checks with stills | agent | reaching hand at the end is held |
+| 9 | [2.2 Look before sending](BUILD_GUIDE.md#block-22-look-before-sending) | Hermes decides, the worker renders, the gate looks at frames of the video with the same model | agent | walking out of the frame at the end is held |
 | 10 | [2.3 Quality card and two keys](BUILD_GUIDE.md#block-23-quality-card-and-two-keys) | the whole video measured; mail only when Hermes and the code agree | agent | 3 broken copies fail on the right line |
 | 11 | [2.4 Golden comparison](BUILD_GUIDE.md#block-24-golden-comparison) | Hermes as good as you on 3 single videos | you judge | 3 of 3 you would send |
 | 12 | [2.5 Series and recipes](BUILD_GUIDE.md#block-25-series-and-recipes) | series and recipes | you judge | right parts in the right order; recipe you would send |
@@ -39,7 +39,7 @@ Each step is one block. The full "how" for every step (machine, your part, the a
 | 17 | [3.5 Heals and cleans itself](BUILD_GUIDE.md#block-35-heals-and-cleans-itself) | cleans its disk, restarts what hangs, safe nightly updates | agent | full disk cleaned, broken tag rolled back |
 | | **4 · Door** | | | |
 | 18 | [4.1 Upload](BUILD_GUIDE.md#block-41-upload) | Windows uploads to the inbox | agent | **E2E 2**: inbox stopped mid upload, still mails |
-| 19 | [4.2 Weekly self test](BUILD_GUIDE.md#block-42-weekly-self-test) | the chain tests itself every Sunday | agent | **E2E 6**: `mamactl e2e` PASS |
+| 19 | [4.2 Weekly self test](BUILD_GUIDE.md#block-42-weekly-self-test) | the chain tests itself every Sunday | agent | **E2E 6**: `mamactl selftest` PASS |
 | 20 | [4.3 Tailscale path, rehearsed in Berlin](BUILD_GUIDE.md#block-43-tailscale-path-rehearsed-in-berlin) | an upload from another machine over Tailscale | you + agent | **E2E 2b**: MacBook to mail, resumes |
 | | **5 · App** | | | |
 | 21 | [5.1 Core without UI](BUILD_GUIDE.md#block-51-core-without-ui) | copy, upload, wipe after receipt | agent | stick emptied only after receipt |
@@ -72,7 +72,7 @@ Connecting them is then one switch each: M1 + M2 = `MAMA_FAKE_EDITOR=0`; + M3 = 
 
 Everything before this is done and tested in Berlin. In Zagreb (about one day):
 
-1. **Server laptop** (morning): HANDOVER parts B to D with the USB stick from Berlin. Ubuntu installs itself, you log in to GitHub and Tailscale, type the secrets, Hermes runs the bootstrap. Then `mamactl e2e` PASS twice, once after a reboot with the lid closed.
+1. **Server laptop** (morning): HANDOVER parts B to D with the USB stick from Berlin. Ubuntu installs itself, you log in to GitHub and Tailscale, type the secrets, Hermes runs the bootstrap. Then `mamactl selftest` PASS twice, once after a reboot with the lid closed.
 2. **Tailscale** (15 min): tag the server `video-server` and mom's laptop `mama-laptop`, key expiry off, the policy from [SETUP section 2](SETUP.md#2-tailscale-15-min). From mom's laptop only port 8787 on the server answers.
 3. **Mom's laptop** (30 min): Tailscale for Windows, logged in with your Tailscale account, then tagged `mama-laptop` (step 2); the app from the USB stick (`install.ps1`, one device token; it checks WebView2 and records the Windows version); one reboot to see it start by itself.
 4. **Camera** (10 min): D9 settings, the card from [MAMA_KARTICA.md](MAMA_KARTICA.md) next to the laptop.

@@ -1,5 +1,9 @@
 # Style reference: "Suplement broj 1, pašteta od pureće jetrice" (recipe)
 
+> **Pauses: superseded by E19 (15 Dec 2026).** This video was cut when every pause over 0.35 s became 0.23 s. The pause,
+> length and words per second numbers below describe that cut; they are no longer targets. The editor sets the
+> pauses now. Sentences, order, cover, inserts, speeds and kept actions below still hold.
+
 The approved edit (version 2, after mom's two corrections), written so that a session can repeat it from the raw
 clips alone. Never copy, cut or take a frame from the finished video: it is the measuring tape, not material.
 
@@ -134,7 +138,7 @@ gap inside them; a single region per step stretched the captions up to 10 s late
 
 Bone, for comparison: every 1x step trimmed to its words (lead 0.08 s, tail 0.15 s) would give about 131 s. The
 reference is 147.68 s: the 16.7 s of difference is the action around her words, which is the point of a recipe.
-Allowed gap against the reference with the same steps: 2.0 s either way (145.7 to 149.7 s).
+With the same steps a new cut may run longer, because the talk pauses are longer since E19; never shorter.
 
 ## Notes (amounts she does not say, from her recipe document)
 

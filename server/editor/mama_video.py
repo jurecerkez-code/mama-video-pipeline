@@ -13,6 +13,7 @@ import json, re, subprocess, sys, os
 import numpy as np
 
 W, H, FPS = 1080, 1920, 30
+LEAN = set("U I A O S SA NA OD DO ZA IZ PO PRI KOD BEZ ILI ALI PA NI NE DA JER KAO KAD KOJA KOJI KOJE".split())
 GREEN = "&H0057D97E&"              # current word highlight
 BOX = "&H00418E3E&"                # banner / card green
 # E13 (decision D6, Dec 2026): on every video a name tag after the intro and a booking card at the end
@@ -145,6 +146,26 @@ class Edit:
         self.words = self.fixed_words()
         if cfg.get("clean_regions", True): self.clean_regions()
         self.timed = self.snap()
+        natural = cfg.get("pace", "natural") == "natural"
+        iv = self.natural_iv(S, E) if natural else self.tight_iv(S, E)
+        iv[0][0] = S; iv[-1][1] = E
+        # E15: snap every cut to the frame grid so video and audio are cut at exactly the same instants (no drift)
+        iv = [[round(s * FPS) / FPS, round(e * FPS) / FPS] for s, e in iv]
+        self.iv = iv
+        self.cuts = sum(b[0] - a[1] > 0.5 / FPS for a, b in zip(iv, iv[1:]))   # real cuts; a zoom change removes no time
+        self.DUR = sum(e - s for s, e in iv)
+        self.TW = [(w, self.remap(s), self.remap(e)) for w, s, e in self.timed]
+        zs, z, last = [], False, 0.0       # punch-in toggles only at real pauses, at most every 1.8 s
+        for i, (s, e) in enumerate(iv):
+            # natural pace: only between sentences and at most every 4 s; tight pace: at every long cut, 1.8 s
+            turn = i in self.turns if natural else i > 0 and s - iv[i - 1][1] >= 0.30
+            if turn and self.remap(s) - last >= (4.0 if natural else 1.8): z = not z; last = self.remap(s)
+            zs.append(z)
+        self.zs = zs
+
+    def tight_iv(self, S, E):
+        """`"pace": "tight"`: the cut before E19, every pause over 0.35 s becomes 0.23 s."""
+        cfg = self.c
         pre, post = cfg.get("pre", 0.08), cfg.get("post", 0.15)
         iv = []
         for s, e in self.REG:
@@ -152,17 +173,45 @@ class Edit:
             keep = iv and any(iv[-1][1] <= a + post + 0.01 and s2 >= b - pre - 0.01 for a, b in cfg.get("keep_pauses", []))
             if iv and (s2 - iv[-1][1] < 0.12 or keep): iv[-1][1] = e2
             else: iv.append([s2, e2])
-        iv[0][0] = S; iv[-1][1] = E
-        # E15: snap every cut to the frame grid so video and audio are cut at exactly the same instants (no drift)
-        iv = [[round(s * FPS) / FPS, round(e * FPS) / FPS] for s, e in iv]
-        self.iv = iv
-        self.DUR = sum(e - s for s, e in iv)
-        self.TW = [(w, self.remap(s), self.remap(e)) for w, s, e in self.timed]
-        zs, z, last = [], False, 0.0       # punch-in toggles only at real pauses, at most every 1.8 s
-        for i, (s, e) in enumerate(iv):
-            if i > 0 and s - iv[i - 1][1] >= 0.30 and self.remap(s) - last >= 1.8: z = not z; last = self.remap(s)
-            zs.append(z)
-        self.zs = zs
+        return iv
+
+    def natural_iv(self, S, E):
+        """E19: a pause keeps the length its place in the sentence asks for, so the video breathes.
+        Sentence end up to `pause_sentence` (0.70 s), after a question or a line of 3 words or fewer up to
+        `pause_beat` (0.90), comma up to `pause_comma` (0.45), no punctuation up to `pause_inside` (0.40).
+        A cut that would save less than `min_cut` (0.30 s) is not made: every cut is a visible jump of her
+        face, and 0.1 to 0.2 s is not worth one. What goes is the middle of the pause: 60 % of the air
+        stays after her word (the sound of it dies out, she breathes), 40 % before the next one."""
+        c, R = self.c, self.REG
+        keep = c.get("keep_pauses", [])
+        lim = {"beat": c.get("pause_beat", 0.90), "sentence": c.get("pause_sentence", 0.70),
+               "comma": c.get("pause_comma", 0.45), "inside": c.get("pause_inside", 0.40)}
+        idx_of = {r: max(v) for r, v in self.groups.items()}   # last word said in each region
+        iv = [[S, E]]; self.cut_log = []; self.turns = set(); last = None
+        for r in range(len(R) - 1):
+            last = idx_of.get(r, last)
+            a, b = R[r][1], R[r + 1][0]; gap = b - a
+            kind = "inside" if last is None else self.pause_kind(last)
+            turn = kind in ("sentence", "beat")
+            if any(a >= k0 - 0.16 and b <= k1 + 0.16 for k0, k1 in keep) or gap - lim[kind] < c.get("min_cut", 0.30):
+                if turn and gap >= 0.30:      # no time is removed, the zoom may change as her next sentence starts
+                    iv[-1][1] = b - 0.1; iv.append([b - 0.1, E]); self.turns.add(len(iv) - 1)
+                continue
+            iv[-1][1] = a + 0.6 * lim[kind]; iv.append([b - 0.4 * lim[kind], E])
+            if turn: self.turns.add(len(iv) - 1)
+            self.cut_log.append((a, gap, lim[kind], kind, self.words[last][0] if last is not None else ""))
+        return iv
+
+    def pause_kind(self, k):
+        """What the pause after word k is: beat, sentence, comma or inside, read from the punctuation."""
+        bare = [w[0].strip("\u201e\u201c\"") for w in self.words]
+        end = bare[k][-1:]
+        if end not in ".?!":
+            return "comma" if end in ",:;" and end else "inside"
+        n, j = 1, k - 1
+        while j >= 0 and bare[j][-1:] not in (".", "?", "!"):
+            n += 1; j -= 1
+        return "beat" if end == "?" or n <= 3 else "sentence"
 
     def fixed_words(self):
         raw = [[w["w"].strip(), w["s"], w["e"]] for s in json.load(open("work/tr.json")) for w in s["words"]]
@@ -232,7 +281,9 @@ class Edit:
         ch, cur = [], []
         for i, (w, s, e) in enumerate(TW):
             if cur and (len(cur) == 3 or len(" ".join(clean(TW[j][0]) for j in cur + [i])) > 17 or s - TW[cur[-1]][2] > 0.45):
-                ch.append(cur); cur = []
+                # E20: a caption never ends on a word that belongs to the next one ("NALAZI U" / "NAŠEM TIJELU")
+                carry = [cur.pop()] if len(cur) > 1 and clean(TW[cur[-1]][0]) in LEAN else []
+                ch.append(cur); cur = carry
             cur.append(i)
             if re.search(r"[.,:;?!]“?$", w): ch.append(cur); cur = []
         if cur: ch.append(cur)
@@ -449,11 +500,24 @@ def book_card_png(cfg, path, top=None):
 
 
 # ---------------------------------------------------------------- render
+def zoom_frame(buf, SW, SH, k, fy=0.30):
+    """One frame of the zoom: the W x H window of the source, k source pixels per output pixel. E11: OpenCV, about twice
+    as fast as PIL's transform and the same picture (tests/unit/test_editor_zoom.py); PIL stays the fallback."""
+    tx, ty = SW / 2 - W / 2 * k, SH * fy - H * fy * k
+    try:
+        import cv2
+    except ImportError:
+        from PIL import Image
+        return Image.frombytes("RGB", (SW, SH), buf).transform((W, H), Image.AFFINE, (k, 0, tx, 0, k, ty), resample=Image.BICUBIC).tobytes()
+    half = (k - 1) / 2      # PIL counts from the pixel's corner, OpenCV from its centre
+    return cv2.warpAffine(np.frombuffer(buf, np.uint8).reshape(SH, SW, 3), np.float32([[k, 0, tx + half], [0, k, ty + half]]), (W, H),
+                          flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE).tobytes()
+
+
 def render(cfg):
-    from PIL import Image
     ed = Edit(cfg); src = cfg["src"]; iv, DUR = ed.iv, ed.DUR
     ed.subs()
-    print(f"{len(iv)} cuts, {DUR:.2f}s", flush=True)
+    print(f"{ed.cuts} cuts, {DUR:.2f}s", flush=True)
     if cfg.get("mix_only") and all(os.path.exists(f) for f in ("work/voice.wav", "work/zoomed.mkv")): return mix(cfg, ed)
     # voice: clean + two pass loudnorm (-14 LUFS: a bit louder, she records quietly)
     fc = [f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={e - s - 0.02:.3f}:d=0.02[a{i}]" for i, (s, e) in enumerate(iv)]
@@ -483,12 +547,40 @@ def render(cfg):
         buf = dec.stdout.read(SW * SH * 3)
         if len(buf) < SW * SH * 3: break
         k = 1 / (cover * z[min(i, len(z) - 1)])
-        img = Image.frombytes("RGB", (SW, SH), buf).transform((W, H), Image.AFFINE,
-              (k, 0, SW / 2 - W / 2 * k, 0, k, SH * fy - H * fy * k), resample=Image.BICUBIC)
-        enc.stdin.write(img.tobytes()); i += 1
+        enc.stdin.write(zoom_frame(buf, SW, SH, k, fy)); i += 1
     enc.stdin.close(); enc.wait()
     print("zoom done", flush=True)
     mix(cfg, ed)
+
+
+def graphics_of(cfg, ed, draw=True):
+    """E22: the HyperFrames graphics of server/graphics as layers for mix. Never an error: without Node, HyperFrames or
+    a graphic that fits, the video goes out as before. draw=False (plan) only says which ones would be left out."""
+    wanted = cfg.get("graphics") or []
+    if not wanted or os.environ.get("MAMA_GRAPHICS") == "0": return []
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "graphics"))
+        import gfx
+        tag = cfg.get("name_tag", NAME_TAG); first = ed.intro_T if cfg.get("intro") else 3.0
+        free_from = first + 5.1 if tag else ed.intro_T + 0.2
+        low_card = cfg.get("card_style", "book") == "book" and cfg.get("card_top", 1355) > 1000
+        free_to = ed.card_t if low_card else ed.DUR - 0.4
+        said = " ".join(w for w, _, _ in ed.TW)
+
+        def when(t):
+            """The moment the caption shows that word: whisper's own starts run up to 0.2 s off, and a drawing next to
+            its word must come with it."""
+            near = min(range(len(ed.words)), key=lambda k: abs(ed.words[k][1] - t), default=None)
+            return ed.TW[near][1] if near is not None and abs(ed.words[near][1] - t) < 0.5 else ed.remap(t)
+        if draw:
+            done = gfx.layers(wanted, when, said, free_from, free_to); out = json.load(open("work/graphics.json", encoding="utf-8"))["left_out"]
+        else:
+            done, out = gfx.schedule(wanted, when, said + " " + gfx.job_text(gfx.Path(".")), free_from, free_to)
+        for d in done: print(f"graphic {d['graphic']} {d['t0']:.2f}-{d['t0'] + d['dur']:.2f}", flush=True)
+        for o in out: print(f"graphic {o['graphic']} LEFT OUT: {o['why']}", flush=True)
+        return [{**d, "top": gfx.TOP} for d in done]
+    except Exception as exc:  # noqa: BLE001 - a decoration must never cost mom her video
+        print(f"graphics LEFT OUT: {exc}", flush=True); return []
 
 
 def mix(cfg, ed):
@@ -530,6 +622,11 @@ def mix(cfg, ed):
         fc = fc.replace(tail, f"[pv{k}];[{ni + k}:v]format=rgba,{fx}[po{k}];[pv{k}][po{k}]overlay=0:0:enable='between(t,{t0:.3f},{t1:.3f})'" + tail)
         extra += ["-loop", "1", "-t", f"{DUR:.3f}", "-i", o["png"]]
         print(f"layer {o['png']} {t0:.2f}-{t1:.2f}", flush=True)
+    for k, g in enumerate(graphics_of(cfg, ed)):
+        tail = f",fade=t=out:st={fo:.3f}:d=0.3,format=yuv420p[vout]"
+        fc = fc.replace(tail, f"[gv{k}];[{ni + len(lay) + k}:v]setpts=PTS-STARTPTS+{g['t0']:.3f}/TB[gg{k}];"
+                        f"[gv{k}][gg{k}]overlay=0:{g['top']}:eof_action=pass:enable='between(t,{g['t0']:.3f},{g['t0'] + g['dur']:.3f})'" + tail)
+        extra += ["-i", g["mov"]]
     out = cfg.get("out", "out.mp4")
     # two pass at a bitrate that lands under max_mb (E1: SendUserFile limit; pipeline passes MAX_MAIL_MB, 25)
     mb = float(cfg.get("max_mb", 28.5))
@@ -745,7 +842,7 @@ def write_timeline(ed, card):
     for s, e in ed.iv:
         segs.append({"src_s": round(s, 3), "src_e": round(e, 3), "out_s": round(acc, 3), "out_e": round(acc + e - s, 3)})
         acc += e - s
-    json.dump({"duration": round(ed.DUR, 3), "cuts": len(ed.iv), "card": round(card, 3),
+    json.dump({"duration": round(ed.DUR, 3), "cuts": ed.cuts, "card": round(card, 3),
                "intro_end": round(getattr(ed, "intro_T", 0.0), 3), "camera_noise": getattr(ed, "reg_log", []),
                "segments": segs}, open("work/plan.json", "w"), ensure_ascii=False, indent=1)
     json.dump([{"w": w, "s": round(s, 3), "e": round(e, 3)} for w, s, e in ed.TW],
@@ -809,8 +906,9 @@ def plan(cfg):
     for r, idx in sorted(ed.groups.items()):
         print(f"{ed.REG[r][0]:6.2f}-{ed.REG[r][1]:6.2f}", " ".join(ed.words[k][0] for k in idx))
     toggles = sum(1 for a, b in zip(ed.zs, ed.zs[1:]) if a != b)
-    print(f"\n{len(ed.iv)} cuts, {ed.DUR:.2f}s, card from {card:.2f}s, zoom toggles {toggles}")
+    print(f"\n{ed.cuts} cuts, {ed.DUR:.2f}s, card from {card:.2f}s, zoom toggles {toggles}")
     write_timeline(ed, card)
+    graphics_of(cfg, ed, draw=False)
     # preview: a source frame near the card time with all overlays
     t_src = next((s + (card - ed.remap(s)) for s, e in ed.iv if ed.remap(s) <= card <= ed.remap(e)), cfg["start"])
     run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t_src + 0.5:.2f}", "-i", cfg["src"], "-frames:v", "1", "-vf",
