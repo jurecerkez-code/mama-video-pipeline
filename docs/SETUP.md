@@ -42,6 +42,7 @@ Your tailnet today probably uses the default policy, which lets every device rea
 - [ ] `%LOCALAPPDATA%\mama-pipeline\.env` from `.env.example`, filled once in Block 0.1 (accounts and keys); later blocks only read it.
 - [ ] Nothing Linux on the laptop: the Linux parts are proven by GitHub Actions (Blocks 3.4 and 6.1).
 - [ ] After every merge: double click `tools\update_laptop.cmd`. It pulls the code, installs the editor's packages, the text reader and the graphics, copies the skill into Hermes' profile and says what did not work. Then start the worker again.
+- [ ] To see what Hermes does with new rules before they go live: `tools\try_hermes.cmd`. It runs golden 1 through a profile and a folder of its own, mails nobody, and puts the video and a report into `golden\hermes-test\`.
 - [ ] Hermes profile `mama` with DeepSeek V4.1 Flash on Nebius for editing and looking (FACTS H15), and the skill `skills/mama-video-auto` (Block 2.1).
 
 ## 3b. Server host (Blocks 6.1 and 6.2, decision D8)

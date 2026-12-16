@@ -32,7 +32,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FONTS = HERE.parent / "editor" / "fonts"
-VERSION = 2                     # change it when a template changes, so old clips are drawn again
+VERSION = 3                     # change it when a template changes, so old clips are drawn again
 W, H, TOP, FPS = 1080, 300, 1335, 30   # the band under the captions (they end at 1320) and above the app's buttons
 MAX = 3
 KINDS = ("list", "compare", "number", "tip", "warn")
@@ -40,7 +40,7 @@ SIGNS = ("=", "≠", ">", "<", "vs")
 HOLD = 1.2                      # seconds a graphic stays complete at the very least
 INK, CREAM, GREEN, ORANGE = "#173a28", "#fbf8f1", "#3e8e41", "#e2681e"
 
-L = f'fill="none" stroke="{INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="ln"'
+L = f'fill="none" stroke="{INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"'
 ICONS = {   # our own line drawings, viewBox 0 0 140 120
     "jar": f'<rect x="38" y="30" width="64" height="80" rx="14" fill="#dfeccb"/><path d="M50 62q10-12 20 0t20 0M48 80q11-12 22 0t22 0M52 97q9-10 18 0t18 0" {L}/><rect x="38" y="30" width="64" height="80" rx="14" {L}/><rect x="44" y="10" width="52" height="18" rx="5" fill="{GREEN}" stroke="{INK}" stroke-width="5"/>',
     "salami": f'<rect x="14" y="44" width="84" height="42" rx="21" fill="#b4473a"/><circle cx="102" cy="65" r="26" fill="#d9705f"/><g fill="#fbe3d6"><circle cx="94" cy="56" r="4.5"/><circle cx="109" cy="60" r="4.5"/><circle cx="98" cy="74" r="4.5"/><circle cx="112" cy="76" r="3.5"/></g><path d="M84 44H35a21 21 0 0 0 0 42H84" {L}/><circle cx="102" cy="65" r="26" {L}/>',
@@ -60,15 +60,15 @@ ICONS = {   # our own line drawings, viewBox 0 0 140 120
     "dot": "",        # no drawing: the tile carries its number, 1 to 4. Never a check mark: a list can be symptoms
     "heart": f'<path d="M70 106C20 72 18 24 48 22C60 21 68 30 70 40C72 30 80 21 92 22C122 24 120 72 70 106Z" fill="#c9483b"/><path d="M70 106C20 72 18 24 48 22C60 21 68 30 70 40C72 30 80 21 92 22C122 24 120 72 70 106Z" {L}/>',
 }
-CHECK = '<path d="M34 64L60 90L108 34" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="ln"/>'
-ALERT = '<path d="M70 26V74" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" pathLength="1" class="ln"/><circle cx="70" cy="98" r="8" fill="#fff"/>'
+CHECK = '<path d="M34 64L60 90L108 34" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>'
+ALERT = '<path d="M70 26V74" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><circle cx="70" cy="98" r="8" fill="#fff"/>'
 
 CSS = f"""@font-face{{font-family:IB;src:url(fonts/Inter-Black.ttf)}}
 @font-face{{font-family:IX;src:url(fonts/Inter-ExtraBold.ttf)}}
 *{{margin:0;box-sizing:border-box}}html,body{{background:transparent}}body{{width:{W}px;height:{H}px;overflow:hidden}}
 #root{{position:relative;width:{W}px;height:{H}px;overflow:hidden;color:{INK}}}
 .card{{position:absolute;top:27px;height:236px;background:{CREAM};border-radius:26px;box-shadow:0 10px 22px rgba(0,0,0,.3);text-align:center;font:28px IX}}
-.ln{{stroke-dasharray:1}}svg{{display:block;margin:20px auto 6px;width:182px;height:156px}}
+svg{{display:block;margin:20px auto 6px;width:182px;height:156px}}
 .side svg{{position:absolute;left:18px;top:24px;margin:0;width:170px;height:146px}}.side .r{{position:absolute;right:26px;top:48px;text-align:right}}
 .side b{{display:block;font:62px/1 IB}}.side .lab{{position:absolute;left:26px;right:26px;bottom:24px;font:36px/1 IX;text-align:right}}
 #sign{{position:absolute;left:490px;top:95px;width:100px;height:100px;border-radius:50%;background:{INK};border:6px solid {CREAM};color:{CREAM};font:54px/82px IB;text-align:center}}
@@ -84,13 +84,16 @@ def esc(s) -> str:
 
 
 def icon(name) -> str:
-    return f'<svg viewBox="0 0 140 120">{ICONS[name]}</svg>' if name in ICONS else ""
+    return f'<svg class="in" viewBox="0 0 140 120">{ICONS[name]}</svg>' if name in ICONS else ""
 
 
 def enter(sel: str, t: float, dx: int = 0) -> str:
-    """The one entrance of the kit: rises, settles with a small overshoot, then the drawing is drawn."""
-    return (f'tl.fromTo("{sel}",{{opacity:0,y:60,x:{dx},scale:.92}},{{opacity:1,y:0,x:0,scale:1,duration:.45,ease:"back.out(1.5)"}},{t:.3f})'
-            f'.fromTo("{sel} .ln",{{strokeDashoffset:1}},{{strokeDashoffset:0,duration:.6,ease:"power2.inOut"}},{t + .1:.3f});')
+    """The one entrance of the kit: the card grows out of its own place and settles without a bounce, its content comes
+    a moment later. It is solid from the third frame on, so her shirt never shows through, and nothing is drawn line by
+    line: an outline that arrived after its colour looked like a fault (Jure, 16 Dec)."""
+    return (f'tl.fromTo("{sel}",{{scale:.55,y:34,x:{dx}}},{{scale:1,y:0,x:0,duration:.5,ease:"power4.out"}},{t:.3f})'
+            f'.fromTo("{sel}",{{opacity:0}},{{opacity:1,duration:.07,ease:"none"}},{t:.3f})'
+            f'.fromTo("{sel} .in",{{scale:.6}},{{scale:1,duration:.5,ease:"back.out(1.4)"}},{t + .07:.3f});')
 
 
 def draw(g: dict, at: list[float]) -> tuple[str, str]:
@@ -105,17 +108,27 @@ def draw(g: dict, at: list[float]) -> tuple[str, str]:
         def tile(i, it):
             longest = max(len(word) for word in it["text"].split())
             size = (28 if len(it["text"]) <= 12 else 23) if drawn else (31 if longest <= 10 else 25)
-            top = icon(it["icon"]) if drawn else f'<div class="no">{i + 1}</div>'
+            top = icon(it["icon"]) if drawn else f'<div class="no in">{i + 1}</div>'
             return (f'<div class="card" id="k{i}" style="left:{x0 + i * (w + gap)}px;width:{w}px;font-size:{size}px;line-height:1.12">'
                     f'{top}{esc(it["text"])}</div>')
-        body = "".join(tile(i, it) for i, it in enumerate(items))
-        return body, "".join(enter(f"#k{i}", at[i]) for i in range(len(items)))
+        # what is there always stands in the middle: the row makes room for the next one while it arrives
+        body = '<div id="row" style="position:absolute;inset:0">' + "".join(tile(i, it) for i, it in enumerate(items)) + "</div>"
+        shift = [(len(items) - 1 - i) * (w + gap) / 2 for i in range(len(items))]
+        js = f'tl.set("#row",{{x:{shift[0]}}},0);'
+        for i in range(1, len(items)):
+            room = min([.6] + [b - at[i] for b in at[i + 1:i + 2]])
+            js += (f'tl.fromTo("#row",{{x:{shift[i - 1]}}},{{x:{shift[i]},duration:{max(.1, room):.3f},ease:"power3.out",'
+                   f'immediateRender:false}},{at[i]:.3f});')
+        return body, js + "".join(enter(f"#k{i}", at[i], -(w + gap) // 4 if i else 0) for i in range(len(items)))
     if k == "compare":
         one = lambda i, s: (f'<div class="card side" id="k{i}" style="left:{48 if i == 0 else 576}px;width:456px">{icon(s.get("icon"))}'
                             f'<div class="r"><b>{esc(s["big"])}</b></div><div class="lab">{esc(s["text"])}</div></div>')
         sign = {"vs": "vs"}.get(g["sign"], g["sign"])
-        body = one(0, g["left"]) + one(1, g["right"]) + f'<div id="sign"{" style=font-size:38px" if sign == "vs" else ""}>{esc(sign)}</div>'
-        return body, enter("#k0", at[0], -60) + enter("#k1", at[1], 60) + (
+        body = f'<div id="first" style="position:absolute;inset:0">{one(0, g["left"])}</div>' + one(1, g["right"]) + f'<div id="sign"{" style=font-size:38px" if sign == "vs" else ""}>{esc(sign)}</div>'
+        # the first one waits in the middle and makes room when the second is named
+        move = max(at[0] + .3, at[1] - .12)
+        return body, enter("#k0", at[0]) + enter("#k1", at[1]) + (
+            f'tl.set("#first",{{x:264}},0);tl.fromTo("#first",{{x:264}},{{x:0,duration:.5,ease:"power3.out",immediateRender:false}},{move:.3f});'
             f'tl.fromTo("#sign",{{scale:.3,opacity:0}},{{scale:1,opacity:1,duration:.35,ease:"back.out(2)"}},{at[1] + .45:.3f});')
     if k == "number":
         n = re.sub(r"\s", "", str(g["big"]))
@@ -128,7 +141,7 @@ def draw(g: dict, at: list[float]) -> tuple[str, str]:
         return body, js
     color, mark = (GREEN, CHECK) if k == "tip" else (ORANGE, ALERT)
     body = (f'<div class="card say" id="say" style="left:90px;width:900px"><div class="badge" style="background:{color}">'
-            f'<svg viewBox="0 0 140 120">{mark}</svg></div><p>{esc(g["text"])}</p></div>')
+            f'<svg class="in" viewBox="0 0 140 120">{mark}</svg></div><p>{esc(g["text"])}</p></div>')
     return body, enter("#say", at[0])
 
 
@@ -138,7 +151,8 @@ def page(g: dict, at: list[float], dur: float) -> str:
             f'<script src="gsap.min.js"></script><style>{CSS}</style></head><body><div id="root" data-composition-id="main" data-start="0" '
             f'data-duration="{dur:.3f}" data-width="{W}" data-height="{H}"><div id="all" style="position:absolute;inset:0">{body}</div></div>'
             f'<script>window.__timelines=window.__timelines||{{}};const tl=gsap.timeline({{paused:true}});{js}'
-            f'tl.to("#all",{{y:40,opacity:0,duration:.3,ease:"power2.in"}},{dur - .32:.3f});tl.set({{}},{{}},{dur:.3f});'
+            f'tl.to("#all",{{scale:.88,y:34,transformOrigin:"50% 60%",duration:.26,ease:"power2.in"}},{dur - .27:.3f})'
+            f'.to("#all",{{opacity:0,duration:.1,ease:"none"}},{dur - .11:.3f});tl.set({{}},{{}},{dur:.3f});'
             f'window.__timelines["main"]=tl;</script></body></html>')
 
 

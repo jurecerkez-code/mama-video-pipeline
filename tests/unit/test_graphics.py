@@ -81,7 +81,7 @@ def test_her_text_cannot_become_code():
 def test_a_list_without_drawings_is_numbered_and_never_ticked_off():
     symptoms = {"kind": "list", "items": [{"t": 1, "text": "nesanica", "icon": "dot"}, {"t": 2, "text": "tjeskoba"}]}
     page = gfx.page(symptoms, [0.1, 1.1], 5)
-    assert '<div class="no">1</div>' in page and '<div class="no">2</div>' in page and "<svg" not in page
+    assert '<div class="no in">1</div>' in page and '<div class="no in">2</div>' in page and "<svg" not in page
     mixed = gfx.page({"kind": "list", "items": [{"t": 1, "text": "riba", "icon": "fish"}, {"t": 2, "text": "ostalo"}]}, [0.1, 1.1], 5)
     assert "<svg" not in mixed
 
@@ -109,3 +109,17 @@ def test_a_badly_written_graphic_never_holds_a_video(tmp_path):
     reasons = gate.check(tmp_path, CFG, dec, {"MAMA_VLM_GATE": "0", "scripts": []})
     assert not [r for r in reasons if "shemu" in r]
     assert [r for r in gate.check(tmp_path, CFG, {**dec, "title": 5}, {"MAMA_VLM_GATE": "0", "scripts": []}) if "shemu" in r]
+
+
+def test_a_graphic_comes_with_the_caption_of_its_word(tmp_path, monkeypatch, capsys):
+    """Whisper's raw start and the caption differ by up to 0.2 s; the drawing follows the caption (Jure, 16 Dec)."""
+    from types import SimpleNamespace
+    sys.path.insert(0, str(ROOT / "server" / "editor"))
+    import mama_video
+    monkeypatch.chdir(tmp_path)
+    ed = SimpleNamespace(intro_T=3.0, card_t=80.0, DUR=90.0, words=[["fermentiranoj", 20.0, 21.0], ["ribi", 22.0, 22.5]],
+                         TW=[("fermentiranoj", 20.2, 21.2), ("ribi", 22.2, 22.7)], remap=lambda t: t)
+    monkeypatch.delenv("MAMA_GRAPHICS", raising=False)
+    mama_video.graphics_of({"graphics": [LIST]}, ed, draw=False)
+    start = float(re.search(r"graphic 1 (\d+\.\d+)", capsys.readouterr().out).group(1))
+    assert start == pytest.approx(20.2 - 0.15, abs=0.04)

@@ -413,3 +413,5 @@ Wrong in the code before, found while reading it for this:
 - maintenance deleted before it archived
 
 Surprises: the two approved videos histamin and burnout went out mirrored; nobody saw that the diploma and the shirt read backwards. On the first render of golden 4 a list of symptoms had green check marks, as if insomnia were good: lists without drawings carry numbers now. RapidOCR would have overwritten the headless OpenCV, so it is installed without its dependencies.
+
+Later the same day: Jure liked the pace and called the list animation clunky. Looked at frame by frame: the outline of a drawing came half a second after its colour and then all at once, the card came after its caption because whisper's raw times were used, her shirt showed through it, and the first card stood alone in a corner. All four are gone (`server/graphics/MOTION.md`). New `tools/try_hermes.cmd`: one recording through Hermes next to the running pipeline.

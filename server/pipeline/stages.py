@@ -298,7 +298,7 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
     task = job / "task.md"
     if not task.exists():
         write_task(job)
-    cmd = [exe, "-p", "mama", "chat", "--oneshot", "-Q", "--query-file", task.as_posix(),
+    cmd = [exe, "-p", os.environ.get("MAMA_HERMES_PROFILE") or "mama", "chat", "--oneshot", "-Q", "--query-file", task.as_posix(),
            "-s", "mama-video-auto", "--max-turns", str(max_turns), "--run-budget", str(budget)]
     print("$ " + " ".join(cmd), flush=True)
     log_path = job / "work" / "hermes.log"

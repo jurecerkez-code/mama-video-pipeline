@@ -566,10 +566,16 @@ def graphics_of(cfg, ed, draw=True):
         low_card = cfg.get("card_style", "book") == "book" and cfg.get("card_top", 1355) > 1000
         free_to = ed.card_t if low_card else ed.DUR - 0.4
         said = " ".join(w for w, _, _ in ed.TW)
+
+        def when(t):
+            """The moment the caption shows that word: whisper's own starts run up to 0.2 s off, and a drawing next to
+            its word must come with it."""
+            near = min(range(len(ed.words)), key=lambda k: abs(ed.words[k][1] - t), default=None)
+            return ed.TW[near][1] if near is not None and abs(ed.words[near][1] - t) < 0.5 else ed.remap(t)
         if draw:
-            done = gfx.layers(wanted, ed.remap, said, free_from, free_to); out = json.load(open("work/graphics.json", encoding="utf-8"))["left_out"]
+            done = gfx.layers(wanted, when, said, free_from, free_to); out = json.load(open("work/graphics.json", encoding="utf-8"))["left_out"]
         else:
-            done, out = gfx.schedule(wanted, ed.remap, said + " " + gfx.job_text(gfx.Path(".")), free_from, free_to)
+            done, out = gfx.schedule(wanted, when, said + " " + gfx.job_text(gfx.Path(".")), free_from, free_to)
         for d in done: print(f"graphic {d['graphic']} {d['t0']:.2f}-{d['t0'] + d['dur']:.2f}", flush=True)
         for o in out: print(f"graphic {o['graphic']} LEFT OUT: {o['why']}", flush=True)
         return [{**d, "top": gfx.TOP} for d in done]
