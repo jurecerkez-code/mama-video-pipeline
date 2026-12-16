@@ -19,6 +19,11 @@ jobs:
         run: sudo env MAMA_ADMIN_USER="$USER" DATA_DIR="$RUNNER_TEMP/mama-data" bash server/deploy/bootstrap.sh --ci
       - name: Three-second editor render, including bundled fonts
         run: PYTHONPATH= server/.venv/bin/python tools/smoke_editor.py "$RUNNER_TEMP/editor-smoke"
+      - name: Graphics and the mirror check work on a fresh server (E21, E22)
+        run: |
+          PYTHONPATH= server/.venv/bin/python server/graphics/gfx.py demo "$RUNNER_TEMP/gfx"
+          ls -la "$RUNNER_TEMP/gfx"
+          PYTHONPATH= server/.venv/bin/python -c "from rapidocr_onnxruntime import RapidOCR; RapidOCR(); print('text reader ok')"
       - name: Inbox health and queue
         run: |
           PYTHONPATH= python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8787/v1/health').read().decode())"
@@ -47,7 +52,7 @@ jobs:
           mamactl jobs | grep -q TEST
       - name: Timers are enabled (D20)
         run: |
-          for t in mama-maintenance.timer mama-health.timer mama-update.timer; do test "$(systemctl is-enabled $t)" = enabled; done
+          for t in mama-maintenance.timer mama-health.timer mama-update.timer mama-selftest.timer; do test "$(systemctl is-enabled $t)" = enabled; done
           systemctl list-timers 'mama-*' --no-pager
       - name: Maintenance cleans old render layers, the disk guard cleans at once (D20)
         run: |

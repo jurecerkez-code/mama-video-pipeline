@@ -230,7 +230,7 @@ Known limit (13 Dec 2026): the page answers only on the tailnet, so the link wor
 
 Later (D16, option C): try `v2` (FACTS P7) on the Linux server host as a second viewer; never `v2 push` mom's footage.
 
-Modes (`mamactl mode shadow|auto`): in `shadow`, a passed gate mails Jure only, and Jure forwards. In `auto`, it mails mom and sends a notice to Jure. Self test jobs (device `selftest`) mail Jure in both modes.
+Modes (`mamactl mode shadow|auto`): in `shadow`, a passed gate mails Jure only, and Jure forwards. In `auto`, it mails mom and sends a notice to Jure. Self test jobs (device `selftest`) mail Jure in both modes: mom gets a mail only when the pipeline and the job itself are both in `auto`.
 
 ### Planned on 12 December (D17 to D19)
 
@@ -267,7 +267,7 @@ Flags from the Hermes CLI reference ([FACTS H1, H2, H7, H14](FACTS.md#hermes-age
 - **Approvals**: in a `--oneshot` run nobody can approve. Hermes' default `approvals.single_query_mode: deny` blocks a dangerous command and the agent must find another way, so a job never hangs waiting ([FACTS H6](FACTS.md#hermes-agent)). The profile also gets an `approvals.deny` list that even `--yolo` cannot override. Never run the worker's Hermes with `--yolo`.
 - **Isolation** ([FACTS H3](FACTS.md#hermes-agent)): a Hermes profile is not a sandbox. On the server host Hermes runs as its own Linux user `mamaedit`, started by the worker with an environment that holds no secret: it can write only the job folder, reads the repo, and cannot read `/etc/mama-pipeline/.env`. It has no way out at all: it ends by writing `decision.json`, and the worker renders, checks and sends. On the Windows build machine there is no isolation; acceptable because only the golden test videos are there, and the worker still starts Hermes without any secret in its environment.
 - **Time limit**: 60 minutes per session. The worker stops Hermes after that and holds the job with `hermes_timeout`. A session that ends without a decision also holds the job.
-- **Fake editor for module tests** (`MAMA_FAKE_EDITOR=1` in `.env`): instead of starting Hermes, the decide stage writes a minimal valid `decision.json` and `config.json`, and the render stage copies the first clip as `out.mp4`. Upload, app and Tailscale tests (modules M3 and M4) then finish in minutes and do not depend on Hermes. The gate marks such jobs as fake and they only ever mail Jure. The GitHub Actions jobs use the same switch. Never set in production; `mamactl e2e` refuses to pass while it is on.
+- **Fake editor for module tests** (`MAMA_FAKE_EDITOR=1` in `.env`): instead of starting Hermes, the decide stage writes a minimal valid `decision.json` and `config.json`, and the render stage copies the first clip as `out.mp4`. Upload, app and Tailscale tests (modules M3 and M4) then finish in minutes and do not depend on Hermes. The gate marks such jobs as fake and they only ever mail Jure. The GitHub Actions jobs use the same switch. Never set in production; `mamactl selftest` refuses to pass while it is on.
 - Hermes never asks questions: nobody is there. When unsure it ends with `"hold": true` and a Croatian `hold_reason` in `decision.json` (rules in the skill).
 - The skill is the single source of truth for how mom's videos look and how decisions are made. Improving the edits means improving `skills/mama-video-auto/SKILL.md`, then rerunning the golden set. When the skill has to work around an editor bug, the bug becomes a listed editor change and the workaround leaves the skill.
 
@@ -342,11 +342,17 @@ A failed measurement goes back to Hermes once, like the checks above.
 - Attachment only in v1. The editor's size target is lowered from Claude's 28.5 MB to 25 MB (`max_mb` in config, decision D4) because Gmail's SMTP server takes messages up to 35,882,577 bytes after base64 encoding (about 1.37 times the file, FACTS M2).
 - If Gmail ever drops app passwords, switch the sender to Gmail API with OAuth; the deliver stage is the only code that changes.
 
+### Graphics and the mirror check (E21, E22)
+
+- **Mirror check:** `prepare` joins the clips, reads the text in six frames as it is and flipped (`server/editor/mirror.py`, RapidOCR on the machine), and joins again with `--hflip` only when the flipped picture clearly reads better. `task.md` says what it decided. No readable text: nothing changes.
+- **Graphics:** Hermes writes at most three `graphics` in `decision.json` (kind, words, second). `server/graphics/gfx.py` checks them (her words and numbers, time to read, not over the name tag or the booking card), HyperFrames draws each as a transparent clip of a few seconds, and the editor lays it over the picture in the final mix. Hermes never writes HTML. Anything that fails is left out, with the reason in `work/graphics.json`; the video goes out without it.
+- Node comes from pip (`nodejs-wheel`) next to the editor's Python, HyperFrames and GSAP from `package-lock.json`: `python server/graphics/gfx.py install` on Windows and Linux. The weekly health message says when one of the two helpers is off.
+
 ## 9. Notifications and monitoring
 
 - Telegram Bot API message to Jure on `done`, `held`, `failed`, with job id, title and the command to retry. Use a dedicated bot or Alfred's bot token.
 - Optional: the worker pings a Healthchecks.io check every 5 min; if the server dies, Healthchecks mails Jure. This is the only way to learn about a dead server without mom noticing first.
-- Weekly self test (Block 4.2): every Sunday 06:00 `mamactl e2e` uploads golden video 1 through the inbox as device `selftest`, lets Hermes edit it, runs the gate and mails Jure. The Telegram result says pass or fail and how long each stage took. It catches what breaks silently: an expired app password, a renamed model, a full disk, a Hermes update.
+- Weekly self test (Block 4.2): every Sunday 06:00 `mamactl selftest` uploads golden video 1 through the inbox as device `selftest`, lets Hermes edit it, runs the gate and mails Jure. The Telegram result says pass or fail and how long each stage took. It catches what breaks silently: an expired app password, a renamed model, a full disk, a Hermes update. A self test job is deleted by the next maintenance and is never archived. The worker service does the work when it runs; a lock file (`data/worker.lock`) keeps two workers from taking the same job.
 
 ## 10. Security
 
@@ -357,7 +363,7 @@ A failed measurement goes back to Hermes once, like the checks above.
 - Data sent to Nebius: transcript text, script text and still images (contact sheets, candidate frames, cover and preview frames, frames cut from `out.mp4`). No video, no audio. At most 20 images per Hermes session and 6 per gate attempt (decision D15).
 - Hermes profile `mama` has no mail, messaging or web tools and runs as the Linux user `mamaedit`, which can write only `/data/jobs`, cannot read the `.env` and is started with an environment that holds no secret. It has no way out: it ends by writing `decision.json`, and the worker (user `mama`) renders, checks and sends. The only sudo rule lets the user `mama` start `hermes` as `mamaedit`.
 - Hermes' own Nebius key lives in `mamaedit`'s Hermes `.env`; it can spend AI credits but cannot send anything.
-- Retention: raw packages on the server deleted 30 days after `done`; finals kept.
+- Retention (D21, D22), all only with a finished video that is also in the archive when `ARCHIVE_DIR` is set: raw clips 7 days after `done`; the joined `src.mp4` after 30 days, because the correction link in the mail lives 30 days and needs it; held and failed jobs after 30 days, and only 7 days after a Telegram about them. Finals and versions are kept.
 
 ## 11. Deployment
 
@@ -365,11 +371,11 @@ A failed measurement goes back to Hermes once, like the checks above.
   - `mama-inbox.service`: `uvicorn inbox.app:app` from the repo's venv, bound to the Tailscale IP, `Restart=always`
   - `mama-worker.service`: `python -m pipeline.worker`, `Restart=always`, `Nice=10` and `CPUQuota` to leave room for Hermes' other work and Honcho
   - `mama-maintenance.timer`: daily `mamactl maintenance` (retention, disk check, device report age, `mamactl client sync`)
-  - `mama-e2e.timer`: weekly `mamactl e2e`, Sunday 06:00
+  - `mama-selftest.timer`: weekly `mamactl selftest`, Sunday 06:00
   - `mamactl` is a console script in the venv, linked to `/usr/local/bin/mamactl`
   - install and update: `server/deploy/install.sh` (idempotent: venv, deps, prefetch models, copy units, `systemctl enable --now`; `--whisper-from <folder>` installs a Croatian model already converted on the build machine)
 - **Build machine** (Phases 0 to 5): Jure's Windows laptop, directly. Inbox and worker run in two terminals (`mamactl dev` starts the inbox, `mamactl worker` the worker); the app reaches the inbox as `localhost:8787`. From Block 4.3 the inbox binds to the laptop's Tailscale IP and a second device (the MacBook) uploads over Tailscale, the same path mom's laptop uses later; Windows asks once whether Python may accept connections (allow private networks only). Server code is written to run on Windows and Linux.
-- **Linux proof in GitHub Actions**: job `server-install` (Block 3.4) runs `install.sh` on a fresh Ubuntu 24.04 with a fake Hermes and a synthetic test clip, checks the services, kills the worker, sees it restart, runs a job to `done`; job `bootstrap` (Block 6.1) runs `bootstrap.sh --ci` twice on a fresh Ubuntu 24.04 and ends with pytest and `mamactl e2e`.
+- **Linux proof in GitHub Actions**: job `server-install` (Block 3.4) runs `install.sh` on a fresh Ubuntu 24.04 with a fake Hermes and a synthetic test clip, checks the services, kills the worker, sees it restart, runs a job to `done`; job `bootstrap` (Block 6.1) runs `bootstrap.sh --ci` twice on a fresh Ubuntu 24.04 and ends with pytest and `mamactl selftest`.
 - **Server host** (Blocks 6.1 and 6.2, decision D8): Ubuntu Server 24.04 LTS on the ProBook or on an old laptop at mom's. `server/deploy/bootstrap.sh` turns a fresh install into the server, started by Hermes through `server/deploy/HANDOVER.md`:
   1. system updates, unattended security upgrades, firewall allowing only SSH and Tailscale
   2. checks that Tailscale is logged in (Jure ran `sudo tailscale up` himself in HANDOVER part C); Jure tags it `video-server` in the admin console and disables its key expiry by hand
@@ -378,8 +384,8 @@ A failed measurement goes back to Hermes once, like the checks above.
   5. Linux users `mama` (runs both services, owns `/data`) and `mamaedit` with Hermes, profile `mama` (tool calling model, `auxiliary.vision`, skill, `approvals.deny`), and the one sudo rule that lets `mama` start `hermes` as `mamaedit`; only `NEBIUS_API_KEY` and the two model names are copied from `/etc/mama-pipeline/.env` into `mamaedit`'s Hermes settings
   6. checks that `/etc/mama-pipeline/.env` exists, owned by `root:mama` with mode 640, and every key filled (written before by `server/deploy/secrets.sh`, which Jure runs himself, so no secret passes through Hermes); never prints values
   7. `install.sh`: services and timers
-  8. `pytest -q tests` and `mamactl e2e`, then a short report (versions, timings, battery limit yes or no)
-- **Heals and cleans itself (D20, Block 3.5):** hardware watchdog; Healthchecks ping every 5 minutes; `mama-maintenance.timer` deletes render layers 7 days after `done` and raw clips after 30 days, caps journald at 500 MB, clears caches and old Hermes logs, and guards the disk (below 15 % free: clean and Telegram; below 5 GB: the inbox answers `507`); a weekly health report on Telegram; nightly update from the newest `server-v*` tag with `mamactl e2e` and a rollback to the previous tag on failure; a weekly copy of finals and versions to the archive disk.
+  8. `pytest -q tests` and `mamactl selftest`, then a short report (versions, timings, battery limit yes or no)
+- **Heals and cleans itself (D20, Block 3.5):** hardware watchdog; Healthchecks ping every 5 minutes; `mama-maintenance.timer` deletes render layers 7 days after `done` and raw clips after 7 (section 10), caps journald at 500 MB, clears caches and old Hermes logs, and guards the disk (below 15 % free: clean and Telegram; below 5 GB: the inbox answers `507`); a weekly health report on Telegram; nightly update from the newest `server-v*` tag with `mamactl selftest` and a rollback to the previous tag on failure; a weekly copy of finals and versions to the archive disk.
 - Moving the server host later = run `bootstrap.sh` on the new machine, copy `/data`, move the Tailscale tag and name. The apps do not change because they talk to the tailnet name `video-server`. When the server host is at mom's, her laptop and the server are on the same home network and Tailscale connects them directly, so uploads take minutes.
 
 ## 12. CLI: mamactl
@@ -396,7 +402,9 @@ mamactl resend <job> [--to jure|mom]
 mamactl submit <job>           (worker, or Jure by hand) run the gate on a rendered job; on pass send the video
 mamactl hold <job> <reason>    (Jure) stop the job; Hermes holds through decision.json instead
 mamactl approve <job>          send a held job's render to mom (if it was rendered)
-mamactl e2e                    full self test through the inbox, mails Jure only
+mamactl e2e <folder>           one folder of clips all the way to a sent video, mailed to Jure only
+mamactl selftest [--send]       e2e on SELFTEST_DIR from the .env (weekly timer, and after every update); exit 3 when it is not set
+mamactl correction list|add|rule|drop   the notebook of corrections: what Jure and mom corrected and what came of it (D22)
 mamactl dev                    build machine only: start the inbox in the foreground (the worker: mamactl worker)
 mamactl mode shadow|auto
 mamactl device add <name>       create a device token for a client

@@ -60,7 +60,8 @@ def clean_env() -> dict:
     """Child processes must not inherit this laptop's Hermes site-packages (they shadow numpy, PIL)."""
     e = dict(os.environ)
     e.pop("PYTHONPATH", None)
-    for key in ("WHISPER_MODEL", "WHISPER_THREADS", "WHISPER_GLOSSARY", "MAMA_RENDER_PRESET", "MAMA_BATCH_FRAMES", "MAMA_MUSIC"):
+    for key in ("WHISPER_MODEL", "WHISPER_THREADS", "WHISPER_GLOSSARY", "MAMA_RENDER_PRESET", "MAMA_BATCH_FRAMES", "MAMA_MUSIC",
+                "MAMA_GRAPHICS", "HYPERFRAMES_BROWSER_PATH"):
         value = config.load().get(key)
         if value:
             e[key] = value
@@ -118,6 +119,11 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         f"skill_dir: {SKILL_DIR.as_posix()}",
         f"kind: {m.get('kind', 'single')}",
     ]
+    try:
+        seen = json.loads((job / "work" / "mirror.json").read_text(encoding="utf-8")).get("verdict")
+        lines.append(f"mirror: {MIRROR_LINE.get(seen, MIRROR_LINE['unknown'])}")
+    except (OSError, ValueError):
+        pass  # a job from before E21
     if m.get("name"):
         lines.append(f"name: {m['name']}")
     lines.append(f"parts: {m.get('parts', 1)}")
@@ -198,6 +204,26 @@ def attachments_text(pkg: Path) -> list[str]:
     return out
 
 
+def mirror(job: Path, video: Path) -> dict:
+    """E21: did the camera record mirrored? The answer goes to work/mirror.json and into task.md. The check never
+    stops a job: without a clear answer the picture stays as it was recorded. MAMA_MIRROR=0 switches it off."""
+    out = {"verdict": "unknown"}
+    if (config.load().get("MAMA_MIRROR") or "1") != "0":
+        try:
+            r = subprocess.run([editor_python(), str(EDITOR.with_name("mirror.py")), str(video)], capture_output=True,
+                               text=True, encoding="utf-8", errors="replace", timeout=600, env=clean_env())
+            out = json.loads(r.stdout.strip().splitlines()[-1])
+        except (OSError, ValueError, IndexError, subprocess.SubprocessError) as exc:
+            out["note"] = f"check failed: {exc}"[:200]
+    (job / "work" / "mirror.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    return out
+
+
+MIRROR_LINE = {"mirrored": "turned back: the camera recorded mirrored, src.mp4 is already right. Never flip it again",
+               "normal": "right way round, checked on text in the frame",
+               "unknown": "not checked: no readable text in the frame. If a logo reads backwards, say it in notes_for_jure"}
+
+
 def prepare(job: Path, con=None) -> None:
     """Join the clips into src.mp4 and write task.md."""
     m = manifest_of(job)
@@ -216,6 +242,8 @@ def prepare(job: Path, con=None) -> None:
     if part.exists():
         part.unlink()
     run_editor(job, "join", str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
+    if mirror(job, part)["verdict"] == "mirrored":   # E21: turned back before anything looks at the picture
+        run_editor(job, "join", "--hflip", str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
     os.replace(part, job / "src.mp4")
     write_task(job)
     if con is not None:

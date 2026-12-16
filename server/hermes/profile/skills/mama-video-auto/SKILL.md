@@ -120,6 +120,7 @@ always plays at 1x, whole, with air after it.
    | `intro` | `{"title": title, "sub": subtitle, "y": intro_y, "until_word": until_word, "tags": []}` (no `credentials`: her titles are the E13 name tag) |
    | `series` | `series_label` (series only) |
    | `notes` | `notes` (recipe only) |
+   | `graphics` | `graphics` (optional, see Graphics below) |
    | `zoom`, `max_mb`, `out` | `"punch"`, `25`, `"out.mp4"` (series: `"out_<n>.mp4"`) |
 
    A series has one `decision_<n>.json` and one `config_<n>.json` per part.
@@ -198,6 +199,25 @@ always plays at 1x, whole, with air after it.
 
 **missing_script_lines**: script sentences that are not in the transcript.
 
+## Graphics (E22, optional, at most 3)
+
+A small drawing under the captions, only where it makes her sentence clearer. Most videos need 1 or 2, some none: no graphic is better than a weak one. Write them as `graphics` in `decision.json` and copy the same list into `config.json`. The editor draws them from five fixed templates; you never write HTML and never draw yourself.
+
+| kind | when she | example |
+|---|---|---|
+| `list` | names 2 to 4 things one after another | `{"kind": "list", "items": [{"t": 17.4, "text": "fermentirano", "icon": "jar"}, {"t": 20.1, "text": "riba", "icon": "fish"}]}` |
+| `compare` | compares two things | `{"kind": "compare", "sign": "=", "left": {"t": 30.2, "big": "37 g", "text": "čipsa"}, "right": {"t": 32.0, "big": "230 g", "text": "krumpira"}}` |
+| `number` | says one number that matters | `{"kind": "number", "t": 41.0, "big": "200", "unit": "kcal", "text": "u obje porcije"}` |
+| `tip` | gives advice to remember | `{"kind": "tip", "t": 70.3, "text": "Svježe meso, riba, riža i povrće"}` |
+| `warn` | says when to see a doctor or what to avoid | `{"kind": "warn", "t": 49.2, "text": "Otežano disanje: hitna medicinska pomoć"}` |
+
+- `t` is the second in `src` when she starts that word (`s` in `tr.json`). Every part of a list comes with its own word.
+- Only her words and her numbers, in correct Croatian. The editor leaves out a graphic with a number she never said, and one where most words are not hers. Never add a medical claim.
+- Signs for `compare`: `=`, `≠`, `>`, `<`, `vs`. Icons: `jar`, `salami`, `fish`, `wine`, `bread`, `apple`, `leaf`, `milk`, `egg`, `cheese`, `nut`, `water`, `oil`, `chips`, `potato`, `dot`, `heart`. No icon fits: use `dot`.
+- `plan` prints `graphic 1 18.13-25.77` for each one that is drawn and `LEFT OUT` with the reason for the others. The usual reason is time: the name tag, the booking card and the graphics share one band, so a graphic waits until the name tag has gone and ends before the card. Move it to another sentence or drop it.
+- Not over food she shows at the bottom of the picture (look at the frame at `t`), and not in a recipe where a `notes` box is on screen at the same time.
+- A graphic that cannot be drawn never stops a video: it is left out, the reason is in `work/graphics.json`.
+
 ## Series (kind `series`)
 - The task gives the series name, the number of parts N and the scripts: one per part (some or all may be empty), or, when `scripts_combined` is true, one text holding all parts. Split a combined text into parts first (headings like "Dio 1" or "1.", or where the topic changes), then match each part's text to the clips by the transcript. If the texts and the recording do not line up into N parts, hold and say what you found.
 - The clips are usually consecutive paragraphs recorded in order, not retakes: join them in recording order.
@@ -237,7 +257,7 @@ When `task.md` has a section "Jure's corrections for version vN", someone watche
 ## Lessons from Claude's edits (Dec 2026)
 
 Full step by step reasoning: `references/claude-workflow.md`. The short rules:
-- **Mirrored recording.** Zoom into the shirt logo in every clip: when "NutricentarZg" reads backwards, the camera recorded mirrored (all clips of 9 Dec, talking and overhead). Rebuild the source with `python3 <editor> join --hflip src.mp4 <clips in play order>` (E14). Audio and timing do not change, so the transcript stays valid. Say it in `notes_for_jure`.
+- **Mirrored recording (E21).** The prepare stage reads the diplomas and the shirt and turns a mirrored recording back by itself; `task.md` says so in the line `mirror:`. When it says `turned back`, `src.mp4` is already right: never flip it again. When it says `not checked`, no text was readable: zoom into the shirt logo or any writing in the room, and only when it reads backwards rebuild the source with `python3 <editor> join --hflip src.mp4 <clips in play order>` (E14). Audio and timing do not change. Say it in `notes_for_jure`.
 - **Holes in the transcript.** Whisper can skip a whole stretch without an error (the first 30 s of a 1:50 clip). Compare the speech regions with the words: speech without words is a hole, not silence. Sources over about 4 min also get whisper OOM killed on 8 GB; transcribe in windows of 15 to 70 s cut in silences, one process per window.
 - **Invented phrases.** In near silence and over kitchen noise whisper writes YouTube lines that she never says: "Hvala što pratite kanal", "Pogledajte naš kanal", "Uvijek će se uvijek učiniti", "ću ću ću". Delete them with a fix whose `to` is `[]`.
 - **An uncertain word.** Transcribe 8 to 25 s around it again WITHOUT loudnorm, first with no prompt, then with each candidate sentence as `initial_prompt`; the highest `avg_logprob` wins. When the winner is nonsense for the topic ("na krvni život"), write the word that fits the meaning ("na krvne žile") and list it in `notes_for_jure`. "na druće ulje" over hot oil is "Na vruće ulje".

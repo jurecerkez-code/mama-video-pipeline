@@ -116,7 +116,7 @@ Done when: golden video 1 renders with the kit (name tag, booking card, outro), 
 
 **Block 1.5 Render in layers** (decision D18)
 - [ ] Render in three layers, each kept with a fingerprint of its inputs: cuts and zoom (`zoomed.mkv`), voice, and text, brand and final mix; a change reuses every layer whose inputs did not change
-- [ ] Faster zoom (E11: OpenCV instead of a Python loop per frame), the same picture (SSIM 0.98 or more against the old way)
+- [x] Faster zoom (E11: OpenCV instead of PIL per frame), the same picture (16 Dec: mean difference 0.5 of 255, about twice as fast)
 - [ ] Measure on golden video 1: a full render and a title change alone, before and after; write the times into BUILD_LOG
 
 Done when: a title change on golden video 1 renders in a few minutes instead of the full time, and both renders look the same as before.
@@ -185,14 +185,14 @@ Done when: Hermes' golden video arrives in your mail and Telegram says done. The
 **Block 3.4 Runs by itself (Linux services, proven in GitHub Actions)**
 - [x] `server/deploy/install.sh`: systemd services `mama-inbox` and `mama-worker` as user `mama` (start on boot, `Restart=always`), the `.env` readable for group `mama` only (640), the daily maintenance timer with retention, the Healthchecks ping in the worker
 - [x] GitHub Actions job `server-install` on a fresh Ubuntu 24.04: runs `install.sh` with test settings, a fake Hermes and a 10 second synthetic test clip; checks both services are active. Runs only when `server/` changes or by hand, to stay inside the free Actions allowance (FACTS B6)
-- [x] In that job: kill the worker and see systemd restart it, and `mamactl enqueue` a folder so it arrives as a `received` job. One clip all the way to `done` is `mamactl e2e` on the server host (Block 6.2), because it needs the real models, a Hermes session and a mail account, and faking those three in CI would prove nothing
+- [x] In that job: kill the worker and see systemd restart it, and `mamactl enqueue` a folder so it arrives as a `received` job. One clip all the way to `done` is `mamactl selftest` on the server host (Block 6.2), because it needs the real models, a Hermes session and a mail account, and faking those three in CI would prove nothing
 
 Done when: the `server-install` job is green on GitHub.
 
 **Block 3.5 Heals and cleans itself** (decision D20)
 - [x] Daily maintenance timer: render layers deleted 7 days after `done`, raw clips after 30 days (the command exists), journald capped at 500 MB, package and pip caches, Hermes logs older than 30 days; disk guard: below 15 % free it cleans at once and sends a Telegram, below 5 GB the inbox answers `507` and the app waits
 - [ ] Hardware watchdog, the Healthchecks ping every 5 minutes, a weekly Telegram health report (free disk, disk health, battery, jobs, versions). On the Windows build machine the same idea is done: `tools/inbox_dev.cmd` and `tools/uploader_dev.cmd` restart the inbox and the uploader ten seconds after any exit, and two Startup entries run those at logon (a Windows Update restart at 05:25 on 13 Dec had left both dead; killing the inbox proved it listens again 18 s later)
-- [x] Nightly update from the newest `server-v*` tag: `install.sh`, then `mamactl e2e`; on a failure back to the previous tag and a Telegram; every week finals and versions are copied to the archive disk (D20) or to Jure's laptop over Tailscale
+- [x] Nightly update from the newest `server-v*` tag: `install.sh`, then `mamactl selftest`; on a failure back to the previous tag and a Telegram; every week finals and versions are copied to the archive disk (D20) or to Jure's laptop over Tailscale
 
 Done when: in the `server-install` job a filled disk is cleaned by the timer, a broken tag is rolled back by itself, and the health report reaches Telegram.
 
@@ -206,11 +206,11 @@ Done when: in the `server-install` job a filled disk is cleaned by the timer, a 
 Done when: a folder from Windows becomes a job and a mail, with one forced connection drop on the way.
 
 **Block 4.2 Weekly self test**
-- [ ] `mamactl e2e`: uploads golden video 1 through the inbox as device `selftest`, waits for Hermes and the gate, prints pass or fail with timings; self test jobs only ever mail Jure; the fake editor (`MAMA_FAKE_EDITOR=1`) for the module tests
+- [ ] `mamactl selftest`: uploads golden video 1 through the inbox as device `selftest`, waits for Hermes and the gate, prints pass or fail with timings; self test jobs only ever mail Jure; the fake editor (`MAMA_FAKE_EDITOR=1`) for the module tests
 - [ ] Weekly timer (Sunday 06:00) that runs it and posts the result on Telegram; `server-install` checks it is installed and enabled
 - [ ] Break something on purpose (wrong model name in `.env`) and see the self test fail with a clear reason
 
-Done when: `mamactl e2e` passes on your laptop and posts to Telegram, the broken run fails with a clear reason, and the timer is enabled in `server-install`.
+Done when: `mamactl selftest` passes on your laptop and posts to Telegram, the broken run fails with a clear reason, and the timer is enabled in `server-install`.
 
 **Block 4.3 Tailscale path, rehearsed in Berlin**
 - [ ] Inbox on your Windows laptop bound to its Tailscale IP; allow it once in the Windows firewall prompt
@@ -253,7 +253,7 @@ Done when: your Windows laptop updated itself to a new version without you touch
 
 **Block 6.1 Bootstrap script**
 - [ ] `server/deploy/bootstrap.sh` per ARCHITECTURE section 11: turns a fresh Ubuntu 24.04 into the server host, idempotent, never interactive (users `mama` and `mamaedit`, Hermes started as `mamaedit` without secrets, the converted Whisper folder copied from the build machine); plus `secrets.sh`, which Jure runs himself to type each secret into the `.env`
-- [ ] GitHub Actions job `bootstrap` on a fresh Ubuntu 24.04: runs it with test secrets in non interactive mode (`--ci`, fake Hermes, no Tailscale login), then `pytest` and `mamactl e2e`
+- [ ] GitHub Actions job `bootstrap` on a fresh Ubuntu 24.04: runs it with test secrets in non interactive mode (`--ci`, fake Hermes, no Tailscale login), then `pytest` and `mamactl selftest`
 - [ ] The same job runs it a second time: nothing changes and e2e passes again
 
 Done when: the `bootstrap` job is green on GitHub, both runs.
@@ -261,9 +261,9 @@ Done when: the `bootstrap` job is green on GitHub, both runs.
 **Block 6.2 Server host ready**
 - [ ] Decide D8. Old laptop: Ubuntu installs itself from the USB stick (HANDOVER parts A, B). ProBook: first back up its data (BUILD_GUIDE 6.2, ProBook note)
 - [ ] Hermes runs `bootstrap.sh` through the handover prompt; tag the machine `video-server`, set the Tailscale policy
-- [ ] Copy the golden set over, `mamactl e2e`; reboot with the lid closed, `mamactl e2e` again; stop the worker and get the Healthchecks mail
+- [ ] Copy the golden set over, `mamactl selftest`; reboot with the lid closed, `mamactl selftest` again; stop the worker and get the Healthchecks mail
 
-Done when: on the server host, after a reboot with the lid closed, `mamactl e2e` passes and Telegram says so, and Healthchecks noticed a stopped worker.
+Done when: on the server host, after a reboot with the lid closed, `mamactl selftest` passes and Telegram says so, and Healthchecks noticed a stopped worker.
 
 **Block 6.3 Install at mom's**
 - [ ] Tailscale on her laptop, tag `mama-laptop`, key expiry off, ACL check (she reaches only the server's upload port)

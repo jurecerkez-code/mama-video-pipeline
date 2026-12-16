@@ -184,3 +184,12 @@ Jure (14 Dec 2026), after the audit of 14 Dec (13 Dec jobs: three of four title 
 - **Brand assets made once:** name tag, booking card, banner and intro style, the music, and a 2 s outro (draft now, mom approves it at Christmas).
 - Plan: IMPLEMENTATION_PLAN section Now (14 Dec).
 
+## D22 Natural pace, graphics from templates, and a server that keeps itself right ✅
+Jure (15 and 16 Dec 2026): the videos are too fast and cut what should stay; put everything from the plan in.
+- **Pace:** pauses follow the punctuation (E19), a caption does not end on a leaning word (E20).
+- **Graphics:** HyperFrames, for small layers only, not for the whole video: FFmpeg keeps the cut, the captions and the sound. Remotion does the same picture but took 114 s against 84 s for the same 18 s here, weighs about 511 MB and has a company licence. Five fixed templates, at most three per video, Hermes only fills them in. They are optional in the strict sense: no Node, no browser or a bad entry means a video without graphics, never a held video.
+- **Mirror check** in the prepare stage, because two approved videos went out with a diploma that reads backwards.
+- **Getting better:** every correction is saved in a notebook (`mamactl correction`). Once a week at most one becomes a rule, as a pull request that Jure merges. Hermes never changes his own skill on the server; the weekly health message reports when the installed skill differs from the repo.
+- **Retention**, a change to D21: raw clips 7 days, but the joined recording 30 days, because the link in the mail promises corrections for 30 days. Without it a correction on day 8 could not be made.
+- **Updates** restart the services, run the self test on a real recording (`SELFTEST_DIR`) and go back by themselves when it fails.
+- What is proven and what is not: [FEASIBILITY.md](FEASIBILITY.md).

@@ -16,3 +16,6 @@ build/
 *.spec
 client.toml
 .pytest_cache/
+
+# HyperFrames (server/graphics): installed with npm ci
+server/graphics/node_modules/

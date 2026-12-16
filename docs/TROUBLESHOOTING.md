@@ -63,4 +63,4 @@ Mom's clips are safe while the server is down: they stay on her laptop and on th
 
 ## The server host is slow or hot
 
-An old laptop can take an hour per video. That is fine for mail. If it gets hot or slower than that: set `WHISPER_MODEL=medium` and `WHISPER_THREADS=2` in `.env`, keep it on a hard surface with air under it, and check `mamactl e2e` timings on Sunday.
+An old laptop can take an hour per video. That is fine for mail. If it gets hot or slower than that: set `WHISPER_MODEL=medium` and `WHISPER_THREADS=2` in `.env`, keep it on a hard surface with air under it, and check `mamactl selftest` timings on Sunday.

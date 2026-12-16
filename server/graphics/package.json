@@ -1,0 +1,7 @@
+{
+  "name": "mama-graphics",
+  "private": true,
+  "description": "HyperFrames renders the small transparent graphics of mom's videos (editor change E22). Versions are pinned: an update is a commit that the self test sees.",
+  "dependencies": { "gsap": "3.13.0", "hyperframes": "0.10.46" },
+  "engines": { "node": ">=22.19.0" }
+}

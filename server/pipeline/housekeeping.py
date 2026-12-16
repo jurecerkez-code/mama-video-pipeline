@@ -28,7 +28,7 @@ GUARD_PCT = 15.0
 MIN_FREE_GB = 5.0
 FINISHED = ("done", "checked", "held", "failed")
 LAYER_FILES = ("work/native.mkv", "work/zoomed.mkv", "work/voice_raw.wav", "work/voice.wav", "work/music.wav")
-LAYER_GLOBS = ("work/p2*", "asm/*.mov", "work/*.part")
+LAYER_GLOBS = ("work/p2*", "asm/*.mov", "work/*.part", "work/gfx/*.mov", "work/gfx/*.part")
 
 
 def _parse(ts: str | None) -> dt.datetime | None:
@@ -205,6 +205,20 @@ def smart() -> str:
     return ""
 
 
+def extras_state(env: dict) -> str:
+    """The two helpers that switch themselves off quietly when something is missing (E21, E22): say so once a week."""
+    from . import stages
+    off = []
+    if (env.get("MAMA_GRAPHICS") or "1") != "0":
+        gfx = Path(__file__).resolve().parents[1] / "graphics" / "gfx.py"
+        if "graphics: ok" not in _run([stages.editor_python(), str(gfx), "doctor"], timeout=120):
+            off.append("grafike (python server/graphics/gfx.py install)")
+    if (env.get("MAMA_MIRROR") or "1") != "0":
+        if "ok" not in _run([stages.editor_python(), "-c", "from rapidocr_onnxruntime import RapidOCR; print('ok')"], timeout=60):
+            off.append("provjera zrcalne slike (pip install --no-deps -r server/editor/requirements-nodeps.txt)")
+    return "NE RADE, videi idu bez toga: " + "; ".join(off) if off else "grafike i provjera zrcalne slike rade"
+
+
 def health_text(data: Path, con, root: Path) -> str:
     d = disk(data)
     states = {r["state"]: r["n"] for r in con.execute("SELECT state, COUNT(*) AS n FROM jobs GROUP BY state")}
@@ -223,6 +237,8 @@ def health_text(data: Path, con, root: Path) -> str:
                          f"slobodno {dev.get('free_gb')} GB, javio se {dev['reported_at'][:16]}")
     if s := skill_state(root.parent if root.name == "server" else root):
         lines.append(f"Hermesov skill: {s}")
+    from . import config
+    lines.append(f"dodaci: {extras_state(config.load())}")
     from . import corrections
     if todo := corrections.load(data, "open"):
         lines.append(f"otvoreni ispravci: {len(todo)}")

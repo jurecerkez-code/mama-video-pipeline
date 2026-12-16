@@ -28,6 +28,10 @@ run_as() {
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq python3 python3-venv ffmpeg git curl rsync smartmontools
+# What the browser behind the graphics needs (E22). Never fatal: without it videos go out without graphics.
+apt-get install -y -qq --no-install-recommends libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 \
+    libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 ||
+    echo "WARNING: browser libraries for the graphics are missing"
 "$PYTHON" --version
 ffmpeg -version | sed -n '1p'
 if [[ ! -x "$VENV/bin/python" ]]; then
@@ -35,6 +39,11 @@ if [[ ! -x "$VENV/bin/python" ]]; then
 fi
 run_as "$OWNER" "$VENV/bin/python" -m pip install -q --upgrade pip
 run_as "$OWNER" "$VENV/bin/python" -m pip install -q -r "$ROOT/server/requirements.txt" -r "$ROOT/server/editor/requirements.txt" pytest pytest-bdd pyyaml requests httpx
+run_as "$OWNER" "$VENV/bin/python" -m pip install -q --no-deps -r "$ROOT/server/editor/requirements-nodeps.txt" ||
+    echo "WARNING: no text reader; a mirrored recording is not noticed by itself (E21)"
+OWNER_HOME="$(getent passwd "$OWNER" | cut -d: -f6)"
+run_as "$OWNER" env HOME="$OWNER_HOME" PYTHONPATH= "$VENV/bin/python" "$ROOT/server/graphics/gfx.py" install ||
+    echo "WARNING: no graphics on this machine; videos go out without them (E22)"
 
 # One command for Jure and Hermes; no editing of shell profiles or secrets is needed.
 cat > /usr/local/bin/mamactl <<EOF

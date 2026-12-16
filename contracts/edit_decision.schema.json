@@ -180,6 +180,142 @@
         "minItems": 3,
         "maxItems": 3
       }
+    },
+    "graphics": {
+      "type": "array",
+      "maxItems": 3,
+      "description": "optional (E22, D22): at most 3 graphics under the captions, from the five templates of server/graphics/gfx.py. Only her own words and numbers. The editor leaves out what does not fit and writes why into work/graphics.json; a graphic never stops a video.",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "list",
+              "compare",
+              "number",
+              "tip",
+              "warn"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": [
+                "t",
+                "text"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "t": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "second in src when she says it"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 58
+                },
+                "icon": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "left": {
+            "type": "object",
+            "required": [
+              "t",
+              "big",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "t": {
+                "type": "number",
+                "minimum": 0,
+                "description": "second in src when she says it"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 58
+              },
+              "icon": {
+                "type": "string"
+              },
+              "big": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 7
+              }
+            }
+          },
+          "right": {
+            "type": "object",
+            "required": [
+              "t",
+              "big",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "t": {
+                "type": "number",
+                "minimum": 0,
+                "description": "second in src when she says it"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 58
+              },
+              "icon": {
+                "type": "string"
+              },
+              "big": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 7
+              }
+            }
+          },
+          "sign": {
+            "enum": [
+              "=",
+              "≠",
+              ">",
+              "<",
+              "vs"
+            ]
+          },
+          "t": {
+            "type": "number",
+            "minimum": 0
+          },
+          "big": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 7
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 58
+          }
+        }
+      }
     }
   }
 }

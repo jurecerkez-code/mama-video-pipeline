@@ -122,14 +122,14 @@ def main(argv: list[str] | None = None) -> None:
     vs = sub.add_parser("versions", help="the versions of one job and the comments that made them (D16)")
     vs.add_argument("job")
     mt = sub.add_parser("maintenance", help="devices silent for 7 days, the newest client release, raw clips after "
-                                            "RAW_RETENTION_DAYS (30), render layers after 7 days, old Hermes logs, the "
+                                            "RAW_RETENTION_DAYS (7), render layers after 7 days, old Hermes logs, the "
                                             "disk guard and the archive disk (D20); changes things only with --apply")
     mt.add_argument("--apply", action="store_true", help="really delete; without it nothing changes")
     hl = sub.add_parser("health", help="free disk, disk health, battery, jobs and versions; --send: as a Telegram (weekly timer)")
     hl.add_argument("--send", action="store_true")
     nt = sub.add_parser("notify", help="send Jure one Telegram line (used by server/deploy/update.sh)")
     nt.add_argument("text")
-    mt.add_argument("--days", type=int, default=None, help="days after done (default RAW_RETENTION_DAYS from the .env, else 30)")
+    mt.add_argument("--days", type=int, default=None, help="days after done (default RAW_RETENTION_DAYS from the .env, else 7)")
     args = ap.parse_args(argv)
 
     cfg = config.load()

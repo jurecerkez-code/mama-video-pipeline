@@ -500,8 +500,21 @@ def book_card_png(cfg, path, top=None):
 
 
 # ---------------------------------------------------------------- render
+def zoom_frame(buf, SW, SH, k, fy=0.30):
+    """One frame of the zoom: the W x H window of the source, k source pixels per output pixel. E11: OpenCV, about twice
+    as fast as PIL's transform and the same picture (tests/unit/test_editor_zoom.py); PIL stays the fallback."""
+    tx, ty = SW / 2 - W / 2 * k, SH * fy - H * fy * k
+    try:
+        import cv2
+    except ImportError:
+        from PIL import Image
+        return Image.frombytes("RGB", (SW, SH), buf).transform((W, H), Image.AFFINE, (k, 0, tx, 0, k, ty), resample=Image.BICUBIC).tobytes()
+    half = (k - 1) / 2      # PIL counts from the pixel's corner, OpenCV from its centre
+    return cv2.warpAffine(np.frombuffer(buf, np.uint8).reshape(SH, SW, 3), np.float32([[k, 0, tx + half], [0, k, ty + half]]), (W, H),
+                          flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE).tobytes()
+
+
 def render(cfg):
-    from PIL import Image
     ed = Edit(cfg); src = cfg["src"]; iv, DUR = ed.iv, ed.DUR
     ed.subs()
     print(f"{ed.cuts} cuts, {DUR:.2f}s", flush=True)
@@ -534,12 +547,34 @@ def render(cfg):
         buf = dec.stdout.read(SW * SH * 3)
         if len(buf) < SW * SH * 3: break
         k = 1 / (cover * z[min(i, len(z) - 1)])
-        img = Image.frombytes("RGB", (SW, SH), buf).transform((W, H), Image.AFFINE,
-              (k, 0, SW / 2 - W / 2 * k, 0, k, SH * fy - H * fy * k), resample=Image.BICUBIC)
-        enc.stdin.write(img.tobytes()); i += 1
+        enc.stdin.write(zoom_frame(buf, SW, SH, k, fy)); i += 1
     enc.stdin.close(); enc.wait()
     print("zoom done", flush=True)
     mix(cfg, ed)
+
+
+def graphics_of(cfg, ed, draw=True):
+    """E22: the HyperFrames graphics of server/graphics as layers for mix. Never an error: without Node, HyperFrames or
+    a graphic that fits, the video goes out as before. draw=False (plan) only says which ones would be left out."""
+    wanted = cfg.get("graphics") or []
+    if not wanted or os.environ.get("MAMA_GRAPHICS") == "0": return []
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "graphics"))
+        import gfx
+        tag = cfg.get("name_tag", NAME_TAG); first = ed.intro_T if cfg.get("intro") else 3.0
+        free_from = first + 5.1 if tag else ed.intro_T + 0.2
+        low_card = cfg.get("card_style", "book") == "book" and cfg.get("card_top", 1355) > 1000
+        free_to = ed.card_t if low_card else ed.DUR - 0.4
+        said = " ".join(w for w, _, _ in ed.TW)
+        if draw:
+            done = gfx.layers(wanted, ed.remap, said, free_from, free_to); out = json.load(open("work/graphics.json", encoding="utf-8"))["left_out"]
+        else:
+            done, out = gfx.schedule(wanted, ed.remap, said + " " + gfx.job_text(gfx.Path(".")), free_from, free_to)
+        for d in done: print(f"graphic {d['graphic']} {d['t0']:.2f}-{d['t0'] + d['dur']:.2f}", flush=True)
+        for o in out: print(f"graphic {o['graphic']} LEFT OUT: {o['why']}", flush=True)
+        return [{**d, "top": gfx.TOP} for d in done]
+    except Exception as exc:  # noqa: BLE001 - a decoration must never cost mom her video
+        print(f"graphics LEFT OUT: {exc}", flush=True); return []
 
 
 def mix(cfg, ed):
@@ -581,6 +616,11 @@ def mix(cfg, ed):
         fc = fc.replace(tail, f"[pv{k}];[{ni + k}:v]format=rgba,{fx}[po{k}];[pv{k}][po{k}]overlay=0:0:enable='between(t,{t0:.3f},{t1:.3f})'" + tail)
         extra += ["-loop", "1", "-t", f"{DUR:.3f}", "-i", o["png"]]
         print(f"layer {o['png']} {t0:.2f}-{t1:.2f}", flush=True)
+    for k, g in enumerate(graphics_of(cfg, ed)):
+        tail = f",fade=t=out:st={fo:.3f}:d=0.3,format=yuv420p[vout]"
+        fc = fc.replace(tail, f"[gv{k}];[{ni + len(lay) + k}:v]setpts=PTS-STARTPTS+{g['t0']:.3f}/TB[gg{k}];"
+                        f"[gv{k}][gg{k}]overlay=0:{g['top']}:eof_action=pass:enable='between(t,{g['t0']:.3f},{g['t0'] + g['dur']:.3f})'" + tail)
+        extra += ["-i", g["mov"]]
     out = cfg.get("out", "out.mp4")
     # two pass at a bitrate that lands under max_mb (E1: SendUserFile limit; pipeline passes MAX_MAIL_MB, 25)
     mb = float(cfg.get("max_mb", 28.5))
@@ -862,6 +902,7 @@ def plan(cfg):
     toggles = sum(1 for a, b in zip(ed.zs, ed.zs[1:]) if a != b)
     print(f"\n{ed.cuts} cuts, {ed.DUR:.2f}s, card from {card:.2f}s, zoom toggles {toggles}")
     write_timeline(ed, card)
+    graphics_of(cfg, ed, draw=False)
     # preview: a source frame near the card time with all overlays
     t_src = next((s + (card - ed.remap(s)) for s, e in ed.iv if ed.remap(s) <= card <= ed.remap(e)), cfg["start"])
     run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t_src + 0.5:.2f}", "-i", cfg["src"], "-frames:v", "1", "-vf",
