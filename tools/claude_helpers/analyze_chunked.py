@@ -11,7 +11,7 @@ os.makedirs("work", exist_ok=True)
 dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src], capture_output=True, text=True).stdout)
 db = envelope(src); p10 = float(np.percentile(db, 10)); th = round(p10 + 11)
 reg = regions(db, th)
-json.dump({"threshold": th, "noise_floor": p10, "regions": reg, "duration": dur}, open("work/regions.json", "w"))
+json.dump({"threshold": th, "noise_floor": p10, "regions": reg, "duration": dur}, open("work/regions.json", "w", encoding="utf-8"))
 # window cuts in the middle of the longest gaps
 cuts = [0.0]
 while dur - cuts[-1] > MAXW:
@@ -25,10 +25,10 @@ for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
     if not os.path.exists(wf):   # resumable: a finished window is not transcribed again
         r = subprocess.run([sys.executable, os.path.expanduser("~/mama/whisper_win.py"), str(a), str(b), wf])
         if r.returncode: print(f"window {a:.1f}-{b:.1f} FAILED ({r.returncode})", flush=True); continue
-    for s in json.load(open(wf)):
+    for s in json.load(open(wf, encoding="utf-8")):
         out.append({"text": s["text"], "words": s["words"]})
         print(f"[{s['words'][0]['s'] if s['words'] else a:6.2f}]" + " ".join(w["w"] + (f"(?{w['p']:.2f})" if w["p"] < 0.8 else "") for w in s["words"]), flush=True)
-json.dump(out, open("work/tr.json", "w"), ensure_ascii=False, indent=1)
+json.dump(out, open("work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
 print(f"\nwindows {[round(c, 1) for c in cuts]}\nduration {dur:.2f}s  noise floor {p10:.1f} dB  threshold {th} dB")
 print(f"speech from {reg[0][0]:.2f} to {reg[-1][1]:.2f}")

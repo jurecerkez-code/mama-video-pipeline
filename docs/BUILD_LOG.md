@@ -415,3 +415,13 @@ Wrong in the code before, found while reading it for this:
 Surprises: the two approved videos histamin and burnout went out mirrored; nobody saw that the diploma and the shirt read backwards. On the first render of golden 4 a list of symptoms had green check marks, as if insomnia were good: lists without drawings carry numbers now. RapidOCR would have overwritten the headless OpenCV, so it is installed without its dependencies.
 
 Later the same day: Jure liked the pace and called the list animation clunky. Looked at frame by frame: the outline of a drawing came half a second after its colour and then all at once, the card came after its caption because whisper's raw times were used, her shirt showed through it, and the first card stood alone in a corner. All four are gone (`server/graphics/MOTION.md`). New `tools/try_hermes.cmd`: one recording through Hermes next to the running pipeline.
+
+## 2026-12-16 · First Hermes session with the new rules, on Jure's laptop (`tools/try_hermes.py`)
+
+| | |
+|---|---|
+| Recording | golden 1, histamin, 98 s |
+| Result | Hermes (DeepSeek V4.1 Flash) decided alone: title "MOŽDA NIJE MAMURLUK", one corrected word, no kept pauses beyond the new rule, 3 cuts, 94.4 s, the same three places for graphics that Claude had picked; nothing refused |
+| Times on the laptop | join and mirror check 215 s, transcript 427 s, face candidates 224 s, Hermes 1875 s |
+
+Found by it: the editor left the text encoding to Windows. Its transcript was cp1250, Hermes noticed and rewrote it as UTF-8, and the render then read his UTF-8 as cp1250: "OTEżANO" in the captions, a broken cover. Everything opens as UTF-8 now, child processes get `PYTHONUTF8=1`, and `tests/unit/test_encoding.py` fails on any text file that leaves it to the system. Linux was never affected.

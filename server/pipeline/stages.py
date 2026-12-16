@@ -60,6 +60,7 @@ def clean_env() -> dict:
     """Child processes must not inherit this laptop's Hermes site-packages (they shadow numpy, PIL)."""
     e = dict(os.environ)
     e.pop("PYTHONPATH", None)
+    e["PYTHONUTF8"] = "1"       # Windows reads and writes cp1250 otherwise, and č, ž and š break between two programs
     for key in ("WHISPER_MODEL", "WHISPER_THREADS", "WHISPER_GLOSSARY", "MAMA_RENDER_PRESET", "MAMA_BATCH_FRAMES", "MAMA_MUSIC",
                 "MAMA_GRAPHICS", "HYPERFRAMES_BROWSER_PATH"):
         value = config.load().get(key)
@@ -83,7 +84,7 @@ def run_editor(job: Path, *args: str, log: Path | None = None, timeout: int = 18
     cmd = [editor_python(), str(EDITOR), *args]
     line = "$ " + " ".join(cmd) + "\n"
     print(line, flush=True)
-    r = subprocess.run(cmd, cwd=job, capture_output=True, text=True, timeout=timeout, env=clean_env())
+    r = subprocess.run(cmd, cwd=job, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=clean_env())
     out = line + (r.stdout or "") + (r.stderr or "")
     if log:
         with open(log, "a", encoding="utf-8") as f:
@@ -260,7 +261,7 @@ def candidates(job: Path, con=None) -> None:
     """A provisional config (whole source) so the editor can crop faces before Hermes decides."""
     cfg_path = job / "config.json"
     if not cfg_path.exists():
-        reg = json.loads((job / "work" / "regions.json").read_text())
+        reg = json.loads((job / "work" / "regions.json").read_text(encoding="utf-8"))
         cfg_path.write_text(json.dumps({"src": "src.mp4", "start": 0, "end": reg["duration"],
                                         "fixes": [], "keep_pauses": [], "card_from_word": "",
                                         "provisional": True},
