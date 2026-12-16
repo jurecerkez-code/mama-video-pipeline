@@ -33,3 +33,24 @@ def test_the_hermes_test_can_reach_nobody(tmp_path, monkeypatch):
     assert os.environ["MAMA_HERMES_PROFILE"] != "mama"
     for key in ("MAIL_MOM", "MAIL_JURE", "SMTP_HOST"):
         assert os.environ[key].endswith(".invalid")
+
+
+def test_the_hermes_test_leaves_no_big_files(tmp_path):
+    import try_hermes
+
+    def old(name, report):
+        job = tmp_path / name / "jobs" / "TEST"
+        (job / "package").mkdir(parents=True)
+        for f in ("package/a.mp4", "src.mp4", "zoomed.mkv", "decision.json"):
+            (job / f).write_bytes(b"x")
+        (tmp_path / name / "video.mp4").write_bytes(b"x")
+        (tmp_path / name / "izvjestaj.txt").write_text(report, encoding="utf-8")
+        return tmp_path / name
+
+    done = old("2026-12-16_10-00-00", "GOTOVO")
+    stopped = old("2026-12-16_17-47-05", "prepare: 171 s")
+    hers = old("mamine snimke", "")
+    try_hermes.clean_old(tmp_path)
+    assert not stopped.exists()
+    assert sorted(p.name for p in done.rglob("*") if p.is_file()) == ["decision.json", "izvjestaj.txt", "video.mp4"]
+    assert (hers / "jobs/TEST/package/a.mp4").exists(), "a folder that is not a test is never touched"

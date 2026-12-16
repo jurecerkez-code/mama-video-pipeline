@@ -3,13 +3,17 @@
 
 Its own Hermes profile (mama-test), its own data folder, no database, no mail and no Telegram. tools/try_hermes.cmd
 fetches the code into a folder of its own and starts this. The result, with everything Hermes wrote, lands in
-<golden>/hermes-test/<time>/: video.mp4, izvjestaj.txt, decision.json, config.json, work/hermes.log.
+<golden>/hermes-test/<time>/: video.mp4, izvjestaj.txt and, under jobs/TEST, decision.json, config.json and the logs.
+
+It leaves no big files: the copies of the clips and everything the render makes go when the test ends, also when it
+fails. A window closed in the middle cannot clean up after itself, so the next start deletes what such a test left.
 
     python tools/try_hermes.py [folder with clips] [folder for the result]
 """
 import datetime as dt
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +24,31 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOME_REPO = Path(os.environ.get("MAMA_REPO") or Path.home() / "mama-video-pipeline")
 GOLDEN = Path.home() / "golden"
+
+
+BIG = (".mp4", ".mov", ".mkv", ".wav", ".f32", ".part", ".mp3")
+
+
+def clean(out: Path) -> None:
+    """Every sound and video file under jobs/ goes; video.mp4, the report, the decision, pictures and logs stay."""
+    for p in (out / "jobs").rglob("*"):
+        if p.is_file() and p.suffix.lower() in BIG:
+            try:
+                p.unlink()
+            except OSError as exc:
+                print(f"ostaje {p.name}: {exc}")
+
+
+def clean_old(base: Path) -> None:
+    """Tests from before: one that finished keeps its small files, one that was interrupted goes whole."""
+    for old in base.iterdir():
+        if not (old.is_dir() and re.fullmatch(r"\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d", old.name) and (old / "izvjestaj.txt").is_file()):
+            continue        # not one of ours: never touch it
+        if "GOTOVO" in (old / "izvjestaj.txt").read_text(encoding="utf-8", errors="replace"):
+            clean(old)
+        else:
+            shutil.rmtree(old, ignore_errors=True)
+            print(f"obrisan prekinuti test {old.name}")
 
 
 def python_of(repo: Path) -> str:
@@ -94,16 +123,22 @@ def run(clips: Path, out: Path, say) -> bool:
         reasons = verdict()
     say("provjera: " + ("prošla" if not reasons else "; ".join(reasons)))
     shutil.copy2(job / "out.mp4", out / "video.mp4")
-    for big in ("native.mkv", "zoomed.mkv", "music.wav", "voice.wav", "voice_raw.wav"):
-        (job / "work" / big).unlink(missing_ok=True)      # 2 to 3 GB that nobody needs after the test
     return not reasons
 
 
 def main() -> int:
     clips = Path(sys.argv[1]) if len(sys.argv) > 1 else GOLDEN / "1" / "clips"
     base = Path(sys.argv[2]) if len(sys.argv) > 2 else GOLDEN / "hermes-test"
+    base.mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(ROOT / "server"))
+    from pipeline.lock import WorkerLock
+    lock = WorkerLock(base)
+    if not lock.take():
+        print("Jedan test već radi. Pričekaj da završi ili zatvori njegov prozor.")
+        return 1
+    clean_old(base)
     out = base / f"{dt.datetime.now():%Y-%m-%d_%H-%M-%S}"
-    out.mkdir(parents=True)
+    out.mkdir()
 
     def say(line: str) -> None:
         print(line, flush=True)
@@ -118,6 +153,8 @@ def main() -> int:
     except Exception:  # noqa: BLE001 - the report must say what happened, whatever it was
         say("STALO:\n" + traceback.format_exc())
         ok = False
+    finally:
+        clean(out)
     say("GOTOVO" if ok else "GOTOVO, ali pogledaj razloge iznad")
     print(f"\nRezultat: {out}")
     return 0 if ok else 1

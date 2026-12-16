@@ -363,7 +363,7 @@ A failed measurement goes back to Hermes once, like the checks above.
 - Data sent to Nebius: transcript text, script text and still images (contact sheets, candidate frames, cover and preview frames, frames cut from `out.mp4`). No video, no audio. At most 20 images per Hermes session and 6 per gate attempt (decision D15).
 - Hermes profile `mama` has no mail, messaging or web tools and runs as the Linux user `mamaedit`, which can write only `/data/jobs`, cannot read the `.env` and is started with an environment that holds no secret. It has no way out: it ends by writing `decision.json`, and the worker (user `mama`) renders, checks and sends. The only sudo rule lets the user `mama` start `hermes` as `mamaedit`.
 - Hermes' own Nebius key lives in `mamaedit`'s Hermes `.env`; it can spend AI credits but cannot send anything.
-- Retention (D21, D22), all only with a finished video that is also in the archive when `ARCHIVE_DIR` is set: raw clips 7 days after `done`; the joined `src.mp4` after 30 days, because the correction link in the mail lives 30 days and needs it; held and failed jobs after 30 days, and only 7 days after a Telegram about them. Finals and versions are kept.
+- Retention (D21, D22), all only with a finished video that is also in the archive when `ARCHIVE_DIR` is set: raw clips 7 days after `done`; the joined `src.mp4` after 30 days, because the correction link in the mail lives 30 days and needs it; held and failed jobs after 30 days, and only 7 days after a Telegram about them. Finals and versions are kept. A job that fails or is held gives back its render layers (2 to 3 GB) at once; her clips stay, because the camera may already be wiped.
 
 ## 11. Deployment
 

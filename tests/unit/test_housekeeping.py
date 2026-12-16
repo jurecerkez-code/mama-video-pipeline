@@ -51,6 +51,21 @@ def test_render_layers_go_after_seven_days_and_the_video_stays(store):
     assert (busy / "work/zoomed.mkv").exists(), "a job still being worked on is never touched"
 
 
+@pytest.mark.parametrize("state", ["failed", "held"])
+def test_a_job_that_stops_gives_back_its_layers_at_once(store, monkeypatch, state):
+    """Jure, 16 Dec: a failed run must not leave gigabytes behind."""
+    from pipeline import notify
+    monkeypatch.setattr(notify, "job_notice", lambda *a, **k: None)
+    data, con = store
+    job = make_job(data, con, "J", "render", 0)
+    (job / "retry_1").mkdir()
+    (job / "retry_1" / "src.mp4").write_bytes(b"x")
+    notify.transition(con, "J", state, hold_reason="x")
+    assert not any((job / rel).exists() for rel in LAYERS if not rel.startswith("asm/"))
+    assert (job / "asm/src.mov").exists() and all((job / rel).exists() for rel in KEEP), "enough stays to go on"
+    assert not (job / "retry_1" / "src.mp4").exists()
+
+
 def test_the_disk_guard_cleans_every_finished_job_at_once(store):
     data, con = store
     job = make_job(data, con, "TODAY", "done", 0)

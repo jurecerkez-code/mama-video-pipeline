@@ -45,8 +45,24 @@ def layer_files(job: Path) -> list[Path]:
         out += [p for p in job.glob(pattern) if p.is_file()]
     for sub in job.glob("retry_*"):   # retried stages keep their own copies of the same layers
         if sub.is_dir():
-            out += layer_files(sub)
+            out += layer_files(sub) + [p for p in (sub / "src.mp4", sub / "src.part.mp4", sub / "src_ext.mp4") if p.is_file()]
     return sorted(set(out))
+
+
+def drop_layers(job: Path) -> int:
+    """A job that stopped or failed gives back its render layers at once (2 to 3 GB): a retry renders from the start
+    anyway. Her clips, the joined recording, the decision and the logs stay, they are needed to go on. Bytes freed."""
+    freed = 0
+    for p in layer_files(job):
+        if p.parent.name == "asm":
+            continue        # the assembled source: a retry from the render reads it
+        try:
+            n = p.stat().st_size
+            p.unlink()
+        except OSError:
+            continue        # still open or not ours: the nightly maintenance takes it
+        freed += n
+    return freed
 
 
 def clean_layers(data: Path, con, days: float = LAYER_DAYS, apply: bool = False,
