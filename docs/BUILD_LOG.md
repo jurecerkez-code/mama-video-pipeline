@@ -444,3 +444,18 @@ What changed:
 - **Skill.** Graphics are part of step 4, `plan` and `cuts` are part of steps 7 and 8; the chat only render and submit details moved to `references/chat-render.md`, the lessons to `references/lessons.md`.
 - **Pace, measured, not changed.** Hermes' histamin cut runs 1.92 words per second over 94.4 s, inside the approved range (srce 1.80, akne 2.19); E19 stays until Jure marks concrete places on the review page.
 - **Plan and status** ticked to reality: Block 5.3 "full run to a mail" unticked (no mail has gone out), E23 and Block 6.1 ticked, STATUS.md marked out of date.
+
+## 2026-12-21 · Clean voice by measurement, music full from the first second, the gate hears both (E25, E26)
+
+| | |
+|---|---|
+| Asked by | Jure, after Hermes' baby video of 21 Dec: a strange noise under her voice that he did not hear in earlier videos, and the music starts late, so the first 5 or 6 seconds are her voice and the noise alone. Fix it in the system, not as a line in the skill |
+| Found | Not a Hermes decision: one fixed voice chain for every recording. The baby recording is 9 dB quieter than histamin (-39 against -30.5 LUFS), so the -14 LUFS step lifts its room (a 150 to 500 Hz hum at -62 dB) by 25 dB; afftdn with nr=10 barely touches that band. Pauses ended 21 dB under her voice, histamin 29. The music: Leva, Eternity's first 6 s are 8 to 10 dB under its body, and the ducking under her voice takes the rest; the editor only cut digital silence. Nothing measured either: the gate checked only the overall loudness |
+| Check | `pytest -q tests`: all pass, `tests/unit/test_audio_clean.py` new. Hermes' baby config of 21 Dec rendered again: strong cleaning chosen (SNR 25 dB), pauses 45 dB under her voice, music from about 6 s of the track |
+
+What changed:
+- **E25 voice cleaning by measurement** (editor): RNNoise + afftdn + a gate for a quiet recording, afftdn + the gate for a clear one; `work/audio.json` keeps the numbers.
+- **E26 music start** (editor): the track starts where it is full.
+- **Gate**: `audio_reasons` holds a video whose pauses lie less than 28 dB under her voice, or whose music starts more than 4 dB under its body.
+- Not in the skill: Hermes decides nothing about sound.
+

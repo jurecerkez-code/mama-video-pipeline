@@ -22,6 +22,15 @@ BOOK_CARD = ["Konzultacije o prehrani", "NARUČI SE", "nutricentarzg.com"]
 # E16: the music bed is a real track Jure chose (Leva, Eternity, Pixabay; 12 Dec 2026). It is not in git (public repo, Pixabay
 # content license): the pipeline passes its path as MAMA_MUSIC, cfg music_file overrides it, the synth is only a fallback.
 MUSIC_LUFS = -24.5     # about 10 dB under the voice before ducking; -30.5 was too quiet (Jure, 12 Dec)
+# E25: how hard the voice is cleaned follows the recording. SNR is her speech over the room's noise floor in the raw
+# audio; under CLEAN_SNR (dB) the strong chain runs (RNNoise, then afftdn, then a gate under the noise floor), above it the
+# light chain (afftdn and the gate). Baby video of 17 Dec: SNR 22 dB, pauses 22 dB under her voice with the old chain,
+# 44 dB with the strong one; histamin (SNR 30): 34 dB with the old chain. PAUSE_GAP_MIN is what the gate asks of voice.wav.
+CLEAN_SNR = 27.0
+PAUSE_GAP_MIN = 28.0
+RNNOISE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "rnnoise-sh.rnnn")  # GregorR/rnnoise-models, not copyrighted
+MUSIC_FULL_DB = 3.0    # E26: the music starts where a second of it is within 3 dB of its body (Leva, Eternity: about 6 s in)
+MUSIC_SKIP_MAX = 15.0
 VOICE_ADVANCE = 0.05   # E15: the voice chain (atrim + afftdn) lands about 50 ms late; `sync` measures it
 
 
@@ -49,6 +58,55 @@ def pcm(src, ss=None, t=None, af=None):
     cmd = ["ffmpeg", "-v", "error"] + (["-ss", str(ss)] if ss is not None else []) + (["-t", str(t)] if t else []) + ["-i", src]
     cmd += (["-af", af] if af else []) + ["-ar", "16000", "-ac", "1", "-f", "f32le", "-"]
     return np.frombuffer(subprocess.run(cmd, capture_output=True).stdout, np.float32)
+
+
+def has_filter(name):
+    try:
+        return name in subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    except OSError:
+        return False
+
+
+def level_db(x):
+    return float(20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-12)) if len(x) else -120.0
+
+
+def voice_chain(src, regs, floor):
+    """E25: the cleaning chain for this recording and why. Measures her speech in the analyze regions against the noise
+    floor; a quiet recording (far from the phone) gets RNNoise, because the loudness step lifts the room by 25 dB or more."""
+    a = pcm(src)
+    speech = level_db(np.concatenate([a[int(s * 16000):int(e * 16000)] for s, e in regs] or [a]))
+    snr = speech - floor
+    gate = f"agate=threshold={10 ** ((floor + 12) / 20):.5f}:ratio=3:range=0.2:attack=5:release=200"
+    strong = snr < CLEAN_SNR and os.path.exists(RNNOISE) and has_filter("arnndn")
+    if strong:
+        import shutil
+        shutil.copy(RNNOISE, "work/rnnoise.rnnn")   # a path without a drive letter: ffmpeg filter syntax breaks on "C:"
+        chain = f"highpass=f=80,arnndn=m=work/rnnoise.rnnn:mix=0.85,afftdn=nf=-70:nr=12,{gate}"
+    else:
+        chain = f"highpass=f=80,afftdn=nf={max(-80, round(floor))}:nr=10,{gate}"
+    return chain, {"speech_db": round(speech, 1), "floor_db": round(floor, 1), "snr_db": round(snr, 1),
+                   "clean": "strong" if strong else "light"}
+
+
+def pause_gap(path):
+    """E25: how far the quiet parts of a voice file lie under her speech (dB): the 70th against the 5th percentile of
+    50 ms frames. Measured on voice.wav, so the kept pauses and breaths are in it."""
+    a = pcm(path); n = len(a) // 800
+    e = 20 * np.log10(np.sqrt((a[:n * 800].reshape(n, 800) ** 2).mean(1)) + 1e-12)
+    return round(float(np.percentile(e, 70) - np.percentile(e, 5)), 1)
+
+
+def music_start(path):
+    """E26: seconds into the track where it is full: the first second within MUSIC_FULL_DB of the median second of its
+    first minute. A soft intro otherwise sits under her voice and the ducking, and the video starts with no music."""
+    a = pcm(path, t=75); sec = [level_db(a[i:i + 16000]) for i in range(0, len(a) - 16000, 16000)]
+    if len(sec) < 8:
+        return 0.0, 0.0
+    body = float(np.median(sec[5:60] if len(sec) > 10 else sec))
+    off = next((i for i, v in enumerate(sec) if v >= body - MUSIC_FULL_DB), 0)
+    off = float(min(off, MUSIC_SKIP_MAX))
+    return off, round(sec[int(off)] - body, 1)
 
 
 def envelope(src):
@@ -539,13 +597,17 @@ def render(cfg):
     fc = [f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={e - s - 0.02:.3f}:d=0.02[a{i}]" for i, (s, e) in enumerate(iv)]
     fc.append("".join(f"[a{i}]" for i in range(len(iv))) + f"concat=n={len(iv)}:v=0:a=1[ca]")
     run(["ffmpeg", "-y", "-v", "error", "-i", src, "-filter_complex", ";".join(fc), "-map", "[ca]", "-c:a", "pcm_s16le", "-ar", "48000", "work/voice_raw.wav"])
-    nf = round(json.load(open("work/regions.json", encoding="utf-8"))["noise_floor"])
-    pre = f"highpass=f=80,afftdn=nf={max(-80, nf)}:nr=10,acompressor=threshold=-26dB:ratio=2.5:attack=8:release=150:makeup=1"
+    rj = json.load(open("work/regions.json", encoding="utf-8"))
+    chain, audio = voice_chain(src, [r for r in rj.get("regions", []) if cfg["start"] <= r[0] < cfg["end"]], rj["noise_floor"])
+    pre = chain + ",acompressor=threshold=-26dB:ratio=2.5:attack=8:release=150:makeup=1"
     m = run(["ffmpeg", "-hide_banner", "-i", "work/voice_raw.wav", "-af", pre + ",loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json", "-f", "null", "-"])
     j = last_json(m)
     ln = (f"loudnorm=I=-14:TP=-1.5:LRA=9:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
           f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
     run(["ffmpeg", "-y", "-v", "error", "-i", "work/voice_raw.wav", "-af", pre + "," + ln + ",aresample=48000", "-ac", "2", "work/voice.wav"])
+    audio["pause_gap_db"] = pause_gap("work/voice.wav")
+    json.dump(audio, open("work/audio.json", "w", encoding="utf-8"), indent=1)
+    print(f"voice: {audio['clean']} cleaning (SNR {audio['snr_db']} dB), pauses {audio['pause_gap_db']} dB under her voice", flush=True)
     print("voice done", flush=True)
     # video: native cut, then per-frame sub-pixel zoom (cover 9:16 at 1080x1920)
     # one select filter instead of N trims + concat: trims on one input buffer frames in RAM and get OOM killed on long sources
@@ -607,12 +669,21 @@ def mix(cfg, ed):
     mf = cfg.get("music_file") or os.environ.get("MAMA_MUSIC")
     if mf and os.path.exists(mf):
         run(["ffmpeg", "-v", "error", "-y", "-i", mf, "-af", "silenceremove=start_periods=1:start_threshold=-50dB", "-ar", "44100", "-ac", "2", "work/music.wav"])
-    elif not os.path.exists("work/music.wav") or cfg.get("remake_music"): make_music("work/music.wav", DUR + 5)
-    mm = run(["ffmpeg", "-hide_banner", "-i", "work/music.wav", "-af", "ebur128", "-f", "null", "-"])
+    elif not os.path.exists("work/music.wav") or cfg.get("remake_music"): make_music("work/music.wav", DUR + MUSIC_SKIP_MAX + 5)
+    mo, edge = (0.0, 0.0) if cfg.get("music_start") == 0 else music_start("work/music.wav")
+    mo = float(cfg.get("music_start", mo))
+    try:
+        audio = json.load(open("work/audio.json", encoding="utf-8"))
+    except (OSError, ValueError):
+        audio = {}
+    audio.update({"music_start_s": mo, "music_start_vs_body_db": edge})
+    json.dump(audio, open("work/audio.json", "w", encoding="utf-8"), indent=1)
+    print(f"music from {mo:.1f} s of the track", flush=True)
+    mm = run(["ffmpeg", "-hide_banner", "-ss", f"{mo:.2f}", "-i", "work/music.wav", "-af", "ebur128", "-f", "null", "-"])
     va = cfg.get("voice_advance", VOICE_ADVANCE)
     gain = cfg.get("music_lufs", MUSIC_LUFS) - float(re.findall(r"I:\s+(-?[\d.]+) LUFS", mm)[-1])
     fo = DUR - 0.3
-    fc = (f"[2:a]aresample=48000,atrim=0:{DUR:.3f},volume={gain:.2f}dB,afade=t=in:d=0.4,afade=t=out:st={DUR - 1.5:.3f}:d=1.5[mus];"
+    fc = (f"[2:a]aresample=48000,atrim={mo:.3f}:{mo + DUR:.3f},asetpts=PTS-STARTPTS,volume={gain:.2f}dB,afade=t=in:d=0.4,afade=t=out:st={DUR - 1.5:.3f}:d=1.5[mus];"
           f"[1:a]atrim=start={va:.3f},asetpts=PTS-STARTPTS,apad=whole_dur={DUR:.3f},asplit[vo][sc];[mus][sc]sidechaincompress=threshold=0.04:ratio=3:attack=40:release=450[duck];"
           f"[vo][duck]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.89:level=false,afade=t=out:st={fo:.3f}:d=0.3[aout];"
           f"[0:v]unsharp=5:5:0.45:5:5:0,{assfilter()},fade=t=out:st={fo:.3f}:d=0.3,format=yuv420p[vout]")
