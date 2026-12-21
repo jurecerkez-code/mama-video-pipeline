@@ -137,10 +137,14 @@ def analyze(src):
 
 
 # ---------------------------------------------------------------- timeline
+# Every sign č, ć, đ, š and ž (and their capitals) can turn into when UTF-8 is read as cp1250, cp1252 or Latin-1, upper
+# cased and written back: "MOĹ˝DA" for "MOŽDA", and "SVJEżE" for "SVJEŽE" after a round trip (Hermes test, 16 Dec).
+BROKEN = set("ÄÅäåĹĺĽľŒœŚśŤťżŻˇ˝†‡")
+
+
 def broken_letters(text: str) -> str:
-    """The first word whose letters went through the wrong encoding ("MOĹ˝DA" for "MOŽDA"), else empty. UTF-8 read as
-    cp1250 turns every č, ć, đ, š and ž into Ĺ or Ä and a second sign; no Croatian word has either letter."""
-    return next((w for w in str(text).split() if "Ĺ" in w or "Ä" in w), "")
+    """The first word whose letters went through the wrong encoding, else empty. No Croatian word has any of them."""
+    return next((w for w in str(text).split() if BROKEN & set(w)), "")
 
 
 class Edit:
@@ -349,6 +353,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             s = self.remap(nt["t"]); e = min(DUR - 0.3, s + nt.get("dur", 4.0))
             ev.append(f"Dialogue: 2,{ts(s)},{ts(e)},Note,,0,0,0,,{{\\fscx85\\fscy85\\t(0,160,\\fscx100\\fscy100)\\fad(150,200)}}{nt['text']}")
         open("work/subs.ass", "w", encoding="utf-8").write(head + "\n".join(ev) + "\n")
+        bad = broken_letters(open("work/subs.ass", encoding="utf-8").read())   # what libass will draw, read back
+        if bad:
+            sys.exit(f"broken letters in work/subs.ass: {bad}")
         return card
 
     # ---------------- zoom: punch at pauses + slow drift inside shots (never flickers)
@@ -752,6 +759,56 @@ def face_scan(cfg, step=0.25):
     return out
 
 
+CUT_LOOK = (0.35, 0.08)          # E23: seconds before the end of a piece and after the start of the next one
+CUT_GROW, CUT_SHRINK, CUT_SHIFT = 1.30, 0.70, 0.22
+
+
+def judge_cut(at, seen, mw, mx):
+    """Why the faces around one cut look wrong (missing, much bigger or smaller, far off her place), else empty."""
+    for t, f in zip(at, seen):
+        if f is None: return f"bez lica na {t:.2f}"
+        if f["w"] > CUT_GROW * mw: return f"lice {f['w'] / mw:.1f}x veće na {t:.2f}"
+        if f["w"] < CUT_SHRINK * mw: return f"lice {f['w'] / mw:.1f}x manje na {t:.2f}"
+        if abs(f["cx"] - mx) > CUT_SHIFT: return f"lice pomaknuto na {t:.2f}"
+    return ""
+
+
+def cut_faces(cfg):
+    """E23: her face just before and just after every real cut, in code. A reach for the lens, a lean toward it or
+    a hand in front of her shows as a face that is missing, much bigger or far off its usual place; a vision question
+    over a sheet of all cuts missed exactly this 3 of 3 times (BUILD_LOG 14 Dec). Writes work/cuts.json, prints the
+    cuts that look wrong. The usual face is the median over the kept video, so her framing of the day is the norm."""
+    cv2 = get_cv2(); det = yunet(cv2); ed = Edit(cfg); src = cfg["src"]
+
+    def face(t):
+        png = frame(src, t)
+        if not png: return None
+        img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+        k = 540 / img.shape[1]; img = cv2.resize(img, (540, int(img.shape[0] * k)))
+        det.setInputSize((img.shape[1], img.shape[0])); _, f = det.detect(img)
+        if f is None: return None
+        x, y, w, h = (float(v) / img.shape[1] for v in f[0][:4])
+        return {"w": round(w, 3), "cx": round(x + w / 2, 3), "cy": round(y * img.shape[1] / img.shape[0] + h * img.shape[1] / img.shape[0] / 2, 3)}
+
+    pieces = [(s, e) for s, e in ed.iv if e - s > 0.3]
+    norm = [f for f in (face(s + (e - s) * q) for s, e in pieces for q in (0.25, 0.75)) if f]
+    if not norm:
+        print("cuts: no face found, E23 not measured"); return {}
+    mw = float(np.median([f["w"] for f in norm])); mx = float(np.median([f["cx"] for f in norm]))
+    out = []
+    for a, b in zip(ed.iv, ed.iv[1:]):
+        if b[0] - a[1] <= 0.5 / FPS: continue                       # a zoom change, no time removed
+        at = [a[1] - CUT_LOOK[0], a[1] - CUT_LOOK[1], b[0] + CUT_LOOK[1], b[0] + CUT_LOOK[0]]
+        seen = [face(max(cfg["start"], min(cfg["end"], t))) for t in at]
+        why = judge_cut(at, seen, mw, mx)
+        out.append({"src": round(b[0], 2), "out": round(ed.remap(b[0]), 2), "faces": seen, "why": why})
+    res = {"median_w": round(mw, 3), "median_cx": round(mx, 3), "cuts": out}
+    json.dump(res, open("work/cuts.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    bad = [c for c in out if c["why"]]
+    print(f"cuts: {len(out)} checked, {len(bad)} wrong" + "".join(f"\n  CUT at {c['out']:.2f} (src {c['src']:.2f}): {c['why']}" for c in bad))
+    return res
+
+
 def candidates(cfg):
     """work/candidates.png: 24 face crops (widest mouth first, plus the moments after her last word), labelled with
     source seconds. LOOK at it and put 3 frames where she clearly SMILES (eyes too) into cfg thumb_times."""
@@ -1068,4 +1125,4 @@ if __name__ == "__main__":
     elif cmd == "assemble": assemble(arg, sys.argv[3], json.loads(sys.argv[4]))
     else:
         cfg = json.load(open(arg, encoding="utf-8"))
-        {"plan": plan, "render": render, "thumbs": thumbs, "candidates": candidates, "sync": sync}[cmd](cfg)
+        {"plan": plan, "render": render, "thumbs": thumbs, "candidates": candidates, "sync": sync, "cuts": cut_faces}[cmd](cfg)

@@ -104,12 +104,13 @@ always plays at 1x, whole, with air after it.
 - `work/regions.json`: speech regions and pauses
 - `work/sheet_start.png`, `work/sheet_end.png`: contact sheets of the first 4 s at 5 fps and the last 15 s at 2 fps, rebuilt from `out.mp4` after every render so the gate judges what is sent
 - `work/candidates.png`: face crops labelled with source seconds; the first 4 tiles are after her last word
+- `work/graphics_hints.json`: the places for graphics the code found in the transcript; the same list is in `task.md` under "Places for graphics"
 
 ## Your job, step by step
 1. Read `task.md`. If it contains gate reasons, this is your second chance: fix exactly those.
 2. Read the transcript and the script. Compare them line by line.
 3. Look at `candidates.png`, `sheet_start.png`, `sheet_end.png`.
-4. Write `decision.json` (schema: `contracts/edit_decision.schema.json`, rules below).
+4. Write `decision.json` (schema: `contracts/edit_decision.schema.json`, rules below). Its `graphics` answer `task.md`'s "Places for graphics": each place gets a graphic, or one sentence in `notes_for_jure` saying why not (section Graphics).
 5. Write `config.json` from it:
 
    | config.json | from |
@@ -120,7 +121,7 @@ always plays at 1x, whole, with air after it.
    | `intro` | `{"title": title, "sub": subtitle, "y": intro_y, "until_word": until_word, "tags": []}` (no `credentials`: her titles are the E13 name tag) |
    | `series` | `series_label` (series only) |
    | `notes` | `notes` (recipe only) |
-   | `graphics` | `graphics` (optional, see Graphics below) |
+   | `graphics` | `graphics` (section Graphics) |
    | `zoom`, `max_mb`, `out` | `"punch"`, `25`, `"out.mp4"` (series: `"out_<n>.mp4"`) |
 
    A series has one `decision_<n>.json` and one `config_<n>.json` per part.
@@ -130,24 +131,16 @@ always plays at 1x, whole, with air after it.
    - Never run `assemble` twice without restoring the untouched transcript: the second run shifts an already shifted transcript and every word slides again.
    - The editor's own shift keeps a word only when its midpoint falls inside a segment, so phrase-opening words vanish and words from dropped clips come back through the nearest segment. Rebuild `work/tr.json` yourself: assign every word to the segment that contains its midpoint, else the nearest one, keep its real offset inside that segment (`base + w.s - seg.s`) and do not clamp it to the segment edges, because clamping collapses the spacing and the captions stop following her voice. Skip the words of clips you dropped and skip noise segments shorter than 0.8 s. Then check the `plan` region lines sentence by sentence.
    - A pre-cut source (segments made only of speech) makes `clean_regions` divide by an empty array; set `"clean_regions": false` in `config.json` when the segments already dropped the silences.
-7. `python3 <editor> plan config.json`. Every printed region line must read as a sensible phrase.
+7. `python3 <editor> plan config.json`. Every printed region line must read as a sensible phrase, and every graphic prints `graphic N` with its time or `LEFT OUT` with the reason: move a left out one to another sentence where she says the same thing, or write the reason into `notes_for_jure`.
 8. **Look** at `work/first_frame.png` (this is the cover: she smiles, hook readable, nothing over her face), `work/preview.png` (card clear of her face and of the food, captions clear of both) and `work/name_tag_preview.png` (name tag lower left, below the captions). Fix `config.json` and plan again if needed, at most 3 times.
+   - After the last `plan`, run `python3 <editor> cuts config.json` once (about 40 s, E23). Every `CUT at` line is a cut where her face is missing, jumps in size or leaves its place: a reach or a lean toward the lens. Move the edge of that piece away from it, or cut that span with `segments`, and run `plan` and `cuts` again. The gate refuses a video with such a cut.
    - Ask the gate's own model, not only your eyes. `scripts/gate_probe.py cover <job>` runs the gate's yes/no question over candidate frames around her first word; the editor's `face_scan` smile ratio is too flat to choose between them (a real smile and a neutral mouth both land at 0.88 to 0.90). Set `start` to a frame that model calls a smile, even when that is 0.2 s before the first word instead of the usual 0.3 to 0.8.
-9. **In a pipeline job you do not render.** Write `config.json`, look at the cover and `preview.png`, and end: the worker runs `render`, then the gate, then the mail (decision D3, `stages.render` and `pipeline/send.py`). A render takes about an hour, longer than one session may live, so a session that renders always ends held with nobody to send it. Render by hand only when Jure asked for this video in chat, with `python3 <editor> render config.json` (25 to 40 minutes on Jure's build laptop, not 10: the zoom pass walks every frame in Python on a single core, about 7400 frames for four minutes of video). In that case run it in the background, poll the log for `DONE`, and start it so it survives the session ending. Freeze `title`, `subtitle`, `notes` and `intro_y` BEFORE this command: the render bakes every text into the picture, so a text-only change costs another full pass. The cover check in step 8 is the last chance to change words.
-   - Pre-flight the gate rules that do not read `out.mp4`, because a refusal after the render wastes the whole pass: `scripts` must be empty for a recipe whose text is an attachment, and `end - start` must be within 20 s of the duration the cut will produce.
-   - If Jure asks how long it will take while it runs, answer with a number taken from the on-disk progress (`work/zoomed.mkv` grows about 20 MB per minute and ends near 900 MB for four minutes of video), not from the clock: he is waiting on it and a vague answer reads as a stuck job.
-   - `sync` (E15) measures her voice against her lips: in a chat render run `python3 <editor> sync config.json` after `DONE`, in a pipeline job the render stage runs it itself and writes `work/sync.json`. The median must be within 15 ms and the gate refuses a larger drift with the per interval offsets in the reason. One or two intervals is a sample, not a median, so 25 ms is tolerated there and the 15 ms rule holds from three intervals on. If it is not, set the `voice_advance` it prints and run render again with `"mix_only": true` in `config.json` (only the final mix, a few minutes), never a full pass for it. A check at the start alone misses drift: `sync` covers every interval.
-   - A change to the music or its level only (Jure: "glazba se slabo čuje"): set `"mix_only": true` and render again; remove the key before any change to cuts, texts or zoom.
-   - `max_mb` is always 25, the same as the gate's `MAX_MAIL_MB`: the largest file Jure's Gmail still sends as an attachment, and the closest to Claude's approved 28.5 MB. It sets the bitrate, so never lower it to make a render faster or smaller.
+9. **In a pipeline job you do not render.** Write `config.json`, look at the cover and `preview.png`, and end: the worker runs `render`, then the gate, then the mail (decision D3). A render takes about an hour, longer than one session may live, so a session that renders always ends held with nobody to send it. Freeze every text before you end: the render bakes them into the picture. Two gate rules that do not read `out.mp4` are yours: `scripts` must be empty for a recipe whose text is an attachment, and `end - start` must be within 20 s of the duration the cut will produce. Rendering by hand when Jure asks in chat: `references/chat-render.md`.
 10. Check the ending on the source before you end: frames of `src` from `end - 1` to `end` at 4 fps (in a chat render, the last second of `out.mp4`). The last second must not show her reaching for the camera, and her last word must not land on the final frame: keep 0.3 to 1.2 s of air after it (srce 0.98 s, akne 1.01 s, jetrica 0.30 s while she still holds the bowl), because an end that stops exactly on the last word reads as a hard stop even with the editor's 0.3 s fade.
     - That 1 s of air may not exist in the footage: she often lifts the slice to eat or reaches for the phone 0.3 to 0.5 s after her last word. Then end on the last frame that is still sharp and pre-movement, and accept the short air. The fade covers the final 0.3 s, so the last two tiles of the end sheet are always dark; a dark tile is not the problem, a moving one is.
     - Check the ending BEFORE paying for a render: cut the candidate last 4 s from the previous `out.mp4` (`-ss <end-4> -t 4`, same `fps=5,scale=120,tile=10x2`) and ask the gate's own model on it with one throwaway script that calls `pipeline.vision.answer(path, question, env)` from the server venv. Re-render only when that sheet answers `no` three times in a row; a single `yes` on a sheet you have looked at and called clean is the model, not the video.
     - `work/sheet_start.png` and `work/sheet_end.png` show the video that is being judged: the render stage rebuilds both from `out.mp4` after every render (E12). The end sheet covers the last 15 s, not the last 5, because she often gets up and walks to the lens 3 to 8 s before her closing line and a five second window sails past that walk. In a chat render rebuild them yourself with `python3 <editor> sheets out.mp4` (or `scripts/gate_probe.py sheets <job>`) before submitting.
-11. **In a pipeline job you do not submit either**: the worker runs the gate and mails the video as soon as your session ends (after its render). `mamactl submit <job>` is for a chat session, where Jure asked for this video directly. If it fails, read the reasons, fix once, submit again. If it fails a second time, do not loop: the gate holds the job.
-    - Pre-flight the whole gate before it writes a state: a throwaway script that loads `config.load()`, sets `env["scripts"]` from the manifest plus `MAX_MAIL_MB`, and calls `gate.check(job, cfg, dec, env)` from the server venv prints the five vision verdicts, the duration rule and the loudness rule without mailing anything.
-    - A refusal whose only reason is a vision exception (`expected string or bytes-like object, got 'NoneType'`, or a `yes` on an ending you looked at and it is clean) is the API, not the video: submit once more on the same files. Never re-render for it.
-    - The sheet question asks whether someone reaches for the lens to touch, adjust, stop or cover the recording, and holding or showing food does not count. She often ends a recipe holding the plate out to the viewer: a `yes` there is the model, not a defect, so never shorten the ending for it. Look at the last four seconds yourself, then submit again.
-    - While a render is still running and Jure asks to see the video, copy the current `out.mp4` next to his reference file as a working version and say in one line what is still missing. Do not hold every file back until the last pass: he judges what he can open.
+11. **In a pipeline job you do not submit either**: the worker runs the gate and mails the video as soon as your session ends. Submitting by hand in chat, and what to do with a refusal: `references/chat-render.md`.
 
 ## Style that is already approved (do not redesign)
 - The video opens on a frame where she looks into the lens with a pleasant expression, a smile or a calm closed mouth, sharp, with nothing over her face. Most approved videos show a smile, but the gate asks only for that pleasant look: her own approved kruh opens on a closed mouth, so a session that waits for a smile holds a good video for nothing.
@@ -199,25 +192,28 @@ always plays at 1x, whole, with air after it.
 
 **missing_script_lines**: script sentences that are not in the transcript.
 
-## Graphics (E22, optional, at most 3)
+## Graphics (E22, at most 3)
 
-A small drawing under the captions, only where it makes her sentence clearer. Most videos need 1 or 2, some none: no graphic is better than a weak one. Write them as `graphics` in `decision.json` and copy the same list into `config.json`. The editor draws them from five fixed templates; you never write HTML and never draw yourself.
+A small drawing under the captions where it makes her sentence clearer: when she lists things, counts steps, says a number that matters, warns or gives the advice to remember. The code finds those places in the transcript and lists them in `task.md` under "Places for graphics"; every place gets a graphic, or one sentence in `notes_for_jure` that says why not (it falls on the hook, the name tag or the booking card, three are already drawn, it is not her point). A video where she lists or counts and nothing is drawn looks unfinished next to Claude's. Write them as `graphics` in `decision.json` and copy the same list into `config.json`. The editor draws them from six fixed templates; you never write HTML and never draw yourself.
 
 | kind | when she | example |
 |---|---|---|
 | `list` | names 2 to 4 things one after another | `{"kind": "list", "items": [{"t": 17.4, "text": "fermentirano", "icon": "jar"}, {"t": 20.1, "text": "riba", "icon": "fish"}]}` |
+| `steps` | says what to do in 2 to 4 steps, or counts (prvo, drugo, korak) | `{"kind": "steps", "items": [{"t": 31.0, "text": "Probiotik za mamu i bebu"}, {"t": 36.2, "text": "Isti ritam svaki dan"}]}` |
 | `compare` | compares two things | `{"kind": "compare", "sign": "=", "left": {"t": 30.2, "big": "37 g", "text": "čipsa"}, "right": {"t": 32.0, "big": "230 g", "text": "krumpira"}}` |
 | `number` | says one number that matters | `{"kind": "number", "t": 41.0, "big": "200", "unit": "kcal", "text": "u obje porcije"}` |
 | `tip` | gives advice to remember | `{"kind": "tip", "t": 70.3, "text": "Svježe meso, riba, riža i povrće"}` |
 | `warn` | says when to see a doctor or what to avoid | `{"kind": "warn", "t": 49.2, "text": "Otežano disanje: hitna medicinska pomoć"}` |
 
-- `t` is the second in `src` when she starts that word (`s` in `tr.json`). Every part of a list comes with its own word.
+- `t` is the second in `src` when she starts that word (`s` in `tr.json`). Every part of a list or of the steps comes with its own word.
 - Only her words and her numbers, in correct Croatian. The editor leaves out a graphic with a number she never said, and one where most words are not hers. Never add a medical claim.
-- Signs for `compare`: `=`, `≠`, `>`, `<`, `vs`. Icons: `jar`, `salami`, `fish`, `wine`, `bread`, `apple`, `leaf`, `milk`, `egg`, `cheese`, `nut`, `water`, `oil`, `chips`, `potato`, `dot`, `heart`. When one thing in a list has no fitting icon, use `dot` for it: the whole list then carries numbers (1, 2, 3) instead of drawings. `tip` has a green check mark, so never use it for a symptom or a danger: that is `warn` or a numbered list.
-- A numbered list shows everything she counts. When the title or she says five and only four fit, leave the list out: the viewer counts too.
-- `plan` prints `graphic 1 18.13-25.77` for each one that is drawn and `LEFT OUT` with the reason for the others. The usual reason is time: the name tag, the booking card and the graphics share one band, so a graphic waits until the name tag has gone and ends before the card. Move it to another sentence or drop it.
+- Text length: a list item up to 16 characters (one or two words: "fermentirano", "riba"), a step up to 40, a tip or a warning up to 58. Shorten to her key words rather than lose the graphic.
+- `list` or `steps`: a list shows things side by side with a drawing, steps show one sentence at a time with KORAK 1/3. Things (foods, symptoms) are a list; actions she tells the viewer to do are steps.
+- Signs for `compare`: `=`, `≠`, `>`, `<`, `vs`. Icons: `jar`, `salami`, `fish`, `wine`, `bread`, `apple`, `leaf`, `milk`, `egg`, `cheese`, `nut`, `water`, `oil`, `chips`, `potato`, `heart`, `clock` (time, rhythm, hours), `moon` (sleep, night), `baby`, `capsule` (probiotic, supplement, tablet), `bottle` (baby bottle, milk for a baby), `dot`. When one thing in a list has no fitting icon, use `dot` for it: the whole list then carries numbers (1, 2, 3) instead of drawings. `tip` has a green check mark, so never use it for a symptom or a danger: that is `warn` or a numbered list.
+- A numbered list shows everything she counts. When the title or she says five and only four fit, use `steps` for the first four only if she names them as steps, else leave it out: the viewer counts too.
+- `plan` prints `graphic 1 18.13-25.77` for each one that is drawn and `LEFT OUT` with the reason for the others. The usual reason is time: the name tag, the booking card and the graphics share one band, so a graphic waits until the name tag has gone and ends before the card. Move it to another sentence or say why in `notes_for_jure`.
 - Not over food she shows at the bottom of the picture (look at the frame at `t`), and not in a recipe where a `notes` box is on screen at the same time.
-- A graphic that cannot be drawn never stops a video: it is left out, the reason is in `work/graphics.json`.
+- A graphic that cannot be drawn never stops a video: it is left out, the reason is in `work/graphics.json` and in Jure's mail.
 
 ## Series (kind `series`)
 - The task gives the series name, the number of parts N and the scripts: one per part (some or all may be empty), or, when `scripts_combined` is true, one text holding all parts. Split a combined text into parts first (headings like "Dio 1" or "1.", or where the topic changes), then match each part's text to the clips by the transcript. If the texts and the recording do not line up into N parts, hold and say what you found.
@@ -257,20 +253,12 @@ When `task.md` has a section "Jure's corrections for version vN", someone watche
 
 ## Lessons from Claude's edits (Dec 2026)
 
-Full step by step reasoning: `references/claude-workflow.md`. The short rules:
-- **Mirrored recording (E21).** The prepare stage reads the diplomas and the shirt and turns a mirrored recording back by itself; `task.md` says so in the line `mirror:`. When it says `turned back`, `src.mp4` is already right: never flip it again. When it says `not checked`, no text was readable: zoom into the shirt logo or any writing in the room, and only when it reads backwards rebuild the source with `python3 <editor> join --hflip src.mp4 <clips in play order>` (E14). Audio and timing do not change. Say it in `notes_for_jure`.
-- **Holes in the transcript.** Whisper can skip a whole stretch without an error (the first 30 s of a 1:50 clip). Compare the speech regions with the words: speech without words is a hole, not silence. Sources over about 4 min also get whisper OOM killed on 8 GB; transcribe in windows of 15 to 70 s cut in silences, one process per window.
-- **Invented phrases.** In near silence and over kitchen noise whisper writes YouTube lines that she never says: "Hvala što pratite kanal", "Pogledajte naš kanal", "Uvijek će se uvijek učiniti", "ću ću ću". Delete them with a fix whose `to` is `[]`.
-- **An uncertain word.** Transcribe 8 to 25 s around it again WITHOUT loudnorm, first with no prompt, then with each candidate sentence as `initial_prompt`; the highest `avg_logprob` wins. When the winner is nonsense for the topic ("na krvni život"), write the word that fits the meaning ("na krvne žile") and list it in `notes_for_jure`. "na druće ulje" over hot oil is "Na vruće ulje".
-- **Her words win over grammar and over the recipe.** "puno kolagen", "Idemo na pečenje" (not "ide"), "jedna žličica soli" stay as she says them. Mom corrects captions that differ from her voice.
-- **keep_pauses must be exact.** A pair is [END of the previous region, START of the next one]. One wide pair over several small regions (a swallow sound in the middle of a pause) is ignored; give one pair per gap and check `Edit(cfg).iv`.
-- **False start.** A 1 to 1.5 s fragment ("Smanjenje..." followed by 5 s of silence and the sentence again) survives `clean_regions` (it drops only regions under 1 s). Cut it out with `segments`.
-- **Camera handling at every segment end, not only at clip joins.** In a recipe the end of the last clip of a sequence (she puts the cracker down and reaches for the camera) and the inside of a sped part (2x turns a reach into a grab) show it too: look at 1 s before every segment end at 4 fps and end the segment while she still shows the food. Mom also wants a step cut right after she names it when the rest only shows scraping a pan empty.
-- **Segment edges.** `assemble` keeps a word only when its midpoint is inside a segment, so a last word that ends 0.2 s past the edge disappears ("pečenje.", "sitno."). Extend the edge 0.3 to 0.5 s and read the plan lines again.
-- **Notes only over shots without her face.** The Note line sits at y 470; in her wide talking shots that is her face. Put amounts on the overhead steps only.
-- **The recipe document can arrive after the clips** (Jure sends it later). Amounts and oven numbers she does not say come from it as notes; when there is no document and no spoken number, hold rather than guess.
-- **Length.** A recipe where she explains every step lands at 2:30 to 2:50; that is fine. Speed wordless steps 3x to 5x and drop repeated stirring or cutting rather than cutting her words.
-- **Inserts.** She records separate b-roll for a talking video (bottle and spoon): the insert's picture replaces a bad stretch while her voice from the talk plays on (`references/style-srce.md`). Write it as an `assemble` piece, shape at the top of this file (E18). The insert span and the talk span must be the same length; a mismatch is refused with the seconds instead of producing a wrong video.
+Each one is written out in `references/lessons.md`; the full reasoning of a whole edit is `references/claude-workflow.md`. Read the one that matches what you see:
+- **Mirrored recording (E21):** `task.md` line `mirror:` says what the prepare stage did; never flip `src.mp4` again after `turned back`.
+- **Holes in the transcript**, **invented phrases** ("Hvala što pratite kanal"), **an uncertain word**: what whisper gets wrong and how to fix it.
+- **Her words win over grammar and over the recipe.**
+- **keep_pauses must be exact**, **false start**, **segment edges**: how a pair or an edge silently fails.
+- **Camera handling at every segment end**, **notes only over shots without her face**, **the recipe document can arrive after the clips**, **length**, **inserts**.
 
 ## When to hold
 

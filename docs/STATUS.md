@@ -1,5 +1,7 @@
 # Status review, 5 December 2026 (updated 7 December)
 
+> **Out of date since 16 December.** The current state is in [IMPLEMENTATION_PLAN](IMPLEMENTATION_PLAN.md) ("State on 21 Dec" under section Now), [FEASIBILITY](FEASIBILITY.md) (what was really run) and `python tools/next.py`. This page stays as the record of 5 and 7 December.
+
 Block numbers below are those of 5 and 7 December. The plan of 12 December added six blocks and renumbered 2.2 and 2.3 to 2.4 and 2.5 (IMPLEMENTATION_PLAN, section Now; decisions D17 to D20).
 
 A full pass over the repository against everything Jure asked for on 5 December. Read this when you want the real state in one page; `python tools/next.py` stays the source for the next step.

@@ -425,3 +425,22 @@ Later the same day: Jure liked the pace and called the list animation clunky. Lo
 | Times on the laptop | join and mirror check 215 s, transcript 427 s, face candidates 224 s, Hermes 1875 s |
 
 Found by it: the editor left the text encoding to Windows. Its transcript was cp1250, Hermes noticed and rewrote it as UTF-8, and the render then read his UTF-8 as cp1250: "OTEżANO" in the captions, a broken cover. Everything opens as UTF-8 now, child processes get `PYTHONUTF8=1`, and `tests/unit/test_encoding.py` fails on any text file that leaves it to the system. Linux was never affected. The gate let that video through (its vision questions do not read the letters), so the editor itself now stops when a title or a word has broken letters. The second graphic was left out for the same reason: its text had grown past 58 characters.
+
+## 2026-12-21 · Graphics wherever she lists or counts, no broken letter can go out, E23 (Blocks 2.1, 2.2; E22, E23, E24)
+
+| | |
+|---|---|
+| Asked by | Jure: Hermes' videos lack the small drawings Claude puts in (wine, fish, steps, clocks); a video with "MOĹ˝DA" in the title must never go out |
+| Found | The Hermes test of 16 Dec did draw two of its three graphics; the third, and the title, the tip and the captions, broke on the cp1250 bug of PR #15 ("MOĹ˝DA", and "SVJEżE" after a read as cp1250, upper case and a write as cp1250). The baby test was never run (no `golden/bebe/rezultat`) |
+| Built on | `claude/windows-utf8` (PR #15) |
+| Check | `pytest -q tests`: 330 passed; Hermes' histamin config planned and rendered again with this branch: three graphics drawn, title, captions and tip in correct Croatian; `cuts` on its 3 cuts: none wrong, about 40 s |
+
+What changed:
+- **Places for graphics (E22).** `server/graphics/hints.py` finds in the transcript where she lists things, counts steps, says a number, warns or gives advice; the analyze stage writes `work/graphics_hints.json` and `task.md` lists them under "Places for graphics". The skill makes graphics a step: every place gets a graphic or a sentence in `notes_for_jure`. On histamin it finds the food list, the symptom list, the warning, the fresh food list and "zapamtite".
+- **Template `steps`** (one step at a time, KORAK 1/3) and drawings `clock`, `moon`, `baby`, `capsule`, `bottle` for videos like the baby one. Contract `edit_decision.schema.json`: `steps` added to the graphic kinds (Jure: "želim grafike u videima").
+- **Jure's mail** says which graphics were drawn, which were left out and why, how many places the code found, and Hermes' `notes_for_jure`. Mom's mail never carries this.
+- **Broken letters (E24).** The editor knows every sign č, ć, đ, š and ž turn into through a wrong encoding and back, reads `work/subs.ass` back after writing it and stops; a graphic with such letters is left out; the gate refuses title, subtitle, intro, notes and captions with them before any mail.
+- **E23.** `cuts config.json` measures her face before and after every cut; the render stage runs it and the gate refuses a cut where the face is missing, jumps in size or leaves its place. It finds a lean or a hand over her face, not an arm reaching past her.
+- **Skill.** Graphics are part of step 4, `plan` and `cuts` are part of steps 7 and 8; the chat only render and submit details moved to `references/chat-render.md`, the lessons to `references/lessons.md`.
+- **Pace, measured, not changed.** Hermes' histamin cut runs 1.92 words per second over 94.4 s, inside the approved range (srce 1.80, akne 2.19); E19 stays until Jure marks concrete places on the review page.
+- **Plan and status** ticked to reality: Block 5.3 "full run to a mail" unticked (no mail has gone out), E23 and Block 6.1 ticked, STATUS.md marked out of date.

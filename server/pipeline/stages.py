@@ -23,6 +23,8 @@ from .notify import transition
 ROOT = Path(__file__).resolve().parents[2]
 EDITOR = ROOT / "server" / "editor" / "mama_video.py"
 SKILL_DIR = ROOT / "skills" / "mama-video-auto"
+sys.path.insert(0, str(ROOT / "server" / "graphics"))
+import hints  # noqa: E402  E22: places for graphics, plain Python with no dependencies
 
 # States the worker moves on by itself. A stage name means that stage was running and starts again.
 ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "render",
@@ -33,11 +35,11 @@ BACKOFF_S = (60, 240)  # wait before the second and the third try; after that th
 # What each stage writes; `mamactl retry --from S` moves these aside for S and every later stage.
 OUTPUTS = {
     "prepare": ["src.mp4", "src.part.mp4", "task.md"],
-    "analyze": ["work/tr.json", "work/regions.json", "work/sheet_start.png", "work/sheet_end.png"],
+    "analyze": ["work/tr.json", "work/regions.json", "work/sheet_start.png", "work/sheet_end.png", "work/graphics_hints.json"],
     "candidates": ["work/candidates.png"],
     "hermes": ["decision.json", "config.json", "out.mp4", "task.md", "work/gate_reasons.json",
                "work/first_frame.png", "work/preview.png"],
-    "render": ["out.mp4", "work/subs.ass", "work/first_frame.png", "work/cover.png", "work/preview.png"],
+    "render": ["out.mp4", "work/subs.ass", "work/first_frame.png", "work/cover.png", "work/preview.png", "work/cuts.json"],
 }
 # Environment names Hermes never gets (ARCHITECTURE section 6, Isolation). Its own Nebius key is in its profile.
 SECRET_PREFIXES = ("SMTP_", "MAIL_", "TELEGRAM_", "HEALTHCHECK")
@@ -143,6 +145,10 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         if files:
             lines += ["", "## Attachments in package/prilozi (treat the text like her script)", ""]
             lines += [f"- package/prilozi/{f}" for f in files]
+    try:   # E22: written by the analyze stage; a job before that has no places yet
+        lines += hints.task_lines(json.loads((job / "work" / "graphics_hints.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        pass
     target = versions.latest(job) + 1
     corrections = review.task_lines(job, target) if versions.latest(job) else []
     if corrections:
@@ -253,6 +259,8 @@ def prepare(job: Path, con=None) -> None:
 
 def analyze(job: Path, con=None) -> None:
     run_editor(job, "analyze", "src.mp4", log=job / "work" / "stage.log", timeout=7200)
+    hints.write(job / "work")   # E22: where she lists, counts steps, says a number or warns
+    write_task(job)
     if con is not None:
         db.set_state(con, job.name, "analyzed")
 
@@ -493,7 +501,7 @@ def render(job: Path, con=None) -> None:
     if not (job / "config.json").exists():
         raise RuntimeError("config.json ne postoji, nema što renderirati")
     run_editor(job, "render", "config.json", log=job / "work" / "render.log", timeout=RENDER_TIMEOUT_S)
-    for extra in (("sheets", "out.mp4"), ("sync", "config.json")):
+    for extra in (("sheets", "out.mp4"), ("sync", "config.json"), ("cuts", "config.json")):
         try:
             run_editor(job, *extra, log=job / "work" / "render.log", timeout=1800)
         except RuntimeError as exc:  # an older editor without these commands must not fail a good render
