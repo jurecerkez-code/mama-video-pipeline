@@ -23,12 +23,14 @@ Now order: 2.2, 2.4, 1.4, 3.5, 6.1, 4.3
 |---|---|---|
 | 1 (14 Dec) | Hermes sees pixels: DeepSeek V4.1 Flash in the profile with `supports_vision` and `image_input_mode: native`, the gate on the same model, two new gate checks (walking out of the frame at the end, sheets older than `out.mp4`) | done in code and tested against the 13 Dec jobs (BUILD_LOG 14 Dec); on the laptop: `python tools/profile.py`, then one job whose `hermes.log` shows a native image |
 | 2 | Look before sending (Block 2.2): stills from the rendered video, fixed questions to the same model, one repair, then hold | a copy that ends with her reaching for the camera is held by itself |
-| 3 | Clean skill and starting config from code (Block 2.4): no contradictions, no chat run text, test answers out of the skill, segments forbidden for a single take, the rule for Jure's corrections | the skill is about as long as Claude's, zoom jumps per minute match the approved videos |
+| 3 | Clean skill and starting config from code (part of Block 2.1): no contradictions, no chat run text, test answers out of the skill, segments forbidden for a single take, the rule for Jure's corrections | the skill is about as long as Claude's, zoom jumps per minute match the approved videos |
 | 4 | Brand assets made once (Block 1.4): name tag, booking card, banner and intro style, music, draft outro | a video is assembled from those files, nothing is drawn again |
 | 5 | Disk (Block 3.5): 7 days for raw and working files, finals copied to Jure, disk guard | the CI job fills a disk and the server cleans itself |
 | 6 | Bootstrap and one handover prompt for Hermes on the Linux laptop (Block 6.1) | a clean Ubuntu in CI installs twice in a row without an error |
 | 7 | Whole chain on kruh, pizza and one new video, Tailscale with the MacBook (Block 4.3) | three videos Jure would send to mom |
 | 8 | Reserve | |
+
+State on 21 Dec: day 1 done; day 2 done with E23 (21 Dec); day 3 partly (graphics are a step, places for graphics come from code, chat only text moved to `references/`); day 4 not started (needs mom's approval in Zagreb); day 5 done but the watchdog and the weekly report; day 6 done in CI; day 7 not started. Never run yet: a real mail, Pocket 3 to mail, the Tailscale rehearsal, `mamactl selftest` with a real clip. On the trip Jure's Windows laptop is the server until the mini PC arrives.
 
 In Zagreb: Blocks 6.2 and 6.3 (server laptop, mom's laptop, camera), mom approves the outro. Open: which old laptop becomes the server (Jure asks his brother by about 18 Dec).
 
@@ -134,7 +136,7 @@ Done when: Hermes, started by the worker with nobody typing, produced a valid `d
 **Block 2.2 Look before sending** (decisions D17, D21)
 - [x] The gate judges frames cut from `out.mp4` (cover, booking card, start and end sheets) with the editing model, at most 6 images; sheets older than the video are refused; walking out of the frame at the end is a reason
 - [x] A refusal gives one Hermes repair session the reasons and the frames they were judged on; a second refusal holds the job
-- [ ] Frames around every cut: measure her face size before and after each cut in code (editor change E23), because one question over a sheet of all cuts missed a reach 3 of 3 times (BUILD_LOG 14 Dec)
+- [x] Frames around every cut: measure her face size before and after each cut in code (editor change E23, built 21 Dec; the gate refuses a bad cut once), because one question over a sheet of all cuts missed a reach 3 of 3 times (BUILD_LOG 14 Dec)
 
 Done when: on the build machine a copy of golden video 1 whose end shows her walking to the camera is held by the gate with the reason, and the repair session's `task.md` lists the frames.
 
@@ -238,7 +240,7 @@ Done when: after a reboot the app opens by itself and all three kinds work end t
 **Block 5.3 Real camera**
 - [x] Pocket 3 with D9 settings, record 2 test clips, plug into your Windows laptop
 - [x] Confirm drive, folder and file names and the label of the file transfer option; hard code them; add the E1 picture
-- [x] Full run to a mail
+- [ ] Full run to a mail (unticked 21 Dec: no mail has gone out yet, the Gmail app password is missing; FEASIBILITY 16 Dec)
 
 Done when: a real Pocket 3 recording reaches your inbox as a finished video.
 
@@ -252,9 +254,9 @@ Done when: your Windows laptop updated itself to a new version without you touch
 ## Phase 6: Mom, server host and install at mom's (Christmas trip)
 
 **Block 6.1 Bootstrap script**
-- [ ] `server/deploy/bootstrap.sh` per ARCHITECTURE section 11: turns a fresh Ubuntu 24.04 into the server host, idempotent, never interactive (users `mama` and `mamaedit`, Hermes started as `mamaedit` without secrets, the converted Whisper folder copied from the build machine); plus `secrets.sh`, which Jure runs himself to type each secret into the `.env`
+- [x] `server/deploy/bootstrap.sh` per ARCHITECTURE section 11: turns a fresh Ubuntu 24.04 into the server host, idempotent, never interactive (users `mama` and `mamaedit`, Hermes started as `mamaedit` without secrets, the converted Whisper folder copied from the build machine); plus `secrets.sh`, which Jure runs himself to type each secret into the `.env`
 - [ ] GitHub Actions job `bootstrap` on a fresh Ubuntu 24.04: runs it with test secrets in non interactive mode (`--ci`, fake Hermes, no Tailscale login), then `pytest` and `mamactl selftest`
-- [ ] The same job runs it a second time: nothing changes and e2e passes again
+- [x] The same job runs it a second time: nothing changes and e2e passes again (21 Dec: the `server-install` job runs bootstrap twice; `mamactl selftest` with a real clip is still Block 4.2)
 
 Done when: the `bootstrap` job is green on GitHub, both runs.
 

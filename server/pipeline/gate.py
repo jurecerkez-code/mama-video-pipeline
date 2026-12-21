@@ -18,6 +18,26 @@ ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "contracts" / "edit_decision.schema.json"
 
 
+# The same signs as the editor's broken_letters (E24): what č, ć, đ, š and ž become through a wrong encoding.
+BROKEN = set("ÄÅäåĹĺĽľŒœŚśŤťżŻˇ˝†‡")
+
+
+def broken_text(job: Path, cfg: dict) -> str:
+    """The first word with broken letters anywhere the viewer reads: title, subtitle, intro, recipe notes and the
+    captions as the render drew them (work/subs.ass, else work/captions.json). Checked here too, so a video from an
+    editor without E24 cannot go out with "MOĹ˝DA" in the title."""
+    texts = [str(cfg.get(k, "")) for k in ("title", "subtitle", "series")]
+    texts += [str((cfg.get("intro") or {}).get(k, "")) for k in ("title", "sub")]
+    texts += [str(n.get("text", "")) for n in cfg.get("notes") or [] if isinstance(n, dict)]
+    for name in ("subs.ass", "captions.json"):
+        try:
+            texts.append((job / "work" / name).read_text(encoding="utf-8"))
+            break
+        except (OSError, UnicodeDecodeError):
+            continue
+    return next((w for t in texts for w in re.split(r"[\s,{}\\]+", t) if BROKEN & set(w)), "")
+
+
 def words_of(text: str) -> list[str]:
     return [w for w in re.findall(r"[\wčćžšđČĆŽŠĐ]+", text.lower()) if w]
 
@@ -79,6 +99,9 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
         reasons.append("config.json nema naslov")
     if dec.get("title") != cfg.get("title") or dec.get("subtitle") != cfg.get("subtitle"):
         reasons.append("config.json i decision.json se ne slažu u naslovu ili podnaslovu")
+    bad = broken_text(job, cfg)
+    if bad:
+        reasons.append(f"pokvarena slova (kodiranje), video ne smije van: {bad}")
 
     reg = json.loads((job / "work" / "regions.json").read_text(encoding="utf-8"))["regions"]
     speech = sum(e - s for s, e in reg if cfg["start"] <= s <= cfg["end"])
@@ -151,6 +174,7 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     sync_path = job / "work" / "sync.json"
     if sync_path.exists():
         reasons.extend(sync_reasons(job))
+    reasons.extend(cut_reasons(job))
     if not reasons and env.get("MAMA_VLM_GATE") == "1":
         reasons.extend(visual_reasons(job, env))
     return reasons
@@ -177,6 +201,21 @@ def sync_reasons(job: Path) -> list[str]:
         return []
     return [f"usne i glas se razilaze {med:.0f} ms (po intervalima {where}); postavi voice_advance "
             f"i pusti render s mix_only"]
+
+
+def cut_reasons(job: Path) -> list[str]:
+    """E23 in the pipeline: the render stage measures her face around every cut (editor `cuts`, work/cuts.json).
+    A cut where her face is missing, jumps in size or leaves its place is a reach or a lean toward the lens. A missing
+    or older file gives no reason, like sync: a render from before E23 is not worse than before."""
+    path = job / "work" / "cuts.json"
+    try:
+        if path.stat().st_mtime < (job / "config.json").stat().st_mtime:
+            return []
+        cuts = json.loads(path.read_text(encoding="utf-8")).get("cuts") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [f"kod reza na {c['out']:.1f} s ({c['why']}): posezanje ili naginjanje prema kameri; "
+            f"pomakni rez ili izbaci taj dio" for c in cuts if c.get("why")]
 
 
 CARD_AFTER_S = 1.0  # the booking card has faded in fully one second after it starts
@@ -309,6 +348,32 @@ def send_message(env: dict, subject: str, body: str, to: str, attachment: Path |
     return to
 
 
+def for_jure(job: Path) -> str:
+    """What only Jure reads under a video: which graphics were drawn, which were left out and why (E22), and Hermes'
+    own notes. A graphic that the editor left out never stops a video, so this is the one place where it shows."""
+    out = []
+    try:
+        g = json.loads((job / "work" / "graphics.json").read_text(encoding="utf-8"))
+        drawn, left = g.get("drawn", []), g.get("left_out", [])
+        out.append(f"Grafike: {len(drawn)} nacrtano" + (", " + ", ".join(d.get("kind", "") for d in drawn) if drawn else ""))
+        out += [f"  izbačena {o.get('graphic')}: {o.get('why')}" for o in left]
+    except (OSError, ValueError):
+        out.append("Grafike: nijedna")
+    try:
+        places = json.loads((job / "work" / "graphics_hints.json").read_text(encoding="utf-8"))
+        if places:
+            out.append(f"Mjesta za grafike u transkriptu: {len(places)}")
+    except (OSError, ValueError):
+        pass
+    try:
+        notes = json.loads((job / "decision.json").read_text(encoding="utf-8")).get("notes_for_jure")
+        if notes:
+            out.append("Hermes: " + (notes if isinstance(notes, str) else " ".join(map(str, notes))))
+    except (OSError, ValueError):
+        pass
+    return "\n" + "\n".join(out) + "\n"
+
+
 def mail(job: Path, cfg: dict, env: dict, con=None) -> str:
     """One mail with the video attached; returns the recipient.
 
@@ -322,6 +387,8 @@ def mail(job: Path, cfg: dict, env: dict, con=None) -> str:
     for_mom = env.get("PIPELINE_MODE") == "auto" and (row is None or row.get("mode") == "auto")
     to = (env.get("MAIL_MOM") or env.get("MAIL_JURE")) if for_mom else env.get("MAIL_JURE")
     body = f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n"
+    if not for_mom:
+        body += for_jure(job)
     if con is not None:
         try:
             from . import review

@@ -184,7 +184,7 @@
     "graphics": {
       "type": "array",
       "maxItems": 3,
-      "description": "optional (E22, D22): at most 3 graphics under the captions, from the five templates of server/graphics/gfx.py. Only her own words and numbers. The editor leaves out what does not fit and writes why into work/graphics.json; a graphic never stops a video.",
+      "description": "E22, D22: at most 3 graphics under the captions, from the six templates of server/graphics/gfx.py, one for each place task.md lists under Places for graphics unless notes_for_jure says why not. Only her own words and numbers. The editor leaves out what does not fit and writes why into work/graphics.json; a graphic never stops a video.",
       "items": {
         "type": "object",
         "required": [
@@ -198,7 +198,8 @@
               "compare",
               "number",
               "tip",
-              "warn"
+              "warn",
+              "steps"
             ]
           },
           "items": {

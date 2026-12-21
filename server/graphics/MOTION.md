@@ -1,6 +1,6 @@
 # How things move in mom's videos
 
-The rules behind the five templates in `gfx.py`. Read this before changing a template. The ideas come from
+The rules behind the six templates in `gfx.py`. Read this before changing a template. The ideas come from
 [LottieFiles/motion-design-skill](https://github.com/LottieFiles/motion-design-skill) (MIT) and the official
 [greensock/gsap-skills](https://github.com/greensock/gsap-skills) (MIT), cut down to what a talking head needs.
 
@@ -12,6 +12,9 @@ The rules behind the five templates in `gfx.py`. Read this before changing a tem
 4. **It leaves faster than it came:** 0.27 s, all parts together, and it fades only in the last 0.1 s.
 5. **Things that belong together come one by one**, each with the caption of its own word, and what is there always stands
    in the middle: the row glides to make room for the next one, so there is never a lonely card in a corner.
+5b. **Steps come one at a time** (`steps`, 21 Dec): one card, the step she is saying with its number big and KORAK 2/3
+   above it; the old step leaves upward in 0.22 s and the new one rises 0.2 s after her word, so two sentences are
+   never readable at once.
 6. **Time to read:** complete for at least 1.2 s, and 0.38 s per word plus 0.9 s in all.
 7. **One place:** y 1335 to 1635, under the captions, above the buttons of Instagram and TikTok, never on her face. The
    name tag and the booking card use the same band, so a graphic waits until they are gone.

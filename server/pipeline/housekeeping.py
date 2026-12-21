@@ -198,7 +198,7 @@ def battery() -> str:
     for b in sorted(Path("/sys/class/power_supply").glob("BAT*")):
         def read(name):
             try:
-                return (b / name).read_text().strip()
+                return (b / name).read_text(encoding="utf-8").strip()
             except OSError:
                 return ""
         full, design = read("energy_full") or read("charge_full"), read("energy_full_design") or read("charge_full_design")

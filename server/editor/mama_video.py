@@ -91,7 +91,7 @@ def analyze(src):
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src], capture_output=True, text=True).stdout)
     db = envelope(src); p10 = float(np.percentile(db, 10)); th = round(p10 + 11)
     reg = regions(db, th)
-    json.dump({"threshold": th, "noise_floor": p10, "regions": reg, "duration": dur}, open("work/regions.json", "w"))
+    json.dump({"threshold": th, "noise_floor": p10, "regions": reg, "duration": dur}, open("work/regions.json", "w", encoding="utf-8"))
     m = WhisperModel(os.environ.get("WHISPER_MODEL") or "large-v3", device="cpu", compute_type="int8",
                      cpu_threads=int(os.environ.get("WHISPER_THREADS") or min(10, os.cpu_count() or 2)))
     gloss = os.environ.get("WHISPER_GLOSSARY")
@@ -119,7 +119,7 @@ def analyze(src):
             print(f"rupa {a:.1f}-{end:.1f}: prepisano {len(fresh)} riječi")
             out.append({"text": " ".join(w["w"] for w in fresh), "words": fresh})
     out.sort(key=lambda seg: seg["words"][0]["s"] if seg["words"] else 0.0)
-    json.dump(out, open("work/tr.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(out, open("work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
     print(f"\nduration {dur:.2f}s  noise floor {p10:.1f} dB  threshold {th} dB")
     print(f"speech from {reg[0][0]:.2f} to {reg[-1][1]:.2f}  (check clicks: a lone short region before speech is not a word)")
@@ -137,13 +137,26 @@ def analyze(src):
 
 
 # ---------------------------------------------------------------- timeline
+# Every sign č, ć, đ, š and ž (and their capitals) can turn into when UTF-8 is read as cp1250, cp1252 or Latin-1, upper
+# cased and written back: "MOĹ˝DA" for "MOŽDA", and "SVJEżE" for "SVJEŽE" after a round trip (Hermes test, 16 Dec).
+BROKEN = set("ÄÅäåĹĺĽľŒœŚśŤťżŻˇ˝†‡")
+
+
+def broken_letters(text: str) -> str:
+    """The first word whose letters went through the wrong encoding, else empty. No Croatian word has any of them."""
+    return next((w for w in str(text).split() if BROKEN & set(w)), "")
+
+
 class Edit:
     def __init__(self, cfg):
         self.c = cfg
-        r = json.load(open("work/regions.json"))
+        r = json.load(open("work/regions.json", encoding="utf-8"))
         S, E = cfg["start"], cfg["end"]
         self.REG = [x for x in r["regions"] if x[1] > S and x[0] < E]
         self.words = self.fixed_words()
+        bad = broken_letters(" ".join([str(cfg.get("title", "")), str(cfg.get("subtitle", ""))] + [w[0] for w in self.words]))
+        if bad:
+            sys.exit(f"broken letters: {bad}. tr.json and config.json must be UTF-8")
         if cfg.get("clean_regions", True): self.clean_regions()
         self.timed = self.snap()
         natural = cfg.get("pace", "natural") == "natural"
@@ -214,7 +227,7 @@ class Edit:
         return "beat" if end == "?" or n <= 3 else "sentence"
 
     def fixed_words(self):
-        raw = [[w["w"].strip(), w["s"], w["e"]] for s in json.load(open("work/tr.json")) for w in s["words"]]
+        raw = [[w["w"].strip(), w["s"], w["e"]] for s in json.load(open("work/tr.json", encoding="utf-8")) for w in s["words"]]
         for fx in self.c.get("fixes", []):
             src, dst, after = fx["from"], fx["to"], fx.get("after", -1)
             i = 0
@@ -339,7 +352,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for nt in self.c.get("notes", []):
             s = self.remap(nt["t"]); e = min(DUR - 0.3, s + nt.get("dur", 4.0))
             ev.append(f"Dialogue: 2,{ts(s)},{ts(e)},Note,,0,0,0,,{{\\fscx85\\fscy85\\t(0,160,\\fscx100\\fscy100)\\fad(150,200)}}{nt['text']}")
-        open("work/subs.ass", "w").write(head + "\n".join(ev) + "\n")
+        open("work/subs.ass", "w", encoding="utf-8").write(head + "\n".join(ev) + "\n")
+        bad = broken_letters(open("work/subs.ass", encoding="utf-8").read())   # what libass will draw, read back
+        if bad:
+            sys.exit(f"broken letters in work/subs.ass: {bad}")
         return card
 
     # ---------------- zoom: punch at pauses + slow drift inside shots (never flickers)
@@ -523,7 +539,7 @@ def render(cfg):
     fc = [f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={e - s - 0.02:.3f}:d=0.02[a{i}]" for i, (s, e) in enumerate(iv)]
     fc.append("".join(f"[a{i}]" for i in range(len(iv))) + f"concat=n={len(iv)}:v=0:a=1[ca]")
     run(["ffmpeg", "-y", "-v", "error", "-i", src, "-filter_complex", ";".join(fc), "-map", "[ca]", "-c:a", "pcm_s16le", "-ar", "48000", "work/voice_raw.wav"])
-    nf = round(json.load(open("work/regions.json"))["noise_floor"])
+    nf = round(json.load(open("work/regions.json", encoding="utf-8"))["noise_floor"])
     pre = f"highpass=f=80,afftdn=nf={max(-80, nf)}:nr=10,acompressor=threshold=-26dB:ratio=2.5:attack=8:release=150:makeup=1"
     m = run(["ffmpeg", "-hide_banner", "-i", "work/voice_raw.wav", "-af", pre + ",loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json", "-f", "null", "-"])
     j = last_json(m)
@@ -743,12 +759,62 @@ def face_scan(cfg, step=0.25):
     return out
 
 
+CUT_LOOK = (0.35, 0.08)          # E23: seconds before the end of a piece and after the start of the next one
+CUT_GROW, CUT_SHRINK, CUT_SHIFT = 1.30, 0.70, 0.22
+
+
+def judge_cut(at, seen, mw, mx):
+    """Why the faces around one cut look wrong (missing, much bigger or smaller, far off her place), else empty."""
+    for t, f in zip(at, seen):
+        if f is None: return f"bez lica na {t:.2f}"
+        if f["w"] > CUT_GROW * mw: return f"lice {f['w'] / mw:.1f}x veće na {t:.2f}"
+        if f["w"] < CUT_SHRINK * mw: return f"lice {f['w'] / mw:.1f}x manje na {t:.2f}"
+        if abs(f["cx"] - mx) > CUT_SHIFT: return f"lice pomaknuto na {t:.2f}"
+    return ""
+
+
+def cut_faces(cfg):
+    """E23: her face just before and just after every real cut, in code. A reach for the lens, a lean toward it or
+    a hand in front of her shows as a face that is missing, much bigger or far off its usual place; a vision question
+    over a sheet of all cuts missed exactly this 3 of 3 times (BUILD_LOG 14 Dec). Writes work/cuts.json, prints the
+    cuts that look wrong. The usual face is the median over the kept video, so her framing of the day is the norm."""
+    cv2 = get_cv2(); det = yunet(cv2); ed = Edit(cfg); src = cfg["src"]
+
+    def face(t):
+        png = frame(src, t)
+        if not png: return None
+        img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+        k = 540 / img.shape[1]; img = cv2.resize(img, (540, int(img.shape[0] * k)))
+        det.setInputSize((img.shape[1], img.shape[0])); _, f = det.detect(img)
+        if f is None: return None
+        x, y, w, h = (float(v) / img.shape[1] for v in f[0][:4])
+        return {"w": round(w, 3), "cx": round(x + w / 2, 3), "cy": round(y * img.shape[1] / img.shape[0] + h * img.shape[1] / img.shape[0] / 2, 3)}
+
+    pieces = [(s, e) for s, e in ed.iv if e - s > 0.3]
+    norm = [f for f in (face(s + (e - s) * q) for s, e in pieces for q in (0.25, 0.75)) if f]
+    if not norm:
+        print("cuts: no face found, E23 not measured"); return {}
+    mw = float(np.median([f["w"] for f in norm])); mx = float(np.median([f["cx"] for f in norm]))
+    out = []
+    for a, b in zip(ed.iv, ed.iv[1:]):
+        if b[0] - a[1] <= 0.5 / FPS: continue                       # a zoom change, no time removed
+        at = [a[1] - CUT_LOOK[0], a[1] - CUT_LOOK[1], b[0] + CUT_LOOK[1], b[0] + CUT_LOOK[0]]
+        seen = [face(max(cfg["start"], min(cfg["end"], t))) for t in at]
+        why = judge_cut(at, seen, mw, mx)
+        out.append({"src": round(b[0], 2), "out": round(ed.remap(b[0]), 2), "faces": seen, "why": why})
+    res = {"median_w": round(mw, 3), "median_cx": round(mx, 3), "cuts": out}
+    json.dump(res, open("work/cuts.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    bad = [c for c in out if c["why"]]
+    print(f"cuts: {len(out)} checked, {len(bad)} wrong" + "".join(f"\n  CUT at {c['out']:.2f} (src {c['src']:.2f}): {c['why']}" for c in bad))
+    return res
+
+
 def candidates(cfg):
     """work/candidates.png: 24 face crops (widest mouth first, plus the moments after her last word), labelled with
     source seconds. LOOK at it and put 3 frames where she clearly SMILES (eyes too) into cfg thumb_times."""
     from PIL import Image, ImageDraw, ImageFont
     import io
-    scan = face_scan(cfg); last = json.load(open("work/regions.json"))["regions"]
+    scan = face_scan(cfg); last = json.load(open("work/regions.json", encoding="utf-8"))["regions"]
     last_word = max(e for s, e in last if e <= cfg["end"])
     tail = [r for r in scan if r[1] > last_word + 0.1][:4]
     picks = list(tail)
@@ -844,9 +910,9 @@ def write_timeline(ed, card):
         acc += e - s
     json.dump({"duration": round(ed.DUR, 3), "cuts": ed.cuts, "card": round(card, 3),
                "intro_end": round(getattr(ed, "intro_T", 0.0), 3), "camera_noise": getattr(ed, "reg_log", []),
-               "segments": segs}, open("work/plan.json", "w"), ensure_ascii=False, indent=1)
+               "segments": segs}, open("work/plan.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump([{"w": w, "s": round(s, 3), "e": round(e, 3)} for w, s, e in ed.TW],
-              open("work/captions.json", "w"), ensure_ascii=False, indent=1)
+              open("work/captions.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
 def sync_offsets(cfg):
@@ -873,7 +939,7 @@ def sync(cfg):
     before re-running render with mix_only. Also writes work/sync.json, which the gate reads (E15)."""
     res = sync_offsets(cfg); med = float(np.median(res)) if res else 0.0
     os.makedirs("work", exist_ok=True)
-    json.dump({"offsets_ms": res, "median_ms": med, "intervals": len(res)}, open("work/sync.json", "w"))
+    json.dump({"offsets_ms": res, "median_ms": med, "intervals": len(res)}, open("work/sync.json", "w", encoding="utf-8"))
     print(f"voice vs lips per interval (ms, negative = voice late): {res}\nmedian {med:.0f} ms" + ("  OK" if abs(med) <= 15 else
           f"  -> set voice_advance {cfg.get('voice_advance', VOICE_ADVANCE) - med / 1000:.3f} and re-run render with mix_only"))
 
@@ -1006,7 +1072,7 @@ def assemble(base, out, segs):
     fc.append("".join(f"[v{k}][a{k}]" for k in range(len(pieces))) + f"concat=n={len(pieces)}:v=1:a=1[v][a]")
     run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
          "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-r", "30", "-c:a", "pcm_s16le", f"{out}/src.mov"])
-    tr = json.load(open(f"{base}/work/tr.json")); rg = json.load(open(f"{base}/work/regions.json"))
+    tr = json.load(open(f"{base}/work/tr.json", encoding="utf-8")); rg = json.load(open(f"{base}/work/regions.json", encoding="utf-8"))
     words, regs, off = [], [], 0.0
     for k, piece in enumerate(pieces):
         s, e = piece["talk"]
@@ -1021,8 +1087,8 @@ def assemble(base, out, segs):
             if b2 - a2 > 0.1:
                 regs.append([conv(a2), conv(b2)])
         off += outs[k]
-    json.dump([{"text": "", "words": words}], open(f"{out}/work/tr.json", "w"), ensure_ascii=False, indent=1)
-    json.dump({**rg, "regions": regs, "duration": off}, open(f"{out}/work/regions.json", "w"))
+    json.dump([{"text": "", "words": words}], open(f"{out}/work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump({**rg, "regions": regs, "duration": off}, open(f"{out}/work/regions.json", "w", encoding="utf-8"))
     sped = sum(1 for p in pieces if p["speed"] != 1.0)
     umetaka = sum(1 for p in pieces if p["insert"])
     print(f"{out}: {off:.2f}s, {len(words)} words, {umetaka} umetaka, {sped} ubrzanih; "
@@ -1058,5 +1124,5 @@ if __name__ == "__main__":
         a = [x for x in sys.argv[2:] if x != "--hflip"]; join(a[0], a[1:], "--hflip" in sys.argv)
     elif cmd == "assemble": assemble(arg, sys.argv[3], json.loads(sys.argv[4]))
     else:
-        cfg = json.load(open(arg))
-        {"plan": plan, "render": render, "thumbs": thumbs, "candidates": candidates, "sync": sync}[cmd](cfg)
+        cfg = json.load(open(arg, encoding="utf-8"))
+        {"plan": plan, "render": render, "thumbs": thumbs, "candidates": candidates, "sync": sync, "cuts": cut_faces}[cmd](cfg)
