@@ -1,2 +1,4 @@
 # cmd.exe can miss a goto label in a file with Unix line ends
 *.cmd text eol=crlf
+# the RNNoise model is read byte for byte by ffmpeg
+*.rnnn -text
