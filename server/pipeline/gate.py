@@ -175,6 +175,7 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     if sync_path.exists():
         reasons.extend(sync_reasons(job))
     reasons.extend(cut_reasons(job))
+    reasons.extend(audio_reasons(job))
     if not reasons and env.get("MAMA_VLM_GATE") == "1":
         reasons.extend(visual_reasons(job, env))
     return reasons
@@ -201,6 +202,32 @@ def sync_reasons(job: Path) -> list[str]:
         return []
     return [f"usne i glas se razilaze {med:.0f} ms (po intervalima {where}); postavi voice_advance "
             f"i pusti render s mix_only"]
+
+
+PAUSE_GAP_MIN = 28.0       # the editor's E25 target: pauses at least this far (dB) under her voice
+MUSIC_EDGE_MIN = -4.0      # E26: the first second of music no quieter than this against the track's body
+
+
+def audio_reasons(job: Path) -> list[str]:
+    """E25, E26 in the pipeline: the render writes work/audio.json with how far the pauses lie under her voice and how
+    full the music is where it starts. A room hum lifted by the loudness step, or a soft music intro under the first
+    seconds, holds the video once with the measured number. No file (a render before E25): no reason."""
+    path = job / "work" / "audio.json"
+    try:
+        if path.stat().st_mtime < (job / "config.json").stat().st_mtime:
+            return []
+        a = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out = []
+    gap = a.get("pause_gap_db")
+    if isinstance(gap, (int, float)) and gap < PAUSE_GAP_MIN:
+        out.append(f"šum u pauzama je samo {gap:.0f} dB ispod njezina glasa (cilj {PAUSE_GAP_MIN:.0f}), čišćenje "
+                   f"{a.get('clean', '?')}, SNR snimke {a.get('snr_db', '?')} dB")
+    edge = a.get("music_start_vs_body_db")
+    if isinstance(edge, (int, float)) and edge < MUSIC_EDGE_MIN:
+        out.append(f"glazba na početku {-edge:.0f} dB tiša nego dalje u pjesmi: početak videa zvuči bez glazbe")
+    return out
 
 
 def cut_reasons(job: Path) -> list[str]:
