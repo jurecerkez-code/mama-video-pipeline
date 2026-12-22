@@ -15,8 +15,22 @@ jobs:
       # without using any actual key. A real upload/Hermes edit cannot be faked by this step.
       - name: Bootstrap once with CI test settings
         run: sudo env MAMA_ADMIN_USER="$USER" DATA_DIR="$RUNNER_TEMP/mama-data" bash server/deploy/bootstrap.sh --ci
+      # A stand in at the place where the real installer puts Hermes. It proves that the user the worker runs as gets
+      # the profile and the key, and that the service finds the command: until 22 Dec neither was true and nothing said so.
+      - name: Hermes appears where its installer puts it
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          printf '#!/usr/bin/env bash\necho "$@" >> "$HOME/hermes-calls.txt"\n' > "$HOME/.local/bin/hermes"
+          chmod +x "$HOME/.local/bin/hermes"
       - name: Bootstrap again to prove idempotency
         run: sudo env MAMA_ADMIN_USER="$USER" DATA_DIR="$RUNNER_TEMP/mama-data" bash server/deploy/bootstrap.sh --ci
+      - name: The worker's own user has Hermes, the profile and the key
+        run: |
+          grep -q "profile install" "$HOME/hermes-calls.txt"
+          grep -q "NEBIUS_API_KEY=ci-test-value" "$HOME/.hermes/profiles/mama/.env"
+          systemctl show -p Environment --value mama-worker | tr ' ' '\n' | grep -q "^PATH=$HOME/.local/bin:"
+          systemctl show -p User --value mama-worker | grep -qx "$USER"
+          git diff --quiet -- . ':!server/hermes/profile' || { git status --short; echo "installing must not change the repo: the nightly update would refuse"; git diff | head -40; exit 1; }
       - name: Three-second editor render, including bundled fonts
         run: PYTHONPATH= server/.venv/bin/python tools/smoke_editor.py "$RUNNER_TEMP/editor-smoke"
       - name: Graphics and the mirror check work on a fresh server (E21, E22)
@@ -94,6 +108,17 @@ jobs:
           sudo bash server/deploy/update.sh --offline
           test "$(git describe --tags --exact-match)" = server-v1.0.0
           sudo bash server/deploy/update.sh --offline | grep -q "up to date"
+      - name: Settings copied from the Windows laptop keep the picture checks and the music
+        run: |
+          d="$RUNNER_TEMP/from-windows"; mkdir -p "$d"; echo music > "$d/mama-music.mp3"
+          printf '%s\n' 'SMTP_USER=a@b.c' 'SMTP_APP_PASSWORD=x' 'MAIL_JURE=a@b.c' 'NEBIUS_API_KEY=x' 'LLM_TEXT_MODEL=m   # note' \
+            'LLM_VISION_MODEL=m' 'WHISPER_MODEL=C:\models\hr' 'MAMA_MUSIC=C:\Users\x\leva.mp3' > "$d/mama.env"
+          sudo bash server/deploy/secrets.sh --from "$d/mama.env"
+          sudo grep -qx MAMA_MUSIC=/opt/mama-pipeline/music.mp3 /etc/mama-pipeline/.env
+          sudo grep -qx MAMA_VLM_GATE=1 /etc/mama-pipeline/.env
+          sudo grep -qx LLM_TEXT_MODEL=m /etc/mama-pipeline/.env
+          ! sudo grep -q 'C:' /etc/mama-pipeline/.env
+          test ! -e "$d/mama.env"
       - name: Service logs when something failed
         if: failure()
         run: sudo journalctl -u mama-inbox -u mama-worker -n 80 --no-pager || true

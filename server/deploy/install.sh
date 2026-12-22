@@ -55,11 +55,20 @@ chmod 0755 /usr/local/bin/mamactl
 install -d -m 0755 -o "$OWNER" -g "$OWNER" "$DATA_DIR" "$DATA_DIR/jobs" "$DATA_DIR/inbox"
 
 # The .env: root owns it, the admin user's group (the services and mamactl run as that user) may read
-# it, nobody else. Hermes' user mamaedit is not in that group, so it cannot read the mail password.
+# it, nobody else.
 if [[ -f /etc/mama-pipeline/.env ]]; then
     chown root:"$OWNER" /etc/mama-pipeline /etc/mama-pipeline/.env
     chmod 0750 /etc/mama-pipeline
     chmod 0640 /etc/mama-pipeline/.env
+fi
+
+# Hermes lives in the home of the user the worker runs as; systemd does not know ~/.local/bin by itself.
+RUN_PATH="$OWNER_HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+if run_as "$OWNER" env PATH="$RUN_PATH" bash -c 'command -v hermes' >/dev/null 2>&1; then
+    run_as "$OWNER" env HOME="$OWNER_HOME" PATH="$RUN_PATH" PYTHONPATH= "$VENV/bin/python" "$ROOT/tools/profile.py"
+    HERMES_STATE="ready, profile mama for $OWNER"
+else
+    HERMES_STATE="NOT INSTALLED for $OWNER: no video can be edited. Install Hermes, then run this again."
 fi
 
 write_service() {
@@ -75,6 +84,8 @@ Type=simple
 User=$OWNER
 Group=$OWNER
 WorkingDirectory=$ROOT
+Environment="PATH=$RUN_PATH"
+Environment="HOME=$OWNER_HOME"
 EnvironmentFile=/etc/mama-pipeline/.env
 ExecStart=/usr/local/bin/mamactl $command
 # always, not on-failure: the inbox ends itself cleanly when its code changes, and must come back
@@ -160,7 +171,9 @@ done
 for tmr in mama-maintenance.timer mama-health.timer mama-update.timer mama-selftest.timer; do
     [[ "$(systemctl is-enabled "$tmr" || true)" == enabled ]] || { echo "$tmr is not enabled" >&2; exit 1; }
 done
-echo "install.sh OK. Services and timers:"
+echo "install.sh OK. Hermes: $HERMES_STATE"
+if grep -q '^MAMA_MUSIC=/' /etc/mama-pipeline/.env 2>/dev/null; then echo "Music: ready"; else echo "Music: MISSING (secrets.sh, mama-music.mp3)"; fi
+echo "Services and timers:"
 systemctl is-active mama-inbox mama-worker
 systemctl list-timers 'mama-*' --no-pager || true
 echo "Check handover: mamactl devices, mamactl jobs, then mamactl selftest"

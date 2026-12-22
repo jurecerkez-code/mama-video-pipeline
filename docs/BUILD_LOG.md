@@ -511,3 +511,12 @@ Found on the way and fixed:
 | A title change | Rendered in 11 minutes from the app, then the gate refused the untouched card frame it had accepted in version 1 and sent Hermes to repair a video with nothing wrong in it |
 | Fixed | E29: code measures her chin and puts the hook under it. The gate asks only about the cover text when the cuts and the card are those of the version that passed |
 | Not fixed | Real words in the wrong place: nothing in code finds them yet. A Croatian dictionary (hunspell hr_HR) tried on this transcript marks 3 of the 7 wrong words and one foreign word, out of 180 |
+
+## 2026-12-22 · A new server and mom's laptop really set themselves up (Blocks 6.1, 6.3)
+
+| | |
+|---|---|
+| Asked by | Jure: open GitHub on mom's laptop and download the app; on the server tell Hermes once "this is the new machine, set it up". Is the repo ready for that? |
+| Found | It was not, and CI hid it, because it runs without Hermes. On a real server: the profile was installed for a user the worker does not run as, without the Nebius key (`profile.py` looked for a `.env` in the wrong place), and the service did not know where Hermes is; the picture questions of the gate were off (`MAMA_VLM_GATE` was not copied); the music was missing without a word; Whisper was downloaded into a folder nobody reads; the nightly update would have refused, because the profile step changes files in the repo. No release of the app exists |
+| Built | All of the above in `install.sh`, `secrets.sh`, `profile.py`, `prefetch.py`, `update.sh`; `mamactl device add` prints one line that installs the app on mom's laptop, `install.ps1` downloads and checks the exe by itself; `POSTAVLJANJE.md`, one page |
+| Check | `server-install` now puts a stand in Hermes where the real installer does and checks the user, the key, the path, the music and the picture checks; `client.yml` runs the installer on Windows and checks both shortcuts and that the app starts. Not checked: a real Hermes on a real Ubuntu, a Mac mini, a download from a release |

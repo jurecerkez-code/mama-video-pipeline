@@ -59,7 +59,7 @@ Either an old laptop at mom's or the ProBook. Same procedure for both: [server/d
 
 - [ ] Windows updates done, at least 50 GB free.
 - [ ] Install Tailscale, log in with your account, then in the admin console tag the device `tag:mama-laptop` and check key expiry is off ([section 2](#2-tailscale-15-min)).
-- [ ] Bring `MamaUploader.exe` and `install.ps1` on a USB stick (download them from the GitHub release on your laptop; the repository is private, so mom's laptop cannot download them). Run `install.ps1`, paste the device token from `ssh video-server "mamactl device add mama-laptop"`.
+- [ ] `ssh video-server "mamactl device add mama-laptop"` prints one line; paste it into PowerShell on mom's laptop. It downloads the app from the GitHub release, checks it and installs it.
 - [ ] `ssh video-server "mamactl devices"` shows `mama-laptop` with a fresh report.
 - [ ] Reboot, check the app is running in the tray.
 - [ ] Power settings: on charger, sleep after 30 min (the app keeps it awake while working).

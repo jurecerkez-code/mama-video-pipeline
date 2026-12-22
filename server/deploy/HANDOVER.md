@@ -1,5 +1,7 @@
 # New server laptop: from an empty laptop to a running pipeline
 
+The short version for Jure, with mom's laptop too: [POSTAVLJANJE.md](../../POSTAVLJANJE.md). This page has the details.
+
 Used in Block 6.2 on the server host (an old laptop at mom's, or the ProBook). Four parts. You do the things only a person can do (plug in, confirm the disk wipe, type passwords, approve logins on your phone); Hermes does everything else from this repo.
 
 Before you go: Block 6.1 is green on GitHub (the `bootstrap` job). That job proves `bootstrap.sh` turns a fresh Ubuntu 24.04 into the server, so the same script works on the laptop.
@@ -38,10 +40,9 @@ What the file does: Croatian keyboard, Zagreb time zone, wipes the laptop's larg
 Everything that needs you at the keyboard happens here, in a normal terminal, so no password, key or login ever passes through Hermes. Log in on the laptop with your user and password, then:
 
 ```bash
-# 1. GitHub: shows a code, you approve it on your phone
-sudo apt update && sudo apt install -y gh        # if this finds no package: follow github.com/cli/cli docs/install_linux.md
-gh auth login --web
-gh repo clone jurecerkez-code/mama-video-pipeline ~/mama-video-pipeline
+# 1. The repo (public, no login)
+sudo apt update && sudo apt install -y git curl
+git clone https://github.com/jurecerkez-code/mama-video-pipeline ~/mama-video-pipeline
 
 # 2. Tailscale: prints a link, you open it on your phone
 curl -fsSL https://tailscale.com/install.sh | sh
@@ -62,9 +63,12 @@ They are the same values your Windows laptop has used since Block 0.1, so in Zag
 
 ```powershell
 scp $env:LOCALAPPDATA\mama-pipeline\.env <your user>@video-server:mama.env
+scp "<the MAMA_MUSIC file from that .env>" <your user>@video-server:mama-music.mp3
 ```
 
-`secrets.sh --from ~/mama.env` then takes only the secret lines, sets the server lines itself (data folder, shadow mode, the Tailscale address), writes `/etc/mama-pipeline/.env` (bootstrap then makes it readable by root and your user only, never by Hermes' user `mamaedit`), skips Windows paths such as the Whisper model folder, and deletes `mama.env`. It prints the names it filled, never a value. Anything missing it asks for, and you type it without it showing on screen.
+The music is not in the public repo. Without `mama-music.mp3` the videos would get the synthetic music Jure rejected; `secrets.sh` puts it into `/opt/mama-pipeline/` and says so when it is missing.
+
+`secrets.sh --from ~/mama.env` then takes only the secret lines, sets the server lines itself (data folder, shadow mode, the Tailscale address), writes `/etc/mama-pipeline/.env` (bootstrap then makes it readable by root and your user only), skips Windows paths such as the Whisper model folder, and deletes `mama.env`. It prints the names it filled, never a value. Anything missing it asks for, and you type it without it showing on screen.
 
 | Secret | From | If it ever leaks |
 |---|---|---|
@@ -76,7 +80,7 @@ scp $env:LOCALAPPDATA\mama-pipeline\.env <your user>@video-server:mama.env
 
 Not in this file, typed by you where asked: your Ubuntu user password (part B), the GitHub and Tailscale logins (approved on your phone), the Nebius key once more in `hermes model` (your own Hermes, step 4), and mom's device token, which the server makes in Zagreb day step 3 (`mamactl device add mama-laptop`) and you paste into `install.ps1` on her laptop.
 
-Hermes' profile `mama` (the one that edits videos) gets only the Nebius key, copied by `bootstrap.sh` into the `mamaedit` user's Hermes settings. It never sees the mail password or the Telegram token.
+Hermes' profile `mama` (the one that edits videos) gets only the Nebius key, written by `install.sh` into your user's Hermes settings, and is started without the mail password or the Telegram token in its environment. It runs as your user, the same as the worker, so it is not walled off from your files (ARCHITECTURE section 10).
 
 ## D. One prompt (1 to 2 hours, mostly waiting)
 
@@ -96,8 +100,8 @@ copy that .env.
    background, check its log every few minutes and tell me where it is.
 3. If a step fails, show the last 30 lines of its output, explain the cause
    in one sentence and propose one fix. Do not try random changes.
-4. At the end give me the report from bootstrap.sh: Ubuntu, Hermes, ffmpeg
-   and Tailscale versions, whether the battery limit is active, the pytest
+4. At the end give me the report from bootstrap.sh. It must say "Hermes:
+   ready" and "Music: ready"; if not, fix that first. Also the pytest
    result and the mamactl selftest result with the time of every stage.
 5. Then list what I must still do by hand, from server/deploy/HANDOVER.md
    section "After the prompt".

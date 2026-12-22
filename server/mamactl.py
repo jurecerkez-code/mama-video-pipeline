@@ -21,6 +21,8 @@ sys.path[:] = [p for p in sys.path if not ("hermes" in p.lower() and "site-packa
 
 from pipeline import config, db  # noqa: E402
 
+RELEASE = "https://github.com/jurecerkez-code/mama-video-pipeline/releases/latest/download"
+
 
 def tell(cfg: dict, text: str) -> bool:
     """One Telegram to Jure that never stops the command that sends it (no bot set, network down, Telegram off)."""
@@ -327,7 +329,11 @@ def main(argv: list[str] | None = None) -> None:
             p.write_text(f'server_url = "{args.server_url}"\ndevice_token = "{token}"\ndev_mode = false\n', encoding="utf-8")
             print(f"device {args.name}: token written to {p.resolve()} (server {args.server_url})")
         else:
-            print(f"device {args.name}: token (shown once, put it in client.toml as device_token):\n{token}")
+            url = config.load().get("REVIEW_BASE_URL") or "http://video-server:8787"
+            print(f"device {args.name}: token (shown once, put it in client.toml as device_token):\n{token}\n\n"
+                  "Or install the app with it. On that Windows laptop open PowerShell and paste this one line:\n\n"
+                  f"$f=\"$env:TEMP\\install-mama.ps1\"; iwr -useb {RELEASE}/install.ps1 -OutFile $f; "
+                  f"powershell -ExecutionPolicy Bypass -File $f -Token {token} -Server {url}")
     elif args.cmd == "devices":
         from pipeline import clients
         quiet = {d["name"] for d in clients.silent(con)}
