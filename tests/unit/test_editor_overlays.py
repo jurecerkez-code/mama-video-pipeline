@@ -44,3 +44,12 @@ def test_texts_are_the_approved_ones():
     mv = editor()
     assert mv.NAME_TAG == ["Ružica Čerkez", "mag. ing. prehrambene tehnologije", "nutricionistica, fitoterapeutkinja"]
     assert mv.BOOK_CARD == ["Konzultacije o prehrani", "NARUČI SE", "nutricentarzg.com"]
+
+
+def test_the_hook_never_lies_on_her_chin():
+    """E29. Burnout, 22 Dec: Hermes wrote 1045, her chin was at 1129. The baby video was right and stays."""
+    mv = editor()
+    assert mv.hook_below(1045, (335, 722, 293, 406), 1080, 1920) == 1138
+    assert mv.hook_below(1280, (347, 858, 290, 395), 1080, 1920) == 1280
+    assert mv.hook_below(860, (167, 361, 146, 203), 540, 960) == 1138, "a smaller source, the same picture"
+    assert mv.hook_below(900, (300, 1000, 300, 420), 1080, 1920) == mv.HOOK_LOWEST

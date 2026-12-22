@@ -177,7 +177,7 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     reasons.extend(cut_reasons(job))
     reasons.extend(audio_reasons(job))
     if not reasons and env.get("MAMA_VLM_GATE") == "1":
-        reasons.extend(visual_reasons(job, env))
+        reasons.extend(visual_reasons(job, env, cfg))
     return reasons
 
 
@@ -288,9 +288,29 @@ def stale_sheets(job: Path) -> list[str]:
     return reasons
 
 
-def visual_reasons(job: Path, env: dict) -> list[str]:
-    """One picture per question, just as ARCHITECTURE 7 says. Fail closed when the model cannot answer."""
+def same_picture_as_before(job: Path, cfg: dict) -> bool:
+    """The cuts, the start and the card of this render are those of the version that already passed: her face, the
+    beginning, the end and the card are the same frames. On 22 Dec the gate passed a video, mom's app changed only its
+    title, and the model then refused the untouched card frame it had accepted before (Hermes was sent to repair it)."""
+    from . import versions
+    n = versions.latest(job)
+    if not n:
+        return False
+    try:
+        old, new = (json.loads(p.read_text(encoding="utf-8")) for p in
+                    (versions.root(job) / f"v{n}" / "plan.json", job / "work" / "plan.json"))
+        was = json.loads((versions.root(job) / f"v{n}" / "config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return bool(new.get("segments")) and old.get("segments") == new.get("segments") and old.get("card") == new.get("card") \
+        and all(was.get(k) == cfg.get(k) for k in ("src", "zoom", "card_top", "card_style", "overlays"))
+
+
+def visual_reasons(job: Path, env: dict, cfg: dict | None = None) -> list[str]:
+    """One picture per question, just as ARCHITECTURE 7 says. Fail closed when the model cannot answer. When only words
+    changed since the version that passed, only the text on the cover is asked about again."""
     from . import vision
+    only_words = cfg is not None and same_picture_as_before(job, cfg)
     # The cover is the video's first frame, so judge that frame: a still built from the source differs
     # by sharpening and colour and the model reads a different face.
     cover = job / "work" / "cover.png"
@@ -328,6 +348,8 @@ def visual_reasons(job: Path, env: dict) -> list[str]:
          "or showing food?",
          "no", "na kraju odlazi iz kadra ili hoda prema kameri"),
     ]
+    if only_words:
+        checks = [c for c in checks if c[0] == "work/cover.png" and c[2] == "no"]
     out = []
     stale = stale_sheets(job)
     if stale:

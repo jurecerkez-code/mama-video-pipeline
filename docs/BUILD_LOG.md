@@ -501,3 +501,13 @@ Found on the way and fixed:
 | Cause | A second start of the app printed a line and ended, so a click on the icon did nothing while it ran hidden. Found on the way: after a send the clips stayed on the app's list until she pressed "U redu", and a finished video never opened over them; and an update could have restarted the app while she was watching a video |
 | Built | `--background` for Startup, every other start opens the window (`open_by_her`); maximized window, page zoom 1.12 to 1.4 on larger screens; "Novi video" opens the file dialog straight away; `versions.keep_newest`, `/keep`, one file per video in her folder |
 | Check | `pytest -q tests`; the click through test also at 1366, 1536 and 1920 wide: nothing outside the window, nothing to scroll |
+
+## 2026-12-22 · The whole route on Jure's laptop: a clip added in the app comes back finished, and what it showed (Block 7.2, E29)
+
+| | |
+|---|---|
+| Run | The real app on Windows, clip "burnout" (94 s, no script), added with "Dodaj snimke s laptopa", sent; mirrored recording found and turned back by itself; Whisper, Hermes (DeepSeek), render, gate passed the first time, version 1 in "Moji videi": 38 minutes, nobody touched it |
+| Wrong in it | The hook lay on her chin (Hermes wrote 1045, the chin is at 1129), and one caption word stayed wrong ("obroke koje sadržaju"; she says "koji sadrže"). Six other words he corrected himself |
+| A title change | Rendered in 11 minutes from the app, then the gate refused the untouched card frame it had accepted in version 1 and sent Hermes to repair a video with nothing wrong in it |
+| Fixed | E29: code measures her chin and puts the hook under it. The gate asks only about the cover text when the cuts and the card are those of the version that passed |
+| Not fixed | Real words in the wrong place: nothing in code finds them yet. A Croatian dictionary (hunspell hr_HR) tried on this transcript marks 3 of the 7 wrong words and one foreign word, out of 180 |
