@@ -38,8 +38,8 @@ Mom now has a DJI Osmo Pocket 3 Creator Combo. The goal is that she records, plu
 2. Plugs the camera into the laptop with the USB C cable, taps the file transfer option on the camera screen.
 3. The app window opens by itself and asks what she sends: **Jedan video**, **Serijal** (name, number of parts) or **Recept** (name). Then the script, if she has one.
 4. Big message: "Ne vadi kameru i ne zatvaraj laptop", with a progress bar and an estimate.
-5. When the server confirmed receipt: camera files are deleted and the screen says "Gotovo. Možeš izvaditi kameru i zatvoriti laptop. Video stiže na mail."
-6. Later she gets a mail with the finished video attached.
+5. When the server confirmed receipt: camera files are deleted and the screen says "Možeš izvaditi kameru. Video stiže ovdje, čut ćeš zvuk kad bude gotov."
+6. She does something else. When the video is ready the app plays a sound and opens on it (D24). She watches it, changes something if she wants, and presses "Preuzmi video": it lands in `Videos\Gotovi videi`, in its own folder with the date and the title. A mail with the video goes out too.
 
 If the internet or the server is down: after retries the app tells her the clips are safe on her laptop, that she can unplug the camera, and that sending will finish by itself next time the laptop is on. The camera is not wiped in that case.
 

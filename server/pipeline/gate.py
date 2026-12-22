@@ -416,6 +416,10 @@ def mail(job: Path, cfg: dict, env: dict, con=None) -> str:
     body = f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n"
     if not for_mom:
         body += for_jure(job)
+        from . import versions
+        if row is not None and not versions.for_mom(job, row.get("mode")):   # D24
+            body += ("Mama ovaj video još ne vidi u aplikaciji. Pusti joj ga gumbom \"Pusti mami\" na stranici za "
+                     f"pregled, ili na serveru: mamactl release {job.name}\n")
     if con is not None:
         try:
             from . import review

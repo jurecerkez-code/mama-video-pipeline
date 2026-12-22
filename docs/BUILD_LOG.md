@@ -474,3 +474,12 @@ Found on the way and fixed:
 - Restoring an older version with other cuts would have mixed its captions over layers cut for the newer one: restore removes the stale layers, so the next change renders in full.
 - A general note was listed to Hermes at 0:00 with the first sentence's words: it is now "whole video".
 - Versions made by code say `by: code`; the older versions list shows her own changes as the note.
+
+## 2026-12-22 · The finished video comes back to her app (Block 7.2, D24, E28)
+
+| | |
+|---|---|
+| Asked by | Jure: mom plugs the camera in and the video gets made, nobody asks her anything in between. "Take the camera out, the video comes here", a sound when it is ready, changes and a full resolution download in the same place, saved in tidy folders (date, title, a folder per series); scheduling to networks as an idea for later |
+| Built | Screen E9 and `ready.wav`; the watcher asks every minute while something is made and keeps a finished video until she is free; four steps in "Moji videi"; "Preuzmi video" (`finished.py`, `/download`, `out_hd.mp4`); one main button per screen; "Zatvori" instead of a way back to sending without a camera; "Pusti mami" and `mamactl release` for shadow mode |
+| Check | `pytest -q tests` all pass, new `test_video_ready.py`; the click through test covers the new screens in light and dark. Baby video, final mix only, 2 cores: `out_hd.mp4` 1080x1920, 9.9 Mbit/s, 148 MB beside `out.mp4` at 1.5 Mbit/s, 24.7 MB; 671 s against 713 s without it on the same machine, so no measurable cost. Local inbox and her app's Python side: hidden before the release, visible after, versions 2 and 3 saved into one folder |
+| Not checked | On Windows: the sound, "Pokaži u mapi" and the window coming to the front; a real hour long wait; a series (the pipeline does not split one yet, only the folder names are tested) |

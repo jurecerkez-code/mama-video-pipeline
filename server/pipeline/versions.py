@@ -2,8 +2,8 @@
 
 A version holds what made it and what came out: config.json and decision.json (the timeline and the
 decisions), work/plan.json and work/captions.json (the timeline as data, editor change E4), out.mp4, and
-meta.json with when, who and why. Nothing in versions/ is ever changed or deleted by the pipeline, so any
-earlier cut can be watched again and compared with the next one on the review page.
+meta.json with when, who and why. Nothing else in versions/ is ever changed or deleted by the pipeline (only the
+big full quality copy out_hd.mp4 of older versions goes, E28), so any earlier cut can be watched again and compared with the next one on the review page.
 """
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ from pathlib import Path
 # work/graphics.json and work/audio.json since 21 Dec (D23): mom's screen reads where each graphic was drawn, and the
 # health report reads how clean the voice was
 FILES = ("config.json", "decision.json", "work/plan.json", "work/captions.json", "work/first_frame.png", "out.mp4",
-         "work/graphics.json", "work/audio.json")
+         "work/graphics.json", "work/audio.json", "out_hd.mp4")
+HD_KEEP = 2   # the full quality file (E28, about 100 MB) stays for the newest versions only; out.mp4 stays for all
 
 
 def root(job: Path) -> Path:
@@ -79,7 +80,27 @@ def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = 
         "cuts": plan.get("cuts"),
     }, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmp, d)
+    for old in numbers(job)[:-HD_KEEP]:
+        (root(job) / f"v{old}" / "out_hd.mp4").unlink(missing_ok=True)
     return n
+
+
+def best_file(job: Path, n: int) -> Path:
+    """What "Preuzmi video" gives her: the full quality file, or the mailed one where there is none (E28)."""
+    d = root(job) / f"v{n}"
+    return d / "out_hd.mp4" if (d / "out_hd.mp4").exists() else d / "out.mp4"
+
+
+def release(job: Path) -> None:
+    """Jure lets mom see this video in shadow mode (D24). It covers her later versions of the same video too."""
+    root(job).mkdir(parents=True, exist_ok=True)
+    (root(job) / "released.json").write_text(json.dumps(
+        {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}), encoding="utf-8")
+
+
+def for_mom(job: Path, mode: str | None) -> bool:
+    """In auto every finished video is hers at once; in shadow (D5) only after Jure released it."""
+    return mode == "auto" or (root(job) / "released.json").exists()
 
 
 def _same(a: Path, b: Path) -> bool:

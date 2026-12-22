@@ -96,7 +96,8 @@
   <div class="chip done" data-chip></div>
   <svg class="check" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="34"/><path d="M23 37l9 9 18-19"/></svg>
   <h1 class="mid" style="margin-top:28px">Hvala ti, <em>mama</em>! &lt;3</h1>
-  <p class="lead" id="done-lead">Možeš izvaditi kameru i zatvoriti laptop. Video ćeš dobiti na mail.</p>
+  <p class="lead" id="done-lead">Možeš izvaditi kameru. Video stiže ovdje, čut ćeš zvuk kad bude gotov.</p>
+  <p class="sub" id="done-sub">Obično traje oko sat vremena. Ako zatvoriš laptop, video te čeka kad ga opet otvoriš.</p>
   <button class="btn" id="ok" style="margin-top:auto">U redu</button>
 </section>
 
@@ -115,12 +116,20 @@
   <p class="lead">Javi Juri. Snimke su i dalje na kameri.</p>
 </section>
 
+<!-- E9: Video je gotov -->
+<section class="screen center" id="ready" aria-labelledby="ready-h">
+  <div class="cover" id="ready-cover" aria-hidden="true"></div>
+  <h1 class="mid" id="ready-h" role="status">Video je gotov!</h1>
+  <p class="lead" id="ready-lead"></p>
+  <div class="bar both"><button class="quiet" id="ready-later">Kasnije</button><button class="btn" id="ready-open">Pogledaj</button></div>
+</section>
+
 <!-- E7: Moji videi -->
 <section class="screen" id="videos" aria-labelledby="videos-h">
   <div class="head"><h1 class="mid" id="videos-h">Moji videi</h1><button class="theme" type="button" data-theme-toggle aria-pressed="false" aria-label="Tamni način"><svg class="moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button></div>
   <p class="note" id="videos-note" role="status" aria-live="polite"></p>
   <ul class="vlist" id="vlist" aria-labelledby="videos-h"></ul>
-  <div class="bar"><button class="quiet" data-go="start">Natrag</button><button class="btn ghost" id="videos-retry" hidden>Probaj ponovno</button></div>
+  <div class="bar"><button class="quiet" id="videos-back">Natrag</button><button class="btn ghost" id="videos-retry" hidden>Probaj ponovno</button></div>
 </section>
 
 <!-- E8: Jedan video, pogledaj i promijeni -->
@@ -141,7 +150,7 @@
     <input type="range" id="scrub" min="0" max="100" step="0.1" value="0" aria-label="Mjesto u videu">
     <div class="tl-legend" id="tl-legend"></div>
   </div>
-  <div class="bar"><button class="quiet" id="video-back">Natrag</button><div class="right"><button class="quiet" id="older" hidden>Starije verzije</button><button class="btn" id="send-changes" disabled>Pošalji promjene</button></div></div>
+  <div class="bar"><button class="quiet" id="video-back">Natrag</button><div class="right"><button class="quiet" id="older" hidden>Starije verzije</button><button class="btn" id="download">Preuzmi video</button><button class="btn" id="send-changes" hidden>Pošalji promjene</button></div></div>
 </section>
 
 <!-- E8a: Potvrda -->
@@ -168,6 +177,8 @@
   <ul class="lines" id="older-list"></ul>
   <div class="bar"><button class="quiet" id="older-back">Natrag</button></div>
 </section>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <template id="field-tpl">
   <textarea placeholder="Zalijepi ili napiši tekst"></textarea>

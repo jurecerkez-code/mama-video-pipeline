@@ -39,7 +39,7 @@ OUTPUTS = {
     "candidates": ["work/candidates.png"],
     "hermes": ["decision.json", "config.json", "out.mp4", "task.md", "work/gate_reasons.json",
                "work/first_frame.png", "work/preview.png"],
-    "render": ["out.mp4", "work/subs.ass", "work/first_frame.png", "work/cover.png", "work/preview.png", "work/cuts.json"],
+    "render": ["out.mp4", "out_hd.mp4", "work/subs.ass", "work/first_frame.png", "work/cover.png", "work/preview.png", "work/cuts.json"],
 }
 # Environment names Hermes never gets (ARCHITECTURE section 6, Isolation). Its own Nebius key is in its profile.
 SECRET_PREFIXES = ("SMTP_", "MAIL_", "TELEGRAM_", "HEALTHCHECK")
@@ -63,7 +63,7 @@ def clean_env() -> dict:
     e = dict(os.environ)
     e.pop("PYTHONPATH", None)
     e["PYTHONUTF8"] = "1"       # Windows reads and writes cp1250 otherwise, and č, ž and š break between two programs
-    for key in ("WHISPER_MODEL", "WHISPER_THREADS", "WHISPER_GLOSSARY", "MAMA_RENDER_PRESET", "MAMA_BATCH_FRAMES", "MAMA_MUSIC",
+    for key in ("WHISPER_MODEL", "WHISPER_THREADS", "WHISPER_GLOSSARY", "MAMA_RENDER_PRESET", "MAMA_HD", "MAMA_BATCH_FRAMES", "MAMA_MUSIC",
                 "MAMA_GRAPHICS", "HYPERFRAMES_BROWSER_PATH"):
         value = config.load().get(key)
         if value:

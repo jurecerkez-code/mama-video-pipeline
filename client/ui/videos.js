@@ -7,7 +7,7 @@
   const X = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   const ZONE = { title: 'Naslov', graphic: 'Grafika', image: 'Slika proizvoda', card: 'Kraj videa' };
   const ORDER = ['title', 'graphic', 'image', 'card', 'name', 'sentence'];
-  const st = { list: [], d: null, items: [], t: 0, busy: false };
+  const st = { list: [], d: null, items: [], t: 0, busy: false, camera: true, fresh: [], saved: null, timer: 0 };
   const api = () => (window.app && window.app.api && window.app.api()) || null;
   const player = () => $('#player');
   const play = () => { const r = player().play(); if (r && r.catch) r.catch(() => {}); };  // a pause right after play is fine
@@ -19,44 +19,99 @@
     const d = new Date(iso); if (isNaN(d)) return '';
     return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + '.';
   }
-  const STATUS = { gotov: 'Gotov', radim: 'Radim novu verziju', zadrzan: 'Jure ga gleda' };
+  const STATUS = { gotov: 'Gotov', radim: 'Radim na videu', zadrzan: 'Jure ga gleda' };
+
+  // ---------------------------------------------------------------- E9 a video is ready
+  const current = () => window.app._state.current;
+  const SEES = ['video', 'confirm', 'older-s'];
+
+  // Python calls this for the desktop shortcut (no fresh) and for finished videos (fresh)
+  function open(p) {
+    if (p && 'camera' in p) st.camera = p.camera;
+    const fresh = (p && p.fresh) || [];
+    if (!fresh.length) return list();
+    if (p.was_open && SEES.includes(current())) {      // she is in the middle of another video: tell her, move nothing
+      if (current() === 'video' && st.d && fresh.some(v => v.id === st.d.id) && !st.items.length) return ready(fresh);
+      toast(fresh.length > 1 ? 'Gotovi su novi videi. Čekaju te u Mojim videima.' : 'Gotov je video: ' + fresh[0].title + '. Čeka te u Mojim videima.');
+      return;
+    }
+    ready(fresh);
+  }
+
+  async function ready(fresh) {
+    st.fresh = fresh;
+    const one = fresh.length === 1 ? fresh[0] : null, cover = $('#ready-cover');
+    $('#ready-h').textContent = !one ? 'Videi su gotovi!' : one.version > 1 ? 'Nova verzija je gotova!' : 'Video je gotov!';
+    $('#ready-lead').textContent = one ? one.title : 'Broj gotovih videa: ' + fresh.length;
+    cover.style.backgroundImage = ''; cover.hidden = true;
+    player().pause();
+    window.app.show('ready');
+    $('#ready-open').focus({ preventScroll: true });
+    const r = await api().videos_list();                // the cover is a copy on disk, made by the list
+    const v = one && r.ok && (r.videos || []).find(x => x.id === one.id);
+    if (v && v.cover) { cover.style.backgroundImage = 'url("' + v.cover.replace(/"/g, '%22') + '")'; cover.hidden = false; }
+  }
+
+  function toast(text) {
+    const t = $('#toast'); t.textContent = text; t.hidden = false;
+    clearTimeout(st.toast); st.toast = setTimeout(() => { t.hidden = true; }, 12000);
+  }
+
+  function hidden() { player().pause(); clearTimeout(st.timer); }   // she closed the window
 
   // ---------------------------------------------------------------- E7 list
-  async function open(p) {
-    window.app.show('videos');
-    const note = $('#videos-note'), list = $('#vlist'), retry = $('#videos-retry');
-    note.textContent = 'Učitavam tvoje videe…'; list.innerHTML = ''; retry.hidden = true;
+  async function list(quiet) {
+    clearTimeout(st.timer);
+    if (!quiet) window.app.show('videos');
+    $('#videos-back').textContent = st.camera ? 'Natrag' : 'Zatvori';
+    const note = $('#videos-note'), host = $('#vlist'), retry = $('#videos-retry');
+    if (!quiet) { note.textContent = 'Učitavam tvoje videe…'; host.innerHTML = ''; }
+    retry.hidden = true;
     const a = api(); if (!a || !a.videos_list) { note.textContent = 'Ovaj laptop nije spojen na server. Javi Juri.'; return; }
     const r = await a.videos_list();
     if (!r.ok) { note.textContent = r.error; retry.hidden = false; return; }
+    if (quiet && current() !== 'videos') return;
+    const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id : '';
+    host.innerHTML = '';
     st.list = r.videos || [];
-    const fresh = (p && p.fresh || []).map(v => v.title).filter(Boolean);
-    note.textContent = !st.list.length ? 'Još nema gotovih videa. Kad pošalješ snimke, video će se pojaviti ovdje.'
-      : fresh.length ? 'Gotov je novi video: ' + fresh.join(', ') : '';
+    const working = st.list.some(v => v.status === 'radim');
+    note.textContent = !st.list.length ? 'Još nema videa. Kad pošalješ snimke, video će se pojaviti ovdje.'
+      : working ? 'Radim na videu. Čut ćeš zvuk kad bude gotov.' : '';
+    if (working) st.timer = setTimeout(() => { if (current() === 'videos') list(true); }, 30000);
     st.list.forEach(v => {
       const li = document.createElement('li');
       const b = document.createElement('button');
       b.className = 'vitem'; b.type = 'button';
       b.innerHTML = '<span class="cv" aria-hidden="true"></span><span class="tx"><b></b><small></small><span class="pill"></span></span>';
       if (v.cover) $('.cv', b).style.backgroundImage = 'url("' + v.cover.replace(/"/g, '%22') + '")';
-      $('b', b).textContent = v.title || 'Video bez naslova';
+      b.dataset.id = v.id;
+      const title = v.title || (v.version ? 'Video bez naslova' : 'Novi video');
+      $('b', b).textContent = title;
       $('small', b).textContent = [day(v.created), v.duration ? mmss(v.duration) : ''].filter(Boolean).join(' · ');
-      const pill = $('.pill', b); pill.textContent = STATUS[v.status] || v.status; pill.classList.add(v.status);
-      b.setAttribute('aria-label', (v.title || 'Video') + ', ' + (STATUS[v.status] || ''));
-      b.addEventListener('click', () => openVideo(v.id));
-      li.append(b); list.append(li);
+      const pill = $('.pill', b); pill.classList.add(v.status);
+      pill.textContent = v.status === 'radim' && v.step ? v.step_text + ' · ' + v.step + ' od 4' : STATUS[v.status] || v.status;
+      if (v.status === 'radim' && v.step) {
+        const bar = document.createElement('span'); bar.className = 'steps'; bar.setAttribute('aria-hidden', 'true');
+        bar.innerHTML = [1, 2, 3, 4].map(k => '<i class="' + (k < v.step ? 'ok' : k === v.step ? 'now' : '') + '"></i>').join('');
+        $('.tx', b).append(bar);
+      }
+      b.setAttribute('aria-label', title + ', ' + pill.textContent);
+      if (v.version) b.addEventListener('click', () => openVideo(v.id));
+      else { b.setAttribute('aria-disabled', 'true'); b.classList.add('wait'); }
+      li.append(b); host.append(li);
     });
-    const first = $('.vitem', list); if (first) first.focus({ preventScroll: true });
+    const first = (had && [...host.querySelectorAll('.vitem')].find(x => x.dataset.id === had)) || (!quiet && $('.vitem', host));
+    if (first) first.focus({ preventScroll: true });
   }
 
   // ---------------------------------------------------------------- E8 one video
   async function openVideo(id, n) {
-    const note = $('#videos-note');
-    note.textContent = 'Preuzimam video…';
+    const note = current() === 'ready' ? $('#ready-lead') : $('#videos-note');
+    note.textContent = 'Otvaram video…';
     const r = await api().video_open(id, n || 0);
     if (!r.ok) { note.textContent = r.error; $('#videos-retry').hidden = false; return; }
-    note.textContent = '';
-    st.d = r; if (!n) st.items = [];
+    note.textContent = ''; clearTimeout(st.timer);
+    st.d = r; st.saved = null; if (!n) st.items = [];
     const latest = r.versions[r.versions.length - 1].n;
     $('#video-h').textContent = r.title || 'Video';
     $('#video-ver').textContent = r.shown === latest ? 'Verzija ' + r.shown : 'Starija verzija ' + r.shown + ' od ' + latest;
@@ -95,7 +150,9 @@
     st.items.filter(i => i.t != null).forEach(i => {
       const el = document.createElement('i'); el.style.left = (100 * i.t / D) + '%'; host.append(el);
     });
-    $('#send-changes').disabled = !st.items.length || !editable();
+    // One main button at a time: with nothing changed she downloads, with changes she sends them.
+    const change = !!st.items.length && editable();
+    $('#send-changes').hidden = !change; $('#download').hidden = change;
     drawZones();
   }
 
@@ -142,14 +199,16 @@
         : st.d.status === 'radim' ? 'Upravo radim novu verziju. Promjene možeš poslati kad bude gotova.'
         : st.d.rounds_left <= 0 ? 'Danas su poslane već tri runde promjena. Sutra možeš poslati nove.'
         : 'Ovaj video se više ne može mijenjati. Javi Juri.';
-      panel.innerHTML = '<h2>Pogledaj video</h2><p>' + esc(why) + '</p>' + minePanel();
+      panel.innerHTML = '<h2>Pogledaj video</h2><p>' + esc(why) + '</p>' + minePanel() + '<div id="saved"></div>';
+      savedPanel();
       bindMine(panel); return;
     }
-    panel.innerHTML = '<h2>Zaustavi video gdje želiš nešto promijeniti</h2>' +
-      '<p>Ponudit ću ti samo ono što je u tom trenutku na videu.</p>' +
+    panel.innerHTML = '<div id="saved"></div><h2>' + (st.saved ? 'Želiš još nešto promijeniti?' : 'Sviđa ti se? Preuzmi ga.') + '</h2>' +
+      '<p>' + (st.saved ? 'Zaustavi video na tom mjestu.' : 'Ako želiš nešto promijeniti, zaustavi video na tom mjestu.') + '</p>' +
       '<label class="l" for="general">Općenito o videu</label>' +
       '<textarea id="general" rows="3" placeholder="npr. Sve je super, samo malo brže"></textarea>' +
       '<div class="row-btns"><button class="btn ghost" type="button" id="general-add">Dodaj</button></div>' + minePanel();
+    savedPanel();
     $('#general-add').addEventListener('click', () => {
       const t = $('#general').value.trim(); if (!t) { $('#general').focus(); return; }
       st.items.push({ kind: 'general', text: t }); drawMarks(); idle();
@@ -233,6 +292,31 @@
     const f = panel.querySelector('input, textarea:not([hidden]), .choice'); if (f) f.focus();
   }
 
+  // ---------------------------------------------------------------- download
+  function savedPanel() {
+    const host = $('#saved'); if (!host) return;
+    host.className = st.saved ? 'savedbox' : ''; host.innerHTML = '';
+    if (!st.saved) return;
+    host.innerHTML = '<p role="status"><b>Video je spremljen.</b><br></p><button class="btn ghost" type="button">Pokaži u mapi</button>';
+    host.firstChild.append('Mapa: ' + st.saved.folder);
+    host.querySelector('button').addEventListener('click', async () => {
+      const r = await api().show_saved(); if (r && !r.ok) toast(r.error);
+    });
+  }
+
+  function downloading(p) { if (st.busy) $('#download').textContent = 'Preuzimam… ' + p + '\u202f%'; }
+
+  async function download() {
+    if (st.busy) return; st.busy = true;
+    const b = $('#download'), id = st.d.id; b.setAttribute('aria-busy', 'true'); b.textContent = 'Preuzimam…';
+    const r = await api().video_download(id, st.d.shown);
+    st.busy = false; b.removeAttribute('aria-busy'); b.textContent = 'Preuzmi video';
+    if (!r.ok) { toast(r.error); return; }
+    if (st.d.id !== id) return;
+    st.saved = r; player().pause(); idle();
+    const show = $('#saved button'); if (show) show.focus({ preventScroll: true });
+  }
+
   // ---------------------------------------------------------------- send, restore
   function confirmScreen() {
     const list = $('#confirm-list'); list.innerHTML = '';
@@ -251,8 +335,8 @@
     st.items = [];
     $('#sent-h').textContent = 'Poslano';
     $('#sent-lead').textContent = r.how === 'code'
-      ? 'Nova verzija stiže za nekoliko minuta. Dobit ćeš i mail.'
-      : 'Nova verzija stiže za otprilike pola sata. Dobit ćeš i mail.';
+      ? 'Nova verzija stiže ovdje za nekoliko minuta. Čut ćeš zvuk kad bude gotova.'
+      : 'Nova verzija stiže ovdje. Obično traje oko sat vremena, čut ćeš zvuk kad bude gotova.';
     window.app.show('sent');
   }
 
@@ -272,7 +356,7 @@
         const r = await api().video_restore(st.d.id, v.n);
         if (!r.ok) { back.textContent = r.error; return; }
         $('#sent-h').textContent = 'Vraćeno';
-        $('#sent-lead').textContent = 'Verzija ' + v.n + ' je opet zadnja. Dobit ćeš je i na mail.';
+        $('#sent-lead').textContent = 'Verzija ' + v.n + ' je opet zadnja. Možeš je pogledati i preuzeti.';
         window.app.show('sent');
       });
       list.append(li);
@@ -297,6 +381,10 @@
     });
     $('#video-back').addEventListener('click', () => { v.pause(); open({}); });
     $('#send-changes').addEventListener('click', confirmScreen);
+    $('#download').addEventListener('click', download);
+    $('#videos-back').addEventListener('click', () => { clearTimeout(st.timer); st.camera ? window.app.show('start') : api().close(); });
+    $('#ready-later').addEventListener('click', () => api().close());
+    $('#ready-open').addEventListener('click', () => st.fresh.length === 1 ? openVideo(st.fresh[0].id) : list());
     $('#confirm-back').addEventListener('click', () => window.app.show('video'));
     $('#confirm-send').addEventListener('click', send);
     $('#sent-ok').addEventListener('click', () => open({}));
@@ -305,7 +393,7 @@
     $('#videos-retry').addEventListener('click', () => open({}));
   }
 
-  window.videos = { open, openVideo, _st: st, _here: here };
+  window.videos = { open, openVideo, downloading, hidden, _st: st, _here: here };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 
   // Preview without pywebview: a stand in with one video, so the screens can be looked at and tested.
@@ -313,7 +401,9 @@
     async videos_list() {
       return { ok: true, videos: [
         { id: 'J1', title: 'ZAMISLITE BEBU KOJA SPAVA CIJELU NOĆ', version: 1, status: 'gotov', created: '2026-12-21T16:00:00Z', duration: 117, cover: '' },
-        { id: 'J2', title: 'MOŽDA NIJE MAMURLUK', version: 2, status: 'radim', created: '2026-12-16T21:00:00Z', duration: 94, cover: '' }] };
+        { id: 'J2', title: 'MOŽDA NIJE MAMURLUK', version: 2, status: 'radim', step: 4, step_text: 'Slažem video', created: '2026-12-16T21:00:00Z', duration: 94, cover: '' },
+        { id: 'J3', title: '', version: 0, status: 'radim', step: 2, step_text: 'Slušam što govoriš', created: '2026-12-22T09:30:00Z', cover: '' },
+        { id: 'J4', title: '', version: 0, status: 'zadrzan', created: '2026-12-20T09:30:00Z', cover: '' }] };
     },
     async video_open(id, n) {
       return { ok: true, id, title: 'ZAMISLITE BEBU KOJA SPAVA CIJELU NOĆ', status: 'gotov', can_change: true, rounds_left: 3, shown: n || 1, src: '',
@@ -327,6 +417,9 @@
           { kind: 'card', from: 113, to: 117 }] } };
     },
     async video_send(id, n, items) { return { ok: true, next: n + 1, how: items.every(i => ['title', 'captions', 'sound'].includes(i.kind)) ? 'code' : 'hermes' }; },
+    async video_download(id, n) { for (const p of [20, 60, 99]) { downloading(p); await new Promise(r => setTimeout(r, 60)); }
+      return { ok: true, file: 'Zamislite bebu koja spava cijelu noć.mp4', folder: '2026-12-22 Zamislite bebu koja spava cijelu noć' }; },
+    async show_saved() { return { ok: true }; },
     async video_restore(id, n) { return { ok: true, version: 3 }; }
   };
 })();

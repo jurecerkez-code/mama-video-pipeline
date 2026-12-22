@@ -15,6 +15,7 @@
     $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
     const first = $('#' + id + ' textarea, #' + id + ' input, #' + id + ' .card');
     if (first && id !== 'start') first.focus({ preventScroll: true });
+    else if (id !== 'start') { const b = $('#' + id + ' .btn:not([hidden]):not(:disabled)'); if (b) b.focus({ preventScroll: true }); }
   }
 
   // ---------- text fields with files (UX_COPY_HR "Polje za tekst")
@@ -142,16 +143,20 @@
     const lead = $('#done-lead');
     if (lead) lead.textContent = (p && p.unplug === false)
       ? 'Snimke su na serveru, ali obrada još nije počela. Kameru ostavi u laptopu dok ne dobiješ potvrdu.'
-      : 'Možeš izvaditi kameru i zatvoriti laptop. Video ćeš dobiti na mail.';
+      : 'Možeš izvaditi kameru. Video stiže ovdje, čut ćeš zvuk kad bude gotov.';
+    $('#done-sub').hidden = !!(p && p.unplug === false);
     show('done');
-    chime();
+    chime([[659.25, 0], [987.77, 0.14]]);
   }
 
-  function chime() {
+  // three rising notes: the video is ready. Windows plays ui/ready.wav instead (sound.py); this is the fallback.
+  function readySound() { chime([[523.25, 0], [659.25, 0.22], [783.99, 0.44]]); }
+
+  function chime(notes) {
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
     const c = new A(), t = c.currentTime, out = c.createGain();
     out.gain.value = 0.16; out.connect(c.destination);
-    [[659.25, 0], [987.77, 0.14]].forEach(([f, d]) => [1, 2].forEach((h, i) => {
+    notes.forEach(([f, d]) => [1, 2].forEach((h, i) => {
       const o = c.createOscillator(), g = c.createGain();
       o.type = 'sine'; o.frequency.value = f * h;
       g.gain.setValueAtTime(0, t + d);
@@ -234,12 +239,14 @@
 
   function openVideos(p) { if (window.videos) window.videos.open(p || {}); }
 
-  window.app = { progress, done, offline, lowDisk, addFiles, show, reset, openVideos, theme, _state: state, api: () => api };
+  window.app = { progress, done, offline, lowDisk, addFiles, show, reset, openVideos, readySound,
+    downloading: p => window.videos && window.videos.downloading(p), hidden: () => window.videos && window.videos.hidden(),
+    theme, _state: state, api: () => api };
 
   // Without pywebview (a browser preview or a test) a stand in answers.
   const mockApi = {
     async get_start() {
-      return { videos: true, theme: new URLSearchParams(location.search).get('theme') || 'auto', greeting: 'Bok', question: 'Što si danas snimila?', clips_label: '8 snimaka', total_min: 11, parts_default: 4,
+      return { videos: true, theme: new URLSearchParams(location.search).get('theme') || 'auto', camera: true, greeting: 'Bok', question: 'Što si danas snimila?', clips_label: '8 snimaka', total_min: 11, parts_default: 4,
         clips: [['14:32', 130], ['14:41', 108], ['14:50', 151], ['15:02', 115]].map(([time, duration_s]) => ({ time, duration_s })), demo: true };
     },
     async pick_files() { return [{ name: 'Histamin.docx', path: 'C:\\Users\\mama\\Documents\\Histamin.docx', size: 18000 }]; },

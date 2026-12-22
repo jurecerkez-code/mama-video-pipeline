@@ -80,6 +80,7 @@
     <ol id="list"></ol>
     <div class="row" style="margin-top:12px">
       <button class="main" id="revise" disabled>Napravi novu verziju</button>
+      <button class="main" id="release" hidden>Pusti mami</button>
     </div>
     <p class="msg" id="msg"></p>
   </section>
@@ -169,6 +170,7 @@ function list() {
   }
   const open = data.comments.filter(c => c.status === "open").length;
   const next = (data.versions.length ? data.versions[data.versions.length - 1].n : 0) + 1;
+  $("release").hidden = data.for_mom || !data.versions.length;
   $("revise").disabled = !open || !data.can_revise;
   $("revise").textContent = open ? `Napravi v${next} (${open} ${open === 1 ? "ispravak" : open < 5 ? "ispravka" : "ispravaka"})` : "Napravi novu verziju";
 }
@@ -200,6 +202,12 @@ $("save").onclick = async () => {
     body: JSON.stringify({ version: cur, t: mark, text }) });
   $("msg").textContent = r.ok ? "Spremljeno." : "Nije spremljeno: " + (await r.json()).detail;
   if (r.ok) { $("text").value = ""; load(true); }
+};
+
+$("release").onclick = async () => {
+  $("release").disabled = true;
+  const r = await fetch(`/review/${job}/release`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  if (r.ok) $("release").hidden = true; else $("release").disabled = false;
 };
 
 $("revise").onclick = async () => {

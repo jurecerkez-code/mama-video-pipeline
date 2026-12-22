@@ -662,6 +662,15 @@ def graphics_of(cfg, ed, draw=True):
         print(f"graphics LEFT OUT: {exc}", flush=True); return []
 
 
+HD_CRF = 18   # E28: visually lossless for a phone video
+
+
+def hd_name(out):
+    """out.mp4 -> out_hd.mp4"""
+    a, b = os.path.splitext(out)
+    return f"{a}_hd{b}"
+
+
 def mix(cfg, ed):
     """Final mix only: reuses work/voice.wav and work/zoomed.mkv. cfg mix_only re-runs just this (about 4 min instead of 15)
     after a music or level change."""
@@ -723,7 +732,20 @@ def mix(cfg, ed):
             "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-b:v", f"{vk}k", "-maxrate", f"{int(vk * 1.9)}k", "-bufsize", f"{vk * 3}k",
             "-preset", os.environ.get("MAMA_RENDER_PRESET") or "medium", "-profile:v", "high", "-r", str(FPS),
             "-passlogfile", "work/p2", "-t", f"{DUR:.3f}"]
-    run(base + ["-pass", "1", "-an", "-f", "null", os.devnull]); print("pass 1 done", flush=True)
+    hd = hd_name(out)
+    if os.path.exists(hd): os.remove(hd)   # never leave the full quality file of an older render beside a new out.mp4
+    if os.environ.get("MAMA_HD") == "0":
+        run(base + ["-pass", "1", "-an", "-f", "null", os.devnull])
+    else:
+        # E28: the full quality file (constant quality, no mail limit) comes out of the first pass, which draws every
+        # frame anyway; only its encoding is extra. mom downloads it in "Moji videi" (D24).
+        first = list(base); first[first.index(fc)] = fc + ";[vout]split[vmail][vhd]"; first[first.index("[vout]")] = "[vmail]"
+        k = first.index("[aout]"); del first[k - 1:k + 1]
+        run(first + ["-pass", "1", "-an", "-f", "null", os.devnull,
+                     "-map", "[vhd]", "-map", "[aout]", "-c:v", "libx264", "-crf", str(HD_CRF), "-preset", "veryfast", "-profile:v", "high",
+                     "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-t", f"{DUR:.3f}", "-movflags", "+faststart", hd])
+        print(f"full quality {hd} {os.path.getsize(hd) / 1e6:.1f} MB", flush=True)
+    print("pass 1 done", flush=True)
     run(base + ["-pass", "2", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out])
     print(f"DONE {out} {DUR:.2f}s {os.path.getsize(out) / 1e6:.1f} MB", flush=True)
 
