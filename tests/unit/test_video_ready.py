@@ -186,3 +186,57 @@ def test_bringing_back_an_old_version_never_leaves_another_versions_full_quality
     versions.save(j, "x")
     n = changes.restore(j, env["con"], 1, env={})
     assert versions.best_file(j, n).read_bytes() == b"video one"
+
+
+# ---------------------------------------------------------------- clips from the laptop, a free comment at a second
+
+def mp4(p: Path, seconds: int = 5) -> Path:
+    import struct
+    mvhd = struct.pack(">I4sIIIII", 28, b"mvhd", 0, 0, 0, 1000, seconds * 1000) + b"\0" * 80
+    mvhd = struct.pack(">I", len(mvhd)) + mvhd[4:]
+    p.write_bytes(struct.pack(">I4s", 8 + len(mvhd), b"moov") + mvhd)
+    return p
+
+
+def test_videos_from_the_laptop_go_the_same_way_as_the_camera_and_are_never_wiped(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    api = ui.Api([], True, config.Config(device_token="T"))
+    assert api.get_start()["camera"] is False
+    a, b = mp4(tmp_path / "VID_1.mp4"), mp4(tmp_path / "drugi.MOV")
+    r = api.take_clips([str(a), str(b), str(a)])
+    assert r["ok"] and r["start"]["camera"] and len(r["start"]["clips"]) == 2, "the same file twice is one clip"
+    assert api._cam_clips == [], "the wipe works on _cam_clips: files from her laptop are never there"
+    (tmp_path / "x.txt").write_text("x")
+    bad = api.take_clips([str(tmp_path / "x.txt")])
+    assert not bad["ok"] and bad["error"] and len(bad["start"]["clips"]) == 2
+
+
+def test_a_comment_at_a_second_goes_to_hermes_with_the_second_and_the_words(env):  # noqa: F811
+    from pipeline import review
+    r = changes.submit(env["job"], env["con"], 1, [{"kind": "comment", "t": 10.5, "text": "prikaži sliku bebe"}])
+    assert r["how"] == "hermes"
+    line = [x for x in review.task_lines(env["job"], 2) if "[comment]" in x][0]
+    assert "0:10" in line and "Čak" in line and "prikaži sliku bebe" in line
+
+
+def test_the_window_gets_videos_over_http_with_ranges_and_nothing_else(tmp_path, monkeypatch):
+    """The window's page is http, so a file:// address stays an empty frame on Windows (22 Dec 2026)."""
+    import requests
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    api = ui.Api([], True, config.Config(device_token="T"))
+    api._videos = make(tmp_path, {"/v1/videos/J1": Resp(body={**BABY, "shown": 1, "versions": [{"n": 1}]}),
+                                  "/v1/videos": Resp(body={"videos": [{"id": "J1", "version": 1}]}),
+                                  "/v1/videos/J1/v/1/cover": Resp(data=b"png"),
+                                  "/v1/videos/J1/v/1/video": Resp(data=b"0123456789")})
+    src, cover = api.video_open("J1")["src"], api.videos_list()["videos"][0]["cover"]
+    assert src.startswith("http://127.0.0.1:") and cover.startswith("http://127.0.0.1:")
+    whole = requests.get(src)
+    assert whole.content == b"0123456789" and whole.headers["Content-Type"] == "video/mp4"
+    part = requests.get(src, headers={"Range": "bytes=4-6"})
+    assert part.status_code == 206 and part.content == b"456" and part.headers["Content-Range"] == "bytes 4-6/10"
+    assert requests.get(src, headers={"Range": "bytes=-2"}).content == b"89"
+    assert requests.get(src, headers={"Range": "bytes=50-"}).status_code == 416
+    (tmp_path / "client.toml").write_text("secret")
+    base = src.rsplit("/", 1)[0]
+    for bad in (base + "/..%2Fclient.toml", src.rsplit("/", 2)[0] + "/wrong/" + src.rsplit("/", 1)[1], base + "/"):
+        assert requests.get(bad).status_code == 404

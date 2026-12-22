@@ -108,7 +108,7 @@ Greška: {rečenica sa servera} [Probaj ponovno]
 Iznad videa: {naslov videa} · Verzija {n} (ili: Starija verzija {n} od {zadnja})
 Dok gleda: Sviđa ti se? Preuzmi ga. / Ako želiš nešto promijeniti, zaustavi video na tom mjestu. / nakon preuzimanja: Želiš još nešto promijeniti? Zaustavi video na tom mjestu.
 Općenito o videu: [polje: npr. Sve je super, samo malo brže] [Dodaj]
-Zaustavljeno: Na {m:ss} / Što želiš promijeniti?
+Zaustavljeno: Na {m:ss} / Napiši što želiš promijeniti ovdje [polje: npr. Ovdje prikaži sliku povrća] [Dodaj] / Ili odaberi:
 Gumbi (samo oni koji su na ekranu u toj sekundi): Naslov / Grafika / Slika proizvoda / Kraj videa / Titlovi / Izreži ovu rečenicu / Zvuk
 Naslov: Novi naslov [polje, najviše 40 slova] / ispod: Još {n} slova / greška: Upiši novi naslov.
 Titlovi: Napiši rečenicu točno kako treba pisati. / greške: Upiši kako rečenica treba pisati. / Rečenica je ista kao prije.

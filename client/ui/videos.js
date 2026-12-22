@@ -119,6 +119,7 @@
     const v = player();
     v.src = r.src; v.currentTime = 0;
     $('#scrub').max = String(r.map.duration || 100); $('#scrub').value = '0';  // the map's length until the file says it
+    v.onerror = () => { if (r.src) toast('Video se ne može pokazati. Zatvori aplikaciju i otvori je ponovno.'); };
     v.onloadedmetadata = () => { $('#scrub').max = String(v.duration || r.map.duration || 100); drawZones(); };
     drawZones(); drawMarks(); idle();
     window.app.show('video');
@@ -229,14 +230,22 @@
     });
     if (sent) { opts.push(['captions', 'Titlovi', sent.text, sent]); opts.push(['cut', 'Izreži ovu rečenicu', '', sent]); }
     opts.push(['sound', 'Zvuk', '', null]);
-    panel.innerHTML = '<h2>Na ' + mmss(t) + '</h2><p>Što želiš promijeniti?</p><div class="kinds">' +
+    panel.innerHTML = '<h2>Na ' + mmss(t) + '</h2>' +
+      '<label class="l" for="here-text">Napiši što želiš promijeniti ovdje</label>' +
+      '<div class="say"><textarea id="here-text" rows="2" placeholder="npr. Ovdje prikaži sliku povrća"></textarea>' +
+      '<button class="btn" type="button" id="here-add">Dodaj</button></div>' +
+      '<p>Ili odaberi:</p><div class="kinds">' +
       opts.map(([k, label, sub], i) => '<button class="kind" type="button" data-o="' + i + '"><span class="sw z-' + k + '" aria-hidden="true"></span><span>' +
         esc(label) + (sub ? '<small>' + esc(sub.length > 46 ? sub.slice(0, 44) + '…' : sub) + '</small>' : '') + '</span></button>').join('') +
       '</div><div class="row-btns"><button class="quiet" type="button" id="resume">Nastavi gledati</button></div>' + minePanel();
     panel.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => form(...opts[+b.dataset.o])));
     $('#resume').addEventListener('click', play);
+    $('#here-add').addEventListener('click', () => {
+      const text = $('#here-text').value.trim(); if (!text) { $('#here-text').focus(); return; }
+      st.items.push({ kind: 'comment', t, text }); drawMarks(); paused(t);
+    });
     bindMine(panel);
-    const first = $('.kind', panel); if (first) first.focus({ preventScroll: true });
+    $('#here-text').focus({ preventScroll: true });
   }
 
   function choicesHtml(list) {
@@ -391,6 +400,7 @@
     $('#older').addEventListener('click', olderScreen);
     $('#older-back').addEventListener('click', () => window.app.show('video'));
     $('#videos-retry').addEventListener('click', () => open({}));
+    $('#videos-new').addEventListener('click', () => { clearTimeout(st.timer); st.camera = true; window.app.home(); });
   }
 
   window.videos = { open, openVideo, downloading, hidden, _st: st, _here: here };

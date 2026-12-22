@@ -152,6 +152,13 @@ label.l { display: block; margin: 0 0 8px 4px; color: var(--ink-2); }
 
 .sub { margin: 10px 0 0; color: var(--ink-2); max-width: 34em; }
 
+.addbar { display: flex; align-items: center; gap: 16px; margin-top: 22px; }
+.addbar p { margin: 0; color: var(--ink-2); }
+.addbar .btn, .bar .right .btn { height: 52px; font-size: 18px; }
+.bar .right { display: flex; gap: 12px; }
+.card:disabled { opacity: .5; cursor: default; }
+.card:disabled:active { transform: none; }
+
 /* E9 a video is ready */
 .cover { width: 148px; height: 263px; margin-top: 8px; border-radius: 18px; background: var(--paper-2) center / cover no-repeat; box-shadow: 0 0 0 1px var(--rule); }
 #ready .mid { margin-top: 24px; }
@@ -194,6 +201,10 @@ h1.small { font-size: 28px; letter-spacing: -0.02em; overflow: hidden; text-over
 .play.on .i-play { display: none; }
 .play.on .i-pause { display: block; }
 .panel { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px; }
+.panel > * { flex: none; }
+.say { display: flex; gap: 10px; align-items: stretch; }
+.panel .say textarea { flex: 1; min-width: 0; height: 76px; }
+.say .btn { height: auto; min-height: 52px; font-size: 17px; padding: 0 20px; border-radius: 16px; }
 .panel h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
 .panel p { margin: 0; color: var(--ink-2); }
 .quote { padding: 12px 16px; border-radius: 16px; background: var(--paper-2); color: var(--ink); }

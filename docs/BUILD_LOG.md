@@ -483,3 +483,12 @@ Found on the way and fixed:
 | Built | Screen E9 and `ready.wav`; the watcher asks every minute while something is made and keeps a finished video until she is free; four steps in "Moji videi"; "Preuzmi video" (`finished.py`, `/download`, `out_hd.mp4`); one main button per screen; "Zatvori" instead of a way back to sending without a camera; "Pusti mami" and `mamactl release` for shadow mode |
 | Check | `pytest -q tests` all pass, new `test_video_ready.py`; the click through test covers the new screens in light and dark. Baby video, final mix only, 2 cores: `out_hd.mp4` 1080x1920, 9.9 Mbit/s, 148 MB beside `out.mp4` at 1.5 Mbit/s, 24.7 MB; 671 s against 713 s without it on the same machine, so no measurable cost. Local inbox and her app's Python side: hidden before the release, visible after, versions 2 and 3 saved into one folder |
 | Not checked | On Windows: the sound, "Pokaži u mapi" and the window coming to the front; a real hour long wait; a series (the pipeline does not split one yet, only the folder names are tested) |
+
+## 2026-12-22 · First real try on a laptop: videos did not show, commenting was locked, no way to add a video
+
+| | |
+|---|---|
+| Asked by | Jure, after showing the app to his brother: the videos were empty frames, he could not write a comment, and there was no way to put a video in |
+| Cause | The videos: pywebview serves the page over http and WebView2 does not load `file://` videos into it; the tests rewrote those addresses, so they hid it. The comment: the trial had no source clip on its server, and without one the panel is locked |
+| Built | `media.py` (the app serves its cached videos to its own window, 127.0.0.1, random path, byte ranges); "Dodaj snimke s laptopa" on the first screen and "Novi video" in Moji videi (files are only read, never wiped); a free comment at every paused second (`kind: comment`, to Hermes with the second and the words) |
+| Check | `pytest -q tests`; in headless Chrome with the page over http and no rewriting: the video plays, jumps to 1:13 and shows the right frame. On Windows: see the PR |

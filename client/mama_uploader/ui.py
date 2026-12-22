@@ -16,7 +16,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__, config, demo, detect, files, finished, greeting, package, pending, sound, update, upload, videos, wipe
+from . import __version__, config, demo, detect, files, finished, greeting, media, package, pending, sound, update, upload, videos, wipe
 from .log import log
 from .log import setup as setup_log
 
@@ -41,6 +41,7 @@ class Api:
         self._updater = None
         self._visible = False  # she has the window in front of her
         self._watcher = None   # VideosWatcher: asks the server again soon after she sent something
+        self._media = None     # media.Media, started with the first cover or video
         self._saved = None     # the last downloaded file, for "Pokaži u mapi"
         self._videos = videos.Videos(self._cfg.server_url, self._cfg.device_token, config.app_dir() / "cache") \
             if self._cfg.device_token else None
@@ -151,6 +152,12 @@ class Api:
             log.exception("videos call failed")
             return {"ok": False, "error": "Nešto nije u redu. Javi Juri."}
 
+    def _url(self, p: Path) -> str:
+        """A cached video or cover as an address the window may load (media.py)."""
+        if self._media is None:
+            self._media = media.Media(p.parent)
+        return self._media.url(p)
+
     def videos_list(self) -> dict:
         def go():
             items = self._videos.list()
@@ -158,7 +165,7 @@ class Api:
                 v["cover"] = ""
             for v in [x for x in items if x.get("version")][:12]:      # covers for the first screenful
                 try:
-                    v["cover"] = self._videos.local_cover(v["id"], v["version"]).as_uri()
+                    v["cover"] = self._url(self._videos.local_cover(v["id"], v["version"]))
                 except videos.VideosError:
                     v["cover"] = ""
             return {"videos": items}
@@ -168,7 +175,7 @@ class Api:
         def go():
             d = self._videos.get(job, n)
             k = int(d.get("shown") or d["versions"][-1]["n"])
-            d["src"] = self._videos.local_video(job, k).as_uri()
+            d["src"] = self._url(self._videos.local_video(job, k))
             d["shown"] = k
             return d
         return self._call(go)
@@ -235,6 +242,29 @@ class Api:
         if fresh and not sound.play_ready(ui_dir()):
             self._js("readySound", {})
         return True
+
+    def add_clips(self) -> dict:
+        """"Dodaj snimke s laptopa": videos from any folder instead of the camera. They are only read: the wipe works
+        on _cam_clips, and these never go there, so nothing on her laptop is ever deleted."""
+        import webview
+
+        chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
+                                                 file_types=("Video (*.mp4;*.mov)",))
+        return self.take_clips(chosen or [])
+
+    def take_clips(self, paths) -> dict:
+        names, bad = {c["name"].lower() for c in self._clips}, 0
+        for p in map(Path, paths):
+            clip = detect.clip_from(p) if p.suffix.lower() in (".mp4", ".mov") else None
+            if clip is None or clip.duration_s <= 0:
+                bad += 1
+            elif clip.name.lower() not in names:      # the same name twice cannot be in one package
+                names.add(clip.name.lower())
+                self._clips.append(clip.for_window())
+        self._clips.sort(key=lambda c: c["recorded_at"])
+        log.info("%d clips added from the laptop, %d refused", len(paths) - bad, bad)
+        return {"ok": not bad, "start": self.get_start(),
+                "error": "Ta datoteka nije video koji mogu otvoriti." if bad else ""}
 
     def pick_files(self) -> list[dict]:
         """Normal Windows Open dialog, Word or text files (FACTS W3)."""
