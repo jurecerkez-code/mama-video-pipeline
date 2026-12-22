@@ -27,7 +27,6 @@
 
   // Python calls this for the desktop shortcut (no fresh) and for finished videos (fresh)
   function open(p) {
-    if (p && 'camera' in p) st.camera = p.camera;
     const fresh = (p && p.fresh) || [];
     if (!fresh.length) return list();
     if (p.was_open && SEES.includes(current())) {      // she is in the middle of another video: tell her, move nothing
@@ -63,11 +62,13 @@
   async function list(quiet) {
     clearTimeout(st.timer);
     if (!quiet) window.app.show('videos');
-    $('#videos-back').textContent = st.camera ? 'Natrag' : 'Zatvori';
     const note = $('#videos-note'), host = $('#vlist'), retry = $('#videos-retry');
     if (!quiet) { note.textContent = 'Učitavam tvoje videe…'; host.innerHTML = ''; }
     retry.hidden = true;
-    const a = api(); if (!a || !a.videos_list) { note.textContent = 'Ovaj laptop nije spojen na server. Javi Juri.'; return; }
+    const a = api();
+    st.camera = !!(a && (await a.get_start()).camera);      // her clips wait on the first screen, or there are none
+    $('#videos-back').textContent = st.camera ? 'Natrag' : 'Zatvori';
+    if (!a || !a.videos_list) { note.textContent = 'Ovaj laptop nije spojen na server. Javi Juri.'; return; }
     const r = await a.videos_list();
     if (!r.ok) { note.textContent = r.error; retry.hidden = false; return; }
     if (quiet && current() !== 'videos') return;
@@ -75,8 +76,9 @@
     host.innerHTML = '';
     st.list = r.videos || [];
     const working = st.list.some(v => v.status === 'radim');
-    note.textContent = !st.list.length ? 'Još nema videa. Kad pošalješ snimke, video će se pojaviti ovdje.'
-      : working ? 'Radim na videu. Čut ćeš zvuk kad bude gotov.' : '';
+    note.textContent = !st.list.length ? 'Još nema videa. Spoji kameru ili pritisni Novi video i odaberi snimke.'
+      : working ? 'Radim na videu. Čut ćeš zvuk kad bude gotov.'
+      : st.camera ? '' : 'Za novi video spoji kameru ili pritisni Novi video i odaberi snimke.';
     if (working) st.timer = setTimeout(() => { if (current() === 'videos') list(true); }, 30000);
     st.list.forEach(v => {
       const li = document.createElement('li');
@@ -119,6 +121,7 @@
     const v = player();
     v.src = r.src; v.currentTime = 0;
     $('#scrub').max = String(r.map.duration || 100); $('#scrub').value = '0';  // the map's length until the file says it
+    v.onerror = () => { if (r.src) toast('Video se ne može pokazati. Zatvori aplikaciju i otvori je ponovno.'); };
     v.onloadedmetadata = () => { $('#scrub').max = String(v.duration || r.map.duration || 100); drawZones(); };
     drawZones(); drawMarks(); idle();
     window.app.show('video');
@@ -204,7 +207,8 @@
       bindMine(panel); return;
     }
     panel.innerHTML = '<div id="saved"></div><h2>' + (st.saved ? 'Želiš još nešto promijeniti?' : 'Sviđa ti se? Preuzmi ga.') + '</h2>' +
-      '<p>' + (st.saved ? 'Zaustavi video na tom mjestu.' : 'Ako želiš nešto promijeniti, zaustavi video na tom mjestu.') + '</p>' +
+      '<p>' + (st.saved ? 'Zaustavi video na tom mjestu.' : 'Ako želiš nešto promijeniti, zaustavi video na tom mjestu.'
+        + (st.d.versions.length > 1 ? ' Kad ga preuzmeš, starije verzije se brišu.' : '')) + '</p>' +
       '<label class="l" for="general">Općenito o videu</label>' +
       '<textarea id="general" rows="3" placeholder="npr. Sve je super, samo malo brže"></textarea>' +
       '<div class="row-btns"><button class="btn ghost" type="button" id="general-add">Dodaj</button></div>' + minePanel();
@@ -229,14 +233,20 @@
     });
     if (sent) { opts.push(['captions', 'Titlovi', sent.text, sent]); opts.push(['cut', 'Izreži ovu rečenicu', '', sent]); }
     opts.push(['sound', 'Zvuk', '', null]);
-    panel.innerHTML = '<h2>Na ' + mmss(t) + '</h2><p>Što želiš promijeniti?</p><div class="kinds">' +
+    panel.innerHTML = '<label for="here-text"><h2>Što želiš promijeniti na ' + mmss(t) + '?</h2></label>' +
+      '<div class="say"><textarea id="here-text" rows="2" placeholder="npr. Ovdje prikaži sliku povrća"></textarea>' +
+      '<button class="btn" type="button" id="here-add">Dodaj</button></div>' +
+      '<div class="kinds" role="group" aria-label="Ili odaberi">' +
       opts.map(([k, label, sub], i) => '<button class="kind" type="button" data-o="' + i + '"><span class="sw z-' + k + '" aria-hidden="true"></span><span>' +
-        esc(label) + (sub ? '<small>' + esc(sub.length > 46 ? sub.slice(0, 44) + '…' : sub) + '</small>' : '') + '</span></button>').join('') +
-      '</div><div class="row-btns"><button class="quiet" type="button" id="resume">Nastavi gledati</button></div>' + minePanel();
+        esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>').join('') +
+      '</div>' + minePanel();
     panel.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => form(...opts[+b.dataset.o])));
-    $('#resume').addEventListener('click', play);
+    $('#here-add').addEventListener('click', () => {
+      const text = $('#here-text').value.trim(); if (!text) { $('#here-text').focus(); return; }
+      st.items.push({ kind: 'comment', t, text }); drawMarks(); paused(t);
+    });
     bindMine(panel);
-    const first = $('.kind', panel); if (first) first.focus({ preventScroll: true });
+    $('#here-text').focus({ preventScroll: true });
   }
 
   function choicesHtml(list) {
@@ -298,7 +308,7 @@
     host.className = st.saved ? 'savedbox' : ''; host.innerHTML = '';
     if (!st.saved) return;
     host.innerHTML = '<p role="status"><b>Video je spremljen.</b><br></p><button class="btn ghost" type="button">Pokaži u mapi</button>';
-    host.firstChild.append('Mapa: ' + st.saved.folder);
+    host.firstChild.append('Mapa: ' + st.saved.folder + ((st.saved.deleted || []).length ? ' · Starije verzije su obrisane.' : ''));
     host.querySelector('button').addEventListener('click', async () => {
       const r = await api().show_saved(); if (r && !r.ok) toast(r.error);
     });
@@ -313,7 +323,9 @@
     st.busy = false; b.removeAttribute('aria-busy'); b.textContent = 'Preuzmi video';
     if (!r.ok) { toast(r.error); return; }
     if (st.d.id !== id) return;
-    st.saved = r; player().pause(); idle();
+    st.saved = r; player().pause();
+    st.d.versions = st.d.versions.filter(v => !(r.deleted || []).includes(v.n));
+    $('#older').hidden = st.d.versions.length < 2; idle();
     const show = $('#saved button'); if (show) show.focus({ preventScroll: true });
   }
 
@@ -364,6 +376,15 @@
     window.app.show('older-s');
   }
 
+  // "Novi video": clips that already wait go straight to the first screen, else the Windows Open dialog comes first
+  async function newVideo() {
+    const a = api(), now = await a.get_start();
+    if (now.camera) { clearTimeout(st.timer); return window.app.reset(now); }
+    const r = await a.add_clips();
+    if (r.start && r.start.camera) { clearTimeout(st.timer); return window.app.reset(r.start); }
+    if (r.error) $('#videos-note').textContent = r.error;      // she closed the dialog: she stays where she was
+  }
+
   function wire() {
     const v = player(), playV = play, btn = $('#play'), scrub = $('#scrub');
     btn.addEventListener('click', () => v.paused ? playV() : v.pause());
@@ -391,6 +412,7 @@
     $('#older').addEventListener('click', olderScreen);
     $('#older-back').addEventListener('click', () => window.app.show('video'));
     $('#videos-retry').addEventListener('click', () => open({}));
+    $('#videos-new').addEventListener('click', newVideo);
   }
 
   window.videos = { open, openVideo, downloading, hidden, _st: st, _here: here };

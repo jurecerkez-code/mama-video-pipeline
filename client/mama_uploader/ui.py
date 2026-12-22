@@ -16,7 +16,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__, config, demo, detect, files, finished, greeting, package, pending, sound, update, upload, videos, wipe
+from . import __version__, config, demo, detect, files, finished, greeting, media, package, pending, sound, update, upload, videos, wipe
 from .log import log
 from .log import setup as setup_log
 
@@ -41,13 +41,15 @@ class Api:
         self._updater = None
         self._visible = False  # she has the window in front of her
         self._watcher = None   # VideosWatcher: asks the server again soon after she sent something
+        self._cameras = None   # detect.Watcher: is the camera plugged in when she opens the window herself
+        self._media = None     # media.Media, started with the first cover or video
         self._saved = None     # the last downloaded file, for "Pokaži u mapi"
         self._videos = videos.Videos(self._cfg.server_url, self._cfg.device_token, config.app_dir() / "cache") \
             if self._cfg.device_token else None
 
     def idle(self) -> bool:
         """Nothing on screen and nothing being sent: the only time the app may switch to a new version."""
-        return not self._sending and not self._clips and not self._cam_clips
+        return not self._sending and not self._visible and not self._clips and not self._cam_clips
 
     def _use_camera(self, cam_clips: list) -> None:
         """Remember the camera's clips twice: as objects for the wipe and as dicts for the page."""
@@ -151,6 +153,12 @@ class Api:
             log.exception("videos call failed")
             return {"ok": False, "error": "Nešto nije u redu. Javi Juri."}
 
+    def _url(self, p: Path) -> str:
+        """A cached video or cover as an address the window may load (media.py)."""
+        if self._media is None:
+            self._media = media.Media(p.parent)
+        return self._media.url(p)
+
     def videos_list(self) -> dict:
         def go():
             items = self._videos.list()
@@ -158,7 +166,7 @@ class Api:
                 v["cover"] = ""
             for v in [x for x in items if x.get("version")][:12]:      # covers for the first screenful
                 try:
-                    v["cover"] = self._videos.local_cover(v["id"], v["version"]).as_uri()
+                    v["cover"] = self._url(self._videos.local_cover(v["id"], v["version"]))
                 except videos.VideosError:
                     v["cover"] = ""
             return {"videos": items}
@@ -168,7 +176,7 @@ class Api:
         def go():
             d = self._videos.get(job, n)
             k = int(d.get("shown") or d["versions"][-1]["n"])
-            d["src"] = self._videos.local_video(job, k).as_uri()
+            d["src"] = self._url(self._videos.local_video(job, k))
             d["shown"] = k
             return d
         return self._call(go)
@@ -195,10 +203,19 @@ class Api:
                 folder = finished.folder_for(root, config.app_dir(), d)
             except OSError as e:
                 raise videos.VideosError(f"Ne mogu otvoriti mapu {root}. Javi Juri.") from e
-            self._saved = self._videos.download(job, k, folder / finished.file_name(d, k),
+            newest = k == max([v["n"] for v in d.get("versions") or []] or [k])
+            self._saved = self._videos.download(job, k, folder / finished.file_name(d, 1 if newest else k),
                                                 lambda p: self._js("downloading", p))
             log.info("video %s v%d saved to %s", job, k, self._saved)
-            return {"file": self._saved.name, "folder": folder.name}
+            if not newest:
+                finished.remember(config.app_dir(), job, self._saved)
+                return {"file": self._saved.name, "folder": folder.name, "deleted": []}
+            # Her yes to this version (D25): the older ones go on the server and on this laptop.
+            finished.replaced(config.app_dir(), job, self._saved)
+            gone = self._videos.keep(job, k)
+            if gone:
+                log.info("video %s: older versions %s deleted", job, gone)
+            return {"file": self._saved.name, "folder": folder.name, "deleted": gone}
         return self._call(go)
 
     def show_saved(self) -> dict:
@@ -217,24 +234,61 @@ class Api:
         theme_set(mode)
         return {"ok": True, "theme": theme_get()}
 
+    def open_by_her(self) -> None:
+        """She clicked the app's icon. A window that is already open, a send or her clips only come forward, so nothing
+        she was doing is lost; with the camera plugged in she gets its clips; otherwise her videos."""
+        if self._window is None:
+            return
+        if self._visible or self._sending or self._clips:
+            self._window.show()
+            self._visible = True
+            self._to_front()
+            return
+        for root in list(getattr(self._cameras, "cameras", {}) or {}):
+            cam = detect.find_camera(root, self._cfg.dev_mode)
+            if cam:
+                self.camera_found(cam.clips)
+                return
+        if self._videos is None:
+            self._show(lambda: self._js("reset", self.get_start()))
+        else:
+            self.open_videos()
+
     def open_videos(self, fresh: list | None = None) -> bool:
-        """The desktop shortcut or a new finished video: show the window on "Moji videi", never over a send.
+        """A new finished video, or her click with no camera: show the window on "Moji videi", never over a send.
         False: not now (her clips or a send are on screen), the watcher asks again."""
         if self._window is None:
             return False
-        if self._sending or self._clips:
-            # Never switch screens under a send or her clips. Her own click on the shortcut still brings the window
-            # forward, where the "Moji videi" card is; a new version waits in the watcher until she is done.
-            if fresh is None and not self._sending:
-                self._window.show()
-                self._visible = True
-                self._to_front()
+        if self._sending or self._clips:   # a new version waits in the watcher until she is done
             return False
         was_open = self._visible
-        self._show(lambda: self._js("openVideos", {"fresh": fresh or [], "camera": False, "was_open": was_open}))
+        self._show(lambda: self._js("openVideos", {"fresh": fresh or [], "was_open": was_open}))
         if fresh and not sound.play_ready(ui_dir()):
             self._js("readySound", {})
         return True
+
+    def add_clips(self) -> dict:
+        """"Dodaj snimke s laptopa": videos from any folder instead of the camera. They are only read: the wipe works
+        on _cam_clips, and these never go there, so nothing on her laptop is ever deleted."""
+        import webview
+
+        chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
+                                                 file_types=("Video (*.mp4;*.mov)",))
+        return self.take_clips(chosen or [])
+
+    def take_clips(self, paths) -> dict:
+        names, bad = {c["name"].lower() for c in self._clips}, 0
+        for p in map(Path, paths):
+            clip = detect.clip_from(p) if p.suffix.lower() in (".mp4", ".mov") else None
+            if clip is None or clip.duration_s <= 0:
+                bad += 1
+            elif clip.name.lower() not in names:      # the same name twice cannot be in one package
+                names.add(clip.name.lower())
+                self._clips.append(clip.for_window())
+        self._clips.sort(key=lambda c: c["recorded_at"])
+        log.info("%d clips added from the laptop, %d refused", len(paths) - bad, bad)
+        return {"ok": not bad, "start": self.get_start(),
+                "error": "Ta datoteka nije video koji mogu otvoriti." if bad else ""}
 
     def pick_files(self) -> list[dict]:
         """Normal Windows Open dialog, Word or text files (FACTS W3)."""
@@ -384,6 +438,9 @@ class Api:
             started = True
             log.info("wipe_camera is off in client.toml: the camera keeps its clips")
         self._js("done", {"package": str(dest), "unplug": started})
+        # The clips are on the server: a finished video may open the window from now on, also when she walks away
+        # from this screen without pressing "U redu".
+        self._clips, self._cam_clips = [], []
         self._poke()   # from now on the watcher looks for the finished video every minute
 
     def _wait_started(self, up, pid: str, receipt: dict, seconds: int = 240) -> bool:
@@ -456,6 +513,31 @@ def keep_running_on_x(window, api: Api) -> None:
     form.FormClosing += on_form_closing
 
 
+MIN_SIZE = (976, 679)       # every screen fits in this without scrolling (tests/ui/moji_videi.js)
+BEST_SIZE = (1320, 900)
+
+
+def work_area() -> tuple[int, int]:
+    """Her screen without the taskbar, in the units pywebview takes (before Windows' 125 % or 150 % scaling)."""
+    if sys.platform != "win32":
+        return 1366, 728
+    import ctypes
+    from ctypes import wintypes
+    r = wintypes.RECT()
+    if not ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(r), 0):   # SPI_GETWORKAREA
+        return 1366, 728
+    try:
+        scale = ctypes.windll.user32.GetDpiForSystem() / 96   # 1.0 as long as Windows scales for this program
+    except AttributeError:
+        scale = 1.0
+    return round((r.right - r.left) / scale), round((r.bottom - r.top) / scale)
+
+
+def window_size(w: int, h: int) -> tuple[int, int]:
+    """The size after "Vrati u prozor" (it opens maximized): as large as helps, never larger than her screen."""
+    return max(min(BEST_SIZE[0], w - 40), min(MIN_SIZE[0], w)), max(min(BEST_SIZE[1], h - 24), min(MIN_SIZE[1], h))
+
+
 def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> None:
     """demo_mode: window opens at once with fake clips. Otherwise the app starts hidden and waits for the camera."""
     import webview
@@ -464,13 +546,16 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
     log.info("Mama Uploader %s starting (%s), log: %s", __version__, "demo" if demo_mode else "watch", setup_log())
     cfg = config.load()
     api = Api(demo.fake_clips() if demo_mode else [], demo_mode, cfg)
+    size = window_size(*work_area())
     window = webview.create_window(
         "Nutricentar",
         str(ui_dir() / "index.html"),
         js_api=api,
-        width=976,
-        height=679,
-        resizable=False,
+        width=size[0],
+        height=size[1],
+        resizable=True,
+        min_size=MIN_SIZE,
+        maximized=True,          # the whole screen: nothing small, nothing to scroll
         hidden=not demo_mode,
         background_color="#f5f1e8",
         text_select=True,
@@ -487,7 +572,10 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
                 dev_mode=cfg.dev_mode,
             )
             watcher.start()
+            api._cameras = watcher
             log.info("waiting for the camera (dev_mode=%s)", cfg.dev_mode)
+            api._watcher = VideosWatcher(api)
+            api._watcher.start()   # her icon and every new video open the window
             if cfg.device_token:
                 api._pending = pending.PendingSender(
                     package.videos_dir(),
@@ -501,9 +589,6 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
                                               api.idle, api._lock)
                 api._updater.start(exit_app=lambda: os._exit(0))
                 log.info("report and update check at start and every hour")
-                api._watcher = VideosWatcher(api)
-                api._watcher.start()   # Block 7.2: "Moji videi" from the desktop and for every new video
-                log.info("videos: desktop shortcut and new versions every %d min", VideosWatcher.POLL_S // 60)
             update.confirm_started(after_update)
             update.clean_after_update()
         win.events.loaded.wait()
@@ -538,9 +623,9 @@ def theme_set(mode: str) -> None:
 
 
 class VideosWatcher(threading.Thread):
-    """Opens "Moji videi" when her desktop shortcut asks for it (a signal file, checked every 2 s) and when a new
-    version is finished on the server. It asks every minute while a video is being made and every ten minutes
-    otherwise. Runs only on a laptop with a device token."""
+    """Opens the window when she clicks the icon (a signal file, checked every second) and when a new version is
+    finished on the server. It asks the server every minute while a video is being made and every ten minutes
+    otherwise; a laptop without a device token only has the icon."""
 
     POLL_S = 600
     BUSY_S = 60
@@ -557,7 +642,7 @@ class VideosWatcher(threading.Thread):
 
     def step(self, now: float) -> None:
         if videos.take_signal(config.app_dir()):
-            self.api.open_videos()
+            self.api.open_by_her()
         if now >= self.next and self.api._videos is not None:
             self.next = now + self.BUSY_S      # also after an error: the server may be back in a minute
             items = self.api._videos.list()
@@ -580,4 +665,4 @@ class VideosWatcher(threading.Thread):
                 log.info("videos check: %s", e)
             except Exception:  # noqa: BLE001 - never stop the watcher
                 log.exception("videos watcher")
-            time.sleep(2)
+            time.sleep(1)

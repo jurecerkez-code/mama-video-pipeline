@@ -13,7 +13,7 @@ ones that need judgment go to a Hermes session, with the second and the words.
     image      n, remove                              code: that overlay leaves config
     cut        word indexes of a sentence             Hermes: cut it out and keep the cut clean
     graphic    n, text                                Hermes: new words for a graphic must still be hers
-    card, general                                     Hermes
+    card, comment, general                            Hermes; a comment is her own words at a second
 
 Only code changes and no Hermes kind: the job goes to state `rerender` (render, gate, mail, a new version; about
 4 minutes when the music and text are the only change, since the render layers are kept 7 days, D20). Any Hermes
@@ -29,7 +29,7 @@ from pathlib import Path
 
 from . import db, review, versions
 
-KINDS = ("title", "captions", "sound", "graphic", "image", "cut", "card", "general")
+KINDS = ("title", "captions", "sound", "graphic", "image", "cut", "card", "comment", "general")
 SOUND = ("music_loud", "music_quiet", "noise")
 MUSIC_LUFS = -24.5          # the editor's default (editor MUSIC_LUFS; a test keeps them equal)
 MUSIC_STEP_DB = 3.0
@@ -90,8 +90,10 @@ def check(item: dict, words: list[dict]) -> dict:
         out["choice"] = "remove" if item.get("choice") == "remove" else "text"
         if out["choice"] == "text" and not text:
             raise ChangeError("napiši što treba pisati na grafici")
-    elif k in ("card", "general") and not text:
+    elif k in ("card", "comment", "general") and not text:
         raise ChangeError("napiši što želiš promijeniti")
+    if k == "comment":
+        out.setdefault("t", 0.0)
     return out
 
 

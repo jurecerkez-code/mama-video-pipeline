@@ -140,13 +140,29 @@ class Videos:
     def send_changes(self, job: str, n: int, items: list[dict]) -> dict:
         return self._post(f"/v1/videos/{job}/changes", {"version": n, "items": items})
 
+    def keep(self, job: str, n: int) -> list[int]:
+        """She has the newest version on her laptop: the server and this laptop let the older ones go (D25).
+        Never an error for her: her video is saved, and the next download tries again."""
+        try:
+            gone = self._post(f"/v1/videos/{job}/keep", {"version": n}).get("deleted", [])
+        except VideosError as e:
+            log.info("older versions of %s stay for now: %s", job, e)
+            return []
+        for k in gone:
+            for ext in (".mp4", ".png"):
+                try:
+                    (self.cache / f"{job}_v{k}{ext}").unlink(missing_ok=True)
+                except OSError:
+                    pass
+        return gone
+
     def restore(self, job: str, n: int) -> dict:
         return self._post(f"/v1/videos/{job}/restore", {"version": n})
 
 
 # ------------------------------------------------------------- opening the window from outside
 def leave_signal(app_dir: Path) -> None:
-    """A second start (the desktop shortcut) while the app already runs: ask it to show "Moji videi"."""
+    """She clicked the app's icon, also while it already runs hidden: ask it to show its window."""
     (Path(app_dir) / SIGNAL).write_text("1", encoding="utf-8")
 
 

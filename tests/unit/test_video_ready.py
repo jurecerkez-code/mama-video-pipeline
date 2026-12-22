@@ -99,6 +99,9 @@ class FakeApi:
         self.asked += 1
         return self.items
 
+    def open_by_her(self):
+        self.opened.append("her")
+
     def open_videos(self, fresh=None):
         if self.free:
             self.opened.append([v["id"] for v in fresh or []])
@@ -186,3 +189,127 @@ def test_bringing_back_an_old_version_never_leaves_another_versions_full_quality
     versions.save(j, "x")
     n = changes.restore(j, env["con"], 1, env={})
     assert versions.best_file(j, n).read_bytes() == b"video one"
+
+
+# ---------------------------------------------------------------- her download is her yes: older versions go (D25)
+
+def three(env):
+    j = env["job"]
+    for k in (2, 3):
+        (j / "out.mp4").write_bytes(b"mail %d" % k)
+        versions.save(j, "x")
+    return j
+
+
+def test_downloading_the_newest_version_deletes_the_older_ones_and_keeps_what_was_corrected(client, env):  # noqa: F811
+    c, mine, other = client
+    j = three(env)
+    assert c.post("/v1/videos/01MOJ/keep", headers=mine, json={"version": 2}).json() == {"deleted": []}, "not the newest"
+    db.set_state(db.connect(env["data"]), "01MOJ", "rerender")
+    assert c.post("/v1/videos/01MOJ/keep", headers=mine, json={"version": 3}).json() == {"deleted": []}, "one is being made"
+    db.set_state(db.connect(env["data"]), "01MOJ", "done")
+    assert c.post("/v1/videos/01MOJ/keep", headers=other, json={"version": 3}).status_code == 404
+    assert versions.numbers(j) == [1, 2, 3]
+    assert c.post("/v1/videos/01MOJ/keep", headers=mine, json={"version": 3}).json() == {"deleted": [1, 2]}
+    assert versions.numbers(j) == [3] and c.get("/v1/videos/01MOJ/v/3/video", headers=mine).content == b"mail 3"
+    assert [p.name for p in versions.root(j).rglob("*.mp4")] == ["out.mp4"]
+    assert (versions.root(j) / "history" / "v1" / "decision.json").exists(), "what made it stays to learn from"
+    (j / "out.mp4").write_bytes(b"mail 4")
+    assert versions.save(j, "x") == 4, "the numbers go on, a number is never used twice"
+
+
+def test_nothing_goes_when_the_newest_video_is_missing(env):  # noqa: F811
+    j = three(env)
+    (versions.root(j) / "v3" / "out.mp4").unlink()
+    assert versions.keep_newest(j, 3) == [] and versions.numbers(j) == [1, 2, 3]
+
+
+def test_on_her_laptop_one_file_stays_and_only_the_apps_own_files_go(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    api = ui.Api([], True, config.Config(device_token="T", finished_dir=str(tmp_path / "V")))
+
+    def server(title, n, data):
+        r = Resp(data=data)
+        r.headers = {"Content-Length": str(len(data))}
+        api._videos = make(tmp_path, {"/v1/videos/J1": Resp(body={**BABY, "title": title, "shown": n,
+                                                                  "versions": [{"n": k} for k in range(1, 3)][:max(n, api_max[0])]}),
+                                      f"/v1/videos/J1/v/{n}/download": r})
+        api._videos._post = lambda path, body: {"deleted": [1]}
+
+    api_max = [1]
+    server("STARI NASLOV", 1, b"one")
+    first = api.video_download("J1", 1)
+    folder = tmp_path / "V" / first["folder"]
+    (folder / "moja biljeska.txt").write_text("x")
+    api_max = [2]
+    server("NOVI NASLOV", 2, b"two2")
+    (tmp_path / "cache").mkdir(exist_ok=True)
+    old = api._videos.cache / "J1_v1.mp4"
+    old.parent.mkdir(exist_ok=True)
+    old.write_bytes(b"x")
+    got = api.video_download("J1", 2)
+    assert got["deleted"] == [1] and not old.exists()
+    assert sorted(p.name for p in folder.iterdir()) == ["Novi naslov.mp4", "moja biljeska.txt"]
+
+
+def test_an_unreachable_server_never_spoils_her_download(tmp_path):
+    v = make(tmp_path, {})
+
+    def down(*a):
+        raise videos.VideosError("x")
+    v._post = down
+    assert v.keep("J", 2) == []
+
+
+# ---------------------------------------------------------------- clips from the laptop, a free comment at a second
+
+def mp4(p: Path, seconds: int = 5) -> Path:
+    import struct
+    mvhd = struct.pack(">I4sIIIII", 28, b"mvhd", 0, 0, 0, 1000, seconds * 1000) + b"\0" * 80
+    mvhd = struct.pack(">I", len(mvhd)) + mvhd[4:]
+    p.write_bytes(struct.pack(">I4s", 8 + len(mvhd), b"moov") + mvhd)
+    return p
+
+
+def test_videos_from_the_laptop_go_the_same_way_as_the_camera_and_are_never_wiped(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    api = ui.Api([], True, config.Config(device_token="T"))
+    assert api.get_start()["camera"] is False
+    a, b = mp4(tmp_path / "VID_1.mp4"), mp4(tmp_path / "drugi.MOV")
+    r = api.take_clips([str(a), str(b), str(a)])
+    assert r["ok"] and r["start"]["camera"] and len(r["start"]["clips"]) == 2, "the same file twice is one clip"
+    assert api._cam_clips == [], "the wipe works on _cam_clips: files from her laptop are never there"
+    (tmp_path / "x.txt").write_text("x")
+    bad = api.take_clips([str(tmp_path / "x.txt")])
+    assert not bad["ok"] and bad["error"] and len(bad["start"]["clips"]) == 2
+
+
+def test_a_comment_at_a_second_goes_to_hermes_with_the_second_and_the_words(env):  # noqa: F811
+    from pipeline import review
+    r = changes.submit(env["job"], env["con"], 1, [{"kind": "comment", "t": 10.5, "text": "prikaži sliku bebe"}])
+    assert r["how"] == "hermes"
+    line = [x for x in review.task_lines(env["job"], 2) if "[comment]" in x][0]
+    assert "0:10" in line and "Čak" in line and "prikaži sliku bebe" in line
+
+
+def test_the_window_gets_videos_over_http_with_ranges_and_nothing_else(tmp_path, monkeypatch):
+    """The window's page is http, so a file:// address stays an empty frame on Windows (22 Dec 2026)."""
+    import requests
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    api = ui.Api([], True, config.Config(device_token="T"))
+    api._videos = make(tmp_path, {"/v1/videos/J1": Resp(body={**BABY, "shown": 1, "versions": [{"n": 1}]}),
+                                  "/v1/videos": Resp(body={"videos": [{"id": "J1", "version": 1}]}),
+                                  "/v1/videos/J1/v/1/cover": Resp(data=b"png"),
+                                  "/v1/videos/J1/v/1/video": Resp(data=b"0123456789")})
+    src, cover = api.video_open("J1")["src"], api.videos_list()["videos"][0]["cover"]
+    assert src.startswith("http://127.0.0.1:") and cover.startswith("http://127.0.0.1:")
+    whole = requests.get(src)
+    assert whole.content == b"0123456789" and whole.headers["Content-Type"] == "video/mp4"
+    part = requests.get(src, headers={"Range": "bytes=4-6"})
+    assert part.status_code == 206 and part.content == b"456" and part.headers["Content-Range"] == "bytes 4-6/10"
+    assert requests.get(src, headers={"Range": "bytes=-2"}).content == b"89"
+    assert requests.get(src, headers={"Range": "bytes=50-"}).status_code == 416
+    (tmp_path / "client.toml").write_text("secret")
+    base = src.rsplit("/", 1)[0]
+    for bad in (base + "/..%2Fclient.toml", src.rsplit("/", 2)[0] + "/wrong/" + src.rsplit("/", 1)[1], base + "/"):
+        assert requests.get(bad).status_code == 404

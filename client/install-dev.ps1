@@ -29,12 +29,12 @@ if (-not (Test-Path $pyw)) {
 $shell = New-Object -ComObject WScript.Shell
 $s = $shell.CreateShortcut($lnk)
 $s.TargetPath = $pyw
-$s.Arguments = '-m mama_uploader'
+$s.Arguments = '-m mama_uploader --background'
 $s.WorkingDirectory = $client
 $s.Description = 'Mama Uploader (dev): opens when the camera is plugged in'
 $s.Save()
 Write-Host "Starts with Windows: $lnk"
 
 Stop-Uploader
-Start-Process -FilePath $pyw -ArgumentList '-m', 'mama_uploader' -WorkingDirectory $client
+Start-Process -FilePath $pyw -ArgumentList '-m', 'mama_uploader', '--background' -WorkingDirectory $client
 Write-Host "Running in the background. Plug in the camera or the test stick. Log: $env:LOCALAPPDATA\MamaUploader\mama_uploader.log"

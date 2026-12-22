@@ -214,7 +214,7 @@ Every move into `done`, `checked`, `held` or `failed` sends Jure a Telegram mess
 
 ### Versions and the review page (decision D16)
 
-Every video that passes the gate is kept as `versions/v<n>/` in the job folder before it is mailed: `config.json` and `decision.json` (what made it), `plan.json` and `captions.json` (the timeline as data, editor change E4: every kept source interval with its place in the output, every word with its output time), `out.mp4`, `first_frame.png` and `meta.json` (when, who, why). Nothing in `versions/` is changed or deleted by the pipeline.
+Every video that passes the gate is kept as `versions/v<n>/` in the job folder before it is mailed: `config.json` and `decision.json` (what made it), `plan.json` and `captions.json` (the timeline as data, editor change E4: every kept source interval with its place in the output, every word with its output time), `out.mp4`, `first_frame.png` and `meta.json` (when, who, why). When mom downloads the newest version, `versions.keep_newest` deletes the older ones and keeps their `config.json`, `decision.json` and `meta.json` in `versions/history/v<n>/` (D25, `POST /v1/videos/{job}/keep`); nothing else in `versions/` is changed or deleted by the pipeline.
 
 The inbox also serves a review page (`server/inbox/review_routes.py`), so it is reachable only over Tailscale:
 

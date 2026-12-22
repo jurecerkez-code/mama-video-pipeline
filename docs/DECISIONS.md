@@ -28,6 +28,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D22 | Natural pace, graphics from templates, a server that keeps itself right | ✅ |
 | D23 | Mom changes a finished video in her own app ("Moji videi"); mail replies wait | ✅ |
 | D24 | The video comes back to her app: a sound when it is ready, a tidy folder, full quality; in shadow mode Jure lets it through first | ✅ |
+| D25 | Her icon opens the app at any time; downloading the newest version deletes the older ones | ✅ |
 
 ## D1 Three kinds: one video, series, recipe ✅
 Jure's decision (1 Dec 2026). When mom connects the camera the app asks **"Što šalješ?"**:
@@ -213,6 +214,13 @@ Jure (22 Dec 2026): mom plugs the camera in and the video gets made; nobody asks
 - **One place:** the app is where she sends, waits, watches, changes and downloads. The mail still goes out as a second copy, her screens no longer mention it.
 - **Two sounds:** two notes mean "you can take the camera out" (as before); three rising notes mean "the video is ready", and the window opens on it (E9). It never opens over a send or over clips from the camera, and never leaves a video she is changing; it waits.
 - **Waiting:** a video in the making is in "Moji videi" from the start, with four plain steps. The app asks the server every minute while something is being made, else every ten. The server does not need her laptop: a closed one gets the sound when it opens.
-- **Download:** "Preuzmi video" gives 1080 x 1920 in full quality (E28), not the 25 MB mail version. It lands in `Videos\Gotovi videi\2026-12-22 Naslov\Naslov.mp4`; a new version goes beside it as "(verzija 2)"; every part of a series goes to one folder "2026-12-22 Serijal Ime" as "1 od 4 Naslov.mp4". The place is `finished_dir` in `client.toml` (`install.ps1 -Folder`). Raw clips stay in `Videos\Nutricentar`.
+- **Download:** "Preuzmi video" gives 1080 x 1920 in full quality (E28), not the 25 MB mail version. It lands in `Videos\Gotovi videi\2026-12-22 Naslov\Naslov.mp4`; a new version takes its place (D25); every part of a series goes to one folder "2026-12-22 Serijal Ime" as "1 od 4 Naslov.mp4". The place is `finished_dir` in `client.toml` (`install.ps1 -Folder`). Raw clips stay in `Videos\Nutricentar`.
 - **Shadow mode holds in the app too** (D5): until Jure presses "Pusti mami" on the review page, or runs `mamactl release <job>`, she reads "Jure ga gleda". Her own later changes to a released video come straight back to her. In auto nothing waits.
 - **Later:** a button that schedules the video to several networks (IMPLEMENTATION_PLAN, Later).
+
+## D25 Her icon opens the app at any time; her download deletes older versions ✅
+Jure (22 Dec 2026): the app must open when the camera is plugged in and also when she clicks it; the window must be much larger; and a system that only fills up does not keep itself.
+- **Opening:** one icon, "Nutricentar". A click opens the window whether the app already runs hidden or not: on the camera's clips when it is plugged in, else on "Moji videi". Only Windows' own start (`--background`) and a start after an update stay hidden. The window takes the whole screen and the letters grow with it.
+- **One home:** without clips there is no screen with three cards that lead nowhere. "Novi video" asks for the files first and then shows the three kinds.
+- **Older versions:** "Preuzmi video" on the newest version is her yes to it. Once the whole file is on her laptop, the server deletes the older versions' videos, her laptop deletes its copies and the file she saved from an earlier version. What made them (`config.json`, `decision.json`, `meta.json`) stays in `versions/history/`, a few kB, so corrections can still be learned from. Nothing goes while a new version is being made, or when the newest video is not there.
+- **Open:** her raw clips in `Videos\Nutricentar` still stay for good (D20).

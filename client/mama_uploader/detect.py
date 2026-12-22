@@ -69,6 +69,14 @@ def _clip(p: Path) -> Clip | None:
     return Clip(p, size, _recorded_at(p), duration_seconds(p) or 0.0, sidecars)
 
 
+def clip_from(p: Path) -> Clip | None:
+    """One video she picked on her laptop (not from the camera), or None when it cannot be read."""
+    clip = _clip(p)
+    if clip is not None:
+        clip.sidecars = []
+    return clip
+
+
 def find_camera(root: str | Path, dev_mode: bool = False) -> Camera | None:
     """The camera on this drive, or None. Only .MP4 clips are taken; .LRF and .SRT are their sidecars."""
     dcim = Path(root) / "DCIM"

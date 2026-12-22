@@ -178,6 +178,11 @@
       ch.querySelector('b').textContent = label;
     });
     setParts(start.parts_default || 4);
+    // Without clips the three "send" cards have nothing to send: they wait for the camera or for files from the laptop.
+    const none = !!start && start.camera === false;
+    $$('.cards .card').forEach(c => { if (c.dataset.go !== 'videos') c.disabled = none; });
+    $('#add-clips').className = none ? 'btn' : 'btn ghost';
+    $('#add-note').textContent = none ? 'ili spoji kameru' : '';
     const vc = $('#videos-card');
     if (vc) { vc.hidden = !start.videos; $('.cards').classList.toggle('four', !!start.videos); }
     theme(start.theme || 'auto');
@@ -212,6 +217,12 @@
       theme(next);
       if (api && api.set_theme) await api.set_theme(next);
     }));
+    $('#add-clips').addEventListener('click', async () => {
+      const r = api && api.add_clips ? await api.add_clips() : null;
+      if (!r) return;
+      if (r.start) fill(r.start);
+      $('#add-note').textContent = r.error || '';
+    });
     $('#ok').addEventListener('click', () => api && api.close());
     $$('[data-close]').forEach(b => b.addEventListener('click', () => api && api.close()));
     // a file dropped outside every field goes to the screen's main field
@@ -252,6 +263,7 @@
     async pick_files() { return [{ name: 'Histamin.docx', path: 'C:\\Users\\mama\\Documents\\Histamin.docx', size: 18000 }]; },
     async send() { let p = 0; const t = setInterval(() => { p += 2; progress({ percent: p, status: 'Šaljem ' + (1 + Math.floor(p / 13)) + '. od 8 snimaka', eta_min: Math.max(1, Math.round((100 - p) / 15)) }); if (p >= 100) { clearInterval(t); setTimeout(done, 300); } }, 80); return { ok: true }; },
     close() { show('start'); },
+    async add_clips() { return { ok: true, start: await this.get_start() }; },
     async set_theme(t) { return { ok: true, theme: t }; }
   };
 

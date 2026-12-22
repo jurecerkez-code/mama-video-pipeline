@@ -19,6 +19,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const r = res[theme] = {};
     r.theme = await p.evaluate(() => document.documentElement.dataset.theme);
     r.card = await p.$eval('#videos-card', e => !e.hidden);
+    r.add = await p.$eval('#add-clips', b => b.textContent);
     await p.click('#videos-card'); await p.waitForSelector('.vitem'); await wait(100);
     r.list = await p.$$eval('.vitem b', bs => bs.map(b => b.textContent));
     await p.click('.vitem');
@@ -31,7 +32,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     };
     r.at2 = await at(2); r.at73 = await at(73); r.at115 = await at(115);
     r.main = await p.$$eval('#video .bar .btn', b => b.filter(x => !x.hidden).map(x => x.textContent));
+    // Nothing to scroll at the smallest window (976 x 640 inside), on a second with the most buttons and one change
+    await at(73); r.scroll = await p.evaluate(() => { const e = document.querySelector('#panel'); return e.scrollHeight - e.clientHeight; });
+    await at(115);
     r.legend = await p.$$eval('#tl-legend span', s => s.map(x => x.textContent));
+    await at(40); await p.type('#here-text', 'ovdje slika'); await p.click('#here-add');
+    r.comment = await p.$$eval('.mine li', l => l.map(x => x.textContent)); await p.click('.mine [data-rm]');
     await at(2); await p.click('.kind'); await p.$eval('#f-text', e => { e.value = ''; });
     await p.type('#f-text', 'Novi naslov'); await p.click('#f-save');
     r.mainChanged = await p.$$eval('#video .bar .btn', b => b.filter(x => !x.hidden).map(x => x.textContent));
@@ -51,9 +57,33 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     r.saved = await p.$eval('#saved p', e => e.textContent);
     await p.evaluate(() => window.app.openVideos({ fresh: [{ id: 'J2', title: 'DRUGI', version: 1 }], camera: false, was_open: true }));
     r.stays = await p.evaluate(() => document.querySelector('#video').classList.contains('on') && !document.querySelector('#toast').hidden);
-    await p.click('#video-back'); await p.waitForSelector('#videos.on'); r.back = await p.$eval('#videos-back', e => e.textContent); await p.waitForSelector('#videos.on'); await p.click('#videos [data-theme-toggle]');
+    // no clips waiting: the list is home, "Novi video" asks for files first and only then shows the first screen
+    await p.evaluate(() => { const a = window.app.api(), was = a.get_start; window._was = was; a.get_start = async () => ({ ...(await was.call(a)), camera: false });
+      a.add_clips = async () => ({ ok: true, start: { ...(await was.call(a)), camera: false } }); });
+    await p.click('#video-back'); await p.waitForFunction(() => document.querySelector('#videos.on') && document.querySelector('.vitem')); await wait(50);
+    r.back = await p.$eval('#videos-back', e => e.textContent);
+    await p.click('#videos-new'); await wait(80); r.cancelled = await p.evaluate(() => window.app._state.current);
+    await p.evaluate(() => { const a = window.app.api(); a.add_clips = async () => ({ ok: true, start: await window._was.call(a) }); });
+    await p.click('#videos-new'); await wait(80); r.picked = await p.evaluate(() => window.app._state.current);
+    await p.evaluate(() => window.app.openVideos({})); await p.waitForSelector('#videos.on'); await p.click('#videos [data-theme-toggle]');
     r.toggled = await p.evaluate(() => document.documentElement.dataset.theme);
     await p.close();
+  }
+  // the whole screen: the usual laptop and monitor sizes, nothing outside the window and nothing to scroll
+  res.big = {};
+  for (const [w, h] of [[1366, 700], [1536, 800], [1920, 1010]]) {
+    const p = await b.newPage(); await p.setViewport({ width: w, height: h });
+    await p.goto(page, { waitUntil: 'load' }); await p.waitForFunction(() => !document.querySelector('#videos-card').hidden); await wait(300);
+    const over = () => p.evaluate(() => Math.max(0, ...[...document.querySelectorAll('.screen.on .bar, .screen.on .cards')].map(e => e.getBoundingClientRect().bottom - innerHeight)));
+    const out = [await over()];
+    await p.evaluate(() => window.app.openVideos({})); await p.waitForSelector('.vitem'); out.push(await over());
+    await p.click('.vitem'); await p.waitForSelector('#video.on');
+    await p.evaluate(() => { document.querySelector('#scrub').value = '73'; document.querySelector('#scrub').dispatchEvent(new Event('input')); }); await wait(100);
+    out.push(await over()); out.push(await p.evaluate(() => { const e = document.querySelector('#panel'); return e.scrollHeight - e.clientHeight; }));
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/video_${w}.png` });
+    if (process.env.SHOTS) { await p.evaluate(() => window.app.openVideos({})); await wait(200); await p.screenshot({ path: `${process.env.SHOTS}/list_${w}.png` });
+      await p.evaluate(() => window.app.show('start')); await wait(200); await p.screenshot({ path: `${process.env.SHOTS}/start_${w}.png` }); }
+    res.big[w] = out.map(Math.round); await p.close();
   }
   await b.close();
   console.log(JSON.stringify(res));
