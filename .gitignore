@@ -19,3 +19,6 @@ client.toml
 
 # HyperFrames (server/graphics): installed with npm ci
 server/graphics/node_modules/
+
+# the sound for "video je gotov" is part of the app (D24)
+!client/ui/ready.wav
