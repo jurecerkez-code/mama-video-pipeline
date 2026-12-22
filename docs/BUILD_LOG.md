@@ -492,3 +492,12 @@ Found on the way and fixed:
 | Cause | The videos: pywebview serves the page over http and WebView2 does not load `file://` videos into it; the tests rewrote those addresses, so they hid it. The comment: the trial had no source clip on its server, and without one the panel is locked |
 | Built | `media.py` (the app serves its cached videos to its own window, 127.0.0.1, random path, byte ranges); "Dodaj snimke s laptopa" on the first screen and "Novi video" in Moji videi (files are only read, never wiped); a free comment at every paused second (`kind: comment`, to Hermes with the second and the words) |
 | Check | `pytest -q tests`; in headless Chrome with the page over http and no rewriting: the video plays, jumps to 1:13 and shows the right frame. On Windows: see the PR |
+
+## 2026-12-22 · The app opens on a click, fills the screen and cleans up after a download (Block 7.2, D25)
+
+| | |
+|---|---|
+| Asked by | Jure: he could not open the app himself, the window was still too small, and older versions must go once the last one is confirmed |
+| Cause | A second start of the app printed a line and ended, so a click on the icon did nothing while it ran hidden. Found on the way: after a send the clips stayed on the app's list until she pressed "U redu", and a finished video never opened over them; and an update could have restarted the app while she was watching a video |
+| Built | `--background` for Startup, every other start opens the window (`open_by_her`); maximized window, page zoom 1.12 to 1.4 on larger screens; "Novi video" opens the file dialog straight away; `versions.keep_newest`, `/keep`, one file per video in her folder |
+| Check | `pytest -q tests`; the click through test also at 1366, 1536 and 1920 wide: nothing outside the window, nothing to scroll |

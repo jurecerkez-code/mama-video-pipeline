@@ -9,6 +9,7 @@ sends with every upload, so she never logs in and never opens a link; the inbox 
     GET  /v1/videos/{job}/v/{n}/cover       version n's first frame
     POST /v1/videos/{job}/changes           {"version": n, "items": [...]}: pipeline/changes.submit
     POST /v1/videos/{job}/restore           {"version": n}: that version becomes the newest again
+    POST /v1/videos/{job}/keep              {"version": n}: she downloaded the newest version, older ones go (D25)
 """
 from __future__ import annotations
 
@@ -172,6 +173,20 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
             return changes.submit(job, con, int(b.get("version", 0)), items)
         except (changes.ChangeError, ValueError, TypeError) as exc:
             raise HTTPException(409, str(exc))
+
+    @app.post("/v1/videos/{job_id}/keep")
+    async def post_keep(job_id: str, request: Request, authorization: str | None = Header(None)):
+        """Her app calls this after the whole file is on her laptop. While a new version is being made nothing goes:
+        that version is built from the one before it."""
+        job = seen(job_id, authorization)
+        b = await body(request)
+        try:
+            n = int(b.get("version", 0))
+        except (ValueError, TypeError):
+            raise HTTPException(400, "version must be a number")
+        if (db.get_job(con, job_id) or {}).get("state") not in review.REVISABLE:
+            return {"deleted": []}
+        return {"deleted": versions.keep_newest(job, n)}
 
     @app.post("/v1/videos/{job_id}/restore")
     async def post_restore(job_id: str, request: Request, authorization: str | None = Header(None)):

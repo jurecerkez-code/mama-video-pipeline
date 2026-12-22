@@ -250,10 +250,7 @@
 
   function openVideos(p) { if (window.videos) window.videos.open(p || {}); }
 
-  // The first screen with what Python knows now (after a send the clips are gone)
-  async function home() { reset(await api.get_start()); }
-
-  window.app = { home, progress, done, offline, lowDisk, addFiles, show, reset, openVideos, readySound,
+  window.app = { progress, done, offline, lowDisk, addFiles, show, reset, openVideos, readySound,
     downloading: p => window.videos && window.videos.downloading(p), hidden: () => window.videos && window.videos.hidden(),
     theme, _state: state, api: () => api };
 

@@ -3,13 +3,13 @@
     Videos\\Gotovi videi\\                                    client.toml `finished_dir` points it elsewhere
         2026-12-22 Beba koja spava cijelu noć\\
             Beba koja spava cijelu noć.mp4
-            Beba koja spava cijelu noć (verzija 2).mp4
         2026-12-22 Serijal Probava\\
             1 od 4 Drugi mozak.mp4
             2 od 4 Zašto se napuhneš.mp4
 
 The date is the day she first downloaded it. The folder of a video is remembered (finished.json next to the exe),
-so a new version or the next part goes beside the first one, even on another day or under a changed title.
+so the next part goes beside the first one, and a new version takes the place of the one before it (D25), even on
+another day or under a changed title. Only an older version she asks for by hand carries its number in the name.
 Her raw clips stay apart, in Videos\\Nutricentar.
 """
 from __future__ import annotations
@@ -20,6 +20,7 @@ import re
 from pathlib import Path
 
 MEMORY = "finished.json"
+FILES = "finished-files.json"      # which files this app saved for which video: the only ones it may replace
 MAX_NAME = 70           # Windows paths end at 260 characters
 RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
 
@@ -84,3 +85,38 @@ def folder_for(root: Path, memory_dir: Path, video: dict, day: dt.date | None = 
     seen[video["id"]] = str(d)
     p.write_text(json.dumps(seen, ensure_ascii=False, indent=1), encoding="utf-8")
     return d
+
+
+def replaced(memory_dir: Path, video_id: str, saved: Path) -> list[Path]:
+    """The newest version is saved as `saved`: the files this app saved earlier for the same video go (D25).
+    Only names this app wrote down itself, never anything else in the folder."""
+    p = Path(memory_dir) / FILES
+    try:
+        seen = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}
+    gone, stay = [], [str(saved)]
+    for old in seen.get(video_id, []):
+        if Path(old) == saved:
+            continue
+        try:
+            if Path(old).is_file():
+                Path(old).unlink()
+                gone.append(Path(old))
+        except OSError:              # open in a player: it goes with the next download
+            stay.append(old)
+    seen[video_id] = stay
+    p.write_text(json.dumps(seen, ensure_ascii=False, indent=1), encoding="utf-8")
+    return gone
+
+
+def remember(memory_dir: Path, video_id: str, saved: Path) -> None:
+    """An older version she saved by hand: written down, so it goes when she takes the newest one."""
+    p = Path(memory_dir) / FILES
+    try:
+        seen = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}
+    if str(saved) not in seen.setdefault(video_id, []):
+        seen[video_id].append(str(saved))
+    p.write_text(json.dumps(seen, ensure_ascii=False, indent=1), encoding="utf-8")

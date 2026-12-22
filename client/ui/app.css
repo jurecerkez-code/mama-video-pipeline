@@ -30,14 +30,19 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+/* The window opens on the whole screen: on a large one everything grows with it, so the letters stay easy to read. */
+:root { --z: 1; }
+@media (min-width: 1300px) and (min-height: 760px) { :root { --z: 1.12; } }
+@media (min-width: 1500px) and (min-height: 860px) { :root { --z: 1.25; } }
+@media (min-width: 1850px) and (min-height: 960px) { :root { --z: 1.4; } }
 html, body { margin: 0; height: 100%; }
-body { background: var(--paper); color: var(--ink); font: 17px/1.45 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font: 17px/1.45 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; zoom: var(--z); }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--leaf); outline-offset: 3px; }
 textarea:focus-visible, input:focus-visible { outline-offset: -3px; border-radius: inherit; }
 
-.screen { display: none; height: 100vh; flex-direction: column; padding: 44px 64px 48px; }
+.screen { display: none; height: calc(100vh / var(--z)); flex-direction: column; padding: 44px 64px 48px; }
 .screen.on { display: flex; }
 .center { align-items: center; text-align: center; }
 

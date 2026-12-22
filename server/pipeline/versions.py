@@ -2,8 +2,10 @@
 
 A version holds what made it and what came out: config.json and decision.json (the timeline and the
 decisions), work/plan.json and work/captions.json (the timeline as data, editor change E4), out.mp4, and
-meta.json with when, who and why. Nothing else in versions/ is ever changed or deleted by the pipeline (only the
-big full quality copy out_hd.mp4 of older versions goes, E28), so any earlier cut can be watched again and compared with the next one on the review page.
+meta.json with when, who and why. Any earlier cut can be watched again and compared with the next one until mom
+downloads the newest one: that is her yes, and then the older ones go (`keep_newest`, decision D25). What made them
+(config.json, decision.json, meta.json, a few kB) stays in versions/history/vN/, so what she corrected can still be
+learned from. The big full quality copy out_hd.mp4 of older versions goes even earlier (E28).
 """
 from __future__ import annotations
 
@@ -83,6 +85,31 @@ def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = 
     for old in numbers(job)[:-HD_KEEP]:
         (root(job) / f"v{old}" / "out_hd.mp4").unlink(missing_ok=True)
     return n
+
+
+HISTORY = ("config.json", "decision.json", "meta.json")
+
+
+def keep_newest(job: Path, n: int) -> list[int]:
+    """Mom downloaded version n, the newest one: the older ones go (D25). Returns the numbers that are gone.
+
+    Nothing goes unless version n's video is really there, and a file that Windows still holds open only waits for
+    the next download. The small files that say how a version was made move to versions/history/vN/ first."""
+    if n != latest(job) or not best_file(job, n).is_file():
+        return []
+    gone = []
+    for k in numbers(job)[:-1]:
+        d, h = root(job) / f"v{k}", root(job) / "history" / f"v{k}"
+        try:
+            h.mkdir(parents=True, exist_ok=True)
+            for name in HISTORY:
+                if (d / name).is_file():
+                    shutil.copy2(d / name, h / name)
+            shutil.rmtree(d)
+            gone.append(k)
+        except OSError:
+            continue
+    return gone
 
 
 def best_file(job: Path, n: int) -> Path:

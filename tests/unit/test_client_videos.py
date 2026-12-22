@@ -159,11 +159,48 @@ def test_moji_videi_never_switches_screens_under_a_send_or_her_clips(tmp_path, m
     seen.clear(); api._clips = [{"time": "14:32"}]
     api.open_videos([{"id": "A"}])
     assert seen == [], "a new version found by the poll does not cover her clips"
-    api.open_videos()
+    api.open_by_her()
     assert seen == ["show", "front"], "her own click brings the window forward, on her clips"
     seen.clear(); api._sending = True
-    api.open_videos()
+    api.open_videos([{"id": "A"}])
     assert seen == []
+    api.open_by_her()
+    assert seen == ["show", "front"], "her click during a send shows the send again"
+
+
+def test_her_icon_opens_the_window_at_any_time(tmp_path, monkeypatch):
+    """Without the camera her videos, with the camera its clips (also after she closed the window on them), and a
+    window that is already open is never moved to another screen."""
+    from mama_uploader import detect
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    api = ui.Api([], False, config.Config(device_token="T"))
+    calls = []
+    api._window = type("W", (), {"show": lambda s: calls.append("front")})()
+    monkeypatch.setattr(api, "_to_front", lambda: None)
+    monkeypatch.setattr(api, "open_videos", lambda fresh=None: calls.append("videos"))
+    monkeypatch.setattr(api, "camera_found", lambda clips: calls.append(("camera", clips)))
+    api._cameras = type("C", (), {"cameras": {}})()
+    api.open_by_her()
+    api._cameras.cameras = {Path("E:/"): object()}
+    monkeypatch.setattr(detect, "find_camera", lambda root, dev: type("Cam", (), {"clips": ["a"]})())
+    api.open_by_her()
+    api._visible = True
+    api.open_by_her()
+    assert calls == ["videos", ("camera", ["a"]), "front"]
+    assert not api.idle(), "an update never restarts the app while she looks at it"
+
+
+@pytest.mark.parametrize("args, first, asks", [([], True, True), ([], False, True), (["--videos"], False, True),
+                                               (["--background"], True, False), (["--background"], False, False)])
+def test_a_click_asks_for_the_window_and_windows_own_start_does_not(tmp_path, monkeypatch, args, first, asks):
+    from mama_uploader import __main__ as m, single
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    monkeypatch.setattr(single, "first_instance", lambda *a: first)
+    ran = []
+    monkeypatch.setattr(ui, "run", lambda **k: ran.append(k))
+    monkeypatch.setattr("sys.argv", ["mama_uploader", *args])
+    m.main()
+    assert videos.take_signal(tmp_path) is asks and bool(ran) is first
 
 
 @pytest.mark.parametrize("screen, window", [((1536, 824), (1320, 800)), ((1366, 728), (1320, 704)),

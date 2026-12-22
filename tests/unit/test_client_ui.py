@@ -41,4 +41,5 @@ def test_moji_videi_clicked_through_in_light_and_dark():
         assert t["saved"].startswith("Video je spremljen.") and "2026-12-22" in t["saved"]
         assert t["stays"], "another finished video never takes her away from the one she is changing"
         assert t["back"] == "Zatvori", "without the camera there is nothing to go back to"
+        assert t["cancelled"] == "videos" and t["picked"] == "start", "a closed dialog leaves her where she was"
         assert t["toggled"] == ("dark" if theme == "light" else "light")
