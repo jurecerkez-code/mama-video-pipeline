@@ -29,6 +29,7 @@ if [[ -n "$SOURCE" ]]; then
         # means nothing on Linux: leave the key out, the server default or install.sh sets it.
         if [[ "$value" =~ ^[A-Za-z]:[\\/] ]]; then echo "Skipped $key: a Windows path" >&2; continue; fi
         value="${value%% #*}"
+        value="${value%"${value##*[![:space:]]}"}"      # and the spaces before the comment
         # Not a model faster-whisper can load: it has to be converted first (prefetch.py). large-v3 until then.
         if [[ "$value" == 5roop/* ]]; then echo "Skipped $key: $value needs a conversion, using large-v3" >&2; continue; fi
         if [[ -n "$value" ]]; then VALUES["$key"]="$value"; fi
