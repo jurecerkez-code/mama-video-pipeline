@@ -166,6 +166,12 @@ def test_moji_videi_never_switches_screens_under_a_send_or_her_clips(tmp_path, m
     assert seen == []
 
 
+@pytest.mark.parametrize("screen, window", [((1536, 824), (1320, 800)), ((1366, 728), (1320, 704)),
+                                            ((1920, 1040), (1320, 900)), ((1280, 680), (1240, 679)), ((960, 600), (960, 600))])
+def test_the_window_uses_her_screen_and_never_leaves_it(screen, window):
+    assert ui.window_size(*screen) == window
+
+
 # ---------------------------------------------------------------- the two themes are readable
 
 def tokens(selector: str) -> dict:

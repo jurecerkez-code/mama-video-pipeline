@@ -230,16 +230,14 @@
     });
     if (sent) { opts.push(['captions', 'Titlovi', sent.text, sent]); opts.push(['cut', 'Izreži ovu rečenicu', '', sent]); }
     opts.push(['sound', 'Zvuk', '', null]);
-    panel.innerHTML = '<h2>Na ' + mmss(t) + '</h2>' +
-      '<label class="l" for="here-text">Napiši što želiš promijeniti ovdje</label>' +
+    panel.innerHTML = '<label for="here-text"><h2>Što želiš promijeniti na ' + mmss(t) + '?</h2></label>' +
       '<div class="say"><textarea id="here-text" rows="2" placeholder="npr. Ovdje prikaži sliku povrća"></textarea>' +
       '<button class="btn" type="button" id="here-add">Dodaj</button></div>' +
-      '<p>Ili odaberi:</p><div class="kinds">' +
+      '<div class="kinds" role="group" aria-label="Ili odaberi">' +
       opts.map(([k, label, sub], i) => '<button class="kind" type="button" data-o="' + i + '"><span class="sw z-' + k + '" aria-hidden="true"></span><span>' +
-        esc(label) + (sub ? '<small>' + esc(sub.length > 46 ? sub.slice(0, 44) + '…' : sub) + '</small>' : '') + '</span></button>').join('') +
-      '</div><div class="row-btns"><button class="quiet" type="button" id="resume">Nastavi gledati</button></div>' + minePanel();
+        esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>').join('') +
+      '</div>' + minePanel();
     panel.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => form(...opts[+b.dataset.o])));
-    $('#resume').addEventListener('click', play);
     $('#here-add').addEventListener('click', () => {
       const text = $('#here-text').value.trim(); if (!text) { $('#here-text').focus(); return; }
       st.items.push({ kind: 'comment', t, text }); drawMarks(); paused(t);

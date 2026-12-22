@@ -486,6 +486,31 @@ def keep_running_on_x(window, api: Api) -> None:
     form.FormClosing += on_form_closing
 
 
+MIN_SIZE = (976, 679)       # every screen fits in this without scrolling (tests/ui/moji_videi.js)
+BEST_SIZE = (1320, 900)
+
+
+def work_area() -> tuple[int, int]:
+    """Her screen without the taskbar, in the units pywebview takes (before Windows' 125 % or 150 % scaling)."""
+    if sys.platform != "win32":
+        return 1366, 728
+    import ctypes
+    from ctypes import wintypes
+    r = wintypes.RECT()
+    if not ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(r), 0):   # SPI_GETWORKAREA
+        return 1366, 728
+    try:
+        scale = ctypes.windll.user32.GetDpiForSystem() / 96   # 1.0 as long as Windows scales for this program
+    except AttributeError:
+        scale = 1.0
+    return round((r.right - r.left) / scale), round((r.bottom - r.top) / scale)
+
+
+def window_size(w: int, h: int) -> tuple[int, int]:
+    """As large as helps, never larger than her screen."""
+    return max(min(BEST_SIZE[0], w - 40), min(MIN_SIZE[0], w)), max(min(BEST_SIZE[1], h - 24), min(MIN_SIZE[1], h))
+
+
 def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> None:
     """demo_mode: window opens at once with fake clips. Otherwise the app starts hidden and waits for the camera."""
     import webview
@@ -494,13 +519,15 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
     log.info("Mama Uploader %s starting (%s), log: %s", __version__, "demo" if demo_mode else "watch", setup_log())
     cfg = config.load()
     api = Api(demo.fake_clips() if demo_mode else [], demo_mode, cfg)
+    size = window_size(*work_area())
     window = webview.create_window(
         "Nutricentar",
         str(ui_dir() / "index.html"),
         js_api=api,
-        width=976,
-        height=679,
-        resizable=False,
+        width=size[0],
+        height=size[1],
+        resizable=True,
+        min_size=MIN_SIZE,
         hidden=not demo_mode,
         background_color="#f5f1e8",
         text_select=True,

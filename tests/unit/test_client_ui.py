@@ -32,6 +32,7 @@ def test_moji_videi_clicked_through_in_light_and_dark():
         assert t["legend"][:4] == ["Naslov", "Grafika", "Slika proizvoda", "Kraj videa"]
         assert t["marks"] == 1 and t["chips"] == 2, "a timed change marks the timeline, the general note does not"
         assert "sat vremena" in t["sent"], "a general note goes to Hermes"
+        assert t["scroll"] <= 0, "she never scrolls to reach a button"
         assert t["add"] == "Dodaj snimke s laptopa"
         assert len(t["comment"]) == 1 and "0:40" in t["comment"][0] and "ovdje slika" in t["comment"][0]
         assert t["main"] == ["Preuzmi video"] and t["mainChanged"] == ["Pošalji promjene"], "one main button at a time"

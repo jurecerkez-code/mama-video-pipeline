@@ -190,8 +190,10 @@ label.l { display: block; margin: 0 0 8px 4px; color: var(--ink-2); }
 .pill.zadrzan { background: var(--paper-2); color: var(--ink-2); }
 
 /* E8 one video */
-#video { padding: 28px 48px 32px; }
-.vhead { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; min-width: 0; }
+#video { padding: 24px 48px 26px; }
+.vhead { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; min-width: 0; }
+#video .bar { margin-top: 12px; }
+#video .bar .btn, #video .bar .quiet { height: 56px; }
 h1.small { font-size: 28px; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vbody { flex: 1; min-height: 0; display: flex; gap: 28px; }
 .player { position: relative; flex: none; height: 100%; aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; background: var(--paper-2); box-shadow: 0 0 0 1px var(--rule); }
@@ -212,7 +214,8 @@ h1.small { font-size: 28px; letter-spacing: -0.02em; overflow: hidden; text-over
 .kind { min-height: 56px; padding: 10px 16px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--rule); display: flex; align-items: center; gap: 10px; text-align: left; font-weight: 600; }
 .kind:hover { box-shadow: 0 0 0 1px var(--rule-strong); }
 .kind .sw { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--ink-2); }
-.kind small { display: block; font-weight: 400; color: var(--ink-2); font-size: 15px; }
+.kind > span:last-child { min-width: 0; }
+.kind small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--ink-2); font-size: 15px; }
 .choices { display: flex; flex-direction: column; gap: 8px; }
 .choice { min-height: 52px; padding: 0 18px; border: 0; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--rule); text-align: left; }
 .choice[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--leaf); font-weight: 600; }
@@ -226,7 +229,7 @@ h1.small { font-size: 28px; letter-spacing: -0.02em; overflow: hidden; text-over
 .mine li button { all: unset; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); }
 .mine li button:hover, .mine li button:focus-visible { color: var(--ink); background: var(--tint); }
 
-.tl { position: relative; margin-top: 16px; }
+.tl { position: relative; margin-top: 12px; }
 .tl-track { position: absolute; left: 0; right: 0; top: 10px; height: 16px; border-radius: var(--r-pill); background: var(--paper-2); overflow: hidden; pointer-events: none; }
 .tl-zones div { position: absolute; top: 0; bottom: 0; opacity: .85; }
 .tl-marks i { position: absolute; top: -2px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--z-mark); }

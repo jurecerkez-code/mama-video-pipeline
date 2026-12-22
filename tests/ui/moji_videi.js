@@ -32,6 +32,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     };
     r.at2 = await at(2); r.at73 = await at(73); r.at115 = await at(115);
     r.main = await p.$$eval('#video .bar .btn', b => b.filter(x => !x.hidden).map(x => x.textContent));
+    // Nothing to scroll at the smallest window (976 x 640 inside), on a second with the most buttons and one change
+    await at(73); r.scroll = await p.evaluate(() => { const e = document.querySelector('#panel'); return e.scrollHeight - e.clientHeight; });
+    await at(115);
     r.legend = await p.$$eval('#tl-legend span', s => s.map(x => x.textContent));
     await at(40); await p.type('#here-text', 'ovdje slika'); await p.click('#here-add');
     r.comment = await p.$$eval('.mine li', l => l.map(x => x.textContent)); await p.click('.mine [data-rm]');
