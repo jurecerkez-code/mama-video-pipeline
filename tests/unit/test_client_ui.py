@@ -25,11 +25,17 @@ def test_moji_videi_clicked_through_in_light_and_dark():
     for theme in ("light", "dark"):
         t = res[theme]
         assert t["theme"] == theme and t["card"], "the fourth card shows when the laptop has a token"
-        assert len(t["list"]) == 2
+        assert len(t["list"]) == 4
         assert t["at2"][0] == "Naslov" and "Zvuk" in t["at2"]
         assert t["at73"][0] == "Grafika" and "Naslov" not in t["at73"]
         assert t["at115"][0] == "Kraj videa" and "Naslov" not in t["at115"], "the end does not ask about the title"
         assert t["legend"][:4] == ["Naslov", "Grafika", "Slika proizvoda", "Kraj videa"]
         assert t["marks"] == 1 and t["chips"] == 2, "a timed change marks the timeline, the general note does not"
-        assert "pola sata" in t["sent"], "a general note goes to Hermes"
+        assert "sat vremena" in t["sent"], "a general note goes to Hermes"
+        assert t["main"] == ["Preuzmi video"] and t["mainChanged"] == ["Pošalji promjene"], "one main button at a time"
+        assert "Slušam što govoriš · 2 od 4" in t["waiting"] and "Jure ga gleda" in t["waiting"]
+        assert t["ready"] == "Video je gotov!" and t["focus"] == "ready-open"
+        assert t["saved"].startswith("Video je spremljen.") and "2026-12-22" in t["saved"]
+        assert t["stays"], "another finished video never takes her away from the one she is changing"
+        assert t["back"] == "Zatvori", "without the camera there is nothing to go back to"
         assert t["toggled"] == ("dark" if theme == "light" else "light")

@@ -27,6 +27,7 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D21 | One Nebius model sees, edits and checks; corrections become general rules | ✅ |
 | D22 | Natural pace, graphics from templates, a server that keeps itself right | ✅ |
 | D23 | Mom changes a finished video in her own app ("Moji videi"); mail replies wait | ✅ |
+| D24 | The video comes back to her app: a sound when it is ready, a tidy folder, full quality; in shadow mode Jure lets it through first | ✅ |
 
 ## D1 Three kinds: one video, series, recipe ✅
 Jure's decision (1 Dec 2026). When mom connects the camera the app asks **"Što šalješ?"**:
@@ -206,3 +207,12 @@ Jure (22 Dec 2026): the review page did not open for her (it answers only on Tai
 - **Look:** the app's light look plus a soft dark mode (green tinted charcoal, never black), following Windows until she presses the moon once; text at least 4.5:1 and the timeline zones 3:1 in both, checked by a test; every zone also has its name in the legend; keyboard: Space plays and pauses, arrows move 5 s.
 - **Changes D19:** the app is the channel. Reading her mail replies (D19) is not built and waits until she asks for it; its scenarios (`features/12_changes_by_mail.feature`) were taken out and come back from git history with it. The review page stays for Jure.
 - Block 7.2; texts E7 and E8 in UX_COPY_HR.
+
+## D24 The video comes back to her app: a sound, a tidy folder, full quality ✅
+Jure (22 Dec 2026): mom plugs the camera in and the video gets made; nobody asks her anything in between, she has other work. Not "close the laptop, the video comes by mail" but "take the camera out, the video comes here".
+- **One place:** the app is where she sends, waits, watches, changes and downloads. The mail still goes out as a second copy, her screens no longer mention it.
+- **Two sounds:** two notes mean "you can take the camera out" (as before); three rising notes mean "the video is ready", and the window opens on it (E9). It never opens over a send or over clips from the camera, and never leaves a video she is changing; it waits.
+- **Waiting:** a video in the making is in "Moji videi" from the start, with four plain steps. The app asks the server every minute while something is being made, else every ten. The server does not need her laptop: a closed one gets the sound when it opens.
+- **Download:** "Preuzmi video" gives 1080 x 1920 in full quality (E28), not the 25 MB mail version. It lands in `Videos\Gotovi videi\2026-12-22 Naslov\Naslov.mp4`; a new version goes beside it as "(verzija 2)"; every part of a series goes to one folder "2026-12-22 Serijal Ime" as "1 od 4 Naslov.mp4". The place is `finished_dir` in `client.toml` (`install.ps1 -Folder`). Raw clips stay in `Videos\Nutricentar`.
+- **Shadow mode holds in the app too** (D5): until Jure presses "Pusti mami" on the review page, or runs `mamactl release <job>`, she reads "Jure ga gleda". Her own later changes to a released video come straight back to her. In auto nothing waits.
+- **Later:** a button that schedules the video to several networks (IMPLEMENTATION_PLAN, Later).

@@ -214,7 +214,8 @@ def restore(job: Path, con, n: int, env: dict | None = None) -> int:
         raise ChangeError(f"verzija {n} ne postoji")
     if n == versions.latest(job):
         raise ChangeError("to je već zadnja verzija")
-    for name in ("out.mp4", "config.json", "decision.json"):
+    (job / "out_hd.mp4").unlink(missing_ok=True)   # an old version may have no full quality file (E28)
+    for name in ("out.mp4", "out_hd.mp4", "config.json", "decision.json"):
         if (src / name).exists():
             shutil.copy2(src / name, job / name)
     (job / "work").mkdir(exist_ok=True)

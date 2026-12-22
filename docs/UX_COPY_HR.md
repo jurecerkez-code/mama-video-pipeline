@@ -71,7 +71,8 @@ Traka napretka koja se uvijek lagano miče
 ## E4 Gotovo
 Gore: {broj} snimaka sa zelenom kvačicom. Tihi zvuk, dva tona.
 Naslov: **Hvala ti, mama! <3** ("mama" u zelenom kurzivu, "<3" kao srce s tipkovnice, namjerno)
-Tekst: Možeš izvaditi kameru i zatvoriti laptop. Video ćeš dobiti na mail.
+Tekst: Možeš izvaditi kameru. Video stiže ovdje, čut ćeš zvuk kad bude gotov.
+Manje, ispod: Obično traje oko sat vremena. Ako zatvoriš laptop, video te čeka kad ga opet otvoriš.
 Gumb: U redu
 
 ## E5 Nema interneta ili server ne odgovara
@@ -83,20 +84,29 @@ Gumb: U redu
 Naslov: **Laptop ima malo slobodnog mjesta**
 Tekst: Javi Juri. Snimke su i dalje na kameri.
 
+## E9 Video je gotov
+Prozor se sam otvori uz tri tona koji rastu (drugačije od dva tona za kameru). Nikad preko slanja ni preko snimki s kamere: tada čeka dok ne završi.
+Naslov: **Video je gotov!** / za promjene: Nova verzija je gotova! / za više njih: Videi su gotovi!
+Slika: prvi kadar. Tekst: {naslov videa}
+Gumbi: **Pogledaj** / Kasnije
+Ako upravo gleda ili mijenja drugi video, samo poruka na dnu: Gotov je video: {naslov}. Čeka te u Mojim videima.
+
 ## E7 Moji videi
 Kartica na prvom ekranu: Moji videi / Pogledaj i promijeni gotove.
 Prečac na radnoj površini: Moji videi (otvara isti prozor na ovom ekranu).
 Naslov: Moji videi
 Učitavanje: Učitavam tvoje videe…
-Prazno: Još nema gotovih videa. Kad pošalješ snimke, video će se pojaviti ovdje.
-Novi video: Gotov je novi video: {naslov}
-Stanje: Gotov / Radim novu verziju / Jure ga gleda
+Prazno: Još nema videa. Kad pošalješ snimke, video će se pojaviti ovdje.
+Dok se nešto radi: Radim na videu. Čut ćeš zvuk kad bude gotov.
+Video koji se tek radi: Novi video, s trakom od četiri koraka: Pripremam snimke / Slušam što govoriš / Biram rezove i naslov / Slažem video · {n} od 4
+Stanje: Gotov / Radim na videu / Jure ga gleda
+Dno: Natrag (kad je kamera spojena) ili Zatvori (kad nije)
 Bez servera: Ovaj laptop nije spojen na server. Javi Juri.
 Greška: {rečenica sa servera} [Probaj ponovno]
 
 ## E8 Jedan video
 Iznad videa: {naslov videa} · Verzija {n} (ili: Starija verzija {n} od {zadnja})
-Dok gleda: Zaustavi video gdje želiš nešto promijeniti / Ponudit ću ti samo ono što je u tom trenutku na videu.
+Dok gleda: Sviđa ti se? Preuzmi ga. / Ako želiš nešto promijeniti, zaustavi video na tom mjestu. / nakon preuzimanja: Želiš još nešto promijeniti? Zaustavi video na tom mjestu.
 Općenito o videu: [polje: npr. Sve je super, samo malo brže] [Dodaj]
 Zaustavljeno: Na {m:ss} / Što želiš promijeniti?
 Gumbi (samo oni koji su na ekranu u toj sekundi): Naslov / Grafika / Slika proizvoda / Kraj videa / Titlovi / Izreži ovu rečenicu / Zvuk
@@ -109,12 +119,13 @@ Slika proizvoda: Makni sliku / Nešto drugo
 Kraj videa: [polje: Što treba promijeniti na kraju]
 Gumbi obrasca: Odustani / Spremi; ispod gumba: Nastavi gledati
 Popis: Tvoje promjene; uz svaku × (Ukloni promjenu)
-Dno: Natrag / Starije verzije / Pošalji promjene
+Dno: Natrag / Starije verzije / jedan glavni gumb: Preuzmi video dok nema promjena, Pošalji promjene kad ih ima
+Preuzimanje: Preuzimam… {posto} % / Video je spremljen. Mapa: {datum naslov} [Pokaži u mapi]
 Ne može se mijenjati: Ovo je starija verzija. Promjene se šalju na zadnju verziju. / Upravo radim novu verziju. Promjene možeš poslati kad bude gotova. / Danas su poslane već tri runde promjena. Sutra možeš poslati nove.
 Potvrda: Ovo šaljem / Ostalo u videu ostaje kako je. [Natrag] [Pošalji]
-Poslano: Poslano / Nova verzija stiže za nekoliko minuta. Dobit ćeš i mail. (samo naslov, titlovi, zvuk, micanje) ili Nova verzija stiže za otprilike pola sata. Dobit ćeš i mail. [U redu]
+Poslano: Poslano / Nova verzija stiže ovdje za nekoliko minuta. Čut ćeš zvuk kad bude gotova. (samo naslov, titlovi, zvuk, micanje) ili Nova verzija stiže ovdje. Obično traje oko sat vremena, čut ćeš zvuk kad bude gotova. [U redu]
 Starije verzije: Svaka verzija ostaje spremljena. Možeš je pogledati ili vratiti. / Verzija {n} (zadnja) / {datum} · {tvoje promjene ili bilješka} [Pogledaj] [Vrati ovu → Sigurno vrati?]
-Vraćeno (naslov ekrana): Vraćeno / Verzija {n} je opet zadnja. Dobit ćeš je i na mail.
+Vraćeno (naslov ekrana): Vraćeno / Verzija {n} je opet zadnja. Možeš je pogledati i preuzeti.
 Tamni način (gumb s mjesecom ili suncem): Tamni način / Svijetli način
 
 ## Mailovi mami

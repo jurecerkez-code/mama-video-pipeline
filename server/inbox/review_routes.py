@@ -93,6 +93,7 @@ def mount(app: FastAPI, con, data: Path) -> None:
         return JSONResponse({"job": job.name, "state": row.get("state"), "title": row.get("title"),
                              "hold_reason": row.get("hold_reason"), "versions": out,
                              "comments": review.comments(job),
+                             "for_mom": versions.for_mom(job, row.get("mode")),
                              "can_revise": row.get("state") in review.REVISABLE and (job / "src.mp4").exists()})
 
     @app.get("/review/{job_id}/v/{n}/video")
@@ -117,6 +118,17 @@ def mount(app: FastAPI, con, data: Path) -> None:
         guard(request)
         if not review.remove(job_dir(job_id), cid):
             raise HTTPException(404, "nema otvorenog komentara s tim brojem")
+        return {"ok": True}
+
+    @app.post("/review/{job_id}/release")
+    async def release(job_id: str, request: Request):
+        """Jure: "Pusti mami". From then on she sees this video in her app (D24)."""
+        guard(request)
+        await body(request)
+        job = job_dir(job_id)
+        if not versions.latest(job):
+            raise HTTPException(409, "još nema gotove verzije")
+        versions.release(job)
         return {"ok": True}
 
     @app.post("/review/{job_id}/revise")

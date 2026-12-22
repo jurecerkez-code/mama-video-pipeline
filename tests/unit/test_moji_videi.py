@@ -45,6 +45,7 @@ def env(tmp_path: Path):
     (j / "out.mp4").write_bytes(b"video one")
     (j / "src.mp4").write_bytes(b"source")
     versions.save(j, "prva montaža")
+    versions.release(j)   # Jure let her see it (D24); the tests of that rule are in test_video_ready.py
     con = db.connect(data)
     token = db.add_device(con, "mama-laptop")
     con.execute("INSERT INTO packages(id, device, manifest_json, received_at) VALUES('01MOJ','mama-laptop','{}',?)",

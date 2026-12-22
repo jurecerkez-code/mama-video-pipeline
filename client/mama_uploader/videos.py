@@ -92,6 +92,36 @@ class Videos:
     def local_cover(self, job: str, n: int) -> Path:
         return self._fetch(f"/v1/videos/{job}/v/{n}/cover", self.cache / f"{job}_v{n}.png")
 
+    def download(self, job: str, n: int, dest: Path, on_percent=lambda p: None) -> Path:
+        """Version n in full quality to dest. A file that is already whole is not fetched again."""
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_name(dest.name + ".part")
+        try:
+            with self.s.get(f"{self.base}/v1/videos/{job}/v/{n}/download", stream=True, timeout=TIMEOUT) as r:
+                if not r.ok:
+                    raise VideosError("Video se ne može preuzeti sa servera. Probaj ponovno.")
+                total, got = int(r.headers.get("Content-Length") or 0), 0
+                if total and dest.exists() and dest.stat().st_size == total:
+                    return dest
+                with open(part, "wb") as f:
+                    for chunk in r.iter_content(1 << 20):
+                        f.write(chunk)
+                        got += len(chunk)
+                        if total:
+                            on_percent(min(99, 100 * got // total))
+            if total and got != total:
+                raise VideosError("Veza je prekinuta dok sam preuzimao video. Probaj ponovno.")
+            part.replace(dest)
+        except requests.RequestException as e:
+            raise VideosError("Veza je prekinuta dok sam preuzimao video. Probaj ponovno.") from e
+        except PermissionError as e:
+            raise VideosError("Taj video je otvoren u drugom programu. Zatvori ga pa probaj ponovno.") from e
+        except OSError as e:
+            raise VideosError("Video se ne može spremiti. Možda je disk pun. Javi Juri.") from e
+        finally:
+            part.unlink(missing_ok=True)
+        return dest
+
     def clean(self) -> None:
         """Keep the CACHE_KEEP videos used last, and their covers; the server keeps every version anyway."""
         vids = sorted(self.cache.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -129,6 +159,17 @@ def take_signal(app_dir: Path) -> bool:
     except OSError:
         pass
     return True
+
+
+def mark_seen(app_dir: Path, job: str, version: int) -> None:
+    """A version she made herself by "Vrati ovu": no sound and no "video je gotov" for it."""
+    p = Path(app_dir) / SEEN
+    try:
+        seen = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    seen[job] = max(int(seen.get(job, 0)), int(version))
+    p.write_text(json.dumps(seen), encoding="utf-8")
 
 
 def new_versions(app_dir: Path, videos: list[dict]) -> list[dict]:

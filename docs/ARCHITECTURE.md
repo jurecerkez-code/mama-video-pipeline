@@ -114,8 +114,9 @@ FastAPI, bound to the server's Tailscale IP only, port 8787. Every request carri
 | `POST` | `/v1/devices/report` | client version, pending packages, free disk, last log lines |
 | `GET` | `/v1/client/latest` | newest client version and its SHA 256 |
 | `GET` | `/v1/client/download/{version}` | the exe |
-| `GET` | `/v1/videos` | "Moji videi" (D23): this device's finished videos, newest first, with title, version and Gotov, Radim or Zadržan |
+| `GET` | `/v1/videos` | "Moji videi" (D23): this device's videos, newest first: title, version, Gotov, Radim (with the step 1 to 4) or Zadržan; a video in shadow mode has no version until Jure releases it (D24) |
 | `GET` | `/v1/videos/{job}?n=` | versions, the map of version n (`pipeline/timeline.py`), her changes, whether she can change it and rounds left today |
+| `GET` | `/v1/videos/{job}/v/{n}/download` | the full quality file (`out_hd.mp4`, E28; `out.mp4` for a version without one) for "Preuzmi video" |
 | `GET` | `/v1/videos/{job}/v/{n}/video`, `/cover` | that version's `out.mp4` and first frame (the app keeps a copy and plays it from disk) |
 | `POST` | `/v1/videos/{job}/changes` | `{"version", "items"}`: `pipeline/changes.submit`; `409` with a sentence for her screen when a change cannot be made |
 | `POST` | `/v1/videos/{job}/restore` | `{"version"}`: that version becomes the newest again and is mailed |

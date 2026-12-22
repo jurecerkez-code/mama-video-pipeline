@@ -5,8 +5,9 @@
 # (hidden, it only shows its window when the camera is plugged in), puts "Moji videi" on the desktop and starts it now.
 # Safe to run again.
 #   -Server http://video-server:8787   the inbox (default)
+#   -Folder "D:\Videi"                 where finished videos are saved (default Videos\Gotovi videi), with -Token
 #   -Uninstall                         stop it, remove it from Startup (the folder and its log stay)
-param([string]$Token = "", [string]$Server = "http://video-server:8787", [switch]$Uninstall)
+param([string]$Token = "", [string]$Server = "http://video-server:8787", [string]$Folder = "", [switch]$Uninstall)
 
 $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -50,6 +51,7 @@ if ($Token -or -not (Test-Path $toml)) {
     @(
         "server_url = `"$Server`"",
         "device_token = `"$Token`"",
+        "finished_dir = '$Folder'",
         "dev_mode = false",
         "wipe_camera = true"
     ) | Set-Content -Path $toml -Encoding UTF8

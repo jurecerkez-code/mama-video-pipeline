@@ -148,6 +148,9 @@ def test_moji_videi_never_switches_screens_under_a_send_or_her_clips(tmp_path, m
         def show(self):
             seen.append("show")
 
+        def evaluate_js(self, code):
+            pass
+
     api._window = Window()
     monkeypatch.setattr(api, "_to_front", lambda: seen.append("front"))
     monkeypatch.setattr(api, "_show", lambda fill: seen.append("videos"))

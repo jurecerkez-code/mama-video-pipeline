@@ -298,7 +298,7 @@ Every piece has one reason, one use and one test; together they are one loop: sh
 | soft dark and access | she uses the laptop in the evening; text must stay readable | follows Windows, a moon button, 48 px targets, focus ring, Space and arrows | `test_client_videos.py`: AA contrast in both themes, no pure black |
 
 - [x] Map, routes, changes, `rerender`, restore, app screens, soft dark (PR "Moji videi", 22 Dec 2026)
-- [x] End to end on the baby video: her app on a local inbox, a title and a music change, the worker's fast mix, the gate and version 2 (BUILD_LOG 22 Dec)
+- [x] D24: the video comes back to her app (sound and screen E9, four steps while it is made, "Preuzmi video" in full quality into a dated folder, "Pusti mami" in shadow mode). End to end on the baby video: her app on a local inbox, a title and a music change, the worker's fast mix, the gate and version 2 (BUILD_LOG 22 Dec)
 - [ ] On her laptop after Tailscale is set up (Block 6): `tools\update_laptop.cmd`, "Moji videi" lists her videos, one change comes back as v2 by mail to Jure; after two weeks, look at which kinds she used
 
 Done when: mom paused a finished video on her laptop, changed the title and cut one sentence, and version 2 came back to the same screen and to Jure's mail with only those two things different.
@@ -308,6 +308,8 @@ Done when: mom paused a finished video on her laptop, changed the title and cut 
 ## Later, only if mom wants it
 
 Not counted in the 29 steps. Each needs mom's explicit yes first, because it posts in her name.
+
+**Schedule from her app** (Jure, 22 Dec 2026, an idea for now): beside "Preuzmi video" a second button "Objavi": she ticks the networks, picks now or a day and an hour, and the server posts it. It uses the publishing below; nothing goes out without her press.
 
 **Publish:** after the gate passes, the server posts the video to Instagram Reels, the Facebook page and YouTube Shorts on the profiles she chooses (Nutricentar ZG, Biram zdravlje, Ružica Čerkez), with a caption Hermes writes from the script, at the times she chose when sending (for a series: every day, every other day, or dates she picks). The server's own scheduler publishes at the hour, so no platform scheduling is needed. She gets one mail: "Zakazano: utorak, četvrtak, subota u 18 h". What the platforms allow ([FACTS P1 to P4](FACTS.md#publishing-later-not-v1)): Instagram and Facebook work for her own accounts without App Review; YouTube must be tested first because its docs disagree; TikTok cannot post publicly from our own tool, so TikTok stays manual (she posts the mailed video) or goes to her TikTok inbox as a draft if TikTok approves the upload scope. The gate and shadow mode stay in front of every post, and nothing is posted before she has seen the video (she approves it in the app or by mail; decided when this starts).
 

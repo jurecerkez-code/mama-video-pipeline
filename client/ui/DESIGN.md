@@ -60,6 +60,12 @@ Buttons: primary is a dark green pill, 60 px high; secondary text buttons are qu
 
 The logo is a PNG with dark letters, so in dark mode it sits on a small light pill (`#f4efe4`).
 
+## Video je gotov (E9)
+
+The first frame (148 x 263), the heading, the title, one green button "Pogledaj" and a quiet "Kasnije". The window comes to the front with `ready.wav` (three rising notes, `tools/make_ready_sound.py`), played by Windows (`sound.py`) because a page hidden for an hour may not play sound. What she hears she also sees: the window itself is the signal for someone who has the sound off.
+
+One main button per screen, always: on E8 it is "Preuzmi video", and becomes "Pošalji promjene" once she changed something.
+
 ## Moji videi (E7, E8)
 
 - **E7:** two columns of rows: a 60 x 106 cover, the title (two lines at most), date and length, a pill with Gotov, Radim novu verziju or Jure ga gleda.

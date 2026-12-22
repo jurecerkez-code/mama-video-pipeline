@@ -54,3 +54,29 @@ Feature: Mom changes a finished video in "Moji videi" in her app
     Given Tailscale is set up on mom's laptop and the server
     When mom opens "Moji videi" and changes the title of a finished video
     Then version 2 reaches Jure's mail and plays in "Moji videi"
+
+  @block-7.2 @client @server
+  Scenario: She sends, does something else, and the app calls her
+    Given mom sent her clips and took the camera out
+    When the video is finished on the server
+    Then the app plays three rising notes and opens on "Video je gotov!"
+    And while it was being made "Moji videi" showed which of four steps it is on
+
+  @block-7.2 @client
+  Scenario: The ready screen never interrupts
+    Given mom is sending new clips when an older video becomes ready
+    When the send is over and she closed the window
+    Then the app opens on the finished video and the sound plays once
+
+  @block-7.2 @client
+  Scenario: Finished videos are in order on her disk
+    When she presses "Preuzmi video" on a video and later on its version 2
+    Then both are in one folder named by the date and the title
+    And the parts of a series are in one folder with the name of the series
+
+  @block-7.2 @server
+  Scenario: In shadow mode Jure sees it first
+    Given a finished video in shadow mode
+    Then mom reads "Jure ga gleda" and cannot open it
+    When Jure presses "Pusti mami"
+    Then her app calls her as for any finished video

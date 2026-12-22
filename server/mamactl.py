@@ -119,6 +119,8 @@ def main(argv: list[str] | None = None) -> None:
     rp.add_argument("job", nargs="?")
     sub.add_parser("test-telegram", help="prove the Telegram bot sends Jure a notice")
     sub.add_parser("review-link", help="one time link (10 min) that logs this browser into the review page (D16)")
+    rl = sub.add_parser("release", help="shadow mode: let mom see this finished video in her app (D24)")
+    rl.add_argument("job")
     vs = sub.add_parser("versions", help="the versions of one job and the comments that made them (D16)")
     vs.add_argument("job")
     mt = sub.add_parser("maintenance", help="devices silent for 7 days, the newest client release, raw clips after "
@@ -289,6 +291,14 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(0 if ok else 1)
     if args.cmd == "notify":
         print("poslano" if tell(cfg, args.text) else "nije poslano")
+        return
+    if args.cmd == "release":
+        from pipeline import stages, versions
+        job = stages.open_job(data, args.job)
+        if not versions.latest(job):
+            raise SystemExit(f"{job.name}: još nema gotove verzije")
+        versions.release(job)
+        print(f"{job.name}: mama ga sad vidi u Mojim videima")
         return
     if args.cmd == "versions":
         from pipeline import review, stages, versions
