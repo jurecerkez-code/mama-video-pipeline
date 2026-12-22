@@ -151,6 +151,7 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         pass
     target = versions.latest(job) + 1
     corrections = review.task_lines(job, target) if versions.latest(job) else []
+    lines += read_first(m.get("kind", "single"), bool(corrections))
     if corrections:
         # Decision D16: Jure, or mom through the link in the mail, watched version v{n} on the review page and
         # pinned these to its timeline.
@@ -184,6 +185,16 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
     p = job / "task.md"
     p.write_text("\n".join(lines), encoding="utf-8")
     return p
+
+
+READ_FIRST = {"recipe": ("kind-recipe.md", "assemble.md", "style-jetrica.md"), "series": ("kind-series.md", "assemble.md")}
+
+
+def read_first(kind: str, corrections: bool) -> list[str]:
+    """The only skill files this job needs besides SKILL.md. Choosing them here keeps the instructions short: a talking
+    video never carries the recipe and series rules, and a session does not spend its attention on them."""
+    names = [*READ_FIRST.get(kind, ()), *(["corrections.md"] if corrections else [])]
+    return ["", "## Read first", ""] + ([f"- references/{n}" for n in names] or ["Nothing more: SKILL.md is enough for this job."])
 
 
 def docx_text(path: Path) -> str:
