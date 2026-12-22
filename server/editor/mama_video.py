@@ -699,7 +699,7 @@ def mix(cfg, ed):
           f"[0:v]unsharp=5:5:0.45:5:5:0,{assfilter()},fade=t=out:st={fo:.3f}:d=0.3,format=yuv420p[vout]")
     extra = []
     if cfg.get("intro"):
-        T = ed.intro_T; intro_png(cfg, "work/intro.png")
+        T = ed.intro_T; clear_chin(cfg); intro_png(cfg, "work/intro.png")
         fc = fc.replace(f"{assfilter()},fade=t=out", f"{assfilter()}[vs];[3:v]format=rgba,fade=t=out:st={T - 0.35:.3f}:d=0.35:alpha=1[ov];"
                         f"[vs][ov]overlay=0:0:enable='lte(t,{T:.3f})',fade=t=out")
         extra = ["-loop", "1", "-t", f"{DUR:.3f}", "-i", "work/intro.png"]
@@ -802,6 +802,31 @@ def yunet(cv2):
 def frame(src, t):
     return subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", src, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
                           capture_output=True).stdout
+
+
+HOOK_GAP, HOOK_LOWEST = 10, 1300     # E29: output pixels under her chin, and the lowest top of the hook
+
+
+def hook_below(y, box, sw, sh):
+    """E29: the top of the hook, moved down when it would lie on her chin; never moved up."""
+    k = max(W / sw, H / sh); chin = (box[1] + box[3]) * k - (sh * k - H) / 2
+    return int(round(min(max(y, chin + HOOK_GAP), max(y, HOOK_LOWEST))))
+
+
+def clear_chin(cfg):
+    """E29: Hermes chooses the hook, code measures her chin on the cover frame. No clear face: the hook stays."""
+    it = cfg.get("intro")
+    if not it: return
+    try:
+        cv2 = get_cv2(); det = yunet(cv2)
+        img = cv2.imdecode(np.frombuffer(frame(cfg["src"], cfg["start"]), np.uint8), cv2.IMREAD_COLOR)
+        det.setInputSize((img.shape[1], img.shape[0])); _, f = det.detect(img)
+        if f is None: return
+        y = it.get("y", 860); new = hook_below(y, f[0][:4], img.shape[1], img.shape[0])
+    except Exception as exc:  # noqa: BLE001 - the check must never stop a render
+        print(f"hook: her chin was not measured ({exc})"); return
+    if new != y:
+        it["y"] = new; print(f"hook moved from {y} to {new}: it lay on her chin")
 
 
 def face_scan(cfg, step=0.25):
@@ -1085,7 +1110,7 @@ def plan(cfg):
              "work/name_tag_preview.png"])
         print("name tag: work/name_tag_preview.png (must sit below the captions and clear of her face)")
     if cfg.get("intro"):   # first frame = what platforms show as the cover
-        intro_png(cfg, "work/intro.png")
+        clear_chin(cfg); intro_png(cfg, "work/intro.png")
         run(["ffmpeg", "-v", "error", "-y", "-ss", f"{cfg['start']:.2f}", "-i", cfg["src"], "-i", "work/intro.png", "-frames:v", "1", "-filter_complex",
              f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}[b];[b][1:v]overlay=0:0,scale=540:-1", "work/first_frame.png"])
         print(f"intro until {ed.intro_T:.2f}s; first frame (= cover): work/first_frame.png")

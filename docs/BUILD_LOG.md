@@ -509,4 +509,14 @@ Found on the way and fixed:
 | Asked by | Jure: Claude edits from a short set of rules and Hermes from about 300 lines; did we spoil something with it |
 | Found | `SKILL.md` grew from 146 lines and 3,376 words (4 Dec) to 280 lines and 6,289 words (21 Dec), one remark at a time. A talking video also read the recipe rules, the series rules, how to render and submit by hand and four long style files; it said in one place to submit and in another never to |
 | Built | `SKILL.md` 112 lines, 1,671 words: the seven things people notice, the steps, the fields. Recipe, series, corrections and assemble rules moved unchanged to `references/`, and `stages.read_first` names in `task.md` what this job reads. A test caps the length |
-| Check | See the comparison on the same recording in the PR |
+| Check | The burnout recording twice on Jure's laptop, same model, same transcript. Long: 13 minutes, hook 84 px over her chin, "obroke koje sadržaju" left wrong, the lost "i" in "i tjeskobe" found. Short: 4.5 minutes, hook right under her chin (1134, chin 1129), "sadržaju" corrected but "koje" left, "pridržavaju se" left wrong. Same title, same three graphics, same cuts within 0.1 s. One recording is not proof; both missed one sentence, so the words need a check of their own |
+
+## 2026-12-22 · The whole route on Jure's laptop: a clip added in the app comes back finished, and what it showed (Block 7.2, E29)
+
+| | |
+|---|---|
+| Run | The real app on Windows, clip "burnout" (94 s, no script), added with "Dodaj snimke s laptopa", sent; mirrored recording found and turned back by itself; Whisper, Hermes (DeepSeek), render, gate passed the first time, version 1 in "Moji videi": 38 minutes, nobody touched it |
+| Wrong in it | The hook lay on her chin (Hermes wrote 1045, the chin is at 1129), and one caption word stayed wrong ("obroke koje sadržaju"; she says "koji sadrže"). Six other words he corrected himself |
+| A title change | Rendered in 11 minutes from the app, then the gate refused the untouched card frame it had accepted in version 1 and sent Hermes to repair a video with nothing wrong in it |
+| Fixed | E29: code measures her chin and puts the hook under it. The gate asks only about the cover text when the cuts and the card are those of the version that passed |
+| Not fixed | Real words in the wrong place: nothing in code finds them yet. A Croatian dictionary (hunspell hr_HR) tried on this transcript marks 3 of the 7 wrong words and one foreign word, out of 180 |

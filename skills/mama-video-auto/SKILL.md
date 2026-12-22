@@ -59,7 +59,7 @@ The video must look like the ones she already publishes: her first frame is the 
 
 **until_word**: the exact token, with punctuation, that ends her first sentence; its first comma when that sentence runs over 6 s.
 
-**intro_y**: her chin at `start` (YuNet box `y + h`) plus 10 to 30 px, in output pixels. Between 820 and 1110 so far; measure it, her framing changes.
+**intro_y**: her chin at `start` (YuNet box `y + h`) plus 10 px, in output pixels. The editor moves the hook down when it lies on her chin (E29), never up.
 
 **card_from_word**: the first word of her closing sentence, a word she says only once ("Zapamtite", "Uglavnom"). Empty when there is no closing sentence. When food is in the band y 1355 to 1611 and her face is not in the frame, set `card_top` 450.
 

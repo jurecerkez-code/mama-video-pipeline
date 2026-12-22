@@ -126,3 +126,23 @@ def test_the_vision_model_defaults_to_the_editing_model(monkeypatch, tmp_path):
     assert seen["model"] == "deepseek-ai/DeepSeek-V4.1-Flash-1017"
     vision.answer(jpeg(tmp_path), "q", {"NEBIUS_API_KEY": "t"})
     assert seen["model"] == vision.MODEL == "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+
+
+def test_a_title_change_is_not_judged_on_pictures_that_already_passed(tmp_path, monkeypatch):
+    """22 Dec: the gate passed the baby video, her app changed only the title, and the model refused the same card frame."""
+    import json
+    _frames(tmp_path)
+    plan = {"segments": [{"src_s": 1, "src_e": 9, "out_s": 0, "out_e": 8}], "card": 6.0}
+    cfg = {"src": "src.mp4", "title": "NOVI"}
+    v1 = tmp_path / "versions" / "v1"
+    v1.mkdir(parents=True)
+    (v1 / "plan.json").write_text(json.dumps(plan))
+    (v1 / "config.json").write_text(json.dumps({**cfg, "title": "STARI"}))
+    (tmp_path / "work" / "plan.json").write_text(json.dumps(plan))
+    asked = []
+    monkeypatch.setattr(vision, "answer", lambda p, q, _e: asked.append(Path(p).name) or {"answer": "no", "why": "x"})
+    assert gate.visual_reasons(tmp_path, {}, cfg) == [] and asked == ["cover.png"], "only the new title is looked at"
+    asked.clear()
+    (tmp_path / "work" / "plan.json").write_text(json.dumps({**plan, "card": 7.0}))
+    gate.visual_reasons(tmp_path, {}, cfg)
+    assert len(asked) == 6, "another cut or card: everything is looked at again"

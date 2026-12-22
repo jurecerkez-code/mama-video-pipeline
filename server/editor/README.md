@@ -56,6 +56,7 @@ Keep output identical except for the change itself. Prove it by rendering golden
 | E26 | Built 21 Dec 2026. The music starts where the track is full: `music_start` finds the first second within 3 dB of the median second of its first minute (Leva, Eternity: about 6 s in, its intro is 8 to 10 dB quieter) and the mix trims the track from there; `cfg music_start` sets it by hand, 0 keeps the whole intro. The offset and how full that second is go to `work/audio.json`; the gate holds a start more than 4 dB under the body | `music_start`, `mix` |
 | E27 | Built 22 Dec 2026. Mom's "Čuje se šum" in "Moji videi" (D23): `cfg voice_clean: "strong"` makes `voice_chain` take the strong chain (RNNoise, afftdn, gate) whatever the measured SNR. Written by `pipeline/changes.py`, never by Hermes | `voice_chain`, `render` |
 | E28 | Built 22 Dec 2026 (D24). Full quality file: `out_hd.mp4` (CRF 18, audio 192k, no size limit) beside `out.mp4`, encoded during pass 1, which draws every frame anyway. `out.mp4` stays under `max_mb` for the mail. `MAMA_HD=0` leaves it out | `mix`, `hd_name` |
+| E29 | Built 22 Dec 2026. The hook never lies on her chin: `clear_chin` measures her face on the cover frame (YuNet) and moves the hook down to 10 px under the chin when `intro.y` is higher, never up. Hermes had set 1045 on the burnout video while her chin was at 1129. No clear face: `intro.y` stays | `clear_chin`, `hook_below`, `plan`, `mix` |
 
 ## Windows (found on the build machine, all fixed)
 
