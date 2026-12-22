@@ -28,6 +28,7 @@ if [[ -n "$SOURCE" ]]; then
         # A Windows path from the build machine (C:\..., for example the converted Whisper model)
         # means nothing on Linux: leave the key out, the server default or install.sh sets it.
         if [[ "$value" =~ ^[A-Za-z]:[\\/] ]]; then echo "Skipped $key: a Windows path" >&2; continue; fi
+        [[ "$value" == \#* ]] && value=""      # an empty setting with only a comment behind it
         value="${value%% #*}"
         value="${value%"${value##*[![:space:]]}"}"      # and the spaces before the comment
         # Not a model faster-whisper can load: it has to be converted first (prefetch.py). large-v3 until then.

@@ -112,12 +112,12 @@ jobs:
         run: |
           d="$RUNNER_TEMP/from-windows"; mkdir -p "$d"; echo music > "$d/mama-music.mp3"
           printf '%s\n' 'SMTP_USER=a@b.c' 'SMTP_APP_PASSWORD=x' 'MAIL_JURE=a@b.c' 'NEBIUS_API_KEY=x' 'LLM_TEXT_MODEL=m   # note' \
-            'LLM_VISION_MODEL=m' 'WHISPER_MODEL=C:\models\hr' 'MAMA_MUSIC=C:\Users\x\leva.mp3' > "$d/mama.env"
+            'LLM_VISION_MODEL=m' 'WHISPER_MODEL=C:\models\hr' 'MAMA_MUSIC=C:\Users\x\leva.mp3' 'WHISPER_GLOSSARY=   # optional' > "$d/mama.env"
           sudo bash server/deploy/secrets.sh --from "$d/mama.env"
           sudo grep -qx MAMA_MUSIC=/opt/mama-pipeline/music.mp3 /etc/mama-pipeline/.env
           sudo grep -qx MAMA_VLM_GATE=1 /etc/mama-pipeline/.env
           sudo grep -qx LLM_TEXT_MODEL=m /etc/mama-pipeline/.env
-          ! sudo grep -q 'C:' /etc/mama-pipeline/.env
+          if sudo grep -E 'C:|#' /etc/mama-pipeline/.env; then exit 1; fi
           test ! -e "$d/mama.env"
       - name: Service logs when something failed
         if: failure()
