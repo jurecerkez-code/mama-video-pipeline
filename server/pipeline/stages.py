@@ -28,7 +28,7 @@ import hints  # noqa: E402  E22: places for graphics, plain Python with no depen
 
 # States the worker moves on by itself. A stage name means that stage was running and starts again.
 ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "render",
-          "needs_fix", "revise")
+          "needs_fix", "revise", "rerender")
 ORDER = ("prepare", "analyze", "candidates", "hermes", "render")
 RETRIED = ("prepare", "analyze", "candidates")  # Hermes has its own second chance through the gate
 BACKOFF_S = (60, 240)  # wait before the second and the third try; after that the job is failed
@@ -547,6 +547,20 @@ def stage_failed(job: Path, con, stage: str, exc: Exception) -> str:
 
 def advance(job: Path, con) -> str | None:
     """Run stages until Hermes has ended the job (submit or hold), or the job is held, failed or waits to retry."""
+    if state_of(con, job) == "rerender":
+        # Mom's changes that code makes exactly (D23, pipeline/changes.py): no Hermes session. Render (the final
+        # mix only when config says mix_only), then the gate and the mail as the next version, like any job.
+        try:
+            run_stage("render", job, con)
+        except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
+            return stage_failed(job, con, "render", exc)
+        cfg_path = job / "config.json"
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        if cfg.pop("mix_only", None) is not None:  # one fast render; the next full one must not reuse old layers
+            cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+        from . import send
+        send.submit(job, con)
+        return state_of(con, job)
     if state_of(con, job) == "revise":
         # A new version was asked for on the review page (D16, from Jure or from mom through the link in the
         # mail): one new session, the corrections in task.md.

@@ -24,6 +24,9 @@ Status: ✅ decided, ❓ open (needs Jure), 🔁 revisit later.
 | D18 | Brand kit with fixed assets, a 2 s outro, render in layers | ✅ |
 | D19 | Mom asks for changes by replying to the mail; the hackathon Gmail becomes the pipeline Gmail | ✅ |
 | D20 | The server heals and cleans itself; an archive disk; mom's laptop copies stay for now | ✅ 🔁 |
+| D21 | One Nebius model sees, edits and checks; corrections become general rules | ✅ |
+| D22 | Natural pace, graphics from templates, a server that keeps itself right | ✅ |
+| D23 | Mom changes a finished video in her own app ("Moji videi"); mail replies wait | ✅ |
 
 ## D1 Three kinds: one video, series, recipe ✅
 Jure's decision (1 Dec 2026). When mom connects the camera the app asks **"Što šalješ?"**:
@@ -193,3 +196,13 @@ Jure (15 and 16 Dec 2026): the videos are too fast and cut what should stay; put
 - **Retention**, a change to D21: raw clips 7 days, but the joined recording 30 days, because the link in the mail promises corrections for 30 days. Without it a correction on day 8 could not be made.
 - **Updates** restart the services, run the self test on a real recording (`SELFTEST_DIR`) and go back by themselves when it fails.
 - What is proven and what is not: [FEASIBILITY.md](FEASIBILITY.md).
+
+## D23 Mom changes a finished video in her own app ("Moji videi"); mail replies wait ✅
+Jure (22 Dec 2026): the review page did not open for her (it answers only on Tailscale, and the link lives in a mail), and he wants an editor in the app she already uses, as simple as the rest of it: a timeline where she picks the title, captions, sound, graphics or a sentence to cut, a change that carries its second, and one general box. "Ne želim da mora koristiti previše stvari."
+- **Where:** a fourth card "Moji videi" on the first screen of Mama Uploader, and a "Moji videi" shortcut on her desktop that opens the same window. No browser, no link, no login: the app already reaches the inbox over Tailscale with its device token (D7), and a device sees only the videos it sent.
+- **What she sees:** her videos with cover, date and one of three words (Gotov, Radim novu verziju, Jure ga gleda). One video plays from a copy on her laptop. When she pauses, the panel offers only what is on screen at that second: Naslov while the title shows, Grafika while a graphic shows, Slika proizvoda, Kraj videa on the booking card, the sentence she is saying (Titlovi, Izreži ovu rečenicu), and Zvuk always. The map comes from files the editor already writes (`plan.json`, `captions.json`, `graphics.json`, `config.json`), read by `pipeline/timeline.py`; nothing new is rendered for it.
+- **Who changes what:** title, captions, music louder or quieter, strong noise cleaning, and removing a graphic or the product image are made by code (`pipeline/changes.py`) and take the fast mix when the render layers are still there (D20); a cut, new words on a graphic, the booking card and the general note go to one Hermes session with the second and the words (D16). Mixed changes: code first, then Hermes.
+- **Limits** (from D19): only the latest version of a finished video, at most 3 rounds per video a day, an older version can always come back ("Vrati ovu", which saves it as the newest version and mails it). Shadow mode still mails every new version to Jure first (D5).
+- **Look:** the app's light look plus a soft dark mode (green tinted charcoal, never black), following Windows until she presses the moon once; text at least 4.5:1 and the timeline zones 3:1 in both, checked by a test; every zone also has its name in the legend; keyboard: Space plays and pauses, arrows move 5 s.
+- **Changes D19:** the app is the channel. Reading her mail replies (D19) is not built and waits until she asks for it; its scenarios (`features/12_changes_by_mail.feature`) were taken out and come back from git history with it. The review page stays for Jure.
+- Block 7.2; texts E7 and E8 in UX_COPY_HR.

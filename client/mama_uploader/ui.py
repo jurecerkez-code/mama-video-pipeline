@@ -15,7 +15,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__, config, demo, detect, files, greeting, package, pending, update, upload, wipe
+from . import __version__, config, demo, detect, files, greeting, package, pending, update, upload, videos, wipe
 from .log import log
 from .log import setup as setup_log
 
@@ -38,6 +38,8 @@ class Api:
         self._lock = threading.Lock()  # one upload at a time: hers or a waiting package sent later
         self._pending = None
         self._updater = None
+        self._videos = videos.Videos(self._cfg.server_url, self._cfg.device_token, config.app_dir() / "cache") \
+            if self._cfg.device_token else None
 
     def idle(self) -> bool:
         """Nothing on screen and nothing being sent: the only time the app may switch to a new version."""
@@ -126,7 +128,64 @@ class Api:
             "parts_default": min(max(2, n), 8),
             "clips": [{"time": c.get("time", ""), "duration_s": c.get("duration_s", 0)} for c in self._clips],
             "demo": self._demo,
+            "videos": self._videos is not None,  # "Moji videi" needs the server, so a laptop without a token hides it
+            "theme": theme_get(),
         }
+
+    # ---------------------------------------------------------- Moji videi (Block 7.2, decision D23)
+    def _call(self, fn, *a) -> dict:
+        if self._videos is None:
+            return {"ok": False, "error": "Ovaj laptop nije spojen na server. Javi Juri."}
+        try:
+            return {"ok": True, **fn(*a)}
+        except videos.VideosError as e:
+            return {"ok": False, "error": str(e)}
+        except Exception:  # noqa: BLE001 - the page shows one plain sentence, the log keeps the rest
+            log.exception("videos call failed")
+            return {"ok": False, "error": "Nešto nije u redu. Javi Juri."}
+
+    def videos_list(self) -> dict:
+        def go():
+            items = self._videos.list()
+            for v in items[:12]:      # covers for the first screenful; the rest show a plain tile
+                try:
+                    v["cover"] = self._videos.local_cover(v["id"], v["version"]).as_uri()
+                except videos.VideosError:
+                    v["cover"] = ""
+            return {"videos": items}
+        return self._call(go)
+
+    def video_open(self, job: str, n: int = 0) -> dict:
+        def go():
+            d = self._videos.get(job, n)
+            k = int(d.get("shown") or d["versions"][-1]["n"])
+            d["src"] = self._videos.local_video(job, k).as_uri()
+            d["shown"] = k
+            return d
+        return self._call(go)
+
+    def video_send(self, job: str, n: int, items: list) -> dict:
+        return self._call(lambda: self._videos.send_changes(job, int(n), list(items)))
+
+    def video_restore(self, job: str, n: int) -> dict:
+        return self._call(lambda: self._videos.restore(job, int(n)))
+
+    def set_theme(self, mode: str) -> dict:
+        theme_set(mode)
+        return {"ok": True, "theme": theme_get()}
+
+    def open_videos(self, fresh: list | None = None) -> None:
+        """The desktop shortcut or a new finished video: show the window on "Moji videi", never over a send."""
+        if self._window is None:
+            return
+        if self._sending or self._clips:
+            # Never switch screens under a send or her clips. Her own click on the shortcut still brings the window
+            # forward, where the "Moji videi" card is; a new version found by the poll waits for the mail.
+            if fresh is None and not self._sending:
+                self._window.show()
+                self._to_front()
+            return
+        self._show(lambda: self._js("openVideos", {"fresh": fresh or []}))
 
     def pick_files(self) -> list[dict]:
         """Normal Windows Open dialog, Word or text files (FACTS W3)."""
@@ -389,6 +448,8 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
                                               api.idle, api._lock)
                 api._updater.start(exit_app=lambda: os._exit(0))
                 log.info("report and update check at start and every hour")
+                VideosWatcher(api).start()   # Block 7.2: "Moji videi" from the desktop and for every new video
+                log.info("videos: desktop shortcut and new versions every %d min", VideosWatcher.POLL_S // 60)
             update.confirm_started(after_update)
             update.clean_after_update()
         win.events.loaded.wait()
@@ -397,3 +458,56 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
         win.dom.document.events.drop += DOMEventHandler(api.on_drop, True, True)
 
     webview.start(bind, window, debug=debug)
+
+
+# ------------------------------------------------------------------ light or dark (Block 7.2)
+SETTINGS = "settings.json"
+THEMES = ("auto", "light", "dark")
+
+
+def theme_get() -> str:
+    try:
+        t = json.loads((config.app_dir() / SETTINGS).read_text(encoding="utf-8")).get("theme", "auto")
+    except (OSError, ValueError):
+        t = "auto"
+    return t if t in THEMES else "auto"
+
+
+def theme_set(mode: str) -> None:
+    p = config.app_dir() / SETTINGS
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    d["theme"] = mode if mode in THEMES else "auto"
+    p.write_text(json.dumps(d), encoding="utf-8")
+
+
+class VideosWatcher(threading.Thread):
+    """Opens "Moji videi" when her desktop shortcut asks for it (a signal file, checked every 2 s) and when a new
+    version is finished on the server (asked every POLL_S). Runs only on a laptop with a device token."""
+
+    POLL_S = 600
+
+    def __init__(self, api: "Api"):
+        super().__init__(daemon=True)
+        self.api = api
+
+    def run(self) -> None:
+        import time
+        last = 0.0
+        while True:
+            try:
+                if videos.take_signal(config.app_dir()):
+                    self.api.open_videos()
+                if time.monotonic() - last > self.POLL_S and self.api._videos is not None:
+                    last = time.monotonic()
+                    fresh = videos.new_versions(config.app_dir(), self.api._videos.list())
+                    if fresh:
+                        log.info("new finished video(s): %s", [v["id"] for v in fresh])
+                        self.api.open_videos(fresh)
+            except videos.VideosError as e:
+                log.info("videos check: %s", e)
+            except Exception:  # noqa: BLE001 - never stop the watcher
+                log.exception("videos watcher")
+            time.sleep(2)

@@ -1,0 +1,49 @@
+// "Moji videi" clicked through as mom would, on the preview stand in (no server, no pywebview).
+// Run by tests/unit/test_client_ui.py when Node, puppeteer-core and a Chrome are on the machine.
+// Prints one JSON line with what each pause offered; exits 1 on a page error.
+const path = require('path');
+const puppeteer = require(process.env.PUPPETEER || path.join(__dirname, '../../server/graphics/node_modules/puppeteer-core'));
+const page = 'file://' + path.join(__dirname, '../../client/ui/index.html');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await puppeteer.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] });
+  const res = { errors: [] };
+  for (const theme of ['light', 'dark']) {
+    const p = await b.newPage();
+    p.on('pageerror', e => res.errors.push(theme + ': ' + e.message));
+    await p.setViewport({ width: 960, height: 640 });
+    await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]);
+    await p.goto(page, { waitUntil: 'load' });
+    await p.waitForFunction(() => document.querySelector('.screen.on') && !document.querySelector('#videos-card').hidden, { timeout: 10000 });
+    await wait(400);  // the cards rise in (app.css), a click lands once they stand
+    const r = res[theme] = {};
+    r.theme = await p.evaluate(() => document.documentElement.dataset.theme);
+    r.card = await p.$eval('#videos-card', e => !e.hidden);
+    await p.click('#videos-card'); await p.waitForSelector('.vitem'); await wait(100);
+    r.list = await p.$$eval('.vitem b', bs => bs.map(b => b.textContent));
+    await p.click('.vitem');
+    await p.waitForFunction(() => document.querySelector('#video').classList.contains('on'));
+    const at = async t => {
+      await p.evaluate(t => { const v = document.querySelector('#player'); v.dispatchEvent(new Event('pause')); window.videos._st.t = t; }, t);
+      await p.evaluate(t => { document.querySelector('#scrub').value = String(t); document.querySelector('#scrub').dispatchEvent(new Event('input')); }, t);
+      await wait(100);
+      return p.$$eval('.kind', bs => bs.map(b => b.querySelector('span + span').firstChild.textContent));
+    };
+    r.at2 = await at(2); r.at73 = await at(73); r.at115 = await at(115);
+    r.legend = await p.$$eval('#tl-legend span', s => s.map(x => x.textContent));
+    await at(2); await p.click('.kind'); await p.$eval('#f-text', e => { e.value = ''; });
+    await p.type('#f-text', 'Novi naslov'); await p.click('#f-save');
+    r.marks = await p.$$eval('#tl-marks i', m => m.length);
+    await p.type('#general', 'malo brže'); await p.click('#general-add');
+    r.chips = await p.$$eval('.mine li', l => l.length);
+    await p.click('#send-changes'); await p.click('#confirm-send');
+    await p.waitForFunction(() => document.querySelector('#sent').classList.contains('on')); 
+    r.sent = await p.$eval('#sent-lead', e => e.textContent);
+    await p.click('#sent-ok'); await p.waitForSelector('#videos.on'); await p.click('#videos [data-theme-toggle]');
+    r.toggled = await p.evaluate(() => document.documentElement.dataset.theme);
+    await p.close();
+  }
+  await b.close();
+  console.log(JSON.stringify(res));
+  process.exit(res.errors.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });

@@ -2,7 +2,8 @@
 # Put MamaUploader.exe next to this file (from the GitHub release or the USB stick), then in PowerShell:
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Token <token from: mamactl device add mama-laptop>
 # What it does: copies the app to %LOCALAPPDATA%\MamaUploader, writes client.toml, makes it start with Windows
-# (hidden, it only shows its window when the camera is plugged in) and starts it now. Safe to run again.
+# (hidden, it only shows its window when the camera is plugged in), puts "Moji videi" on the desktop and starts it now.
+# Safe to run again.
 #   -Server http://video-server:8787   the inbox (default)
 #   -Uninstall                         stop it, remove it from Startup (the folder and its log stay)
 param([string]$Token = "", [string]$Server = "http://video-server:8787", [switch]$Uninstall)
@@ -12,6 +13,7 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $dir = Join-Path $env:LOCALAPPDATA "MamaUploader"
 $exe = Join-Path $dir "MamaUploader.exe"
 $lnk = Join-Path ([Environment]::GetFolderPath("Startup")) "Mama Uploader.lnk"
+$videos = Join-Path ([Environment]::GetFolderPath("Desktop")) "Moji videi.lnk"   # Block 7.2: her finished videos
 
 function Stop-Uploader {
     Get-Process MamaUploader -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -21,6 +23,7 @@ function Stop-Uploader {
 if ($Uninstall) {
     Stop-Uploader
     if (Test-Path $lnk) { Remove-Item $lnk }
+    if (Test-Path $videos) { Remove-Item $videos }
     Write-Host "Mama Uploader stopped and no longer starts with Windows. Folder kept: $dir"
     exit
 }
@@ -59,12 +62,21 @@ $s.WorkingDirectory = $dir
 $s.Description = "Mama Uploader: opens when the camera is plugged in"
 $s.Save()
 
+$v = $shell.CreateShortcut($videos)
+$v.TargetPath = $exe
+$v.Arguments = "--videos"
+$v.WorkingDirectory = $dir
+$v.IconLocation = "$exe,0"
+$v.Description = "Moji videi: gotovi videi i promjene"
+$v.Save()
+
 Start-Process -FilePath $exe -WorkingDirectory $dir
 
 Write-Host ""
 Write-Host "Mama Uploader is installed and waiting for the camera."
 Write-Host "  App:       $exe"
 Write-Host "  Starts with Windows: $lnk"
+Write-Host "  Moji videi on the desktop: $videos"
 Write-Host "  Server:    $Server"
 Write-Host "  Token:     $(if ($Token) { 'set' } elseif ((Get-Content $toml -Raw) -match 'device_token = \"\"') { 'NOT SET, run again with -Token' } else { 'kept from before' })"
 Write-Host "  Windows:   $os"

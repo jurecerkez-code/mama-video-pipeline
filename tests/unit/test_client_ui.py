@@ -1,0 +1,35 @@
+"""The "Moji videi" screens in a real browser (Block 7.2, D23): the panel offers only what is on screen, a change
+leaves a mark on the timeline, the send reaches the done screen, in light and in soft dark, with no page error.
+Skipped where Node, puppeteer-core (server/graphics, E22) or a Chrome is missing, as on a bare CI runner."""
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+CHROMES = [os.environ.get("CHROME", ""), "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell",
+           shutil.which("chromium") or "", shutil.which("google-chrome") or ""]
+CHROME = next((c for c in CHROMES if c and Path(c).exists()), None)
+PUPPETEER = ROOT / "server/graphics/node_modules/puppeteer-core"
+
+
+@pytest.mark.skipif(not (shutil.which("node") and CHROME and PUPPETEER.exists()), reason="no node, chrome or puppeteer-core")
+def test_moji_videi_clicked_through_in_light_and_dark():
+    r = subprocess.run(["node", str(ROOT / "tests/ui/moji_videi.js")], capture_output=True, text=True, timeout=180,
+                       env={**os.environ, "CHROME": CHROME})
+    assert r.returncode == 0, r.stdout + r.stderr
+    res = json.loads(r.stdout.strip().splitlines()[-1])
+    for theme in ("light", "dark"):
+        t = res[theme]
+        assert t["theme"] == theme and t["card"], "the fourth card shows when the laptop has a token"
+        assert len(t["list"]) == 2
+        assert t["at2"][0] == "Naslov" and "Zvuk" in t["at2"]
+        assert t["at73"][0] == "Grafika" and "Naslov" not in t["at73"]
+        assert t["at115"][0] == "Kraj videa" and "Naslov" not in t["at115"], "the end does not ask about the title"
+        assert t["legend"][:4] == ["Naslov", "Grafika", "Slika proizvoda", "Kraj videa"]
+        assert t["marks"] == 1 and t["chips"] == 2, "a timed change marks the timeline, the general note does not"
+        assert "pola sata" in t["sent"], "a general note goes to Hermes"
+        assert t["toggled"] == ("dark" if theme == "light" else "light")

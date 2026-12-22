@@ -173,17 +173,40 @@
       ch.querySelector('b').textContent = label;
     });
     setParts(start.parts_default || 4);
+    const vc = $('#videos-card');
+    if (vc) { vc.hidden = !start.videos; $('.cards').classList.toggle('four', !!start.videos); }
+    theme(start.theme || 'auto');
   }
+
+  // ---------- light or dark (Block 7.2): "auto" follows Windows until she presses the button once
+  let themeMode = 'auto';
+  const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function theme(mode) {
+    themeMode = mode;
+    const dark = mode === 'dark' || (mode === 'auto' && darkQuery && darkQuery.matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    $$('[data-theme-toggle]').forEach(b => {
+      b.setAttribute('aria-pressed', String(dark));
+      b.setAttribute('aria-label', dark ? 'Svijetli način' : 'Tamni način');
+      b.title = dark ? 'Svijetli način' : 'Tamni način';
+    });
+  }
+  if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (themeMode === 'auto') theme('auto'); });
 
   function wire() {
     makeField($('[data-field="single"]'), 'single');
     makeField($('[data-field="series"]'), 'series', $('[data-field="series"]').dataset.placeholder);
     makeField($('[data-field="recipe"]'), 'recipe');
-    $$('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+    $$('[data-go]').forEach(b => b.addEventListener('click', () => b.dataset.go === 'videos' ? openVideos({}) : show(b.dataset.go)));
     $$('[data-send]').forEach(b => b.addEventListener('click', () => send(b.dataset.send)));
     $('#minus').addEventListener('click', () => setParts(state.parts - 1));
     $('#plus').addEventListener('click', () => setParts(state.parts + 1));
     $('#to-link').addEventListener('click', () => { buildLinkScreen(); show('link'); });
+    $$('[data-theme-toggle]').forEach(b => b.addEventListener('click', async () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      theme(next);
+      if (api && api.set_theme) await api.set_theme(next);
+    }));
     $('#ok').addEventListener('click', () => api && api.close());
     $$('[data-close]').forEach(b => b.addEventListener('click', () => api && api.close()));
     // a file dropped outside every field goes to the screen's main field
@@ -209,25 +232,28 @@
   function offline() { show('offline'); }
   function lowDisk() { show('lowdisk'); }
 
-  window.app = { progress, done, offline, lowDisk, addFiles, show, reset, _state: state };
+  function openVideos(p) { if (window.videos) window.videos.open(p || {}); }
+
+  window.app = { progress, done, offline, lowDisk, addFiles, show, reset, openVideos, theme, _state: state, api: () => api };
 
   // Without pywebview (a browser preview or a test) a stand in answers.
   const mockApi = {
     async get_start() {
-      return { greeting: 'Bok', question: 'Što si danas snimila?', clips_label: '8 snimaka', total_min: 11, parts_default: 4,
+      return { videos: true, theme: new URLSearchParams(location.search).get('theme') || 'auto', greeting: 'Bok', question: 'Što si danas snimila?', clips_label: '8 snimaka', total_min: 11, parts_default: 4,
         clips: [['14:32', 130], ['14:41', 108], ['14:50', 151], ['15:02', 115]].map(([time, duration_s]) => ({ time, duration_s })), demo: true };
     },
     async pick_files() { return [{ name: 'Histamin.docx', path: 'C:\\Users\\mama\\Documents\\Histamin.docx', size: 18000 }]; },
     async send() { let p = 0; const t = setInterval(() => { p += 2; progress({ percent: p, status: 'Šaljem ' + (1 + Math.floor(p / 13)) + '. od 8 snimaka', eta_min: Math.max(1, Math.round((100 - p) / 15)) }); if (p >= 100) { clearInterval(t); setTimeout(done, 300); } }, 80); return { ok: true }; },
-    close() { show('start'); }
+    close() { show('start'); },
+    async set_theme(t) { return { ok: true, theme: t }; }
   };
 
   async function boot(real) {
-    api = real || mockApi;
+    api = real || (window.bridgeApi ? window.bridgeApi() : Object.assign(mockApi, window.videosMock || {}));
     wire();
     fill(await api.get_start());
     const s = new URLSearchParams(location.search).get('screen');
-    if (s) { if (s === 'link') buildLinkScreen(); show(s); }
+    if (s) { if (s === 'link') buildLinkScreen(); if (s === 'videos') openVideos({}); else show(s); }
   }
 
   let booted = false;

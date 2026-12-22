@@ -40,9 +40,10 @@ def submit(job: Path, con, env: dict | None = None) -> tuple[int, list[str]]:
     # Decision D16: every video that passed the gate is kept as the next version before it is mailed.
     target = versions.latest(job) + 1
     fixed = review.sent_for(job, target)
-    note = ("Ispravci: " + "; ".join(f"v{c['version']} {review.clock(c['t'])} {c['text']}" for c in fixed)
+    note = ("Ispravci: " + "; ".join(f"v{c['version']} {review.clock(c['t'])} {c.get('line') or c['text']}" for c in fixed)
             if fixed else "prva montaža")
-    n = versions.save(job, note, feedback=[c["id"] for c in fixed])
+    by = "code" if fixed and all(c.get("done_by") == "code" for c in fixed) else "hermes"  # D23 fast path
+    n = versions.save(job, note, by=by, feedback=[c["id"] for c in fixed])
     print(f"{job.name}: verzija v{n} spremljena", flush=True)
     try:
         to = gate.mail(job, cfg, env, con)

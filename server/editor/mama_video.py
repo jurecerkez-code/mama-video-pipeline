@@ -71,14 +71,15 @@ def level_db(x):
     return float(20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-12)) if len(x) else -120.0
 
 
-def voice_chain(src, regs, floor):
+def voice_chain(src, regs, floor, force=None):
     """E25: the cleaning chain for this recording and why. Measures her speech in the analyze regions against the noise
-    floor; a quiet recording (far from the phone) gets RNNoise, because the loudness step lifts the room by 25 dB or more."""
+    floor; a quiet recording (far from the phone) gets RNNoise, because the loudness step lifts the room by 25 dB or more.
+    force "strong" (cfg voice_clean, mom's "jače očisti šum" from her app, D23) takes the strong chain whatever the SNR."""
     a = pcm(src)
     speech = level_db(np.concatenate([a[int(s * 16000):int(e * 16000)] for s, e in regs] or [a]))
     snr = speech - floor
     gate = f"agate=threshold={10 ** ((floor + 12) / 20):.5f}:ratio=3:range=0.2:attack=5:release=200"
-    strong = snr < CLEAN_SNR and os.path.exists(RNNOISE) and has_filter("arnndn")
+    strong = (snr < CLEAN_SNR or force == "strong") and os.path.exists(RNNOISE) and has_filter("arnndn")
     if strong:
         import shutil
         shutil.copy(RNNOISE, "work/rnnoise.rnnn")   # a path without a drive letter: ffmpeg filter syntax breaks on "C:"
@@ -598,7 +599,7 @@ def render(cfg):
     fc.append("".join(f"[a{i}]" for i in range(len(iv))) + f"concat=n={len(iv)}:v=0:a=1[ca]")
     run(["ffmpeg", "-y", "-v", "error", "-i", src, "-filter_complex", ";".join(fc), "-map", "[ca]", "-c:a", "pcm_s16le", "-ar", "48000", "work/voice_raw.wav"])
     rj = json.load(open("work/regions.json", encoding="utf-8"))
-    chain, audio = voice_chain(src, [r for r in rj.get("regions", []) if cfg["start"] <= r[0] < cfg["end"]], rj["noise_floor"])
+    chain, audio = voice_chain(src, [r for r in rj.get("regions", []) if cfg["start"] <= r[0] < cfg["end"]], rj["noise_floor"], cfg.get("voice_clean"))
     pre = chain + ",acompressor=threshold=-26dB:ratio=2.5:attack=8:release=150:makeup=1"
     m = run(["ffmpeg", "-hide_banner", "-i", "work/voice_raw.wav", "-af", pre + ",loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json", "-f", "null", "-"])
     j = last_json(m)

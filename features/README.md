@@ -18,7 +18,7 @@ The whole project in one line is [00_success.feature](00_success.feature): mom f
 | [09_review.feature](09_review.feature) | versions, the review page and timed corrections (D16) |
 | [10_quality.feature](10_quality.feature) | brand kit, render in layers, Hermes in two sessions, the quality card (D17, D18) |
 | [11_self_healing.feature](11_self_healing.feature) | the server cleans and heals itself (D20) |
-| [12_changes_by_mail.feature](12_changes_by_mail.feature) | mom asks for changes by replying (D19) |
+| [13_moji_videi.feature](13_moji_videi.feature) | mom changes a finished video in her app (D23) |
 
 ## Tags
 

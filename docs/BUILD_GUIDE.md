@@ -951,32 +951,31 @@ The link gives Alfred (your own Hermes, not the `mama` profile) the operations s
 
 ---
 
-### Block 7.2: Mom asks for changes by replying
+### Block 7.2: Mom changes a finished video in "Moji videi"
 
 | | |
 |---|---|
 | Step | **29 of 29** |
-| Where | Server host |
-| Who | Agent; mom tries it with you on the phone |
+| Where | Server host and mom's laptop |
+| Who | Agent; mom tries it with you |
 | Time | 2 evenings |
 
-Why: mom already reads her videos in the mail. Replying in her own words is the simplest way to ask for a change; the pipeline Gmail reads only her replies, confirms what it understood, and sends the new version (decision D19).
+Why: the review page answers only on Tailscale and lives behind a link in a mail; she already has her app, and the app already reaches the server with its device token. In "Moji videi" she pauses where something is wrong, and the screen offers only what is on screen at that second (decision D23).
 
 **Agent prompt:**
 
 ```
-Build Block 7.2 from docs/IMPLEMENTATION_PLAN.md and decision D19: IMAP
-polling of the pipeline Gmail every 2 minutes, only mails from MAIL_MOM that
-answer a video mail (In-Reply-To), a model that turns her words into
-changes checked against the transcript, the fast path of Block 1.5 for text
-changes and the D16 path for the rest, a confirmation mail and a Telegram
-copy, one question back when the request is unclear, at most 3 changes per
-video a day, "vrati prvu verziju", and Jure's stop button on Telegram.
+Build Block 7.2 from docs/IMPLEMENTATION_PLAN.md and decision D23: the map
+of a version (pipeline/timeline.py), the /v1/videos routes with the device
+token, the change kinds of pipeline/changes.py (code for title, captions,
+sound and removals; Hermes for cuts, graphic text, card and general notes),
+the worker state rerender with the fast mix, restore, and the app screens E7
+and E8 with soft dark mode. Test each piece as it is used.
 ```
 
 **Check**
 
-Mom replies to a video mail with two changes (a new title and one sentence out). Within about 10 minutes she has the new version; `mamactl versions <job>` shows v2 with exactly those two changes in its note.
+On her laptop: "Moji videi" lists her videos; she pauses on the title, writes a new one and cuts one sentence; version 2 reaches Jure's mail and shows in "Starije verzije" with exactly those two changes as its note.
 
 ---
 

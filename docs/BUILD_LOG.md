@@ -459,3 +459,18 @@ What changed:
 - **Gate**: `audio_reasons` holds a video whose pauses lie less than 28 dB under her voice, or whose music starts more than 4 dB under its body.
 - Not in the skill: Hermes decides nothing about sound.
 
+
+## 2026-12-22 · "Moji videi": mom changes a finished video in her own app, soft dark mode (Block 7.2, D23, E27)
+
+| | |
+|---|---|
+| Asked by | Jure: the review page does not open for her (Tailscale is not set up and the link lives in a mail). He wants an editor in the app she already has: a timeline where she picks title, captions, sound, graphics or a sentence to cut, a change that carries its second, a general box; it must know where the title and the end are, so it does not ask about the title at the end; plus a soft dark mode that is accessible |
+| Built | `pipeline/timeline.py` (the map of a version from files the editor already writes), `server/inbox/videos_routes.py` (device token, a device sees only its own jobs), `pipeline/changes.py` (code makes title, captions, sound and removals; Hermes gets cuts, graphic text, card and general notes), worker state `rerender` (fast mix, gate, version, mail), restore; in the app `videos.py`, the fourth card, the "Moji videi" desktop shortcut (`--videos`), screens E7 and E8 (`videos.js`), soft dark and access |
+| Check | `pytest -q tests`: all pass; new `test_moji_videi.py`, `test_client_videos.py`, `test_client_ui.py` (headless Chrome, light and dark). End to end on the baby video: a local inbox with it as v1, her app's real Python side behind the page, "Beba koja spava cijelu noć" and "Glazba je preglasna" sent from the screen; the worker took `rerender`, made only the final mix, the gate passed, v2 saved: the title changed, the music in her pauses exactly 3.0 dB lower, her voice 0.0 dB different, lip sync 0 ms, 0 wrong cuts. "Vrati ovu" on v1 saved v3 byte for byte equal to v1 |
+
+Found on the way and fixed:
+- The light `--ink-2` was 4.4:1 on `--paper-2` (under AA): now `#5a675e`. The light timeline colours were under 3:1 on the track: darker now. A test keeps both themes at AA.
+- A title longer than 40 letters would have failed the gate (decision schema): her screen counts down from 40 and the server refuses longer ones in her words.
+- Restoring an older version with other cuts would have mixed its captions over layers cut for the newer one: restore removes the stale layers, so the next change renders in full.
+- A general note was listed to Hermes at 0:00 with the first sentence's words: it is now "whole video".
+- Versions made by code say `by: code`; the older versions list shows her own changes as the note.

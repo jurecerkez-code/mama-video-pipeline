@@ -52,7 +52,7 @@ Each step is one block. The full "how" for every step (machine, your part, the a
 | 27 | [6.3 Install at mom's](BUILD_GUIDE.md#block-63-install-at-moms) | set up at mom's | you | **E2E 5**: she does it alone |
 | | **7 · Live** | | | |
 | 28 | [7.1 Go live](BUILD_GUIDE.md#block-71-go-live) | auto mode | you | 5 good videos in a row, then auto |
-| 29 | [7.2 Mom asks for changes by replying](BUILD_GUIDE.md#block-72-mom-asks-for-changes-by-replying) | mom replies to the mail, a new version comes back | you + mom | two changes back in about 10 minutes |
+| 29 | [7.2 Mom changes a finished video in "Moji videi"](BUILD_GUIDE.md#block-72-mom-changes-a-finished-video-in-moji-videi) | mom pauses her video in her app and says what to change, a new version comes back | you + mom | two changes back as v2 with only those two different |
 
 ## Five modules, each tested alone
 

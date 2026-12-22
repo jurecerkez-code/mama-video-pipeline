@@ -13,7 +13,10 @@ import os
 import shutil
 from pathlib import Path
 
-FILES = ("config.json", "decision.json", "work/plan.json", "work/captions.json", "work/first_frame.png", "out.mp4")
+# work/graphics.json and work/audio.json since 21 Dec (D23): mom's screen reads where each graphic was drawn, and the
+# health report reads how clean the voice was
+FILES = ("config.json", "decision.json", "work/plan.json", "work/captions.json", "work/first_frame.png", "out.mp4",
+         "work/graphics.json", "work/audio.json")
 
 
 def root(job: Path) -> Path:

@@ -188,4 +188,6 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
     mount(app, con, data)
     from inbox import client_routes  # device reports and the client update (Block 5.4)
     client_routes.mount(app, con, data, device)
+    from inbox import videos_routes  # mom's "Moji videi" in her app (Block 7.2, decision D23)
+    videos_routes.mount(app, con, data, device)
     return app
