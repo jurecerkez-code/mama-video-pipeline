@@ -174,8 +174,16 @@ def task_lines(job: Path, target: int) -> list[str]:
     """The corrections block for task.md: each comment with the source second and the words spoken there."""
     lines = []
     for c in sent_for(job, target):
+        if c.get("kind") == "general":   # her general box in "Moji videi": about the whole video, no second
+            lines.append(f"- v{c['version']} whole video: [general] {c['text']}")
+            continue
         where = versions.to_source(job, c["version"], c["t"])
         src = f"source {where['src']:.2f} s" if where["src"] is not None else "source unknown"
         words = f', words: "{where["words"]}"' if where["words"] else ""
-        lines.append(f"- v{c['version']} at {clock(c['t'])} ({src}{words}): {c['text']}")
+        kind = ""
+        if c.get("kind"):
+            what = [c["kind"]] + ([f"no. {c['n']}"] if c.get("n") else []) + ([c["choice"]] if c.get("choice") else [])
+            kind = f"[{' '.join(map(str, what))}] "
+        done = " (already changed by code in config.json: keep it)" if c.get("done_by") == "code" else ""
+        lines.append(f"- v{c['version']} at {clock(c['t'])} ({src}{words}): {kind}{c.get('line') or c['text']}{done}")
     return lines

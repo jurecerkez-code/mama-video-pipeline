@@ -15,7 +15,7 @@ nutricentarzg.com, mom's own site. Its `:root` variables and font were read from
 | `--rule` | `rgba(20, 35, 26, 0.12)` | 1 px ring around cards and fields (as `box-shadow: 0 0 0 1px`) |
 | `--rule-strong` | `rgba(20, 35, 26, 0.24)` | hover ring, arrow circle, dashed drop line |
 | `--ink` | `#14231a` | text |
-| `--ink-2` | `#5f6c63` | secondary text (contrast about 5:1 on paper) |
+| `--ink-2` | `#5a675e` | secondary text (5.3:1 on paper, 4.8:1 on paper-2; was `#5f6c63`, under AA on paper-2) |
 | `--accent` | `#173a28` | primary button, icon circles |
 | `--accent-hover` | `#22503a` | primary button hover |
 | `--accent-ink` | `#f5f1e8` | text and icons on accent |
@@ -42,3 +42,25 @@ No stock UI patterns: no gradients, no shadows other than the 1 px ring, no emoj
 - **E4 Gotovo:** chip with a green check instead of the camera, "Hvala ti, *mama*!", line under it, "U redu". Plays a soft two tone sound once (a short WAV bundled with the app, `winsound` or the page's audio).
 
 Buttons: primary is a dark green pill, 60 px high; secondary text buttons are quiet `--ink-2` text. Focus ring 3 px `--leaf`. Every control is a real button or link with a label.
+
+## Soft dark (D23)
+
+`:root[data-theme="dark"]`. It follows Windows (`prefers-color-scheme`) until she presses the moon or sun button once; the choice is kept in `settings.json` next to the exe. Green tinted charcoal, never pure black, off white text, the same green family as the light look. `tests/unit/test_client_videos.py` checks every text pair at 4.5:1 and the timeline zones at 3:1 in both themes.
+
+| Token | Dark | Use |
+|---|---|---|
+| `--paper` | `#161b18` | window background |
+| `--paper-2` | `#232a25` | track, quote, pills |
+| `--paper-3` | `#243829` | change chips, Gotov pill |
+| `--surface` | `#1d231f` | cards, fields, buttons |
+| `--ink` / `--ink-2` | `#ece7db` / `#aab4ac` | text / secondary text |
+| `--accent` / `--accent-ink` | `#9fcf8f` / `#13211a` | primary button and its text |
+| `--leaf` | `#8fcd7c` | focus ring, done check |
+| `--danger` | `#f0a08f` | error text |
+
+The logo is a PNG with dark letters, so in dark mode it sits on a small light pill (`#f4efe4`).
+
+## Moji videi (E7, E8)
+
+- **E7:** two columns of rows: a 60 x 106 cover, the title (two lines at most), date and length, a pill with Gotov, Radim novu verziju or Jure ga gleda.
+- **E8:** the video on the left at full height (9:16, play button bottom left), the panel on the right, the timeline across the bottom. The track shows coloured zones for the title (amber), graphics (green), the product image (blue) and the booking card (terracotta), always with a legend in words; her changes are dark ticks. The panel shows only the buttons for what is on screen at the paused second, each with a dot in its zone colour. Targets are at least 48 px; Space plays and pauses, left and right move 5 s.

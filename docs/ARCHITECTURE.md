@@ -114,6 +114,11 @@ FastAPI, bound to the server's Tailscale IP only, port 8787. Every request carri
 | `POST` | `/v1/devices/report` | client version, pending packages, free disk, last log lines |
 | `GET` | `/v1/client/latest` | newest client version and its SHA 256 |
 | `GET` | `/v1/client/download/{version}` | the exe |
+| `GET` | `/v1/videos` | "Moji videi" (D23): this device's finished videos, newest first, with title, version and Gotov, Radim or Zadržan |
+| `GET` | `/v1/videos/{job}?n=` | versions, the map of version n (`pipeline/timeline.py`), her changes, whether she can change it and rounds left today |
+| `GET` | `/v1/videos/{job}/v/{n}/video`, `/cover` | that version's `out.mp4` and first frame (the app keeps a copy and plays it from disk) |
+| `POST` | `/v1/videos/{job}/changes` | `{"version", "items"}`: `pipeline/changes.submit`; `409` with a sentence for her screen when a change cannot be made |
+| `POST` | `/v1/videos/{job}/restore` | `{"version"}`: that version becomes the newest again and is mailed |
 
 Finalize is idempotent: calling it twice returns the same receipt and does not create a second job. One package is one job, whatever its kind (decision D1); a series job ends with one video per part.
 
@@ -201,7 +206,8 @@ Retries: prepare, analyze, candidates and render are tried again up to 2 times w
 | `held` | needs Jure; the reason is in `hold_reason` | Jure: `mamactl retry` or `approve` |
 | `failed` | a stage failed three times | Jure: `mamactl retry` |
 | `done` | the video was mailed | nobody, or a new version is asked for on the review page |
-| `revise` | the next version was asked for on the review page (D16), by Jure or by mom through the link in the mail; one new Hermes session with the corrections comes next, then the worker renders, gates and mails it as `v<n+1>` | worker |
+| `revise` | the next version was asked for on the review page (D16), by Jure, or by mom in "Moji videi" with a change that needs judgment (D23); one new Hermes session with the corrections comes next, then the worker renders, gates and mails it as `v<n+1>` | worker |
+| `rerender` | mom's changes in "Moji videi" that code made exactly (title, captions, sound, removing a graphic or the image, D23): no Hermes session; the worker renders (only the final mix when `config.json` says `mix_only`), runs the gate and mails `v<n+1>` | worker |
 
 Every move into `done`, `checked`, `held` or `failed` sends Jure a Telegram message with the job id and the reason.
 
@@ -243,7 +249,7 @@ received -> prepare -> analyze -> candidates -> Hermes A (decide) -> render (wor
 - Hermes A ends with `decision.json` and `config.json`; the worker renders; Hermes B checks the stills against `references/checklist.md` (D17).
 - `quality.py` measures the whole video against `assets/brand/quality.json`; the gate needs `review.json` and `quality.json` to pass (D17).
 - Brand layers (name tag, booking cards, 2 s outro, music beds) come from `assets/brand/`, checked by hash (D18). Render layers: cuts and zoom, voice, text plus brand plus mix, each reused while its inputs do not change (D18).
-- Mom's replies to a video mail become a `revise` job through the same path as the review page (D19); text changes take the fast path.
+- Mom's changes come from "Moji videi" in her app (D23, which replaces the mail replies of D19 for now): code changes go to `rerender`, the rest to `revise`, both through the same versions and gate.
 
 ## 6. Decide step: Hermes
 

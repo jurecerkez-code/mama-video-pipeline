@@ -46,7 +46,7 @@ Findings from 13 December that are rules in the code since then: the worker rend
 | 12 to 21 Dec | Now (see above) | 0.1, 5.4, 3.5, 5.3, 4.3, 6.1 | mail works; mom's app updates itself; the server heals and cleans itself; real Pocket 3 to mail; Tailscale rehearsed |
 | Christmas trip | Mom | 6.2, 6.3 | server host running at mom's, mom does it alone, shadow mode |
 | Christmas trip, remotely | Editor, Brain | 1.4 to 2.5 | brand kit and outro, fast render, Hermes in two sessions, quality card, golden videos as good as Claude's |
-| January | Factory, Live | 3.1 to 3.4, 7.1, 7.2 | auto mode; mom asks for changes by replying to the mail |
+| January | Factory, Live | 3.1 to 3.4, 7.1, 7.2 | auto mode; mom changes a video in "Moji videi" in her app |
 
 This is tight next to studies and work. Only three things need you physically in Zagreb, so do these at Christmas whatever the state of the build:
 1. **Server laptop**: HANDOVER parts A to C (Ubuntu installs itself, Tailscale logged in, repo and secrets). Part D and every later update you run from Berlin over `ssh video-server`.
@@ -283,12 +283,25 @@ Done when: she did it alone and the video arrived (in shadow mode it arrives to 
 
 Done when: 5 shadow videos in a row needed no change, and mode is `auto`.
 
-**Block 7.2 Mom asks for changes by replying** (decision D19)
-- [ ] The pipeline Gmail reads replies every 2 minutes, only from `MAIL_MOM` and only to a video mail (by `In-Reply-To`); a short confirmation mail tells her what will change, and Telegram copies it to Jure
-- [ ] A model turns her words into changes checked against the transcript (title, subtitle, a caption word, cut a sentence, trim the start or the end, another cover); text changes take the fast path of Block 1.5, the rest goes to Hermes as in D16; an unclear request gets one question back instead of a guess
-- [ ] Limits: at most 3 changes per video a day; "vrati prvu verziju" sends an earlier version; for the first weeks Jure can stop any change from Telegram
+**Block 7.2 Mom changes a finished video in "Moji videi"** (decision D23; replaces the mail replies of D19)
 
-Done when: mom replied to a video mail with two changes and the new version reached her in about 10 minutes, with only those two things different.
+Every piece has one reason, one use and one test; together they are one loop: she watches, she points at a second, code or Hermes makes exactly that, the gate checks it, and the new version comes back to the same screen.
+
+| Piece | Why it is there | How it is used | Tested by |
+|---|---|---|---|
+| `pipeline/timeline.py` map | the screen must know where the title, the graphics, the product image, the card and each sentence are, so it asks only about what is on screen | read from `versions/vN/` files the editor already writes | `test_moji_videi.py`: zones, `here()` order, the end offers no title, a version without `graphics.json` |
+| `server/inbox/videos_routes.py` | her app needs her videos without a browser or a login | device token, Tailscale only, a device sees only its own jobs | `test_moji_videi.py`: no token 401, another device 404, list, map, files, a change round trip |
+| `pipeline/changes.py` | a typed change is made exactly; only judgment goes to Hermes | title, captions, sound, graphic or image removal by code; cut, graphic text, card, general by Hermes | each kind, refusals in her words, latest version only, 3 rounds a day, no source |
+| worker state `rerender` | code changes need no Hermes session | render (fast mix when layers exist), gate, version, mail | `test_moji_videi.py`: one render with `mix_only`, then it is dropped |
+| restore | a change she does not like must be undone in one press | "Vrati ovu": the old version becomes the newest and is mailed | `test_moji_videi.py`: v3 equals v1, stale layers removed |
+| app: `videos.py`, `ui.py`, `videos.js` | the same window she knows, one more card | list, one video, panel by second, general box, confirm, sent, older versions | `test_client_videos.py`: token, copy once, broken download, cache, shortcut signal, new version once |
+| soft dark and access | she uses the laptop in the evening; text must stay readable | follows Windows, a moon button, 48 px targets, focus ring, Space and arrows | `test_client_videos.py`: AA contrast in both themes, no pure black |
+
+- [x] Map, routes, changes, `rerender`, restore, app screens, soft dark (PR "Moji videi", 22 Dec 2026)
+- [x] End to end on the baby video: her app on a local inbox, a title and a music change, the worker's fast mix, the gate and version 2 (BUILD_LOG 22 Dec)
+- [ ] On her laptop after Tailscale is set up (Block 6): `tools\update_laptop.cmd`, "Moji videi" lists her videos, one change comes back as v2 by mail to Jure; after two weeks, look at which kinds she used
+
+Done when: mom paused a finished video on her laptop, changed the title and cut one sentence, and version 2 came back to the same screen and to Jure's mail with only those two things different.
 
 ---
 

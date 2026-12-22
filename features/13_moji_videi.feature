@@ -1,0 +1,56 @@
+Feature: Mom changes a finished video in "Moji videi" in her app
+  Her own app shows her videos; she pauses where something is wrong and says what (decision D23).
+
+  @block-7.2 @client @server
+  Scenario: Her finished videos are in the app she already uses
+    Given the laptop has a device token and the server has two finished videos from it
+    When mom presses "Moji videi" on the first screen or on her desktop
+    Then she sees both videos with cover, date and "Gotov"
+    And another laptop's videos are never listed
+
+  @block-7.2 @client
+  Scenario: The panel offers only what is on screen
+    Given mom watches a video with a title, one graphic and the booking card
+    When she pauses while the title is on screen
+    Then she is offered "Naslov", "Titlovi", "Izreži ovu rečenicu" and "Zvuk"
+    When she pauses on the booking card at the end
+    Then she is offered "Kraj videa" and not "Naslov"
+
+  @block-7.2 @server
+  Scenario: A title and a music change come back in minutes without Hermes
+    Given mom changed the title and pressed "Glazba je preglasna"
+    When she sends the changes
+    Then the worker makes only the final mix again, runs the gate and saves version 2
+    And version 2 differs only in the title and the music level
+
+  @block-7.2 @server
+  Scenario: A cut goes to Hermes with its second and its words
+    Given mom chose "Izreži ovu rečenicu" on a sentence and wrote a general note
+    When she sends the changes
+    Then one Hermes session gets the sentence, its source second and the note as "whole video"
+    And code changes sent with it are already made
+
+  @block-7.2 @server
+  Scenario: Limits keep it safe
+    Given three rounds of changes to the same video today
+    When she sends a fourth
+    Then she reads that she can send new ones tomorrow and nothing changes
+
+  @block-7.2 @client @server
+  Scenario: A version she does not like comes back in one press
+    Given version 2 is the newest
+    When she opens "Starije verzije" and presses "Vrati ovu" twice on version 1
+    Then version 1 is saved as version 3 and mailed
+
+  @block-7.2 @client
+  Scenario: Readable in the evening
+    Given Windows is in dark mode
+    When the app opens
+    Then it is soft dark, every text is at least 4.5:1 and the timeline zones 3:1
+    And pressing the sun keeps it light from then on
+
+  @block-7.2 @client @manual
+  Scenario: On her laptop
+    Given Tailscale is set up on mom's laptop and the server
+    When mom opens "Moji videi" and changes the title of a finished video
+    Then version 2 reaches Jure's mail and plays in "Moji videi"

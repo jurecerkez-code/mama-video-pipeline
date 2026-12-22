@@ -83,6 +83,40 @@ Gumb: U redu
 Naslov: **Laptop ima malo slobodnog mjesta**
 Tekst: Javi Juri. Snimke su i dalje na kameri.
 
+## E7 Moji videi
+Kartica na prvom ekranu: Moji videi / Pogledaj i promijeni gotove.
+Prečac na radnoj površini: Moji videi (otvara isti prozor na ovom ekranu).
+Naslov: Moji videi
+Učitavanje: Učitavam tvoje videe…
+Prazno: Još nema gotovih videa. Kad pošalješ snimke, video će se pojaviti ovdje.
+Novi video: Gotov je novi video: {naslov}
+Stanje: Gotov / Radim novu verziju / Jure ga gleda
+Bez servera: Ovaj laptop nije spojen na server. Javi Juri.
+Greška: {rečenica sa servera} [Probaj ponovno]
+
+## E8 Jedan video
+Iznad videa: {naslov videa} · Verzija {n} (ili: Starija verzija {n} od {zadnja})
+Dok gleda: Zaustavi video gdje želiš nešto promijeniti / Ponudit ću ti samo ono što je u tom trenutku na videu.
+Općenito o videu: [polje: npr. Sve je super, samo malo brže] [Dodaj]
+Zaustavljeno: Na {m:ss} / Što želiš promijeniti?
+Gumbi (samo oni koji su na ekranu u toj sekundi): Naslov / Grafika / Slika proizvoda / Kraj videa / Titlovi / Izreži ovu rečenicu / Zvuk
+Naslov: Novi naslov [polje, najviše 40 slova] / ispod: Još {n} slova / greška: Upiši novi naslov.
+Titlovi: Napiši rečenicu točno kako treba pisati. / greške: Upiši kako rečenica treba pisati. / Rečenica je ista kao prije.
+Izreži: {rečenica} / Ova rečenica izlazi iz videa. [polje: Zašto, ako želiš]
+Zvuk: Glazba je preglasna / Glazba je pretiha / Čuje se šum [polje: Još nešto o zvuku, ako želiš]
+Grafika: Makni grafiku / Promijeni tekst [polje: Što treba pisati]
+Slika proizvoda: Makni sliku / Nešto drugo
+Kraj videa: [polje: Što treba promijeniti na kraju]
+Gumbi obrasca: Odustani / Spremi; ispod gumba: Nastavi gledati
+Popis: Tvoje promjene; uz svaku × (Ukloni promjenu)
+Dno: Natrag / Starije verzije / Pošalji promjene
+Ne može se mijenjati: Ovo je starija verzija. Promjene se šalju na zadnju verziju. / Upravo radim novu verziju. Promjene možeš poslati kad bude gotova. / Danas su poslane već tri runde promjena. Sutra možeš poslati nove.
+Potvrda: Ovo šaljem / Ostalo u videu ostaje kako je. [Natrag] [Pošalji]
+Poslano: Poslano / Nova verzija stiže za nekoliko minuta. Dobit ćeš i mail. (samo naslov, titlovi, zvuk, micanje) ili Nova verzija stiže za otprilike pola sata. Dobit ćeš i mail. [U redu]
+Starije verzije: Svaka verzija ostaje spremljena. Možeš je pogledati ili vratiti. / Verzija {n} (zadnja) / {datum} · {tvoje promjene ili bilješka} [Pogledaj] [Vrati ovu → Sigurno vrati?]
+Vraćeno (naslov ekrana): Vraćeno / Verzija {n} je opet zadnja. Dobit ćeš je i na mail.
+Tamni način (gumb s mjesecom ili suncem): Tamni način / Svijetli način
+
 ## Mailovi mami
 
 Gotov video (jedan video ili recept)
