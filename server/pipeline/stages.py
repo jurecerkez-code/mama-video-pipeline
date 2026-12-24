@@ -85,11 +85,12 @@ def hermes_env() -> dict:
     return e
 
 
-def run_editor(job: Path, *args: str, log: Path | None = None, timeout: int = 1800) -> str:
+def run_editor(job: Path, *args: str, log: Path | None = None, timeout: int = 1800, env: dict | None = None) -> str:
     cmd = [editor_python(), str(EDITOR), *args]
     line = "$ " + " ".join(cmd) + "\n"
     print(line, flush=True)
-    r = subprocess.run(cmd, cwd=job, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=clean_env())
+    r = subprocess.run(cmd, cwd=job, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                       env={**clean_env(), **(env or {})})
     out = line + (r.stdout or "") + (r.stderr or "")
     if log:
         with open(log, "a", encoding="utf-8") as f:
@@ -371,8 +372,27 @@ def prepare(job: Path, con=None) -> None:
         db.set_state(con, job.name, "prepared")
 
 
+def glossary(job: Path) -> Path:
+    """work/glossary.txt: what the transcription may expect to hear. Her usual words, the longer words of her own text for this
+    video (a recipe names pirova krupica and makadamije, which Whisper alone writes as something else), and the right form
+    of words mom corrected before. Whisper reads about 220 tokens, so it stays short."""
+    m = manifest_of(job)
+    try:
+        usual = Path(config.load().get("WHISPER_GLOSSARY") or "").read_text(encoding="utf-8").strip()
+    except OSError:
+        usual = "Inzulinska rezistencija, prehrana, salo, šećer, nutricentarzg.com"
+    pril = job / "package" / "prilozi"
+    text = " ".join([*(m.get("scripts") or []), m.get("name") or "", *(p.read_text(encoding="utf-8", errors="ignore") for p in sorted(pril.glob("*.txt")))])
+    seen: dict[str, None] = {}
+    for w in [*notebook.glossary(job.parents[1]).values(), *re.findall(r"[a-zčćđšž]{5,}", text.lower())]:
+        seen.setdefault(w)
+    p = job / "work" / "glossary.txt"
+    p.write_text((usual[:220] + (". " + ", ".join(list(seen)[:40]) if seen else ""))[:600] + ".", encoding="utf-8")
+    return p
+
+
 def analyze(job: Path, con=None) -> None:
-    run_editor(job, "analyze", "src.mp4", log=job / "work" / "stage.log", timeout=7200)
+    run_editor(job, "analyze", "src.mp4", log=job / "work" / "stage.log", timeout=7200, env={"WHISPER_GLOSSARY": str(glossary(job).resolve())})
     if series.is_package(job):
         return              # its parts are transcribed as their own videos; this transcript only divides them
     hints.write(job / "work")   # E22: where she lists, counts steps, says a number or warns

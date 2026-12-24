@@ -193,6 +193,47 @@ def holes(reg, words, min_dur=1.0, cover=0.35):
     return found
 
 
+# What Whisper writes over kitchen noise and silence and she never says (22 Dec 2026: 7 times in one recipe).
+INVENTED = re.compile(r"^\W*(hvala (vam )?što pratite( (naš )?kanal)?|(pogledajte|pratite)( na)? naš(oj)? kanal\w*|(na )?našo?j? kanal\w*|"
+                      r"idemo kod videa|titl\w+( \w+){0,2}|prijevod( \w+){0,3}|(ću\W*){2,}|m{3,})\W*$", re.I)
+
+
+def invented(words):
+    return bool(INVENTED.match(" ".join(w["w"] for w in words)))
+
+
+def fill_holes(reg, out, hear):
+    """E17, E38: phrases Whisper invents go, and a speech region with almost no words in it is heard again on its own, in
+    windows of at most 15 s without the loudness step (a long or loud window invents phrases). The second hearing replaces
+    the first only where it found more words, so no sentence stands there twice."""
+    words = [w for seg in out if not invented(seg["words"]) for w in seg["words"]]
+    gone = sum(len(seg["words"]) for seg in out) - len(words)
+    if gone: print(f"izmišljeno, izbačeno {gone} riječi")
+    for a, b in holes(reg, words):
+        n = max(1, int(np.ceil((b - a) / 15)))
+        for k in range(n):
+            x, y = a + k * (b - a) / n, a + (k + 1) * (b - a) / n
+            try: fresh = hear(max(0.0, x - 0.2), y + 0.2)
+            except Exception as exc:  # noqa: BLE001 - a hole is not a reason to lose the whole transcript
+                print(f"rupa {x:.1f}-{y:.1f} nije prepisana: {exc}"); continue
+            sent, part = [], []
+            for w in fresh:                       # an invented sentence may stand beside a real one
+                part.append(w)
+                if w["w"][-1:] in ".?!": sent.append(part); part = []
+            fresh = [w for s in sent + [part] if s and not invented(s) for w in s]
+            had = [w for w in words if x <= (w["s"] + w["e"]) / 2 < y]
+            if len(fresh) > len(had):
+                words = [w for w in words if not x <= (w["s"] + w["e"]) / 2 < y] + fresh
+                print(f"rupa {x:.1f}-{y:.1f}: prepisano {len(fresh)} riječi (prije {len(had)})")
+    words.sort(key=lambda w: w["s"])
+    segs, cur = [], []
+    for k, w in enumerate(words):
+        cur.append(w)
+        if w["w"][-1:] in ".?!" or k + 1 == len(words) or words[k + 1]["s"] - w["e"] > 1.0:
+            segs.append({"text": " ".join(x["w"] for x in cur), "words": cur}); cur = []
+    return segs
+
+
 def analyze(src):
     from faster_whisper import WhisperModel   # pip install --break-system-packages faster-whisper
     os.makedirs("work", exist_ok=True)
@@ -214,20 +255,10 @@ def analyze(src):
     for s in segs:
         out.append({"text": s.text, "words": [{"w": w.word.strip(), "s": w.start, "e": w.end, "p": w.probability} for w in s.words]})
         print(f"[{s.start:6.2f}-{s.end:6.2f}]" + " ".join(f"{w.word.strip()}" + (f"(?{w.probability:.2f})" if w.probability < 0.8 else "") for w in s.words))
-    # E17: a speech region with almost no words in it is transcribed again on its own slice.
-    for a, b in holes(reg, [w for seg in out for w in seg["words"]]):
-        end = min(b, a + 60)  # keep one retry bounded
-        try:
-            again, _ = m.transcribe(pcm(src, ss=a, t=end - a, af="loudnorm"), language="hr", word_timestamps=True,
-                                    beam_size=5, condition_on_previous_text=False, initial_prompt=prompt)
-        except Exception as exc:  # noqa: BLE001 - a hole is not a reason to lose the whole transcript
-            print(f"rupa {a:.1f}-{end:.1f} nije prepisana: {exc}")
-            continue
-        fresh = [{"w": w.word.strip(), "s": w.start + a, "e": w.end + a, "p": w.probability}
-                 for seg2 in again for w in seg2.words]
-        if fresh:
-            print(f"rupa {a:.1f}-{end:.1f}: prepisano {len(fresh)} riječi")
-            out.append({"text": " ".join(w["w"] for w in fresh), "words": fresh})
+    out = fill_holes(reg, out, lambda a, b: [
+        {"w": w.word.strip(), "s": w.start + a, "e": w.end + a, "p": w.probability}
+        for seg in m.transcribe(pcm(src, ss=a, t=b - a), language="hr", word_timestamps=True, beam_size=5,
+                                condition_on_previous_text=False, initial_prompt=prompt)[0] for w in seg.words])
     out.sort(key=lambda seg: seg["words"][0]["s"] if seg["words"] else 0.0)
     json.dump(out, open("work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
@@ -613,6 +644,18 @@ def make_music(path, dur):
 
 
 # ---------------------------------------------------------------- intro overlay (= the cover)
+def keep_together(title):
+    """The title in pieces a line may break between: "5 + 5" and "200 g" stay on one line."""
+    out = []
+    for w in title.split():
+        sign = not re.search(r"\w", w)
+        if out and (sign or not re.search(r"\w", out[-1][-1:]) and out[-1][-1:] in "+=≠<>/&" or
+                    re.fullmatch(r"\d+([.,]\d+)?", out[-1].split()[-1]) and w.lower().strip(".,!?") in ("g", "kg", "ml", "dl", "kcal", "%", "mg")):
+            out[-1] += " " + w
+        else: out.append(w)
+    return out
+
+
 def intro_png(cfg, path):
     """Transparent 1080x1920 overlay for the first seconds: soft dark band, big hook, green sub pill, food tags.
     cfg intro: {"title", "sub", "y" (top of hook, default 860), "until_word", "tags": [{"text","x","y","color","note"}]}"""
@@ -627,7 +670,7 @@ def intro_png(cfg, path):
     size = it.get("size", 116)
     while True:
         f = F("Black", size); lines, cur = [], ""
-        for w in it["title"].split():
+        for w in keep_together(it["title"]):
             t = (cur + " " + w).strip()
             if d.textlength(t, font=f) <= 980 or not cur: cur = t
             else: lines.append(cur); cur = w
@@ -1291,16 +1334,18 @@ def _piece(p):
     {"talk": [s, e], "insert": {"src", "from", "to", "hflip"}}   E18: picture from another clip, sound from the talk
     {"talk": [s, e], "speed": 2.5}                E10: the piece plays 2.5x, its sound time-stretched quieter
     {"talk": [s, e], "whole": true}               E9: no pause is taken out of it (she pours, stirs, shows); sped is always whole
+    "mute": true on any of them                   E38: its sound is silence (somebody coughs over a shot of the plate); the music stays
 
     Camera clips are mirrored (E14), so an insert is mirrored by default; pass hflip: false for footage that is not.
     """
     if isinstance(p, (list, tuple)):
-        return {"talk": [float(p[0]), float(p[1])], "insert": None, "speed": 1.0, "whole": False}
+        return {"talk": [float(p[0]), float(p[1])], "insert": None, "speed": 1.0, "whole": False, "mute": False}
     talk = p.get("talk") or [p.get("s"), p.get("e")]
     if not talk or talk[0] is None:
         raise SystemExit(f"piece bez vremena: {p}")
     return {"talk": [float(talk[0]), float(talk[1])], "insert": p.get("insert"),
-            "speed": float(p.get("speed") or 1.0), "whole": bool(p.get("whole")) or float(p.get("speed") or 1.0) != 1.0}
+            "speed": float(p.get("speed") or 1.0), "whole": bool(p.get("whole")) or float(p.get("speed") or 1.0) != 1.0,
+            "mute": bool(p.get("mute"))}
 
 
 def _atempo(f: float) -> str:
@@ -1345,6 +1390,7 @@ def assemble(base, out, segs):
             flip = "hflip," if insert.get("hflip", True) else ""
             ins, a = ["-ss", f"{insert['from']}", "-t", f"{dur + 0.2}", "-i", insert["src"]] + ins, 1
         slow = f"{_atempo(speed)},volume=0.4," if speed != 1.0 else ""
+        if piece["mute"]: slow += "volume=0,"
         part = f"{out}/work/piece_{k:03d}.mov"
         run(["ffmpeg", "-nostdin", "-v", "error", "-y"] + ins + ["-filter_complex",
              f"[0:v]{fit},{flip}{pace}fps={FPS},tpad=stop_mode=clone:stop=4,format=yuv420p,trim=end_frame={n},setpts=PTS-STARTPTS[v];"
@@ -1370,7 +1416,7 @@ def assemble(base, out, segs):
         s, e = piece["talk"]
         speed = piece["speed"]
         conv = (lambda t: (t - s) / speed + off)
-        for w in said:
+        for w in [] if piece["mute"] else said:
             mid = (w["s"] + w["e"]) / 2
             here = s <= mid <= e
             if not here and not any(a <= mid <= b for a, b in spans):
@@ -1380,7 +1426,7 @@ def assemble(base, out, segs):
                 a, b = max(0.0, conv(w["s"])), conv(w["e"])
                 if speed != 1.0: a, b = max(off, a), min(off + outs[k], b)
                 words.append({**w, "s": a, "e": max(a + 0.02, b)})
-        for a, b in rg["regions"]:
+        for a, b in [] if piece["mute"] else rg["regions"]:
             a2, b2 = max(a, s), min(b, e)
             if b2 - a2 > 0.1:
                 regs.append([conv(a2), conv(b2)])
