@@ -144,3 +144,41 @@ def test_a_muted_piece_has_no_sound_and_no_words(job):
     assert [w["w"] for w in words] == ["Dobar", "dan."]
     a = ed.pcm("asm/src.mov")
     assert np.abs(a[int(2 * 16000):int(6 * 16000)]).max() < 1e-4 < np.abs(a[:16000]).max()
+
+
+# --- E39: a comma after every word --------------------------------------------------------------------------------------
+COPIED = "Prije, nekoliko, desetljeća, jedno, je, istraživanje, optužilo, masti, za, bolesti, srca, savjet, je, bio, okrenite, se."
+
+
+def test_a_comma_after_every_word_is_heard_again():
+    asked = []
+    good = "Prije nekoliko desetljeća jedno je istraživanje optužilo masti za bolesti srca. Savjet je bio okrenite se."
+    out = [{"text": COPIED, "words": said(COPIED)}]
+    got = ed.unlist(out, lambda a, b: asked.append((a, b)) or said(good))
+    assert len(asked) == 1 and " ".join(w["w"] for w in got[0]["words"]) == good
+
+
+def test_when_the_second_hearing_is_no_better_only_the_commas_go():
+    for second in (said(COPIED), [], said("Hvala što pratite kanal")):
+        got = ed.unlist([{"text": COPIED, "words": said(COPIED)}], lambda a, b, s=second: s)
+        assert " ".join(w["w"] for w in got[0]["words"]) == COPIED.replace(",", "")
+
+
+def test_a_real_list_keeps_its_commas():
+    for t in ("Bademi, makadamija, lješnjaci, orasi, indijski oraščići, sezam.",
+              "Nalazi se u lisnatom tijestu, kupovnim keksima, čipsu i gotovim jelima.",
+              "Marelice, šljive, smokve, brusnice, grožđice, datulje, kruške."):
+        assert not ed.listed(said(t)), t
+
+
+SWALLOWED = ("Znate svi da je maslinovo ulje zdravo, nemoj, kuhati, njemu, postat, toksično, idemo, razjasniti, ekstra, djevičansko, mnogi, "
+             "uzimaju, čistog, žlicu, izravnu, potporu, zdravlju.")
+
+
+def test_swallowed_small_words_are_heard_again_and_a_long_real_list_stays():
+    """Series of 24 Dec, part 2: the first 30 s lost "na", "to", "zato ga". No comma stood after a small word."""
+    whole = "Znate svi da je maslinovo ulje zdravo. Nemoj kuhati na njemu, postat će toksično. Idemo to razjasniti. Zato ga mnogi uzimaju čistog na žlicu."
+    seg = {"text": SWALLOWED, "words": said(SWALLOWED)}
+    assert ed.listed(seg["words"]) and not ed.copied(seg["words"])
+    assert " ".join(w["w"] for w in ed.unlist([seg], lambda a, b: said(whole))[0]["words"]) == whole
+    assert ed.unlist([seg], lambda a, b: said(SWALLOWED)) == [seg], "heard the same twice: she counts, the commas stay"

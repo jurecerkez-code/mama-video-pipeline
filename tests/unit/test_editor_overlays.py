@@ -53,3 +53,27 @@ def test_the_hook_never_lies_on_her_chin():
     assert mv.hook_below(1280, (347, 858, 290, 395), 1080, 1920) == 1280
     assert mv.hook_below(860, (167, 361, 146, 203), 540, 960) == 1138, "a smaller source, the same picture"
     assert mv.hook_below(900, (300, 1000, 300, 420), 1080, 1920) == mv.HOOK_LOWEST
+
+
+def test_the_series_label_never_lies_on_her_mouth(monkeypatch):
+    """E40. First series Hermes edited, 24 Dec: the hook at 1170 was right, "PROBAVA 1/4" above it lay on her chin (1143)."""
+    import numpy as np
+    mv, box = editor(), (493, 750, 272, 393)
+
+    class Det:
+        def setInputSize(self, _): pass
+        def detect(self, _): return 1, np.array([box], float)
+
+    class Cv2:
+        IMREAD_COLOR = 1
+        imdecode = staticmethod(lambda *_: np.zeros((1920, 1080, 3), np.uint8))
+    monkeypatch.setattr(mv, "get_cv2", lambda: Cv2)
+    monkeypatch.setattr(mv, "yunet", lambda _: Det())
+    monkeypatch.setattr(mv, "frame", lambda *_: b"x")
+    tag = {"text": "PROBAVA 1/4", "x": 540, "y": 1060}
+    cfg = {"src": "a", "start": 0, "series": "PROBAVA 1/4", "intro": {"y": 1170, "tags": [tag]}}
+    mv.clear_chin(cfg)
+    assert cfg["intro"]["y"] == 1241 and tag["y"] == 1153, "the label starts 10 px under her chin, the hook under the label"
+    alone = {"src": "a", "start": 0, "intro": {"y": 1170, "tags": []}}
+    mv.clear_chin(alone)
+    assert alone["intro"]["y"] == 1170

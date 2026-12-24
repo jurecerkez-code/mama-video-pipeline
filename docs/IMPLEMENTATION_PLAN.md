@@ -32,6 +32,8 @@ Now order: 2.2, 2.4, 1.4, 3.5, 6.1, 4.3
 
 State on 21 Dec: day 1 done; day 2 done with E23 (21 Dec); day 3 partly (graphics are a step, places for graphics come from code, chat only text moved to `references/`); day 4 not started (needs mom's approval in Zagreb); day 5 done but the watchdog and the weekly report; day 6 done in CI; day 7 not started. Never run yet: a real mail, Pocket 3 to mail, the Tailscale rehearsal, `mamactl selftest` with a real clip. On the trip Jure's Windows laptop is the server until the mini PC arrives.
 
+State on 24 Dec: day 7 done on Jure's laptop with mom's real clips and Hermes: a recipe and a series passed the gate by themselves (BUILD_LOG 24 Dec). First release of the app and first version of the server exist. Open: the server itself (used ThinkPad instead of the Mac mini, POSTAVLJANJE), a real mail, Pocket 3, mom's opinion.
+
 In Zagreb: Blocks 6.2 and 6.3 (server laptop, mom's laptop, camera), mom approves the outro. Open: which old laptop becomes the server (Jure asks his brother by about 18 Dec).
 
 Findings from 13 December that are rules in the code since then: the worker renders and mails (`stages.render`, `pipeline/send.py`); a render never runs inside a session; the cover is judged on frame zero of `out.mp4`; the inbox and the uploader restart after a Windows Update restart; `start` comes from the job's own transcript.

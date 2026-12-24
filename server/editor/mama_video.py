@@ -202,6 +202,44 @@ def invented(words):
     return bool(INVENTED.match(" ".join(w["w"] for w in words)))
 
 
+# A list never has a comma after one of these, so three of them mean Whisper writes in the look of the word list it was given
+# ("Prije, nekoliko, desetljeća, jedno, je, istraživanje", series of 24 Dec 2026).
+SMALL = {"je", "su", "se", "sam", "si", "smo", "ste", "i", "a", "u", "na", "za", "od", "do", "s", "sa", "iz", "o", "po", "da", "ne", "bi", "nam", "vam", "kao"}
+
+
+def commas(words): return [w["w"][:-1].lower() for w in words if w["w"][-1:] == ","]
+
+
+def copied(words):
+    """Whisper put a comma after every word, the small ones too."""
+    c = commas(words)
+    return len(words) >= 6 and len(c) > 0.6 * len(words) and sum(x in SMALL for x in c) >= 3
+
+
+def listed(words):
+    """A sentence that looks like the list: every word has its comma, or nearly every word of a long one. In the second case
+    Whisper swallowed the small words ("mnogi, uzimaju, čistog, žlicu" for "zato ga mnogi uzimaju čistog na žlicu")."""
+    return copied(words) or (len(words) >= 12 and len(commas(words)) > 0.5 * len(words))
+
+
+def unlist(out, hear):
+    """E39: such a sentence is heard again without the word list. When that does not help, its commas go: one caption per
+    word is worse than a sentence without a comma."""
+    done = []
+    for seg in out:
+        ws = seg["words"]
+        if not listed(ws): done.append(seg); continue
+        try: fresh = [w for w in hear(max(0.0, ws[0]["s"] - 0.2), ws[-1]["e"] + 0.2) if w["w"]]
+        except Exception as exc:  # noqa: BLE001 - the first hearing still has the words
+            print(f"zarezi {ws[0]['s']:.1f}-{ws[-1]['e']:.1f}: {exc}"); fresh = []
+        if len(fresh) < 0.8 * len(ws) or listed(fresh) or invented(fresh):
+            if not copied(ws): done.append(seg); continue      # perhaps she really counts twelve things
+            fresh = [{**w, "w": w["w"].rstrip(",") if k + 1 < len(ws) else w["w"]} for k, w in enumerate(ws)]
+        print(f"zarez iza svake riječi {ws[0]['s']:.1f}-{ws[-1]['e']:.1f}: prepisano ponovno, {len(fresh)} riječi")
+        done.append({"text": " ".join(w["w"] for w in fresh), "words": fresh})
+    return done
+
+
 def fill_holes(reg, out, hear):
     """E17, E38: phrases Whisper invents go, and a speech region with almost no words in it is heard again on its own, in
     windows of at most 15 s without the loudness step (a long or loud window invents phrases). The second hearing replaces
@@ -246,8 +284,11 @@ def analyze(src):
     m = WhisperModel(os.environ.get("WHISPER_MODEL") or "large-v3", device="cpu", compute_type="int8",
                      cpu_threads=int(os.environ.get("WHISPER_THREADS") or min(10, os.cpu_count() or 2)))
     gloss = os.environ.get("WHISPER_GLOSSARY")
-    prompt = (open(gloss, encoding="utf-8").read().strip() if gloss and os.path.exists(gloss)
-              else "Inzulinska rezistencija, prehrana, salo, šećer, nutricentarzg.com")
+    lines = open(gloss, encoding="utf-8").read().strip().splitlines() if gloss and os.path.exists(gloss) else []
+    prompt = lines[0] if lines else "Inzulinska rezistencija, prehrana, salo, šećer, nutricentarzg.com"
+    # The words of her own text (second line) only help the second hearing of a hole. In the first hearing Whisper copied
+    # them: 77 words at 0.88 with the list, 89 at 0.97 without it, on the same 45 s (24 Dec 2026).
+    words = " ".join(lines) or prompt
     # feed a numpy array: passing a path breaks on this PyAV version
     segs, _ = m.transcribe(pcm(src, af="loudnorm"), language="hr", word_timestamps=True, beam_size=5,
                            condition_on_previous_text=False, initial_prompt=prompt)
@@ -255,10 +296,11 @@ def analyze(src):
     for s in segs:
         out.append({"text": s.text, "words": [{"w": w.word.strip(), "s": w.start, "e": w.end, "p": w.probability} for w in s.words]})
         print(f"[{s.start:6.2f}-{s.end:6.2f}]" + " ".join(f"{w.word.strip()}" + (f"(?{w.probability:.2f})" if w.probability < 0.8 else "") for w in s.words))
-    out = fill_holes(reg, out, lambda a, b: [
+    hear = lambda a, b, hint=words: [
         {"w": w.word.strip(), "s": w.start + a, "e": w.end + a, "p": w.probability}
         for seg in m.transcribe(pcm(src, ss=a, t=b - a), language="hr", word_timestamps=True, beam_size=5,
-                                condition_on_previous_text=False, initial_prompt=prompt)[0] for w in seg.words])
+                                condition_on_previous_text=False, initial_prompt=hint)[0] for w in seg.words]
+    out = fill_holes(reg, unlist(out, lambda a, b: hear(a, b, None)), hear)
     out.sort(key=lambda seg: seg["words"][0]["s"] if seg["words"] else 0.0)
     json.dump(out, open("work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
@@ -975,26 +1017,31 @@ def frame(src, t):
 HOOK_GAP, HOOK_LOWEST = 10, 1300     # E29: output pixels under her chin, and the lowest top of the hook
 
 
-def hook_below(y, box, sw, sh):
-    """E29: the top of the hook, moved down when it would lie on her chin; never moved up."""
+LABEL_UP = 88      # E40: "PROBAVA 1/4" stands this far above the hook when there is little room under her chin
+
+
+def hook_below(y, box, sw, sh, label=False):
+    """E29: the top of the hook, moved down when it would lie on her chin; never moved up. E40: with room for the label."""
     k = max(W / sw, H / sh); chin = (box[1] + box[3]) * k - (sh * k - H) / 2
-    return int(round(min(max(y, chin + HOOK_GAP), max(y, HOOK_LOWEST))))
+    return int(round(min(max(y, chin + HOOK_GAP + (LABEL_UP if label else 0)), max(y, HOOK_LOWEST))))
 
 
 def clear_chin(cfg):
     """E29: Hermes chooses the hook, code measures her chin on the cover frame. No clear face: the hook stays."""
     it = cfg.get("intro")
     if not it: return
+    label = next((t for t in it.get("tags") or [] if cfg.get("series") and t.get("text") == cfg["series"]), None)
     try:
         cv2 = get_cv2(); det = yunet(cv2)
         img = cv2.imdecode(np.frombuffer(frame(cfg["src"], cfg["start"]), np.uint8), cv2.IMREAD_COLOR)
         det.setInputSize((img.shape[1], img.shape[0])); _, f = det.detect(img)
         if f is None: return
-        y = it.get("y", 860); new = hook_below(y, f[0][:4], img.shape[1], img.shape[0])
+        y = it.get("y", 860); new = hook_below(y, f[0][:4], img.shape[1], img.shape[0], bool(label))
     except Exception as exc:  # noqa: BLE001 - the check must never stop a render
         print(f"hook: her chin was not measured ({exc})"); return
     if new != y:
-        it["y"] = new; print(f"hook moved from {y} to {new}: it lay on her chin")
+        it["y"] = new; print(f"hook moved from {y} to {new}: {'the series label' if label else 'it'} lay on her chin")
+        if label: label["y"] = new - LABEL_UP
 
 
 CARD_H = 256       # height of the booking card, book_card_png

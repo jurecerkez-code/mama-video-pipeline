@@ -107,6 +107,18 @@ def on_screen(cfg: dict, dec: dict, shown: list[dict]) -> list[str]:
     return out + list(texts(cfg.get("graphics") or []))
 
 
+def lone_texts(cfg: dict) -> list[str]:
+    """What stands on the picture by itself, one line each: title, the line under it, boxes, cards ("60 % masnoća u mozgu")."""
+    out = [str(cfg.get("title", "")), str(cfg.get("subtitle", ""))]
+    out += [str(n.get("text", "")).replace("\\N", " ") for n in cfg.get("notes") or [] if isinstance(n, dict)]
+    out += [str(t.get("text", "")) for t in (cfg.get("intro") or {}).get("tags") or [] if t.get("text") != cfg.get("series")]
+    for g in cfg.get("graphics") or []:
+        for part in [g, g.get("left"), g.get("right"), *(g.get("items") or [])] if isinstance(g, dict) else []:
+            if isinstance(part, dict):
+                out.append(" ".join(str(part[k]) for k in ("big", "unit", "text") if part.get(k)))
+    return [x for x in out if x.strip()]
+
+
 def dropped(cfg: dict, t: dict) -> bool:
     return any(a <= (t["s"] + t["e"]) / 2 <= b for a, b in cfg.get("drop") or [])
 
@@ -129,12 +141,16 @@ def doubts(job: Path, env: dict) -> list[str]:
     try:
         cfg, dec = (json.loads((job / n).read_text(encoding="utf-8")) for n in ("config.json", "decision.json"))
         shown = [t for t in apply_fixes(keep_words(cfg, transcript_words(job)), cfg.get("fixes") or []) if not dropped(cfg, t)]
-        odd = words.misheard(" ".join(t["w"] for t in shown), confirmed(job, dec, env), env)
+        said = " ".join(t["w"] for t in shown)
+        odd = words.misheard(said, confirmed(job, dec, env), env)
+        texts = words.screen(said, lone_texts(cfg), env)
     except (llm.ModelUnavailable, OSError, ValueError, KeyError, TypeError) as exc:
         print(f"[{job.name}] titlovi nisu dodatno pročitani: {exc}", flush=True)
         return []
     return [f"možda krivo čuta riječ: \"{x['word']}\", možda \"{x['should_be']}\" ({x['why']}). Ako je krivo, ispravi u fixes; "
-            f"ako je dobro, dodaj je u checked_words" for x in odd]
+            f"ako je dobro, dodaj je u checked_words" for x in odd] + \
+           [f"natpis na slici \"{x['text']}\": {x['why']}, možda \"{x['should_be']}\". Ispravi ga i u decision.json i u config.json, ili u "
+            f"notes_for_jure napiši zašto je dobar" for x in texts]
 
 
 def check_decision(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
@@ -199,6 +215,9 @@ def check_decision(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     if strange:
         reasons.append("nema u hrvatskom rječniku: " + ", ".join(strange[:12]) + ". Krivo napisanu ispravi u fixes (ili u "
                        "naslovu i natpisu), točnu dodaj u checked_words")
+    wrong = [w for w in words.misspelt(on_screen(cfg, dec, shown), sure) if w not in strange]
+    if wrong:
+        reasons.append("krivo napisano (d, z i b ispred p, t, k pišu se t, s, p: potkožno, ispekao, optužilo): " + ", ".join(wrong[:12]))
     again = corrections.glossary(job.parents[1])
     for t in shown:
         w = t["w"].strip("\"„“.,:;?!").lower()

@@ -4,6 +4,8 @@ touching it: package, series split, Hermes, the check before the render, render,
 data folder and its own Hermes profile (mama-test), as in try_hermes.py.
 
     python tools/try_jobs.py <folder> [name ...]        for example %USERPROFILE%\\golden\\proba
+    python tools/try_jobs.py <folder> --nastavi         goes on with the last, interrupted try and the code as it is now: a
+                                                        rendered video is measured and judged again, nothing is made twice
 
 Every subfolder with a posao.json is one job, in the order of their names (or of the names given):
     {"kind": "series", "name": "Probava", "parts": 4, "script": "...", "clips": ["../../series-1/clips/a.mp4", ...],
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import shutil
 import sys
 import time
@@ -28,11 +31,15 @@ ROOT = Path(__file__).resolve().parents[1]
 LIMIT_S = 8 * 3600
 
 
+def job_id(name: str) -> str:
+    return "PROBA-" + name.upper().replace(" ", "-").replace("_", "-")
+
+
 def package(home: Path, name: str, con, data: Path) -> str:
     """What the inbox makes of an upload, from files that are already here."""
     from pipeline import db, stages
     want = json.loads((home / "posao.json").read_text(encoding="utf-8"))
-    pid = "PROBA-" + name.upper().replace(" ", "-").replace("_", "-")
+    pid = job_id(name)
     pkg = data / "jobs" / pid / "package"
     pkg.mkdir(parents=True)
     clips, files = [], []
@@ -82,6 +89,33 @@ def drive(pid: str, con, data: Path, say, stop_after: int = 0) -> None:
     say(f"{pid}: prošlo je {LIMIT_S // 3600} sati, prekidam")
 
 
+def pick_up(con, data: Path, say) -> list[str]:
+    """The jobs of an interrupted try. One that has its rendered video goes back to the gate with fresh measurements."""
+    from pipeline import db, stages
+    roots = [r["id"] for r in con.execute("SELECT id FROM packages ORDER BY received_at")]
+    for r in con.execute("SELECT id, state FROM jobs").fetchall():
+        job = data / "jobs" / r["id"]
+        if r["state"] in ("needs_fix", "held", "gate") and (job / "out.mp4").exists() and (job / "config.json").exists():
+            for n in ("gate_reasons.json", "gate_wait.json"):
+                (job / "work" / n).unlink(missing_ok=True)
+            os.utime(job / "out.mp4")                    # the config may have been touched by a session that was cut off
+            stages.measure(job)
+            db.set_state(con, r["id"], "gate", hold_reason=None, next_try_at=None)
+            say(f"{r['id']}: složen video ide ponovno na provjeru")
+    return roots
+
+
+def clips_back(home: Path, name: str, con, data: Path) -> None:
+    """A finished try deletes its big files. Parts that never had their turn get their clips again."""
+    want = json.loads((home / name / "posao.json").read_text(encoding="utf-8"))
+    there = {Path(c).name: (home / name / c).resolve() for c in want["clips"]}
+    for r in con.execute("SELECT id FROM jobs WHERE state='received'").fetchall():
+        pkg = data / "jobs" / r["id"] / "package"
+        for c in json.loads((pkg / "manifest.json").read_text(encoding="utf-8")).get("clips", []):
+            if c["name"] in there and not (pkg / c["name"]).exists():
+                shutil.copy2(there[c["name"]], pkg / c["name"])
+
+
 def results(pid: str, con, data: Path, out: Path, say) -> bool:
     from pipeline import series, versions
     good = True
@@ -99,7 +133,9 @@ def results(pid: str, con, data: Path, out: Path, say) -> bool:
         if n:
             c = json.loads((versions.root(job) / f"v{n}" / "config.json").read_text(encoding="utf-8"))
             say(f"  {i}: PROŠAO PROVJERU, naslov {c.get('title')} | {c.get('subtitle')} | {c.get('series', '')}")
-            shutil.copy2(versions.root(job) / f"v{n}" / "out.mp4", out / f"{i}.mp4")
+            video = versions.root(job) / f"v{n}" / "out.mp4"
+            if video.exists():                  # a try that goes on: the finished one was moved here before the clean-up
+                shutil.copy2(video, out / f"{i}.mp4")
         elif (job / "out.mp4").exists():
             say(f"  {i}: složen, ali provjera ga nije pustila")
             shutil.copy2(job / "out.mp4", out / f"{i} (nije prosao).mp4")
@@ -109,9 +145,12 @@ def results(pid: str, con, data: Path, out: Path, say) -> bool:
 
 def main() -> int:
     home = Path(sys.argv[1])
-    names = sys.argv[2:] or sorted(p.parent.name for p in home.glob("*/posao.json"))
+    go_on = "--nastavi" in sys.argv
+    names = [a for a in sys.argv[2:] if a != "--nastavi"] or sorted(p.parent.name for p in home.glob("*/posao.json"))
     out = home / "rezultat" / f"{dt.datetime.now():%Y-%m-%d_%H-%M-%S}"
-    out.mkdir(parents=True)
+    if go_on:
+        out = max(p for p in (home / "rezultat").iterdir() if (p / "queue.sqlite").exists())
+    out.mkdir(parents=True, exist_ok=True)
 
     def say(line: str) -> None:
         print(line, flush=True)
@@ -127,10 +166,13 @@ def main() -> int:
         from pipeline import db, words
         say(f"hrvatski rječnik: {'radi' if words.available() else 'nema ga na ovom računalu, na serveru ga ima'}")
         con = db.connect(out)
+        there = pick_up(con, out, say) if go_on else []
         for name in names:
             say(f"=== {name}")
             try:
-                pid = package(home / name, name, con, out)
+                pid = next((i for i in there if i == job_id(name)), None) or package(home / name, name, con, out)
+                if go_on:
+                    clips_back(home, name, con, out)
                 drive(pid, con, out, say, int(json.loads((home / name / "posao.json").read_text(encoding="utf-8")).get("stop_after") or 0))
                 ok = results(pid, con, out, out, say) and ok
             except Exception:  # noqa: BLE001 - the next job still gets its turn

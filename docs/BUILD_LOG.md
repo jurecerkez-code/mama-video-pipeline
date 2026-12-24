@@ -550,3 +550,25 @@ Found on the way and fixed:
 Tried for the cake and not built, because both need PyTorch on the server (ask Jure first):
 - `classla/wav2vec2-xls-r-parlaspeech-hr` gives the exact time of every Croatian word, and reads the sound without guessing words. Where it disagrees with Whisper, the word is worth a second look: a way to find real words in the wrong place, the open point of 22 Dec.
 - `MIT/ast-finetuned-audioset-10-10-0.4593` finds sounds: it found dad's cough at 0:38 of a clip. Without it "cut out the cough" is a wish Hermes cannot carry out.
+
+## 2026-12-24 · Everything on Jure's list of "does not work", "half", "not tried" (E9, E34 to E40, D26, D27; Blocks 1.3, 2.4, 2.5, 3.2, 3.5, 5.4, 6.1)
+
+| | |
+|---|---|
+| Asked by | Jure, 24 Dec 17:43: audit first, then fix, then check again, until sending, single videos, recipes, series, the check before sending, mom's changes, deleting on both machines, learning and remote updates work as one system. Only the server itself waits for its ThinkPad |
+| Built | Series are divided by code (D26, `series.py`); one decision is read before the hour of rendering (`gate.check_decision`, `stages.decision_ok`); Croatian dictionary and a last reading by the model (`words.py`, `llm.py`); `drop`, pieces with their own speed, measured voice delay (E9, E34, E35); cards and cover text off her face (E36, E40); captions that survive a kitchen and a hint list (E38, E39); raw clips leave mom's laptop 30 days after she took the video (D27); corrections become words the next video knows; the app builds, proves and publishes itself, the server version tags itself; battery held at 80 %; `tools/try_jobs` runs whole jobs on the laptop |
+| Proven with real recordings | See the table below |
+| Check | `pytest -q tests` 508 passed, 1 skipped (423 before). GitHub: server installs twice on a fresh Ubuntu, the Windows app installs and updates itself, and since today its own checks run on Windows too (119 passed) |
+
+| Tried | How | What came out |
+|---|---|---|
+| Recipe | five phone clips of 22 Dec, mom's order and wish as text, real Hermes on Jure's laptop | 171 s, 21 pieces, her order, six amount boxes, 170 °C card; dad's cough found among the loud places and cut (37.7 to 39.1 s); voice 5 ms from the lips. Passed the gate, first through one repair before the render ("groždjice", "modu") |
+| Series | four phone clips and four Word files of 20 Nov in one package | divided 1, 2, 3, 4 by her texts, all four right (checked against the transcripts). Part 1: 115 s, about 40 min; the gate sent it back once because her mouth was open on the cover, the second version passed. Part 2 with the repairs of this entry: 110 s, 48 min; the new reading of the cards sent "200 °C točka dimljenja" back, because she says "oko 200", and the finished video passed the gate at the first try |
+| Mom's changes | the cake through the worker in the cloud: title, caption and music, then one sentence out | version 2 in 11.9 min, version 3 without the sentence in picture, sound and captions |
+| Remote update | on Windows in GitHub Actions | the installed 0.2.0 became 0.2.1 with nobody touching it; first release `client-v0.2.0` |
+
+Found by these runs, and by no test before them: 18 false "no face" reasons on bowls filmed from above (E37); an invented "Hvala što pratite kanal" seven times in one recipe (E38); a comma after every word, and small words swallowed, both because Whisper copied the hint list that E38 had added the same afternoon (E39: 77 words at 0.88 with the list, 89 at 0.97 without it, so the list left the first hearing); "PROBAVA 1/4" on her mouth (E40); "podkožno" on a card, because the laptop has no dictionary (`words.misspelt` needs none); cards torn out of a sentence ("lisnatom tijestu"); and a subtitle that dropped her condition: she says the brain is 60 % fat "kad maknemo vodu", the cover said it without. The last two are now asked of the model before the render (`words.screen`) and stand in the skill.
+
+Wrong on the way: the fruit cake Claude delivered on 22 Dec shows the overhead part mirrored. It was filmed with the front camera (the cup logo reads right only when flipped), so "food means back camera" is not a rule. `mirrored_clips` measures every clip and remembers only what a text in the picture proved.
+
+Not proven: a real mail (needs the Gmail app password), Pocket 3, the real server over Tailscale, 30 days of clearing on mom's laptop, Jure's and mom's opinion of the two videos.

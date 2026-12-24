@@ -49,7 +49,7 @@ The video must look like the ones she already publishes: her first frame is the 
 
 **title** (at most 40 letters, 2 short lines): UPPERCASE, natural spoken word order ("NISU SVE KALORIJE ISTE", not "SVE KALORIJE NISU ISTE"), correct cases ("Istih 200 kalorija"). Her own title wins when the script has one. Curious, never a promise the video does not keep.
 
-**subtitle** (at most 48 letters): the concrete thing, from her sentence. Pairs she approved:
+**subtitle** (at most 48 letters): the concrete thing, from her sentence. A number keeps her condition, here and in every drawing: she says "kad maknemo vodu", so "Mozak se sastoji od 60 % masnoća" is false. Pairs she approved:
 
 | title | subtitle |
 |---|---|
@@ -98,7 +98,7 @@ The video must look like the ones she already publishes: her first frame is the 
 | `tip` | gives advice to remember | `{"kind": "tip", "t": 70.3, "text": "Svježe meso, riba, riža i povrće"}` |
 | `warn` | says what to avoid or when to see a doctor | `{"kind": "warn", "t": 49.2, "text": "Otežano disanje: hitna medicinska pomoć"}` |
 
-- `t` is the `s` of that word in `tr.json`; every item has its own. Only her words and numbers, in correct Croatian and the same case for every item. Item up to 16 letters, step up to 40, tip and warn up to 58.
+- `t` is the `s` of that word in `tr.json`; every item has its own. Only her words and numbers, in the base form, as on a label: "lisnato tijesto", "spolni hormoni", not "lisnatom tijestu", "spolne hormone". Item up to 16 letters, step up to 40, tip and warn up to 58.
 - Show all she counts: five things do not fit in a list of four, so leave it out.
 - Signs: `=`, `≠`, `>`, `<`, `vs`. Icons: `jar`, `salami`, `fish`, `wine`, `bread`, `apple`, `leaf`, `milk`, `egg`, `cheese`, `nut`, `water`, `oil`, `chips`, `potato`, `heart`, `clock`, `moon`, `baby`, `capsule`, `bottle`. No fitting icon for one item: `dot` for it, and the list shows numbers. `tip` has a green check mark, never use it for a symptom.
 - The hook and the name tag hold the first 9 s or so and the card the end: a drawing there is left out, so choose another place. Never over food at the bottom of the picture.

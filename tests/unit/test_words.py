@@ -65,3 +65,43 @@ def test_a_caption_mom_corrected_is_known_in_the_next_video(tmp_path):
     assert len(book) == 4 and {c["from"] for c in book} == {"mama"}, "every change is in the notebook, a changed mind is no misheard word"
     corrections.close(tmp_path, book[0]["id"], "dropped", "krivo")
     assert "obseg" not in corrections.glossary(tmp_path)
+
+
+def test_spellings_that_are_always_wrong_are_seen_without_a_dictionary():
+    wrong = "potkožno podkožno izpekao obtužilo nadpisom razpada bezkrajno odkad"
+    assert words.misspelt([wrong], set()) == ["podkožno", "izpekao", "obtužilo", "nadpisom", "razpada", "bezkrajno"]
+    assert words.misspelt(["podtekst podkast odšteta predstava podsjetnik izuzetno obitelj natpis ispekao"], set()) == []
+    assert words.misspelt(["predplanetni"], {"predplanetni"}) == [], "Hermes confirmed it"
+
+
+FAT = {"title": "ZAŠTO SE BOJIMO MASTI", "subtitle": "Mozak se sastoji od 60 % masnoća", "series": "PROBAVA 1/4",
+       "intro": {"tags": [{"text": "PROBAVA 1/4"}]}, "notes": [{"t": 1, "text": "150 g\\Npirovog brašna"}],
+       "graphics": [{"kind": "number", "t": 3, "big": "60", "unit": "%", "text": "masnoća u mozgu"},
+                    {"kind": "list", "items": [{"t": 4, "text": "spolne hormone", "icon": "dot"}]},
+                    {"kind": "compare", "sign": "=", "left": {"t": 5, "big": "37 g", "text": "čipsa"}, "right": {"t": 6, "big": "230 g", "text": "krumpira"}}]}
+
+
+def test_the_model_reads_title_boxes_and_cards_beside_what_she_says(monkeypatch):
+    lines = gate.lone_texts(FAT)
+    assert lines == ["ZAŠTO SE BOJIMO MASTI", "Mozak se sastoji od 60 % masnoća", "150 g pirovog brašna", "60 % masnoća u mozgu",
+                     "spolne hormone", "37 g čipsa", "230 g krumpira"], "the series label is written by code"
+    asked = []
+    answer = {"texts": [{"text": "mozak se sastoji od 60 % masnoća", "should_be": "60 % suhe tvari mozga je mast", "why": "kad maknemo vodu"},
+                        {"text": "spolne hormone", "should_be": "spolni hormoni"}, {"text": "nije na slici", "should_be": "x"},
+                        {"text": "37 g čipsa", "should_be": "37 g čipsa"}]}
+    monkeypatch.setattr(llm, "ask", lambda p, *a, **k: asked.append(p) or answer)
+    got = words.screen("Naš mozak, kad maknemo vodu, sastoji se od 60 % masnoća.", lines, {})
+    assert [(g["text"], g["should_be"]) for g in got] == [("Mozak se sastoji od 60 % masnoća", "60 % suhe tvari mozga je mast"),
+                                                          ("spolne hormone", "spolni hormoni")]
+    assert "kad maknemo vodu, sastoji" in asked[0] and "150 g pirovog brašna" in asked[0]
+
+
+def test_her_words_are_only_a_hint_for_a_second_hearing(tmp_path, monkeypatch):
+    from pipeline import stages
+    monkeypatch.setenv("MAMA_ENV", str(tmp_path / "no.env"))
+    job = tmp_path / "jobs" / "J"
+    (job / "package").mkdir(parents=True)
+    (job / "work").mkdir()
+    (job / "package" / "manifest.json").write_text(json.dumps({"kind": "single", "scripts": ["150 g pirovog brašna"], "clips": []}), encoding="utf-8")
+    first, second = stages.glossary(job).read_text(encoding="utf-8").splitlines()
+    assert first.startswith("Inzulinska rezistencija") and "pirovog" not in first and second == "pirovog, brašna"

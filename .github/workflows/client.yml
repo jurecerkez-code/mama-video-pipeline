@@ -8,7 +8,7 @@ on:
     paths: ["client/mama_uploader/__init__.py"]
     tags: ["client-v*"]
   pull_request:
-    paths: ["client/mama_uploader/__init__.py", ".github/workflows/client.yml"]
+    paths: ["client/**", ".github/workflows/client.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -35,6 +35,11 @@ jobs:
           "version=$v" >> $env:GITHUB_OUTPUT
           "publish=$(if ($there) { 'no' } else { 'yes' })" >> $env:GITHUB_OUTPUT
           "version $v, release already there: $([bool]$there)"
+      - name: The app's own checks on Windows (sending, wiping the camera, clearing old clips, updating)
+        shell: pwsh
+        run: |
+          pip install pytest pytest-bdd httpx pyyaml jsonschema numpy pillow scipy
+          python -m pytest -q tests/unit/test_client_detect.py tests/unit/test_client_ui.py tests/unit/test_client_videos.py tests/unit/test_client_window.py tests/unit/test_raw_clips.py tests/unit/test_wipe.py tests/unit/test_remote_update.py tests/unit/test_upload_inbox.py tests/unit/test_series.py
       - name: Build
         working-directory: client
         run: pyinstaller --noconfirm --onefile --windowed --name MamaUploader --add-data "ui;ui" --paths . run_uploader.py

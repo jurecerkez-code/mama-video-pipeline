@@ -6,8 +6,11 @@ Letters and probabilities did not show it, a dictionary does. Two readers:
 - `unknown`: the Croatian dictionary (hunspell with hr_HR, installed by server/deploy/install.sh). A word that is not in it,
   not in her script, not in words_hr.txt and not confirmed by Hermes in `checked_words` goes back to Hermes.
   A machine without hunspell (Jure's Windows laptop) skips this reader.
+- `misspelt`: a few spellings that are wrong in every Croatian word ("podkožno", "izpekao", "obtužilo"). Works everywhere.
 - `misheard`: the model reads the captions once as a text and names words that make no sense there ("lišće" over a bowl of
   seeds). It is an opinion: Hermes must answer it once, it never holds a video by itself.
+- `screen`: the model reads the title, the line under it, the boxes and the cards beside what she says: a claim without her
+  condition, a card torn out of a sentence in the wrong case. An opinion too.
 """
 from __future__ import annotations
 
@@ -36,6 +39,15 @@ def _known(accept: set[str]):
     whole, starts = own_words()
     ok = {a.lower() for a in accept} | whole
     return lambda w: w.lower() in ok or w.lower().startswith(starts)
+
+
+# d, z and b before p, t and k are written t, s and p (potkožno, ispekao, optužilo). "podtekst" and "podkast" are right.
+MISSPELT = re.compile(r"^(?:(?:po|na|o|pre)d(?:p|k(?!ast))|(?:i|ra|be|u)z[pkt]|obt)", re.I)
+
+
+def misspelt(texts: list[str], accept: set[str]) -> list[str]:
+    ok = {a.lower() for a in accept}
+    return list(dict.fromkeys(w for t in texts for w in WORD.findall(t) if len(w) > 5 and MISSPELT.match(w) and w.lower() not in ok))
 
 
 def learned(data: Path) -> set[str]:
@@ -105,4 +117,36 @@ def misheard(text: str, accept: set[str], env: dict) -> list[dict]:
         w, to = str(x.get("word", "")).strip(".,:;?!\"„“ "), str(x.get("should_be", "")).strip(".,:;?!\"„“ ")
         if w and to and w.lower() != to.lower() and w.lower() in here and not fine(w):
             out.append({"word": w, "should_be": to, "why": str(x.get("why", ""))[:120]})
+    return out[:6]
+
+
+SCREEN = """A Croatian nutritionist made a video. SAID is what she says in it. SHOWN are the texts written on the picture: the
+title, the line under it, boxes and cards. Name only texts of SHOWN that are wrong in one of these two ways:
+1. Meaning: it gives a number or a claim that she does not say, or it leaves out her condition, so it is no longer true.
+   She says "our brain, once we take away the water, is 60 % fat"; "Mozak se sastoji od 60 % masnoća" is then wrong and
+   "60 % suhe tvari mozga je mast" is right.
+2. Form: a card or a box that stands alone was torn out of her sentence in the wrong case: "lisnatom tijestu" must be
+   "lisnato tijesto", "spolne hormone" must be "spolni hormoni". An amount keeps its genitive: "150 g brašna" is right.
+Never name taste, style, length, word order or a title that only makes the viewer curious. An empty list is a good answer.
+
+SAID:
+{said}
+
+SHOWN:
+{shown}
+
+JSON: {{"texts": [{{"text": "exactly one line of SHOWN", "should_be": "Croatian, as short as the old one", "why": "short, Croatian"}}]}}"""
+
+
+def screen(said: str, shown: list[str], env: dict) -> list[dict]:
+    """The model's doubts about the texts on the picture, at most 6, only about texts that really are there."""
+    lines = list(dict.fromkeys(" ".join(s.split()) for s in shown if s and re.search(r"[^\W\d_]{3}", s)))
+    if not lines:
+        return []
+    d = llm.ask(SCREEN.format(said=said, shown="\n".join(lines)), env, lambda d: d["texts"] + [])
+    here, out = {x.lower(): x for x in lines}, []
+    for x in d["texts"]:
+        old, new = " ".join(str(x.get("text", "")).split()), " ".join(str(x.get("should_be", "")).split())
+        if old.lower() in here and new and new.lower() != old.lower():
+            out.append({"text": here[old.lower()], "should_be": new, "why": str(x.get("why", ""))[:160]})
     return out[:6]
