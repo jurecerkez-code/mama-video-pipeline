@@ -502,6 +502,15 @@ Found on the way and fixed:
 | Built | `--background` for Startup, every other start opens the window (`open_by_her`); maximized window, page zoom 1.12 to 1.4 on larger screens; "Novi video" opens the file dialog straight away; `versions.keep_newest`, `/keep`, one file per video in her folder |
 | Check | `pytest -q tests`; the click through test also at 1366, 1536 and 1920 wide: nothing outside the window, nothing to scroll |
 
+## 2026-12-22 · Hermes' instructions cut to what every job needs (Block 2.4)
+
+| | |
+|---|---|
+| Asked by | Jure: Claude edits from a short set of rules and Hermes from about 300 lines; did we spoil something with it |
+| Found | `SKILL.md` grew from 146 lines and 3,376 words (4 Dec) to 280 lines and 6,289 words (21 Dec), one remark at a time. A talking video also read the recipe rules, the series rules, how to render and submit by hand and four long style files; it said in one place to submit and in another never to |
+| Built | `SKILL.md` 112 lines, 1,671 words: the seven things people notice, the steps, the fields. Recipe, series, corrections and assemble rules moved unchanged to `references/`, and `stages.read_first` names in `task.md` what this job reads. A test caps the length |
+| Check | The burnout recording twice on Jure's laptop, same model, same transcript. Long: 13 minutes, hook 84 px over her chin, "obroke koje sadržaju" left wrong, the lost "i" in "i tjeskobe" found. Short: 4.5 minutes, hook right under her chin (1134, chin 1129), "sadržaju" corrected but "koje" left, "pridržavaju se" left wrong. Same title, same three graphics, same cuts within 0.1 s. One recording is not proof; both missed one sentence, so the words need a check of their own |
+
 ## 2026-12-22 · The whole route on Jure's laptop: a clip added in the app comes back finished, and what it showed (Block 7.2, E29)
 
 | | |
