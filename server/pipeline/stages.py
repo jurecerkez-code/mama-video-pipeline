@@ -298,8 +298,9 @@ def camera(clip: Path) -> str:
         return ""
 
 
-# Her phone (Redmi Note 15 Pro, FACTS U7): she films herself with the front camera, which records mirrored, and the food with
-# the back one, which does not (Jure, 24 Dec 2026). Used only when nothing readable in the frame says it.
+# Her phone (Redmi Note 15 Pro): the front camera records mirrored and writes a turn of 90, the back one is right and writes
+# -90. What she films says nothing: the cooking of the fruit cake, from above, came from the front camera too (its cup logo
+# reads "Caffe" only when turned back). Used only when nothing readable in the frame says it.
 FRONT_BACK = {"1920,1080,90": "mirrored", "1920,1080,-90": "normal"}
 
 
@@ -316,13 +317,13 @@ def mirrored_clips(job: Path, clips: list[Path]) -> list[int]:
     front camera (mirrored) and the food with the back one (right). A clip without readable text follows the clips of the
     same camera, in this job, then in every earlier one, then FRONT_BACK; else it stays as it was recorded."""
     seen = [mirror(job, c).get("verdict", "unknown") for c in clips]
-    cams = [camera(c) for c in clips]
+    cams, read = [camera(c) for c in clips], list(seen)
     for i, v in enumerate(list(seen)):
         same = {seen[k] for k in range(len(clips)) if cams[k] and cams[k] == cams[i]} - {"unknown"}
         if v == "unknown" and len(same) == 1:
             seen[i] = same.pop()
     book = known_cameras(job.parents[1])
-    for c, v in zip(cams, seen):                       # what the text in the frame proved is remembered per camera
+    for c, v in zip(cams, read):                       # what the text in the frame proved is remembered per camera
         if c and v in ("normal", "mirrored"):
             book.setdefault(c, {"normal": 0, "mirrored": 0})[v] += 1
     for i, v in enumerate(seen):

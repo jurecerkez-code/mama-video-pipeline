@@ -133,6 +133,7 @@ def test_a_camera_is_remembered_from_clips_with_text(job, monkeypatch):
     monkeypatch.setattr(stages, "camera", lambda c: cams[c.name])
     a, b = Path("a.mp4"), Path("b.mp4")
     assert stages.mirrored_clips(job, [a]) == [1], "her phone's front camera is known to be mirrored"
+    assert stages.known_cameras(job.parents[1]) == {}, "an assumption is not written down as something that was read"
     assert stages.mirrored_clips(job, [b]) == [1]
     said["b.mp4"] = "unknown"
     assert stages.mirrored_clips(job, [b]) == [1], "a new camera is learned from the first clip with text"
