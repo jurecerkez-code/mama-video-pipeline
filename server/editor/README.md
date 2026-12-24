@@ -5,7 +5,7 @@ Source: copied verbatim from Jure's `mama-video` skill (version of 2026-11-30). 
 ## Commands used by the pipeline
 | Stage | Command |
 |---|---|
-| prepare | `python3 mama_video.py join src.mp4 clip1.MP4 clip2.MP4 ...` (add `--hflip` when the recording is mirrored, E14) |
+| prepare | `python3 mama_video.py join src.mp4 clip1.MP4 clip2.MP4 ...` (add `--hflip` when the recording is mirrored, E14, or `--hflip=1,5` for those clips only, E32) |
 | analyze | `python3 mama_video.py analyze src.mp4` |
 | candidates | `python3 mama_video.py candidates config.json` |
 | assemble (only if decision has segments) | `python3 mama_video.py assemble <job> <job>/asm '[[s,e],...]'` |
@@ -57,6 +57,10 @@ Keep output identical except for the change itself. Prove it by rendering golden
 | E27 | Built 22 Dec 2026. Mom's "Čuje se šum" in "Moji videi" (D23): `cfg voice_clean: "strong"` makes `voice_chain` take the strong chain (RNNoise, afftdn, gate) whatever the measured SNR. Written by `pipeline/changes.py`, never by Hermes | `voice_chain`, `render` |
 | E28 | Built 22 Dec 2026 (D24). Full quality file: `out_hd.mp4` (CRF 18, audio 192k, no size limit) beside `out.mp4`, encoded during pass 1, which draws every frame anyway. `out.mp4` stays under `max_mb` for the mail. `MAMA_HD=0` leaves it out | `mix`, `hd_name` |
 | E29 | Built 22 Dec 2026. The hook never lies on her chin: `clear_chin` measures her face on the cover frame (YuNet) and moves the hook down to 10 px under the chin when `intro.y` is higher, never up. Hermes had set 1045 on the burnout video while her chin was at 1129. No clear face: `intro.y` stays | `clear_chin`, `hook_below`, `plan`, `mix` |
+| E30 | Built 24 Dec 2026. The music lasts as long as the video: `longer_music` finds an earlier place in the track that sounds the same (correlation of 6 s) and plays on from there, so the track's own ending still comes at the end. Leva, Eternity gives 2:14 from the place where it is full (E26); the fruit cake (2:57) would have lost its music for the last 42 s, and no check said so. Videos under about 2:13 are unchanged | `longer_music`, `mix` |
+| E31 | Built 24 Dec 2026. No burst from the encoder: ffmpeg's AAC turned one hit of a spoon on a bowl into +6.9 dB, from a mix whose peak was -3.6 dB. Its noise substitution (PNS) and TNS do it; with both off the encoded peak stayed within 0.1 dB of the mix in 6 of 6 tries, also at 128k. Every encode uses `AAC` | `AAC`, `mix`, `join` |
+| E32 | Built 24 Dec 2026. Mirror check clip by clip: `join --hflip=1,5` turns back only those clips. `stages.mirrored_clips` checks every clip and lets one without text follow the clips of the same camera (size and turn of the picture). The five clips of the fruit cake: 1 and 5 (front camera) turned, 2, 3 and 4 (back camera) left | `join`, `stages.py` |
+| E33 | Built 24 Dec 2026. `notes_y` in the config, or `y` on one note: where the orange recipe boxes stand. 1365 puts them under the captions; the old place (470) lies on a bowl filmed from above | `subs` |
 
 ## Windows (found on the build machine, all fixed)
 

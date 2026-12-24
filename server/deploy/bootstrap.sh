@@ -36,6 +36,8 @@ MAMA_ADMIN_USER="$OWNER" bash "$ROOT/server/deploy/install.sh"
 OWNER_HOME="$(getent passwd "$OWNER" | cut -d: -f6)"
 
 if command -v systemctl >/dev/null 2>&1; then
+    # A server never sleeps, whatever the machine or a desktop on it would like.
+    systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target >/dev/null
     # A laptop lid must never stop the server; this does not alter display or power limits.
     install -d -m 0755 /etc/systemd/logind.conf.d
     printf '%s\n' '[Login]' 'HandleLidSwitch=ignore' > /etc/systemd/logind.conf.d/mama-pipeline.conf

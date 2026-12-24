@@ -30,6 +30,7 @@ jobs:
           grep -q "NEBIUS_API_KEY=ci-test-value" "$HOME/.hermes/profiles/mama/.env"
           systemctl show -p Environment --value mama-worker | tr ' ' '\n' | grep -q "^PATH=$HOME/.local/bin:"
           systemctl show -p User --value mama-worker | grep -qx "$USER"
+          test "$(systemctl is-enabled suspend.target)" = masked
           git diff --quiet -- . ':!server/hermes/profile' || { git status --short; echo "installing must not change the repo: the nightly update would refuse"; git diff | head -40; exit 1; }
       - name: Three-second editor render, including bundled fonts
         run: PYTHONPATH= server/.venv/bin/python tools/smoke_editor.py "$RUNNER_TEMP/editor-smoke"
