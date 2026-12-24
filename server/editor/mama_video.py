@@ -797,6 +797,7 @@ def mix(cfg, ed):
     """Final mix only: reuses work/voice.wav and work/zoomed.mkv. cfg mix_only re-runs just this (about 4 min instead of 15)
     after a music or level change."""
     clear_card(cfg, ed)
+    write_timeline(ed, ed.card_t)     # what this render really is: mom's cut changes it without a `plan` before
     DUR = ed.DUR
     # music + final mix (E16)
     mf = cfg.get("music_file") or os.environ.get("MAMA_MUSIC")
@@ -1036,8 +1037,20 @@ CUT_LOOK = (0.35, 0.08)          # E23: seconds before the end of a piece and af
 CUT_GROW, CUT_SHRINK, CUT_SHIFT = 1.30, 0.70, 0.22
 
 
-def judge_cut(at, seen, mw, mx):
-    """Why the faces around one cut look wrong (missing, much bigger or smaller, far off her place), else empty."""
+def scene_changes(cfg):
+    """Seconds of src where another shot begins: the pieces of `assemble`, or the joined clips (work/clips.json)."""
+    made = [p["at"] for p in assembled(cfg)["pieces"]]
+    if made: return made
+    try: return [c["s"] for c in json.load(open("work/clips.json", encoding="utf-8"))] if os.path.basename(cfg["src"]) == "src.mp4" else []
+    except (OSError, ValueError, KeyError, TypeError): return []
+
+
+def judge_cut(at, seen, mw, mx, scene=False):
+    """Why the faces around one cut look wrong (missing, much bigger or smaller, far off her place), else empty.
+    A shot of a bowl from above has no face on either side, and where another shot begins one side may have none: neither
+    is a reach for the camera. A face that is there and then gone within one shot still is."""
+    if not any(seen): return ""
+    if scene: at, seen = zip(*[(t, f) for side in (slice(0, 2), slice(2, 4)) if any(seen[side]) for t, f in zip(at[side], seen[side])])
     for t, f in zip(at, seen):
         if f is None: return f"bez lica na {t:.2f}"
         if f["w"] > CUT_GROW * mw: return f"lice {f['w'] / mw:.1f}x veće na {t:.2f}"
@@ -1068,12 +1081,12 @@ def cut_faces(cfg):
     if not norm:
         print("cuts: no face found, E23 not measured"); return {}
     mw = float(np.median([f["w"] for f in norm])); mx = float(np.median([f["cx"] for f in norm]))
-    out = []
+    out = []; scenes = scene_changes(cfg)
     for a, b in zip(ed.iv, ed.iv[1:]):
         if b[0] - a[1] <= 0.5 / FPS: continue                       # a zoom change, no time removed
         at = [a[1] - CUT_LOOK[0], a[1] - CUT_LOOK[1], b[0] + CUT_LOOK[1], b[0] + CUT_LOOK[0]]
         seen = [face(max(cfg["start"], min(cfg["end"], t))) for t in at]
-        why = judge_cut(at, seen, mw, mx)
+        why = judge_cut(at, seen, mw, mx, any(at[0] - 0.2 <= t <= at[3] + 0.2 for t in scenes))
         out.append({"src": round(b[0], 2), "out": round(ed.remap(b[0]), 2), "faces": seen, "why": why})
     res = {"median_w": round(mw, 3), "median_cx": round(mx, 3), "cuts": out}
     json.dump(res, open("work/cuts.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)

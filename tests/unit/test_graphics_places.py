@@ -89,6 +89,10 @@ def test_a_face_that_is_gone_or_jumps_at_a_cut_is_named():
     at = [10.0, 10.3, 12.1, 12.4]
     assert mama_video.judge_cut(at, [ok] * 4, 0.24, 0.55) == ""
     assert "bez lica" in mama_video.judge_cut(at, [ok, ok, None, ok], 0.24, 0.55)
+    assert mama_video.judge_cut(at, [None] * 4, 0.24, 0.55) == "", "a bowl filmed from above has no face"
+    assert mama_video.judge_cut(at, [ok, ok, None, None], 0.24, 0.55, scene=True) == "", "from her face to the bowl"
+    assert "bez lica" in mama_video.judge_cut(at, [ok, ok, None, None], 0.24, 0.55), "within one shot it is her walking away"
+    assert "bez lica" in mama_video.judge_cut(at, [None, ok, None, None], 0.24, 0.55, scene=True)
     assert "veće" in mama_video.judge_cut(at, [ok, ok, {"w": 0.36, "cx": 0.55}, ok], 0.24, 0.55)
     assert "pomaknuto" in mama_video.judge_cut(at, [ok, ok, ok, {"w": 0.24, "cx": 0.85}], 0.24, 0.55)
 
