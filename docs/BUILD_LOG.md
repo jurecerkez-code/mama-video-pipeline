@@ -563,7 +563,7 @@ Tried for the cake and not built, because both need PyTorch on the server (ask J
 | Tried | How | What came out |
 |---|---|---|
 | Recipe | five phone clips of 22 Dec, mom's order and wish as text, real Hermes on Jure's laptop | 171 s, 21 pieces, her order, six amount boxes, 170 °C card; dad's cough found among the loud places and cut (37.7 to 39.1 s); voice 5 ms from the lips. Passed the gate, first through one repair before the render ("groždjice", "modu") |
-| Series | four phone clips and four Word files of 20 Nov in one package | divided 1, 2, 3, 4 by her texts, all four right (checked against the transcripts). Part 1: 115 s, about 40 min; the gate sent it back once because her mouth was open on the cover, the second version passed |
+| Series | four phone clips and four Word files of 20 Nov in one package | divided 1, 2, 3, 4 by her texts, all four right (checked against the transcripts). Part 1: 115 s, about 40 min; the gate sent it back once because her mouth was open on the cover, the second version passed. Part 2 with the repairs of this entry: 110 s, 48 min; the new reading of the cards sent "200 °C točka dimljenja" back, because she says "oko 200", and the finished video passed the gate at the first try |
 | Mom's changes | the cake through the worker in the cloud: title, caption and music, then one sentence out | version 2 in 11.9 min, version 3 without the sentence in picture, sound and captions |
 | Remote update | on Windows in GitHub Actions | the installed 0.2.0 became 0.2.1 with nobody touching it; first release `client-v0.2.0` |
 
@@ -571,4 +571,4 @@ Found by these runs, and by no test before them: 18 false "no face" reasons on b
 
 Wrong on the way: the fruit cake Claude delivered on 22 Dec shows the overhead part mirrored. It was filmed with the front camera (the cup logo reads right only when flipped), so "food means back camera" is not a rule. `mirrored_clips` measures every clip and remembers only what a text in the picture proved.
 
-Not proven: a real mail (needs the Gmail app password), Pocket 3, the real server over Tailscale, `words.screen` on the server's own key, 30 days of clearing on mom's laptop, Jure's and mom's opinion of the two videos.
+Not proven: a real mail (needs the Gmail app password), Pocket 3, the real server over Tailscale, 30 days of clearing on mom's laptop, Jure's and mom's opinion of the two videos.
