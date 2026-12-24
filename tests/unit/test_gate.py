@@ -214,3 +214,10 @@ def test_a_single_interval_of_twenty_ms_is_a_sample_not_a_drift(job: Path):
                                            encoding="utf-8")
     assert gate.sync_reasons(job) == ["usne i glas se razilaze 20 ms (po intervalima [18, 20, 22]); "
                                       "postavi voice_advance i pusti render s mix_only"]
+
+
+def test_a_wish_in_the_text_field_is_not_a_script_she_skipped(job: Path):
+    wish = "Redoslijed: 194411, 193835, 171213. Izbaciti dio gdje tata kašlje."
+    assert not [r for r in gate.check(job, cfg(), dec(), {"scripts": [wish]}) if "pokrivenost" in r]
+    half = "Popiješ samo jednu čašu vina i zaboli te glava. " + "Histamin nastaje fermentacijom hrane pa ga ima sir kobasica riba."
+    assert [r for r in gate.check(job, cfg(), dec(), {"scripts": [half]}) if "pokrivenost" in r]

@@ -115,6 +115,19 @@ def _transcript(job: Path) -> str:
         return ""
 
 
+def _clip_lines(job: Path) -> list[str]:
+    """Where every clip starts in src.mp4 and what is said first: she names clips by their time ("1. 194411"), and a recipe is
+    built from pieces of them."""
+    try:
+        clips = series.clips_said(job)
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    if len(clips) < 2:
+        return []
+    return ["", "## Clips in src.mp4 (in recording order; she may ask for another order)", ""] + [
+        f"- {c['n']}. {c['name']}: {c['s']:.2f} to {c['e']:.2f} s, \"{' '.join(c['text'].split()[:8]) or 'no speech'}\"" for c in clips]
+
+
 def _noises(job: Path, limit: int = 25) -> list[tuple[float, float]]:
     """Parts of the recording that are as loud as speech and where nobody says a word: places Whisper is silent about."""
     try:
@@ -159,6 +172,7 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
     else:
         for i, s in enumerate(scripts, 1):
             lines += [f"script_{i}:", s or "(none)"]
+    lines += _clip_lines(job)
     pril = job / "package" / "prilozi"
     if pril.is_dir():
         files = sorted(p.name for p in pril.iterdir() if p.suffix.lower() in (".txt", ".docx", ".doc"))

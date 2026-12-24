@@ -85,6 +85,7 @@ def apply_fixes(tokens: list[dict], fixes: list[dict]) -> list[dict]:
 
 
 HOLD = "Hermes je poslao hold"
+WISH = 0.35      # less than this share of her text is said in the video: it is no script
 
 
 def on_screen(cfg: dict, dec: dict, shown: list[dict]) -> list[str]:
@@ -179,7 +180,9 @@ def check_decision(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
         # what was taken out on purpose (drop) was still said: a cough or a sentence mom cut is not a skipped script
         got = set(words_of(" ".join(t["w"] for t in shown + [t for t in said if dropped(cfg, t)])))
         share = len(want & got) / max(1, len(want))
-        if share < 0.70:
+        # She types wishes into the same field ("izbaci dio gdje tata kašlje", the order of the clips). Hardly a word of a
+        # wish is in the video; a script with skipped sentences is still mostly there.
+        if WISH < share < 0.70:
             reasons.append(f"pokrivenost skripte je {share:.0%} (mama je preskočila rečenice)")
 
     fixed = {s.strip("\"„“.,:;?!").lower() for f in cfg.get("fixes") or [] for s in f.get("from") or []}
