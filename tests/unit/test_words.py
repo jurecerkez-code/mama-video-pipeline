@@ -94,3 +94,14 @@ def test_the_model_reads_title_boxes_and_cards_beside_what_she_says(monkeypatch)
     assert [(g["text"], g["should_be"]) for g in got] == [("Mozak se sastoji od 60 % masnoća", "60 % suhe tvari mozga je mast"),
                                                           ("spolne hormone", "spolni hormoni")]
     assert "kad maknemo vodu, sastoji" in asked[0] and "150 g pirovog brašna" in asked[0]
+
+
+def test_her_words_are_only_a_hint_for_a_second_hearing(tmp_path, monkeypatch):
+    from pipeline import stages
+    monkeypatch.setenv("MAMA_ENV", str(tmp_path / "no.env"))
+    job = tmp_path / "jobs" / "J"
+    (job / "package").mkdir(parents=True)
+    (job / "work").mkdir()
+    (job / "package" / "manifest.json").write_text(json.dumps({"kind": "single", "scripts": ["150 g pirovog brašna"], "clips": []}), encoding="utf-8")
+    first, second = stages.glossary(job).read_text(encoding="utf-8").splitlines()
+    assert first.startswith("Inzulinska rezistencija") and "pirovog" not in first and second == "pirovog, brašna"

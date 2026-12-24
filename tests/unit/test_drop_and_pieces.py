@@ -169,3 +169,16 @@ def test_a_real_list_keeps_its_commas():
               "Nalazi se u lisnatom tijestu, kupovnim keksima, čipsu i gotovim jelima.",
               "Marelice, šljive, smokve, brusnice, grožđice, datulje, kruške."):
         assert not ed.listed(said(t)), t
+
+
+SWALLOWED = ("Znate svi da je maslinovo ulje zdravo, nemoj, kuhati, njemu, postat, toksično, idemo, razjasniti, ekstra, djevičansko, mnogi, "
+             "uzimaju, čistog, žlicu, izravnu, potporu, zdravlju.")
+
+
+def test_swallowed_small_words_are_heard_again_and_a_long_real_list_stays():
+    """Series of 24 Dec, part 2: the first 30 s lost "na", "to", "zato ga". No comma stood after a small word."""
+    whole = "Znate svi da je maslinovo ulje zdravo. Nemoj kuhati na njemu, postat će toksično. Idemo to razjasniti. Zato ga mnogi uzimaju čistog na žlicu."
+    seg = {"text": SWALLOWED, "words": said(SWALLOWED)}
+    assert ed.listed(seg["words"]) and not ed.copied(seg["words"])
+    assert " ".join(w["w"] for w in ed.unlist([seg], lambda a, b: said(whole))[0]["words"]) == whole
+    assert ed.unlist([seg], lambda a, b: said(SWALLOWED)) == [seg], "heard the same twice: she counts, the commas stay"

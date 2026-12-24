@@ -373,21 +373,23 @@ def prepare(job: Path, con=None) -> None:
 
 
 def glossary(job: Path) -> Path:
-    """work/glossary.txt: what the transcription may expect to hear. Her usual words, the longer words of her own text for this
-    video (a recipe names pirova krupica and makadamije, which Whisper alone writes as something else), and the right form
-    of words mom corrected before. Whisper reads about 220 tokens, so it stays short."""
+    """work/glossary.txt: what the transcription may expect to hear. First line: her usual words, for the whole recording.
+    Second line, only for a hole that is heard again (editor E38, E39): the longer words of her own text for this video (a
+    recipe names pirova krupica and makadamije, which Whisper alone writes as something else), and the right form of words
+    mom corrected before. Whisper reads about 220 tokens, so it stays short."""
     m = manifest_of(job)
     try:
         usual = Path(config.load().get("WHISPER_GLOSSARY") or "").read_text(encoding="utf-8").strip()
     except OSError:
-        usual = "Inzulinska rezistencija, prehrana, salo, šećer, nutricentarzg.com"
+        usual = ""
+    usual = usual or "Inzulinska rezistencija, prehrana, salo, šećer, nutricentarzg.com"
     pril = job / "package" / "prilozi"
     text = " ".join([*(m.get("scripts") or []), m.get("name") or "", *(p.read_text(encoding="utf-8", errors="ignore") for p in sorted(pril.glob("*.txt")))])
     seen: dict[str, None] = {}
     for w in [*notebook.glossary(job.parents[1]).values(), *re.findall(r"[a-zčćđšž]{5,}", text.lower())]:
         seen.setdefault(w)
     p = job / "work" / "glossary.txt"
-    p.write_text((usual[:220] + (". " + ", ".join(list(seen)[:40]) if seen else ""))[:600] + ".", encoding="utf-8")
+    p.write_text(" ".join(usual[:220].split()) + "\n" + ", ".join(list(seen)[:40])[:380] + "\n", encoding="utf-8")
     return p
 
 
