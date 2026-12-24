@@ -128,3 +128,17 @@ jobs:
       - name: Service logs when something failed
         if: failure()
         run: sudo journalctl -u mama-inbox -u mama-worker -n 80 --no-pager || true
+
+  # What Jure merged and what just installed itself on a fresh Ubuntu becomes the version the server takes tonight
+  # (server/deploy/update.sh: newest server-v* tag, self test, back by itself when it fails). Without this nobody ever made
+  # a tag and the nightly update had nothing to take.
+  tag:
+    needs: ubuntu-server
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${{ github.repository }}/git/refs" -f ref="refs/tags/server-v1.0.${{ github.run_number }}" -f sha="${{ github.sha }}"

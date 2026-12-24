@@ -202,7 +202,9 @@ Retries: prepare, analyze, candidates and render are tried again up to 2 times w
 | `prepare`, `analyze`, `candidates`, `hermes`, `render` | that stage is running; after a crash or restart the worker starts it again from its missing output (a config newer than `out.mp4` renders again) | worker |
 | `prepared`, `analyzed` | that stage finished | worker |
 | `needs_fix` | the gate refused once; one new Hermes session decides again with the reasons, then the worker renders and runs the gate once more; a second refusal holds the job | worker |
-| `gate_retry` | planned, not built: the vision model did not answer; asked again later | worker |
+| `split` | a series package is being divided into its parts (D26) | worker |
+| `parts` | a series package was divided; every part is a job of its own (`<package>-1`, `-2`, ...). Nobody sees this job any more | nobody |
+| `gate` | the video is rendered and the vision model did not answer; asked again every 10 minutes for 12 hours, nothing else is repeated | worker |
 | `checked` | the gate passed but the mail failed | Jure: `mamactl resend` |
 | `held` | needs Jure; the reason is in `hold_reason` | Jure: `mamactl retry` or `approve` |
 | `failed` | a stage failed three times | Jure: `mamactl retry` |
@@ -386,7 +388,7 @@ A failed measurement goes back to Hermes once, like the checks above.
 - **Server host** (Blocks 6.1 and 6.2, decision D8): Ubuntu Server 24.04 LTS on the ProBook or on an old laptop at mom's. `server/deploy/bootstrap.sh` turns a fresh install into the server, started by Hermes through `server/deploy/HANDOVER.md`:
   1. system updates, unattended security upgrades, firewall allowing only SSH and Tailscale
   2. checks that Tailscale is logged in (Jure ran `sudo tailscale up` himself in HANDOVER part C); Jure tags it `video-server` in the admin console and disables its key expiry by hand
-  3. laptop as a server: lid close ignored (`HandleLidSwitch=ignore`), no suspend, battery charge limited to 75/80 % with TLP only if `tlp-stat -b` shows support for this laptop's vendor ([FACTS B7](FACTS.md#build-machine-server-host-ci)); otherwise the report says so and Jure removes the battery if it is removable
+  3. laptop as a server: lid close ignored (`HandleLidSwitch=ignore`), no suspend, battery kept between 75 and 80 % by `mama-battery.service` where the kernel supports it ([FACTS B7](FACTS.md#build-machine-server-host-ci)); otherwise the report says so and Jure removes the battery if it is removable
   4. ffmpeg, Python venv (with `python-docx`), Whisper and face models prefetched (fonts come with the repo, E7); the Croatian model is converted by `prefetch` (E5) or, on a host with less than 16 GB RAM, taken from the copy made on the build machine
   5. Linux users `mama` (runs both services, owns `/data`) and `mamaedit` with Hermes, profile `mama` (tool calling model, `auxiliary.vision`, skill, `approvals.deny`), and the one sudo rule that lets `mama` start `hermes` as `mamaedit`; only `NEBIUS_API_KEY` and the two model names are copied from `/etc/mama-pipeline/.env` into `mamaedit`'s Hermes settings
   6. checks that `/etc/mama-pipeline/.env` exists, owned by `root:mama` with mode 640, and every key filled (written before by `server/deploy/secrets.sh`, which Jure runs himself, so no secret passes through Hermes); never prints values
@@ -413,9 +415,10 @@ mamactl e2e <folder>           one folder of clips all the way to a sent video, 
 mamactl selftest [--send]       e2e on SELFTEST_DIR from the .env (weekly timer, and after every update); exit 3 when it is not set
 mamactl correction list|add|rule|drop   the notebook of corrections: what Jure and mom corrected and what came of it (D22)
 mamactl dev                    build machine only: start the inbox in the foreground (the worker: mamactl worker)
-mamactl mode shadow|auto
+mamactl mode [shadow|auto]      who gets a finished video first; without a word it says which mode it is
+mamactl split <job> "1,2 3 4"   a held series: which clips are part 1, 2, 3 (`show` lists what each clip says)
 mamactl device add <name>       create a device token for a client
-mamactl enqueue <folder>       turn a local folder into a job (tests, golden set)
+mamactl enqueue <folder> [--kind series --parts N]   turn a local folder into a job (tests, golden set)
 mamactl devices [--log]         last report of every client (version, pending, free disk, update result; --log: its last log lines)
 mamactl client publish <exe> --version X   make a new client version available for remote update
 mamactl client sync             publish the exe of the newest client-v* GitHub release (daily, inside maintenance)

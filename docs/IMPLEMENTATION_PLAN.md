@@ -155,8 +155,8 @@ Done when: the 3 approved golden videos pass their own card, and three broken co
 Done when: 3 of 3 Hermes edits are ones you would send to mom, and at least one got there through a correction on the review page that changed only the places you pointed at.
 
 **Block 2.5 Series and recipes**
-- [ ] Series: Hermes assigns clips to parts (by the part scripts, or by the transcript when there are none) and renders every part with its series label
-- [ ] Recipe: Hermes orders the shots, speeds up slow wordless parts and adds the amounts as notes (skill: Recipe videos)
+- [x] Series: `pipeline/series.py` divides the package into N jobs, held when it is not clear (24 Dec, D26). Planned as: Hermes assigns clips to parts (by the part scripts, or by the transcript when there are none) and renders every part with its series label
+- [x] Recipe: the editor does the whole assembly (E9), proven on the fruit cake (24 Dec). Hermes orders the shots, speeds up slow wordless parts and adds the amounts as notes (skill: Recipe videos)
 - [ ] Run both on the golden series and the golden recipe (mom's new recording from Block 0.2), add them to `golden/report.md`
 
 Done when: the golden series comes out as the right number of parts in the right order, and the golden recipe is one you would send.
@@ -179,7 +179,7 @@ Done when: good jobs pass the gate, the broken one is held with a readable reaso
 
 **Block 3.3 Sending and alerts**
 - [x] A passed submit sends the mail, one per video (shadow mode: to Jure); Telegram on done, held, failed
-- [ ] `mamactl test-mail`, `test-telegram` (both exist), `test-llm`, `resend`, `approve`
+- [x] `mamactl test-mail`, `test-telegram`, `test-llm`, `resend`, `approve`, `mode`, `split` (24 Dec)
 - [ ] Optional Healthchecks ping
 
 Done when: Hermes' golden video arrives in your mail and Telegram says done. Then the stick test: plug the test stick, send from the window, and the video arrives in your mail by itself ([HERMES_START.md](HERMES_START.md#first-milestone-stick-to-mail)).

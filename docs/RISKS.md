@@ -26,7 +26,7 @@ Each row: what can go wrong, how we notice, what the system does.
 | R14 | Worker crash mid job | stage not marked done | resume from last finished stage on restart |
 | R15 | Server disk full | worker checks free space before each job | held + Telegram |
 | R16 | Old laptop as server is slow or hot | weekly self test timings | medium Whisper model, capped threads; up to an hour per video is acceptable |
-| R33 | Old laptop battery swells from being always on the charger | report shows battery health where available | battery limit at 80 % only where `tlp-stat -b` shows vendor support (FACTS B7; HP is not on TLP's list), otherwise remove the battery if it is removable; check it at every visit |
+| R33 | Old laptop battery swells from being always on the charger | report shows battery health where available | `mama-battery.service` stops charging at 80 % where the kernel supports it, ThinkPads do (FACTS B7), otherwise remove the battery if it is removable; check it at every visit |
 | R34 | Power cut at mom's | Healthchecks alarm | BIOS power on after AC loss where available, services start on boot; mom switches it on otherwise |
 
 ## Editing quality
