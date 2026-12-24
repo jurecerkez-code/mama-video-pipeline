@@ -268,3 +268,21 @@ def test_older_versions_are_named_by_her_own_changes(client, env):
     versions.save(env["job"], "Ispravci: v1 0:00.0 B")
     vs = c.get("/v1/videos/01MOJ", headers=mine).json()["versions"]
     assert [v["note"] for v in vs] == ["prva montaža", 'naslov: "B"; zvuk: glazba glasnije"'.rstrip('"')]
+
+
+def test_a_render_that_dies_is_made_again_and_only_then_failed(env, monkeypatch):
+    """22 Dec: ffmpeg died without a word in the middle of a title change and the video stopped for good."""
+    j, con = env["job"], env["con"]
+    changes.submit(j, con, 1, [{"kind": "title", "text": "novi", "t": 1}])
+    tries = []
+
+    def dies(job, con=None):
+        tries.append(job.name)
+        raise RuntimeError("editor render failed (1)")
+    monkeypatch.setattr(stages, "render", dies)
+    for n in (1, 2):
+        assert stages.advance(j, con) == "retry"
+        row = db.get_job(con, "01MOJ")
+        assert row["state"] == "rerender" and row["attempts"] == n and row["next_try_at"], "still her change, not Hermes'"
+        assert (j / "work" / "voice.wav").exists(), "the kept layers stay for the next try"
+    assert stages.advance(j, con) == "failed" and len(tries) == 3

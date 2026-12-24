@@ -120,7 +120,8 @@ def task_lines(places: list[dict]) -> list[str]:
     if not places:
         return []
     out = ["", "## Places for graphics (found in the transcript by code)", "",
-           "Each place gets a graphic in decision.json and config.json, or one sentence in notes_for_jure saying why not",
+           "The code only looks for commas, numbers and words like prvo, so not every place is a real list. Each real one gets",
+           "a graphic in decision.json and config.json, or one sentence in notes_for_jure saying why not",
            "(skill: Graphics). Times are seconds of work/tr.json; use the exact `s` of the word as `t`.",
            "The hook and her name tag hold the first seconds and the booking card the end, so a place there is usually",
            "left out: then the next place, or the same idea where she repeats it.", ""]

@@ -28,7 +28,7 @@ Without this her quieter words fall under the threshold, the audio drops them, a
 shows them (19 words in one 7-minute take). One take needs about 19 such islands for roughly 8 s.
 
 Words whose audio is nowhere near whisper's span get pulled to the next 1x piece when you remap
-(step 6). Never delete a word from the middle of a sentence: the caption stops reading as Croatian.
+(`assemble.md`). Never delete a word from the middle of a sentence: the caption stops reading as Croatian.
 
 ## 3. Gap policy (the part that decides the runtime)
 
