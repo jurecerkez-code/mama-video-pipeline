@@ -461,6 +461,8 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
     session that ends without a decision, or leaving the provisional config prepare wrote, holds the job
     with what its gate reasons say.
     """
+    if budget == 2700 and (job / "package" / "manifest.json").exists() and manifest_of(job).get("kind") == "recipe":
+        budget = 3300           # 21 pieces, 28 corrected places and 6 notes took 45 minutes (24 Dec 2026)
     exe = os.environ.get("MAMA_HERMES") or "hermes"
     task = job / "task.md"
     if not task.exists():
