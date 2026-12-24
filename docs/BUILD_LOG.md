@@ -528,3 +528,12 @@ Found on the way and fixed:
 | Seen | Jure's laptop, the title change on the baby video: ffmpeg ended with an error and no message 29 s into the render. The same step had worked an hour earlier. The job went to `failed` for good, although every stage before Hermes is tried three times. Why ffmpeg ended is not known |
 | Built | `render` is tried again after 1 and 4 minutes like the other stages; mom's own change goes on as `rerender`, without a Hermes session |
 | Check | `pytest -q tests`, new test in `test_moji_videi.py` |
+
+## 2026-12-22 · A new server and mom's laptop really set themselves up (Blocks 6.1, 6.3)
+
+| | |
+|---|---|
+| Asked by | Jure: open GitHub on mom's laptop and download the app; on the server tell Hermes once "this is the new machine, set it up". Is the repo ready for that? |
+| Found | It was not, and CI hid it, because it runs without Hermes. On a real server: the profile was installed for a user the worker does not run as, without the Nebius key (`profile.py` looked for a `.env` in the wrong place), and the service did not know where Hermes is; the picture questions of the gate were off (`MAMA_VLM_GATE` was not copied); the music was missing without a word; Whisper was downloaded into a folder nobody reads; the nightly update would have refused, because the profile step changes files in the repo. No release of the app exists |
+| Built | All of the above in `install.sh`, `secrets.sh`, `profile.py`, `prefetch.py`, `update.sh`; `mamactl device add` prints one line that installs the app on mom's laptop, `install.ps1` downloads and checks the exe by itself; `POSTAVLJANJE.md`, one page |
+| Check | `server-install` now puts a stand in Hermes where the real installer does and checks the user, the key, the path, the music and the picture checks; `client.yml` runs the installer on Windows and checks both shortcuts and that the app starts. Not checked: a real Hermes on a real Ubuntu, a Mac mini, a download from a release |

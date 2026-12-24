@@ -33,20 +33,7 @@ if ! id mamaedit >/dev/null 2>&1; then
 fi
 MAMA_ADMIN_USER="$OWNER" bash "$ROOT/server/deploy/install.sh"
 
-# Hermes already comes from the handover. In CI it is intentionally absent.
-if command -v hermes >/dev/null 2>&1; then
-    if [[ "$CI" -eq 0 ]]; then
-        runuser -u mamaedit -- env HOME=/home/mamaedit "$ROOT/server/.venv/bin/python" "$ROOT/tools/profile.py"
-        install -m 0644 /dev/stdin /etc/sudoers.d/mama-pipeline <<'SUDO'
-mamaedit ALL=(root) NOPASSWD:/usr/local/bin/mamactl submit *
-mamaedit ALL=(root) NOPASSWD:/usr/local/bin/mamactl hold *
-SUDO
-        visudo -c
-    fi
-else
-    echo "Hermes not installed yet. HANDOVER C installs it; rerun bootstrap after it is available."
-fi
-
+OWNER_HOME="$(getent passwd "$OWNER" | cut -d: -f6)"
 
 if command -v systemctl >/dev/null 2>&1; then
     # A laptop lid must never stop the server; this does not alter display or power limits.
@@ -58,7 +45,7 @@ if command -v python3 >/dev/null 2>&1 && [[ -x "$ROOT/server/.venv/bin/python" ]
     if [[ "$CI" -eq 1 ]]; then
         echo "CI: skipping network model download; use a fixed fixture model for the e2e stage."
     else
-        PYTHONPATH= "$ROOT/server/.venv/bin/python" "$ROOT/server/deploy/prefetch.py"
+        runuser -u "$OWNER" -- env HOME="$OWNER_HOME" PYTHONPATH= "$ROOT/server/.venv/bin/python" "$ROOT/server/deploy/prefetch.py"
     fi
 fi
 
@@ -66,7 +53,9 @@ echo "bootstrap.sh OK. No secret values were printed."
 echo "  Ubuntu: ${PRETTY_NAME}"
 echo "  Python: $("$ROOT/server/.venv/bin/python" --version 2>&1)"
 echo "  ffmpeg: $(ffmpeg -version 2>/dev/null | sed -n '1p')"
-echo "  Hermes: $(command -v hermes || echo 'not installed')"
+HERMES_AT="$(ls "$OWNER_HOME/.local/bin/hermes" /usr/local/bin/hermes 2>/dev/null | head -n1 || true)"
+echo "  Hermes: ${HERMES_AT:-not installed}"
+echo "  Address for mom's app: $(sed -n 's/^REVIEW_BASE_URL=//p' /etc/mama-pipeline/.env 2>/dev/null || true)"
 echo "  Inbox: $(systemctl is-active mama-inbox 2>/dev/null || true)"
 echo "  Worker: $(systemctl is-active mama-worker 2>/dev/null || true)"
 echo "Next: mamactl selftest. Without SELFTEST_DIR in the .env it says so; then run mamactl status."

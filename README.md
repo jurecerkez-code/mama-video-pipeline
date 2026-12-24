@@ -19,6 +19,8 @@
 
 ## Start here
 
+**Postavljaš server ili mamin laptop? [POSTAVLJANJE.md](POSTAVLJANJE.md)**, jedna stranica, redom.
+
 **Agent on Jure's Windows laptop in Berlin? Start with [HERMES_START.md](docs/HERMES_START.md)** (what Jure pastes into a new Hermes session, the machine's state, what is built ahead).
 
 **Where does it really stand?** [STATUS.md](docs/STATUS.md): the review of 5 December 2026, requirement by requirement. What is proven and what is not: [FEASIBILITY.md](docs/FEASIBILITY.md), 16 December.
@@ -90,7 +92,7 @@ Mom (nutricentarzg) records short nutrition videos for Instagram, TikTok and Fac
 | Server | built on your Windows laptop (Linux parts proven in GitHub Actions); runs for good on an old laptop at mom's or the ProBook (D8), Ubuntu Server 24.04, set up by Hermes with one handover prompt |
 | AI | faster whisper on the server; **Hermes** (profile `mama`) edits with Nebius models (one for tool calling, one for vision); the gate checks independently |
 | Delivery | Gmail, attachment up to 25 MB |
-| Status | planned on 30 November 2026; on 4 December mom's app, the upload, the inbox, the worker, the gate, the mail and the Hermes profile exist and are tested, and the plan is matched to that. Next: `python tools/next.py` |
+| Status | 22 December 2026: on Jure's laptop a clip added in the app came back as a finished video in 38 minutes with nobody touching it. Not done yet: the server host, a real mail, mom's laptop, series and recipes with Hermes. Next: `python tools/next.py` |
 
 ---
 
@@ -178,6 +180,7 @@ You can also ask Alfred: the [mama-pipeline-ops](skills/mama-pipeline-ops/SKILL.
 ```
 mama-video-pipeline/
 ├── README.md                 you are here
+├── POSTAVLJANJE.md           set up the server and mom's laptop, one page (Croatian)
 ├── AGENTS.md                 rules for Claude Code, Hermes, Codex
 ├── docs/
 │   ├── ROADMAP.md            the whole build on one page: 8 phases, 29 steps, 5 modules
@@ -219,4 +222,4 @@ mama-video-pipeline/
 
 ---
 
-Editor and style from Jure's `mama-video` skill, built with Claude. Private repository.
+Editor and style from Jure's `mama-video` skill, built with Claude.

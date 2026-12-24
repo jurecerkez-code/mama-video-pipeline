@@ -31,6 +31,22 @@ jobs:
         run: |
           $p = Start-Process dist/MamaUploader.exe -ArgumentList "--check" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "MamaUploader.exe --check exited with $($p.ExitCode)" }
+      - name: The installer installs it, and a click on the icon opens the window
+        shell: powershell
+        run: |
+          Copy-Item client/dist/MamaUploader.exe client/MamaUploader.exe
+          powershell -ExecutionPolicy Bypass -File client/install.ps1 -Token test -Server http://127.0.0.1:9
+          $dir = "$env:LOCALAPPDATA\MamaUploader"
+          $sh = New-Object -ComObject WScript.Shell
+          $start = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath("Startup")) "Mama Uploader.lnk"))
+          $icon = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath("Desktop")) "Nutricentar.lnk"))
+          if ($start.Arguments -ne "--background") { throw "Windows would open the window at every start" }
+          if ($icon.Arguments -ne "" -or -not (Test-Path $icon.TargetPath)) { throw "the icon does not open the app" }
+          Start-Sleep 15
+          if (-not (Get-Process MamaUploader -ErrorAction SilentlyContinue)) { Get-Content "$dir\mama_uploader.log"; throw "the app is not running" }
+          Get-Content "$dir\mama_uploader.log"
+          Get-Process MamaUploader | Stop-Process -Force
+          Remove-Item client/MamaUploader.exe
       - uses: actions/upload-artifact@v4
         with:
           name: MamaUploader

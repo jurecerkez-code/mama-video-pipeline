@@ -1,5 +1,6 @@
 # Installs Mama Uploader on mom's laptop (Block 5.2, HANDOVER, Zagreb day step 3).
-# Put MamaUploader.exe next to this file (from the GitHub release or the USB stick), then in PowerShell:
+# The easy way: `mamactl device add mama-laptop` on the server prints one line to paste into PowerShell here.
+# By hand: put MamaUploader.exe next to this file, or leave it out and it is downloaded, then in PowerShell:
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Token <token from: mamactl device add mama-laptop>
 # What it does: copies the app to %LOCALAPPDATA%\MamaUploader, writes client.toml, makes it start with Windows
 # (hidden, it shows its window when the camera is plugged in), puts "Nutricentar" on the desktop: a click opens the same
@@ -32,7 +33,19 @@ if ($Uninstall) {
 }
 
 $source = Join-Path $here "MamaUploader.exe"
-if (-not (Test-Path $source)) { Write-Host "MamaUploader.exe is not next to install.ps1."; exit 1 }
+if (-not (Test-Path $source)) {
+    # Nothing on a USB stick: the newest release from GitHub, checked against its own SHA 256.
+    $release = "https://github.com/jurecerkez-code/mama-video-pipeline/releases/latest/download"
+    $ProgressPreference = "SilentlyContinue"      # the progress bar makes Windows PowerShell many times slower
+    $source = Join-Path $env:TEMP "MamaUploader-new.exe"
+    Write-Host "Downloading the app..."
+    try {
+        Invoke-WebRequest -UseBasicParsing "$release/MamaUploader.exe" -OutFile $source
+        Invoke-WebRequest -UseBasicParsing "$release/MamaUploader.exe.sha256" -OutFile "$source.sha256"
+    } catch { Write-Host "The app could not be downloaded: $($_.Exception.Message)"; exit 1 }
+    $want = ((Get-Content "$source.sha256" -Raw) -split '\s+')[0]
+    if ((Get-FileHash $source -Algorithm SHA256).Hash -ne $want) { Write-Host "The downloaded app is damaged. Run this again."; exit 1 }
+}
 
 # WebView2 draws the window (FACTS W1): part of Windows 11, installed on most Windows 10 PCs.
 $wv = $null

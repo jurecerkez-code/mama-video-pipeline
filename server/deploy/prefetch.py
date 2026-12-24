@@ -26,7 +26,7 @@ def main():
         return 2
     from faster_whisper.utils import download_model
     print(f"Whisper -> {model}", flush=True)
-    path = download_model(model, local_dir=str(home / ".cache" / "whisper-model"))
+    path = download_model(model)      # the normal cache of this user: WhisperModel(model) in the editor finds it there
     print(f"Model ready: {path}  YuNet ready: {yunet}")
     return 0
 

@@ -41,6 +41,11 @@ DEFAULT_VISION_MODEL = DEFAULT_TEXT_MODEL  # 14 Dec 2026: one model edits and lo
 
 
 def env_path() -> Path:
+    """The pipeline's .env, found like server/pipeline/config.py finds it."""
+    if os.environ.get("MAMA_ENV"):
+        return Path(os.environ["MAMA_ENV"])
+    if sys.platform != "win32" and Path("/etc/mama-pipeline/.env").is_file():
+        return Path("/etc/mama-pipeline/.env")
     local = os.environ.get("LOCALAPPDATA")
     base = Path(local) / "mama-pipeline" if local else Path.home() / ".local" / "share" / "mama-pipeline"
     return base / ".env"

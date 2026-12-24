@@ -48,6 +48,8 @@ if [[ "$newest" == "$current" ]]; then
     echo "up to date: $current"
     exit 0
 fi
+# tools/profile.py writes the skill and the model names into this folder; that is not a local change of Jure's.
+git_ checkout --quiet -- server/hermes/profile
 if [[ -n "$(git_ status --porcelain --untracked-files=no)" ]]; then
     notify "mama-update: $newest nije instaliran, repo na serveru ima lokalne izmjene (git status)"
     exit 1
