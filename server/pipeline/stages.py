@@ -30,7 +30,9 @@ import hints  # noqa: E402  E22: places for graphics, plain Python with no depen
 ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "render",
           "needs_fix", "revise", "rerender")
 ORDER = ("prepare", "analyze", "candidates", "hermes", "render")
-RETRIED = ("prepare", "analyze", "candidates")  # Hermes has its own second chance through the gate
+# Hermes has its own second chance through the gate. A render that dies (the laptop slept, ffmpeg was killed) is
+# simply made again; one that is really broken fails the same way three times and then Jure hears about it.
+RETRIED = ("prepare", "analyze", "candidates", "render")
 BACKOFF_S = (60, 240)  # wait before the second and the third try; after that the job is failed
 # What each stage writes; `mamactl retry --from S` moves these aside for S and every later stage.
 OUTPUTS = {
@@ -541,14 +543,15 @@ def state_of(con, job: Path) -> str | None:
     return (db.get_job(con, job.name) or {}).get("state")
 
 
-def stage_failed(job: Path, con, stage: str, exc: Exception) -> str:
-    """A stage that throws is tried again later (RETRIED, with BACKOFF_S), then the job is failed."""
+def stage_failed(job: Path, con, stage: str, exc: Exception, again: str | None = None) -> str:
+    """A stage that throws is tried again later (RETRIED, with BACKOFF_S), then the job is failed.
+    again: the state it goes on from, when that is not the stage itself."""
     attempts = int((db.get_job(con, job.name) or {}).get("attempts") or 0) + 1
     msg = f"{stage}: {exc}"[:500]
     if stage in RETRIED and attempts <= len(BACKOFF_S):
         wait = BACKOFF_S[attempts - 1]
         when = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=wait)).isoformat(timespec="seconds")
-        db.set_state(con, job.name, stage, hold_reason=msg, attempts=attempts, next_try_at=when)
+        db.set_state(con, job.name, again or stage, hold_reason=msg, attempts=attempts, next_try_at=when)
         print(f"[{job.name}] {stage} failed ({attempts}. put), novi pokušaj za {wait} s: {exc}", flush=True)
         return "retry"
     transition(con, job.name, "failed", hold_reason=msg, attempts=attempts)
@@ -564,7 +567,7 @@ def advance(job: Path, con) -> str | None:
         try:
             run_stage("render", job, con)
         except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
-            return stage_failed(job, con, "render", exc)
+            return stage_failed(job, con, "render", exc, again="rerender")
         cfg_path = job / "config.json"
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         if cfg.pop("mix_only", None) is not None:  # one fast render; the next full one must not reuse old layers
