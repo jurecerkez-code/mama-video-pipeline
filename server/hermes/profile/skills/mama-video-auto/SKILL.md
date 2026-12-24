@@ -31,7 +31,7 @@ The video must look like the ones she already publishes: her first frame is the 
    | config.json | value |
    |---|---|
    | `src` | `src.mp4` (after `assemble`: `asm/src.mov`, `start` 0) |
-   | `start`, `end`, `fixes`, `keep_pauses`, `card_from_word`, `title`, `subtitle`, `graphics` | the same as in the decision |
+   | `start`, `end`, `drop`, `fixes`, `keep_pauses`, `card_from_word`, `title`, `subtitle`, `graphics` | the same as in the decision |
    | `intro` | `{"title": title, "sub": subtitle, "y": intro_y, "until_word": until_word, "tags": []}` |
    | `zoom`, `max_mb`, `out` | `"punch"`, `25`, `"out.mp4"` |
 
@@ -67,14 +67,17 @@ The video must look like the ones she already publishes: her first frame is the 
 - Fix what the transcript got wrong, never what she said. "puno kolagen" stays. The script wins only where she really said that sentence.
 - Standard spelling for her dialect: tanjur, krumpir, inzulin, ujutro. List these in `notes_for_jure`.
 - Whisper writes sounds, not words: "crjeva" is crijeva, "crvjena" crijevna, "obseg" opseg, "od jezika" can be "pod jezik". Check č and ć, đ, ije and je, prepositions and case endings in every sentence. A word that is not Croatian is always wrong.
+- `task.md` may list words mom corrected before: fix them here too.
 - Add a missing full stop or comma; captions split on it.
 - Lines she never says ("Hvala što pratite kanal", "ću ću ću", "Mmmmm" after the end): delete with `"to": []`.
 
-**checked_words**: every token with `p` below 0.5 that you keep unchanged because it is right. The gate refuses one that is in neither list.
+**checked_words**: every token with `p` below 0.5 and every word a dictionary may not know (names, trade words) that you keep because it is right. The worker reads all text against the Croatian dictionary before it renders and sends an unknown word back to you.
 
 **keep_pauses**: only pauses the viewer must see: she pours, drinks, shows; the beat after a punchline of 3 words or fewer; the silence between `start` and her first word. Each pair is exactly [end of a region, start of the next region]. All other pauses are set by the editor.
 
-**segments**: empty for one continuous take. Otherwise source ranges in play order, cut only in silences (retakes: the take where she looks into the lens and does not stumble; false starts, talk to others and walks out). Then read `references/assemble.md` before you run it.
+**drop**: `[[s, e], ...]`, seconds of `src` that must go: a cough, a clatter, somebody else talking, a sentence to cut. The words in it leave the captions and the editor closes the pause. Cut between words. `task.md` lists loud places without a word. When her text asks for something to go ("izbaci dio gdje tata kašlje"), find it there.
+
+**segments**: empty for one continuous take. Otherwise source ranges in play order, cut only in silences (retakes: the take where she looks into the lens and does not stumble; false starts, walks out; for one short place use `drop`). Then read `references/assemble.md` before you run it.
 
 **missing_script_lines**: sentences of the script she did not record.
 

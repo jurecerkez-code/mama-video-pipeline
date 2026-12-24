@@ -38,6 +38,26 @@ OWNER_HOME="$(getent passwd "$OWNER" | cut -d: -f6)"
 if command -v systemctl >/dev/null 2>&1; then
     # A server never sleeps, whatever the machine or a desktop on it would like.
     systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target >/dev/null
+    # A laptop that hangs on its charger for years keeps a healthy battery between 75 and 80 % (FACTS B7). The kernel offers
+    # these two switches on ThinkPads and several others; where they are missing this does nothing. Set again at every start.
+    cat > /usr/local/sbin/mama-battery <<'SH'
+#!/bin/sh
+root="${1:-/sys/class/power_supply}"
+for b in "$root"/BAT*; do
+    [ -w "$b/charge_control_end_threshold" ] || continue
+    # a start above the old end is refused, so the end goes first, then the start, then the end once more
+    echo 80 > "$b/charge_control_end_threshold" 2>/dev/null
+    [ -w "$b/charge_control_start_threshold" ] && echo 75 > "$b/charge_control_start_threshold" 2>/dev/null
+    echo 80 > "$b/charge_control_end_threshold" 2>/dev/null
+    echo "$(basename "$b"): charges up to $(cat "$b/charge_control_end_threshold") %"
+done
+exit 0
+SH
+    chmod 0755 /usr/local/sbin/mama-battery
+    printf '%s\n' '[Unit]' 'Description=Mama video pipeline: battery between 75 and 80 %' '[Service]' 'Type=oneshot' \
+        'ExecStart=/usr/local/sbin/mama-battery' '[Install]' 'WantedBy=multi-user.target' > /etc/systemd/system/mama-battery.service
+    systemctl daemon-reload
+    systemctl enable --now mama-battery.service >/dev/null 2>&1 || echo "WARNING: battery limit not set"
     # A laptop lid must never stop the server; this does not alter display or power limits.
     install -d -m 0755 /etc/systemd/logind.conf.d
     printf '%s\n' '[Login]' 'HandleLidSwitch=ignore' > /etc/systemd/logind.conf.d/mama-pipeline.conf

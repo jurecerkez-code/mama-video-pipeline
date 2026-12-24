@@ -25,7 +25,7 @@ On Jure's Windows laptop in Berlin (the build machine), start with `docs/HERMES_
 - The `mama` profile itself is a distribution in `server/hermes/profile/`, installed and updated by `python tools/profile.py` (it syncs the skill there, writes the model names from the `.env`, installs, and writes the profile `.env`). Edit the skill, never the copy. Do not list the composites `debugging`, `coding` or `safe` in `agent.disabled_toolsets`: that subtracts at tool granularity and strips the editor's own terminal. Keep `platform_toolsets` for both `cli` and `local`.
 - Python 3.12. Server: FastAPI, SQLite (stdlib `sqlite3`), `jsonschema`, `openai` client for Nebius. Client: `pywebview` (decision D13), `psutil`, `requests`, PyInstaller. Server also uses `python-docx` for scripts mom attaches as Word files. Tests: `pytest`, `pytest-bdd` (acceptance), unit tests in `tests/unit/`. Keep dependencies minimal; ask before adding a new one.
 - Every stage and every client step must be idempotent and safe to repeat.
-- Never delete footage except: the client wiping camera files whose hashes are in a server receipt, and the server retention job for raw packages.
+- Never delete footage except: the client wiping camera files whose hashes are in a server receipt, the client deleting its copies 30 days after she took the video (D27, `raw.py`), and the server retention job for raw packages.
 
 ## Security
 - No secrets in git. Read config from the `.env` (`MAMA_ENV` if set, else `/etc/mama-pipeline/.env` on Linux, `%LOCALAPPDATA%\mama-pipeline\.env` on Windows) or `client.toml` (client).

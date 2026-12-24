@@ -80,3 +80,16 @@ Feature: Mom changes a finished video in "Moji videi" in her app
     Then mom reads "Jure ga gleda" and cannot open it
     When Jure presses "Pusti mami"
     Then her app calls her as for any finished video
+
+  @block-7.2 @client
+  Scenario: Old raw clips leave her laptop by themselves
+    Given the server confirmed her clips and she took the finished video 30 days ago
+    Then the raw clips in Videos\Nutricentar are deleted
+    And clips of a video she has not taken yet stay, and so do her texts and finished videos
+
+  @block-7.2 @server
+  Scenario: A sentence she cuts goes without Hermes
+    Given a finished video in "Moji videi"
+    When she pauses on a sentence and presses "Izreži ovu rečenicu"
+    Then code takes that sentence out of the picture, the sound and the captions
+    And the change is in the notebook of corrections

@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg hunspell hunspell-hr
       - run: pip install pytest pytest-bdd numpy scipy pillow pyyaml jsonschema fastapi uvicorn requests httpx
       - run: python tools/next.py
       - run: pytest -q tests

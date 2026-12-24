@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "server"))
 
-from pipeline import db, send, stages  # noqa: E402
+from pipeline import db, gate, send, stages  # noqa: E402
 
 MANIFEST = {
     "package_id": "01JOB",
@@ -458,6 +458,7 @@ def test_the_worker_render_gate_and_mail_follow_a_session_that_decided(job: Path
     monkeypatch.setattr(stages, "hermes", fake_hermes)
     monkeypatch.setattr(stages, "render", fake_render)
     monkeypatch.setattr(send, "submit", lambda j, c, env=None: (seen.append("mail"), (0, []))[1])
+    monkeypatch.setattr(gate, "check_decision", lambda *_a: [])   # the words are judged in test_decision_first.py
     monkeypatch.setattr(stages, "transition", lambda c, j, st, **f: (db.set_state(c, j, st, **f), st)[1])
     stages.advance(job, con)
     assert seen == ["render", "mail"], "no second session after the decision: the worker finishes the job"

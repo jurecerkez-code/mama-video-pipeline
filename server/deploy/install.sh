@@ -27,7 +27,7 @@ run_as() {
 }
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq python3 python3-venv ffmpeg git curl rsync smartmontools
+apt-get install -y -qq python3 python3-venv ffmpeg git curl rsync smartmontools hunspell hunspell-hr
 # What the browser behind the graphics needs (E22). Never fatal: without it videos go out without graphics.
 apt-get install -y -qq --no-install-recommends libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 \
     libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 ||

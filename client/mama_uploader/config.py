@@ -15,6 +15,7 @@ class Config:
     # Delete sent clips from the camera after the server's receipt (decision D2). Off unless client.toml says
     # so: install.ps1 turns it on for mom's laptop, so a test stick on Jure's laptop is never emptied by surprise.
     wipe_camera: bool = False
+    keep_raw_days: int = 30  # raw clips on this laptop: days after she took the finished video (raw.py, D27); 0: never delete
     finished_dir: str = ""  # where "Preuzmi video" puts videos; empty: Videos\\Gotovi videi (finished.py, D24)
 
 
@@ -34,5 +35,6 @@ def load(path: Path | None = None) -> Config:
         device_token=str(data.get("device_token", "")),
         dev_mode=bool(data.get("dev_mode", False)),
         wipe_camera=bool(data.get("wipe_camera", False)),
+        keep_raw_days=int(data.get("keep_raw_days", 30)),
         finished_dir=str(data.get("finished_dir", "")),
     )

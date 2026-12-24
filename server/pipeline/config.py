@@ -51,6 +51,18 @@ def load(path: Path | None = None) -> dict[str, str]:
     return values
 
 
+def mode(cfg: dict[str, str]) -> str:
+    """shadow or auto. `mamactl mode auto` writes DATA_DIR/mode, which wins over PIPELINE_MODE in the .env: on the server the
+    .env belongs to root, and a mode that needs an editor and a restart is a mode nobody changes from Berlin."""
+    try:
+        m = (data_dir(cfg) / "mode").read_text(encoding="utf-8").strip()
+        if m in ("shadow", "auto"):
+            return m
+    except OSError:
+        pass
+    return "auto" if cfg.get("PIPELINE_MODE") == "auto" else "shadow"
+
+
 def data_dir(cfg: dict[str, str]) -> Path:
     d = cfg.get("DATA_DIR") or os.environ.get("DATA_DIR")
     if not d:

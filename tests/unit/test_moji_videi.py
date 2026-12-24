@@ -124,7 +124,7 @@ def test_removing_a_graphic_or_the_product_image_is_code_but_new_words_go_to_her
 
 def test_a_cut_a_card_or_a_general_note_needs_hermes_and_code_changes_are_already_made(env):
     r = changes.submit(env["job"], env["con"], 1, [
-        {"kind": "title", "text": "NOVI"}, {"kind": "cut", "words": [2, 5], "t": 10.5},
+        {"kind": "title", "text": "NOVI"}, {"kind": "cut", "words": [2, 5], "t": 10.5, "text": "ali ostavi stanku"},
         {"kind": "general", "text": "malo brže"}])
     assert r["how"] == "hermes" and state(env) == "revise"
     cfg = json.loads((env["job"] / "config.json").read_text(encoding="utf-8"))
@@ -286,3 +286,18 @@ def test_a_render_that_dies_is_made_again_and_only_then_failed(env, monkeypatch)
         assert row["state"] == "rerender" and row["attempts"] == n and row["next_try_at"], "still her change, not Hermes'"
         assert (j / "work" / "voice.wav").exists(), "the kept layers stay for the next try"
     assert stages.advance(j, con) == "failed" and len(tries) == 3
+
+
+# ---------------------------------------------------------------- a cut by code (E34)
+
+def test_a_sentence_she_cuts_is_dropped_by_code_without_hermes(env):
+    r = changes.submit(env["job"], env["con"], 1, [{"kind": "cut", "words": [2, 5], "t": 10.5}])
+    cfg = json.loads((env["job"] / "config.json").read_text(encoding="utf-8"))
+    assert r["how"] == "code" and state(env) == "rerender" and "mix_only" not in cfg, "other cuts need a full render"
+    (a, b), = cfg["drop"]
+    assert 14.8 < a < 15.0 and 16.8 < b < 17.0, "seconds of the source, with a little of the air around the sentence"
+
+
+def test_almost_the_whole_video_is_not_cut_away(env):
+    with pytest.raises(changes.ChangeError):
+        changes.submit(env["job"], env["con"], 1, [{"kind": "cut", "words": [0, 6]}])

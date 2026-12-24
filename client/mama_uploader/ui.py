@@ -16,7 +16,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__, config, demo, detect, files, finished, greeting, media, package, pending, sound, update, upload, videos, wipe
+from . import __version__, config, demo, detect, files, finished, greeting, media, package, pending, raw, sound, update, upload, videos, wipe
 from .log import log
 from .log import setup as setup_log
 
@@ -212,6 +212,7 @@ class Api:
                 return {"file": self._saved.name, "folder": folder.name, "deleted": []}
             # Her yes to this version (D25): the older ones go on the server and on this laptop.
             finished.replaced(config.app_dir(), job, self._saved)
+            raw.taken(config.app_dir(), job)
             gone = self._videos.keep(job, k)
             if gone:
                 log.info("video %s: older versions %s deleted", job, gone)
@@ -581,6 +582,7 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
                     package.videos_dir(),
                     lambda: upload.Uploader(cfg.server_url, cfg.device_token, waits=(10, 30)),
                     api._lock,
+                    lambda: raw.clean(package.videos_dir(), config.app_dir(), cfg.keep_raw_days),
                 )
                 api._pending.start()
                 log.info("packages that wait on this laptop are sent at start and every 15 min")

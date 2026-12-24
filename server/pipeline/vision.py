@@ -9,7 +9,6 @@ import time
 from pathlib import Path
 
 import requests
-from PIL import Image
 
 MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017"  # sees images on Nebius (FACTS H15)
 
@@ -18,8 +17,13 @@ class VisionUnavailable(RuntimeError):
     """The gate must hold a video rather than pretend an image was checked."""
 
 
+class NoAnswer(VisionUnavailable):
+    """The key is there and the model did not answer three times: wait and ask again, Hermes did nothing wrong."""
+
+
 def image_payload(path: Path) -> str:
     """One JPEG capped at 960 px: enough for face and overlay judgments, less repeated image context."""
+    from PIL import Image      # here, so the inbox runs on a machine without Pillow
     im = Image.open(path).convert("RGB")
     im.thumbnail((960, 960))
     buf = io.BytesIO()
@@ -65,4 +69,4 @@ def answer(path: Path, question: str, env: dict) -> dict:
             last = str(exc)[:220]
             if attempt == 0:
                 time.sleep(1)
-    raise VisionUnavailable("slikovna provjera nije dobila valjan odgovor: " + str(last))
+    raise NoAnswer("slikovna provjera nije dobila valjan odgovor: " + str(last))

@@ -115,7 +115,7 @@ def test_a_revision_that_decided_is_rendered_gated_and_mailed_once(job: Path, tm
     leave `revise`, render that newer config and hand it to the gate, not start one session after another."""
     import os
     import time
-    from pipeline import send
+    from pipeline import gate, send
     con = db.connect(tmp_path)
     versions.save(job, "prva")
     review.add(job, 1, 10.5, "makni ovaj dio")
@@ -149,6 +149,7 @@ def test_a_revision_that_decided_is_rendered_gated_and_mailed_once(job: Path, tm
     monkeypatch.setattr(stages.subprocess, "run", fake_run)
     monkeypatch.setattr(stages, "render", fake_render)
     monkeypatch.setattr(send, "submit", fake_submit)
+    monkeypatch.setattr(gate, "check_decision", lambda *_a: [])   # the words are judged in test_decision_first.py
     stages.advance(job, con)
     assert calls == {"hermes": 1, "render": 1, "submit": 1}
     assert db.get_job(con, job.name)["state"] == "done"

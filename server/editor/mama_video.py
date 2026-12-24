@@ -101,6 +101,24 @@ def pause_gap(path):
     return round(float(np.percentile(e, 70) - np.percentile(e, 5)), 1)
 
 
+def voice_lag(raw, done):
+    """E35: how much later the cleaned voice is than the raw one, in seconds. The noise filters look ahead, each by its own
+    amount: 0.025 s for the light chain, 0.035 for the strong one (24 Dec 2026). None when it cannot be told."""
+    a, b = pcm(raw, t=120), pcm(done, t=120); n = min(len(a), len(b))
+    if n < 16000: return None
+    N = 1 << (2 * n - 1).bit_length()
+    c = np.abs(np.fft.irfft(np.fft.rfft(b[:n], N) * np.conj(np.fft.rfft(a[:n], N)), N)[:1600]); k = int(np.argmax(c))
+    return round(k / 16000, 4) if c[k] > 5 * np.median(c) else None
+
+
+def advance_of(cfg):
+    """How much earlier the voice is laid down so that it meets her lips: the config, else what this voice measured."""
+    if "voice_advance" in cfg: return float(cfg["voice_advance"])
+    try: lag = json.load(open("work/audio.json", encoding="utf-8")).get("voice_lag_s")
+    except (OSError, ValueError): lag = None
+    return VOICE_ADVANCE if lag is None else lag
+
+
 def music_start(path):
     """E26: seconds into the track where it is full: the first second within MUSIC_FULL_DB of the median second of its
     first minute. A soft intro otherwise sits under her voice and the ducking, and the video starts with no music."""
@@ -178,6 +196,8 @@ def holes(reg, words, min_dur=1.0, cover=0.35):
 def analyze(src):
     from faster_whisper import WhisperModel   # pip install --break-system-packages faster-whisper
     os.makedirs("work", exist_ok=True)
+    for old in ("work/tr_src.json", "work/regions_src.json", "work/assemble.json"):   # E9: of an earlier transcript
+        if os.path.exists(old): os.remove(old)
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src], capture_output=True, text=True).stdout)
     db = envelope(src); p10 = float(np.percentile(db, 10)); th = round(p10 + 11)
     reg = regions(db, th)
@@ -237,6 +257,44 @@ def broken_letters(text: str) -> str:
     return next((w for w in str(text).split() if BROKEN & set(w)), "")
 
 
+def without(ranges, cut):
+    """ranges minus the cut ones, in order."""
+    out = [[a, b] for a, b in ranges]
+    for x, y in cut:
+        out = [p for a, b in out for p in ([[a, b]] if y <= a or x >= b else [[a, x], [y, b]]) if p[1] - p[0] > 1e-6]
+    return out
+
+
+def whole_parts(iv, whole):
+    """E9: what the pause rule took out of a part that must stay whole (sped work, pouring) comes back."""
+    out = [list(iv[0])]
+    for s, e in iv[1:]:
+        for a, b in sorted(whole):
+            a2, b2 = max(a, out[-1][1]), min(b, s)
+            if b2 - a2 <= 1e-6: continue
+            if a2 - out[-1][1] < 1e-6: out[-1][1] = b2
+            else: out.append([a2, b2])
+        out.append([s, e])
+    return out
+
+
+def assembled(cfg):
+    """E9: how `assemble` made this source: {"pieces": [{s, e, speed, at, dur}], "whole": [[s, e]]}. Empty for a plain one."""
+    try:
+        d = json.load(open("work/assemble.json", encoding="utf-8"))
+        if os.path.normpath(d["src"]) == os.path.normpath(cfg["src"]): return d
+    except (OSError, ValueError, KeyError):
+        pass
+    return {"pieces": [], "whole": []}
+
+
+def from_source(cfg, t):
+    """Second t of the original recording in the assembled source; None when that moment was left out."""
+    for p in assembled(cfg)["pieces"]:
+        if p["s"] - 0.02 <= t <= p["e"] + 0.02: return p["at"] + min(p["dur"], max(0.0, (t - p["s"]) / p["speed"]))
+    return None
+
+
 class Edit:
     def __init__(self, cfg):
         self.c = cfg
@@ -250,8 +308,16 @@ class Edit:
         if cfg.get("clean_regions", True): self.clean_regions()
         self.timed = self.snap()
         natural = cfg.get("pace", "natural") == "natural"
+        cut = self.drop_parts()            # E34: parts that must not be in the video
         iv = self.natural_iv(S, E) if natural else self.tight_iv(S, E)
         iv[0][0] = S; iv[-1][1] = E
+        at = {iv[i][0] for i in self.turns} if natural else set()
+        iv = without(whole_parts(iv, assembled(cfg)["whole"]), cut)
+        if not iv:
+            sys.exit("drop leaves nothing of the video between start and end")
+        if natural:                        # the zoom may also change where a part was dropped: it hides the jump
+            ends = {b for _, b in cut}
+            self.turns = {i for i, x in enumerate(iv) if i and (x[0] in at or x[0] in ends)}
         # E15: snap every cut to the frame grid so video and audio are cut at exactly the same instants (no drift)
         iv = [[round(s * FPS) / FPS, round(e * FPS) / FPS] for s, e in iv]
         self.iv = iv
@@ -265,6 +331,25 @@ class Edit:
             if turn and self.remap(s) - last >= (4.0 if natural else 1.8): z = not z; last = self.remap(s)
             zs.append(z)
         self.zs = zs
+
+    def drop_parts(self):
+        """E34: cfg `drop` [[s, e], ...] in seconds of src: a cough, a sentence mom cut in her app, someone walking by.
+        Their words leave the captions and their sound is no speech any more, so the pause around the place gets the
+        length its punctuation asks for. The words keep the times they had before the drop."""
+        cut = sorted([float(a), float(b)] for a, b in self.c.get("drop") or [] if float(b) > float(a))
+        if not cut:
+            return []
+        stay = [k for k, (_, s, e) in enumerate(self.timed) if not any(a <= (s + e) / 2 <= b for a, b in cut)]
+        if not stay:
+            sys.exit("drop takes every word of the video")
+        self.words = [self.words[k] for k in stay]; self.timed = [self.timed[k] for k in stay]
+        self.REG = [r for r in without(self.REG, cut) if r[1] - r[0] > 0.05]
+        self.groups = {}
+        for k, (_, s, e) in enumerate(self.timed):
+            m = (s + e) / 2
+            r = min(range(len(self.REG)), key=lambda r: max(self.REG[r][0] - m, m - self.REG[r][1], 0))
+            self.groups.setdefault(r, []).append(k)
+        return cut
 
     def tight_iv(self, S, E):
         """`"pace": "tight"`: the cut before E19, every pause over 0.35 s becomes 0.23 s."""
@@ -336,6 +421,7 @@ class Edit:
         0.5 s past its last word when that tail is 22 dB below her speech level."""
         db = envelope(self.c["src"]); m = np.zeros(len(db), bool)
         for a, b in self.REG: m[int(a * 100):int(b * 100)] = True
+        if not m.any(): return            # E9: a source that is already only speech
         L = float(np.percentile(db[m], 95)); self.snap(); out = []; self.reg_log = []
         for r, (rs, re_) in enumerate(self.REG):
             idx = self.groups.get(r)
@@ -343,7 +429,7 @@ class Edit:
                 if re_ - rs < 1.0: self.reg_log.append(f"dropped wordless {rs:.2f}-{re_:.2f}"); continue
                 out.append([rs, re_]); continue
             we = max(self.words[k][2] for k in idx)
-            if re_ > we + 0.5:
+            if re_ > we + 0.5 and not any(a <= re_ - 0.1 and we <= b for a, b in assembled(self.c)["whole"]):
                 seg = db[int(we * 100):int(re_ * 100)]; loud = np.where(seg > L - 22)[0]
                 end = min(re_, max(we + 0.1, we + (loud[-1] + 1) * 0.01 + 0.05 if len(loud) else we + 0.1))
                 if end < re_ - 0.2: self.reg_log.append(f"trimmed tail {rs:.2f}-{re_:.2f} to {end:.2f}"); re_ = end
@@ -440,7 +526,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         self.card_t = card
         # recipe notes: small orange boxes under the banner; t = src seconds, dur = output seconds, \N = line break
         for nt in self.c.get("notes", []):
-            s = self.remap(nt["t"]); e = min(DUR - 0.3, s + nt.get("dur", 4.0))
+            t = nt["t"] if "t" in nt else from_source(self.c, float(nt["src_t"]))   # E9: src_t is a second of src.mp4
+            if t is None: print(f"note left out, its moment is not in the video: {nt['text']}"); continue
+            s = self.remap(t); e = min(DUR - 0.3, s + nt.get("dur", 4.0))
             y = nt.get("y", self.c.get("notes_y"))      # E33: 1365 = under the captions, off a bowl filmed from above
             at = f"\\an8\\pos({W // 2},{int(y)})" if y else ""
             ev.append(f"Dialogue: 2,{ts(s)},{ts(e)},Note,,0,0,0,,{{{at}\\fscx85\\fscy85\\t(0,160,\\fscx100\\fscy100)\\fad(150,200)}}{nt['text']}")
@@ -640,6 +728,7 @@ def render(cfg):
           f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
     run(["ffmpeg", "-y", "-v", "error", "-i", "work/voice_raw.wav", "-af", pre + "," + ln + ",aresample=48000", "-ac", "2", "work/voice.wav"])
     audio["pause_gap_db"] = pause_gap("work/voice.wav")
+    audio["voice_lag_s"] = voice_lag("work/voice_raw.wav", "work/voice.wav")
     json.dump(audio, open("work/audio.json", "w", encoding="utf-8"), indent=1)
     print(f"voice: {audio['clean']} cleaning (SNR {audio['snr_db']} dB), pauses {audio['pause_gap_db']} dB under her voice", flush=True)
     print("voice done", flush=True)
@@ -707,6 +796,7 @@ def hd_name(out):
 def mix(cfg, ed):
     """Final mix only: reuses work/voice.wav and work/zoomed.mkv. cfg mix_only re-runs just this (about 4 min instead of 15)
     after a music or level change."""
+    clear_card(cfg, ed)
     DUR = ed.DUR
     # music + final mix (E16)
     mf = cfg.get("music_file") or os.environ.get("MAMA_MUSIC")
@@ -724,7 +814,7 @@ def mix(cfg, ed):
     json.dump(audio, open("work/audio.json", "w", encoding="utf-8"), indent=1)
     print(f"music from {mo:.1f} s of the track", flush=True)
     mm = run(["ffmpeg", "-hide_banner", "-ss", f"{mo:.2f}", "-i", "work/music.wav", "-af", "ebur128", "-f", "null", "-"])
-    va = cfg.get("voice_advance", VOICE_ADVANCE)
+    va = advance_of(cfg)
     gain = cfg.get("music_lufs", MUSIC_LUFS) - float(re.findall(r"I:\s+(-?[\d.]+) LUFS", mm)[-1])
     fo = DUR - 0.3
     fc = (f"[2:a]aresample=48000,atrim={mo:.3f}:{mo + DUR:.3f},asetpts=PTS-STARTPTS,volume={gain:.2f}dB,afade=t=in:d=0.4,afade=t=out:st={DUR - 1.5:.3f}:d=1.5[mus];"
@@ -861,6 +951,36 @@ def clear_chin(cfg):
         print(f"hook: her chin was not measured ({exc})"); return
     if new != y:
         it["y"] = new; print(f"hook moved from {y} to {new}: it lay on her chin")
+
+
+CARD_H = 256       # height of the booking card, book_card_png
+
+
+def card_place(top, faces):
+    """E36: where the booking card stands without lying on a face. faces: [(top, bottom)] in output pixels while it shows.
+    The wanted place first, then the usual one at the bottom, then under the banner; the wanted one when all are taken."""
+    free = lambda y: not any(a < y + CARD_H and b > y for a, b in faces)
+    return next((y for y in (top, 1355, 450) if free(y)), top)
+
+
+def clear_card(cfg, ed):
+    """E36: card_top 450 is for a plate at the bottom and no face in the picture. Code looks whether that is so."""
+    if cfg.get("card_style", "book") != "book" or not getattr(ed, "iv", None): return
+    try:
+        cv2 = get_cv2(); det = yunet(cv2); faces = []
+        for t in np.linspace(ed.card_t + 0.5, max(ed.card_t + 0.5, ed.DUR - 0.4), 4):
+            src = next((s + t - ed.remap(s) for s, e in ed.iv if ed.remap(s) <= t <= ed.remap(e) + 1e-6), None)
+            if src is None: continue
+            img = cv2.imdecode(np.frombuffer(frame(cfg["src"], src), np.uint8), cv2.IMREAD_COLOR)
+            sh, sw = img.shape[:2]; det.setInputSize((sw, sh)); _, f = det.detect(img)
+            if f is None: continue
+            k = max(W / sw, H / sh); off = (sh * k - H) / 2
+            faces += [(b[1] * k - off, (b[1] + b[3]) * k - off) for b in f if b[2] * k > 120]
+    except Exception as exc:  # noqa: BLE001 - the check must never stop a render
+        print(f"card: her face was not measured ({exc})"); return
+    top = cfg.get("card_top", 1355); new = card_place(top, faces)
+    if new != top:
+        cfg["card_top"] = new; print(f"booking card moved from {top} to {new}: it lay on her face")
 
 
 def face_scan(cfg, step=0.25):
@@ -1092,9 +1212,10 @@ def sync(cfg):
     before re-running render with mix_only. Also writes work/sync.json, which the gate reads (E15)."""
     res = sync_offsets(cfg); med = float(np.median(res)) if res else 0.0
     os.makedirs("work", exist_ok=True)
-    json.dump({"offsets_ms": res, "median_ms": med, "intervals": len(res)}, open("work/sync.json", "w", encoding="utf-8"))
+    json.dump({"offsets_ms": res, "median_ms": med, "intervals": len(res),
+               "voice_advance": round(advance_of(cfg) - med / 1000, 3)}, open("work/sync.json", "w", encoding="utf-8"))
     print(f"voice vs lips per interval (ms, negative = voice late): {res}\nmedian {med:.0f} ms" + ("  OK" if abs(med) <= 15 else
-          f"  -> set voice_advance {cfg.get('voice_advance', VOICE_ADVANCE) - med / 1000:.3f} and re-run render with mix_only"))
+          f"  -> set voice_advance {advance_of(cfg) - med / 1000:.3f} and re-run render with mix_only"))
 
 
 def sheets_of(src, outdir="work"):
@@ -1120,7 +1241,7 @@ def sheets_of(src, outdir="work"):
 
 
 def plan(cfg):
-    ed = Edit(cfg); card = ed.subs()
+    ed = Edit(cfg); card = ed.subs(); clear_card(cfg, ed)
     for l in getattr(ed, "reg_log", []): print("camera noise:", l)
     for r, idx in sorted(ed.groups.items()):
         print(f"{ed.REG[r][0]:6.2f}-{ed.REG[r][1]:6.2f}", " ".join(ed.words[k][0] for k in idx))
@@ -1156,16 +1277,17 @@ def _piece(p):
     [s, e]                                        the talk at 1x
     {"talk": [s, e], "insert": {"src", "from", "to", "hflip"}}   E18: picture from another clip, sound from the talk
     {"talk": [s, e], "speed": 2.5}                E10: the piece plays 2.5x, its sound time-stretched quieter
+    {"talk": [s, e], "whole": true}               E9: no pause is taken out of it (she pours, stirs, shows); sped is always whole
 
     Camera clips are mirrored (E14), so an insert is mirrored by default; pass hflip: false for footage that is not.
     """
     if isinstance(p, (list, tuple)):
-        return {"talk": [float(p[0]), float(p[1])], "insert": None, "speed": 1.0}
+        return {"talk": [float(p[0]), float(p[1])], "insert": None, "speed": 1.0, "whole": False}
     talk = p.get("talk") or [p.get("s"), p.get("e")]
     if not talk or talk[0] is None:
         raise SystemExit(f"piece bez vremena: {p}")
     return {"talk": [float(talk[0]), float(talk[1])], "insert": p.get("insert"),
-            "speed": float(p.get("speed") or 1.0)}
+            "speed": float(p.get("speed") or 1.0), "whole": bool(p.get("whole")) or float(p.get("speed") or 1.0) != 1.0}
 
 
 def _atempo(f: float) -> str:
@@ -1184,68 +1306,83 @@ def assemble(base, out, segs):
 
     A piece may carry an insert (E18) or a speed (E10). A sped piece is shorter: its words and regions are divided
     by the factor and the captions follow, which is what the approved jetrica video does with nine pieces at 2x to
-    5x. Its sound is time stretched and dropped to 0.4, because the noise of work done fast is not worth hearing."""
-    os.makedirs(f"{out}/work", exist_ok=True); fc = []; ins = []
+    5x. Its sound is time stretched and dropped to 0.4, because the noise of work done fast is not worth hearing.
+
+    E9: when out lies inside base (the pipeline: `assemble . asm`), the shifted transcript goes straight into base/work,
+    always made from the untouched one (work/tr_src.json), so running it twice is safe and nothing is copied by hand."""
+    base, out = os.path.normpath(base), os.path.normpath(out)
+    os.makedirs(f"{out}/work", exist_ok=True)
     pieces = [_piece(p) for p in segs]
-    inp = 0
-    outs = []
+    outs, parts = [], []
+    # One ffmpeg per piece, then joined without encoding again. All pieces in one filter graph open the source once per
+    # piece, and a recipe with 51 of them was killed for memory on an 8 GB machine (24 Dec 2026).
     for k, piece in enumerate(pieces):
         s, e = piece["talk"]
-        dur = e - s
-        speed = piece["speed"]
-        out_dur = round((dur / speed) * FPS) / FPS  # whole frames, so the concat never drifts
-        outs.append(out_dur)
-        insert = piece["insert"]
+        dur, speed, insert = e - s, piece["speed"], piece["insert"]
+        n = round((dur / speed) * FPS)          # whole frames, so the joined pieces never drift
+        outs.append(n / FPS)
+        fit = f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1"
+        ins, a = ["-ss", f"{s}", "-t", f"{dur + 0.2 * speed}", "-i", f"{base}/src.mp4"], 0
+        pace = f"setpts=(PTS-STARTPTS)/{speed:.6f}," if speed != 1.0 else "setpts=PTS-STARTPTS,"
+        flip = ""
         if insert:
             if abs((insert["to"] - insert["from"]) - dur) > 0.06:
                 raise SystemExit(f"umetak {insert['from']}..{insert['to']} traje {insert['to'] - insert['from']:.2f}s, "
                                  f"a govor pod njim {dur:.2f}s; moraju biti jednaki")
             flip = "hflip," if insert.get("hflip", True) else ""
-            ins += ["-ss", f"{insert['from']}", "-t", f"{dur}", "-i", insert["src"]]
-            fc.append(f"[{inp}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,"
-                      f"setsar=1,{flip}fps={FPS},format=yuv420p,setpts=PTS-STARTPTS[v{k}]")
-            ins += ["-ss", f"{s}", "-t", f"{dur}", "-i", f"{base}/src.mp4"]
-            fc.append(f"[{inp + 1}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                      + (f"{_atempo(speed)},volume=0.4," if speed != 1.0 else "")
-                      + f"atrim=end={out_dur:.6f},asetpts=PTS-STARTPTS[a{k}]")
-            inp += 2
-            continue
-        ins += ["-ss", f"{s}", "-t", f"{dur}", "-i", f"{base}/src.mp4"]
-        if speed == 1.0:
-            fc.append(f"[{inp}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,"
-                      f"setsar=1,format=yuv420p,fps={FPS},setpts=PTS-STARTPTS[v{k}]")
-        else:
-            fc.append(f"[{inp}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,"
-                      f"setsar=1,format=yuv420p,fps={FPS},setpts=(PTS-STARTPTS)/{speed:.6f},"
-                      f"trim=end_frame={round(out_dur * FPS)},setpts=PTS-STARTPTS[v{k}]")
-        fc.append(f"[{inp}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                  + (f"{_atempo(speed)},volume=0.4," if speed != 1.0 else "")
-                  + f"atrim=end={out_dur:.6f},asetpts=PTS-STARTPTS[a{k}]")
-        inp += 1
-    fc.append("".join(f"[v{k}][a{k}]" for k in range(len(pieces))) + f"concat=n={len(pieces)}:v=1:a=1[v][a]")
-    run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
-         "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-r", "30", "-c:a", "pcm_s16le", f"{out}/src.mov"])
-    tr = json.load(open(f"{base}/work/tr.json", encoding="utf-8")); rg = json.load(open(f"{base}/work/regions.json", encoding="utf-8"))
-    words, regs, off = [], [], 0.0
+            ins, a = ["-ss", f"{insert['from']}", "-t", f"{dur + 0.2}", "-i", insert["src"]] + ins, 1
+        slow = f"{_atempo(speed)},volume=0.4," if speed != 1.0 else ""
+        part = f"{out}/work/piece_{k:03d}.mov"
+        run(["ffmpeg", "-nostdin", "-v", "error", "-y"] + ins + ["-filter_complex",
+             f"[0:v]{fit},{flip}{pace}fps={FPS},tpad=stop_mode=clone:stop=4,format=yuv420p,trim=end_frame={n},setpts=PTS-STARTPTS[v];"
+             f"[{a}:a]aresample=48000:async=1,aformat=sample_fmts=fltp:channel_layouts=stereo,{slow}apad,atrim=end_sample={n * 48000 // FPS},asetpts=PTS-STARTPTS[a]",
+             "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-bf", "0", "-r", str(FPS),
+             "-video_track_timescale", "15360", "-c:a", "pcm_s16le", part])
+        parts.append(part)
+    with open(f"{out}/work/pieces.txt", "w", encoding="utf-8") as f:
+        f.write("".join(f"file '{os.path.basename(p)}'\n" for p in parts))
+    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{out}/work/pieces.txt", "-c", "copy", f"{out}/src.mov"])
+    for p in parts: os.remove(p)
+    inside = os.path.abspath(out).startswith(os.path.abspath(base) + os.sep)
+    if inside:
+        import shutil
+        for n in ("tr", "regions"):
+            if not os.path.exists(f"{base}/work/{n}_src.json"): shutil.copyfile(f"{base}/work/{n}.json", f"{base}/work/{n}_src.json")
+    old = "_src" if inside else ""
+    tr = json.load(open(f"{base}/work/tr{old}.json", encoding="utf-8")); rg = json.load(open(f"{base}/work/regions{old}.json", encoding="utf-8"))
+    said = [w for seg in tr for w in seg["words"]]
+    words, regs, off, made, whole = [], [], 0.0, [], []
+    spans = [p["talk"] for p in pieces]
     for k, piece in enumerate(pieces):
         s, e = piece["talk"]
         speed = piece["speed"]
         conv = (lambda t: (t - s) / speed + off)
-        for seg in tr:
-            for w in seg["words"]:
-                if s <= (w["s"] + w["e"]) / 2 <= e:
-                    words.append({**w, "s": conv(max(s, w["s"])), "e": conv(min(e, w["e"]))})
+        for w in said:
+            mid = (w["s"] + w["e"]) / 2
+            here = s <= mid <= e
+            if not here and not any(a <= mid <= b for a, b in spans):
+                # a word on the edge whose middle fell just outside: it is heard here, so it is written here
+                here = min(e, w["e"]) - max(s, w["s"]) >= 0.1
+            if here:
+                a, b = max(0.0, conv(w["s"])), conv(w["e"])
+                if speed != 1.0: a, b = max(off, a), min(off + outs[k], b)
+                words.append({**w, "s": a, "e": max(a + 0.02, b)})
         for a, b in rg["regions"]:
             a2, b2 = max(a, s), min(b, e)
             if b2 - a2 > 0.1:
                 regs.append([conv(a2), conv(b2)])
+        made.append({"s": s, "e": e, "speed": speed, "at": round(off, 4), "dur": round(outs[k], 4)})
+        if piece["whole"]: whole.append([round(off, 4), round(off + outs[k], 4)])
         off += outs[k]
-    json.dump([{"text": "", "words": words}], open(f"{out}/work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    json.dump({**rg, "regions": regs, "duration": off}, open(f"{out}/work/regions.json", "w", encoding="utf-8"))
+    for home in [out] + ([base] if inside else []):
+        json.dump([{"text": "", "words": words}], open(f"{home}/work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        json.dump({**rg, "regions": regs, "duration": off}, open(f"{home}/work/regions.json", "w", encoding="utf-8"))
+        src = os.path.join(os.path.relpath(out, base), "src.mov") if home == base and inside else "src.mov"
+        json.dump({"src": src.replace(os.sep, "/"), "pieces": made, "whole": whole}, open(f"{home}/work/assemble.json", "w", encoding="utf-8"))
     sped = sum(1 for p in pieces if p["speed"] != 1.0)
     umetaka = sum(1 for p in pieces if p["insert"])
     print(f"{out}: {off:.2f}s, {len(words)} words, {umetaka} umetaka, {sped} ubrzanih; "
-          f"use src.mov, start 0, end {off:.2f}")
+          f"use {out}/src.mov, start 0, end {off:.2f}")
 
 
 def join(out, clips, hflip=()):
@@ -1277,7 +1414,9 @@ if __name__ == "__main__":
     elif cmd == "join":   # E14: --hflip turns every clip back, E32: --hflip=1,5 only those
         fl = [x for x in sys.argv[2:] if x.startswith("--hflip")]; a = [x for x in sys.argv[2:] if x not in fl]
         join(a[0], a[1:], [int(n) for n in fl[0].split("=")[1].split(",")] if fl and "=" in fl[0] else bool(fl))
-    elif cmd == "assemble": assemble(arg, sys.argv[3], json.loads(sys.argv[4]))
+    elif cmd == "assemble":   # the pieces as text, or a json file that has them (decision.json: its "segments")
+        what = json.load(open(sys.argv[4], encoding="utf-8")) if sys.argv[4].endswith(".json") else json.loads(sys.argv[4])
+        assemble(arg, sys.argv[3], what["segments"] if isinstance(what, dict) else what)
     else:
         cfg = json.load(open(arg, encoding="utf-8"))
         {"plan": plan, "render": render, "thumbs": thumbs, "candidates": candidates, "sync": sync, "cuts": cut_faces}[cmd](cfg)

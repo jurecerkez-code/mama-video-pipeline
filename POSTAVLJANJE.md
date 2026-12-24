@@ -4,33 +4,23 @@ Dva računala, jedan redoslijed: **prvo server, onda mamin laptop.** Radi se jed
 
 | Računalo | Što radi | Što se stavlja |
 |---|---|---|
-| **Server** (stari laptop ili Mac mini) | montira videe, radi 24/7 | Ubuntu, Tailscale, Hermes, ovaj repo |
+| **Server** (rabljeni ThinkPad) | montira videe, radi 24/7 | Ubuntu, Tailscale, Hermes, ovaj repo |
 | **Mamin laptop** (Windows) | šalje snimke, prima gotove videe | Tailscale i jedan program, Nutricentar |
 | **Tvoj laptop** | na njemu se razvija i proba | ništa novo |
 
 ## Prije nego kreneš
 
-- [ ] Na GitHubu postoji barem jedno izdanje aplikacije: [Releases](https://github.com/jurecerkez-code/mama-video-pipeline/releases). Bez njega mamin laptop nema što skinuti.
+- [ ] Na GitHubu postoji izdanje aplikacije: [Releases](https://github.com/jurecerkez-code/mama-video-pipeline/releases). Novo nastaje samo, čim se promijeni broj verzije programa.
 - [ ] Na tvom laptopu je popunjen `.env`, uključujući Gmail lozinku za aplikacije.
 - [ ] Na tvom laptopu radi Tailscale.
 
 ## 1. Server
 
-**a) Ubuntu.** Stari laptop: [HANDOVER, dijelovi A i B](server/deploy/HANDOVER.md). Cijeli disk se briše. Mac mini iz 2012: isto, uz ovih šest razlika (još nije isprobano do kraja):
+**a) Laptop i Ubuntu.** Kupi rabljeni **ThinkPad** (serije T, L ili X, 2016. ili noviji) s **16 GB RAM-a** (8 GB je najmanje) i **SSD-om od 256 GB** ili većim. Stanje ekrana i tipkovnice nije važno. Zatim [HANDOVER, dijelovi A i B](server/deploy/HANDOVER.md): USB stick, Ubuntu se instalira sam. Cijeli disk se briše.
 
-1. Treba ukupno **najmanje 8 GB RAM-a, najbolje 16**. SSD umjesto starog diska jako pomaže.
-2. Spoji ekran, **USB tipkovnicu na kabel** i **mrežni kabel** od routera. Wi-Fi ne treba.
-3. Drži **Alt (Option)** odmah nakon paljenja i odaberi **EFI Boot**. To je USB stick.
-4. Ubuntu obriše cijeli disk. Prije toga pitaj čiji su podaci na njemu.
-5. Ako se poslije sam ne upali Ubuntu, opet drži Alt i odaberi **EFI Boot** bez sticka.
-6. Da se upali sam nakon nestanka struje, na kraju zalijepi:
-
-   ```bash
-   printf '[Unit]\nDescription=Mac mini turns on after a power cut\n[Service]\nType=oneshot\nExecStart=/usr/bin/setpci -s 0:1f.0 0xa4.b=0\n[Install]\nWantedBy=multi-user.target\n' | sudo tee /etc/systemd/system/mac-power-on.service
-   sudo systemctl enable --now mac-power-on
-   ```
-
-   Zatim izvuci struju i vrati je. Mora se upaliti sam. To vrijedi samo za Mac mini s Intelovim čipom iz tih godina.
+- Spoji ga **mrežnim kabelom** na router i ostavi na punjaču.
+- **Baterija:** punjenje samo stane na 80 %. To namjesti instalacija, ti ne diraš ništa. Vidi se u `mamactl health`: „puni do 80 %". Ako piše „bez ograničenja punjenja", izvadi bateriju ako se može vaditi.
+- Poklopac smije biti zatvoren. Laptop ne ide u san.
 
 **b) Na serveru** zalijepi ovo. Tailscale ispiše link, otvori ga na mobitelu:
 
@@ -101,3 +91,15 @@ Ispiše jedan red za kopiranje.
 - [ ] Iz Berlina, s tvog laptopa, `ssh KORISNIK@video-server` otvara server.
 
 Dok je način rada `shadow`, video prvo gledaš ti i puštaš ga mami. Kad pet zaredom bude dobrih: `mamactl mode auto`.
+
+## 4. Poslije, iz Berlina
+
+| Što želiš | Što napraviš |
+|---|---|
+| Nova verzija servera | Ništa. Spojiš izmjenu na GitHubu, server je noću uzme sam, isproba i vrati staru ako ne radi. |
+| Nova verzija maminog programa | Ništa. Čim se promijeni broj verzije, program se složi i isproba na Windowsima, server ga uzme, a mamin laptop ga zamijeni kad ga ne koristi. |
+| Videi idu ravno mami | `mamactl mode auto`, natrag: `mamactl mode shadow` |
+| Serijal je zadržan | `mamactl show POSAO` ispiše što se čuje u kojoj snimci, pa `mamactl split POSAO "1,2 3 4"` |
+| Zadržan video je ipak dobar | `mamactl approve POSAO` |
+| Mail nije stigao | `mamactl resend POSAO --to jure` |
+| Model ne odgovara | `mamactl test-llm` |
