@@ -1,10 +1,10 @@
 """mamactl (ARCHITECTURE section 12). Run: python server/mamactl.py <command>.
 
-Built so far: dev, device add, devices, jobs, status, show, report, run, worker, retry, submit, hold,
-test-mail, test-telegram, review-link, versions, maintenance (retention only). The rest of section 12 follows in the blocks that own it."""
+`mamactl --help` lists everything. What Jure needs by hand: status, show, retry, release, mode, delete, health."""
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
 import signal
@@ -25,13 +25,9 @@ RELEASE = "https://github.com/jurecerkez-code/mama-video-pipeline/releases/lates
 
 
 def tell(cfg: dict, text: str) -> bool:
-    """One Telegram to Jure that never stops the command that sends it (no bot set, network down, Telegram off)."""
-    from pipeline.notify import telegram
-    try:
-        return telegram(cfg, text)
-    except Exception as exc:  # noqa: BLE001
-        print(f"Telegram nije poslan: {type(exc).__name__}")
-        return False
+    """One message to Jure (Telegram, else mail, else it waits) that never stops the command that sends it."""
+    from pipeline import notify
+    return notify.tell(config.data_dir(cfg), cfg, text)
 
 
 def review_base(cfg: dict) -> str:
@@ -137,11 +133,19 @@ def main(argv: list[str] | None = None) -> None:
     rl.add_argument("job")
     vs = sub.add_parser("versions", help="the versions of one job and the comments that made them (D16)")
     vs.add_argument("job")
-    mt = sub.add_parser("maintenance", help="devices silent for 7 days, the newest client release, raw clips after "
-                                            "RAW_RETENTION_DAYS (7), render layers after 7 days, old Hermes logs, the "
-                                            "disk guard and the archive disk (D20); changes things only with --apply")
+    mt = sub.add_parser("maintenance", help="what the server does every night: old clips and layers, stopped videos, old logs, the newest "
+                                            "version of mom's program, silent laptops, the disk (D20); changes things only with --apply")
     mt.add_argument("--apply", action="store_true", help="really delete; without it nothing changes")
-    hl = sub.add_parser("health", help="free disk, disk health, battery, jobs and versions; --send: as a Telegram (weekly timer)")
+    mt.add_argument("--on", default="", metavar="2027-01-30", help="what would go on that day; only to look, never with --apply")
+    dl = sub.add_parser("delete", help="delete one video for good: its clips, its versions, its line in Moji videi")
+    dl.add_argument("job")
+    dl.add_argument("--da", action="store_true", help="yes, really; without it the command only says what would go")
+    sub.add_parser("idle", help="exit 0 when no video is being made (the night update asks this first)")
+    bk = sub.add_parser("backup", help="the small files a new server needs (laptop tokens, what was learned) into one zip")
+    bk.add_argument("file", type=Path)
+    re_ = sub.add_parser("restore", help="put such a zip onto a new, empty server")
+    re_.add_argument("file", type=Path)
+    hl = sub.add_parser("health", help="free disk, disk health, battery, jobs and versions; --send: to Jure, with the backup by mail (weekly timer)")
     hl.add_argument("--send", action="store_true")
     nt = sub.add_parser("notify", help="send Jure one Telegram line (used by server/deploy/update.sh)")
     nt.add_argument("text")
@@ -186,85 +190,60 @@ def main(argv: list[str] | None = None) -> None:
         print("Otvori u pregledniku na laptopu ili mobitelu s Tailscaleom; link vrijedi 10 minuta i samo jednom.")
         return
     if args.cmd == "maintenance":
-        from pipeline import retention
-        if args.days is None:
-            args.days = int(cfg.get("RAW_RETENTION_DAYS") or retention.DAYS)
-        if args.days < 1:
-            print("--days mora biti barem 1")
+        from pipeline import housekeeping, retention
+        days = int(cfg.get("RAW_RETENTION_DAYS") or retention.DAYS) if args.days is None else args.days
+        if days < 1:
+            raise SystemExit("--days mora biti barem 1")
+        when = None
+        if args.on:
+            if args.apply:
+                raise SystemExit("--on samo pokazuje što bi se obrisalo, bez --apply")
+            when = dt.datetime.fromisoformat(args.on + "T03:30:00+00:00")
+        print("\n".join(housekeeping.night(data, con, cfg, apply=args.apply, now=when, days=days)))
+        return
+    if args.cmd == "delete":
+        from pipeline import retention, stages
+        job = stages.open_job(data, args.job)
+        row = db.get_job(con, job.name) or {}
+        size = sum(p.stat().st_size for p in job.rglob("*") if p.is_file()) / 1e6
+        if not args.da:
+            print(f"obrisalo bi se: {job.name} {row.get('title') or ''} ({row.get('state')}, {size:.0f} MB), zauvijek i s njezinog popisa.\n"
+                  f"Ako to želiš: mamactl delete {job.name} --da")
             raise SystemExit(2)
-        from pipeline import clients
-        for d in clients.silent(con):
-            msg = f"mama-pipeline: uređaj {d['name']} se nije javio {d['days']} dana (zadnje {d['reported_at'][:16]})"
-            print(msg)
-            if args.apply:
-                tell(cfg, msg)
-        if args.apply:
-            try:
-                info = clients.sync(data, cfg.get("GITHUB_TOKEN") or None)
-                if info:
-                    print(f"nova verzija aplikacije objavljena: {info['version']}")
-            except Exception as exc:  # noqa: BLE001 - maintenance goes on without GitHub
-                print(f"client sync preskočen: {type(exc).__name__}: {exc}")
-        # The archive first: a done job loses its clips only after its video is on the archive disk.
+        retention.remove(data, con, job.name)
+        print(f"{job.name}: obrisano, {size:.0f} MB")
+        return
+    if args.cmd == "idle":
+        from pipeline import stages
+        busy = con.execute(f"SELECT id FROM jobs WHERE state IN ({','.join('?' * len(stages.ACTIVE))}) AND (next_try_at IS NULL OR next_try_at<=?)",
+                           (*stages.ACTIVE, db.now())).fetchall()
+        print("radi se: " + ", ".join(r["id"] for r in busy) if busy else "slobodan")
+        raise SystemExit(1 if busy else 0)
+    if args.cmd in ("backup", "restore"):
         from pipeline import housekeeping
-        archive = Path(cfg["ARCHIVE_DIR"]) if cfg.get("ARCHIVE_DIR") else None
-        if archive:
-            try:
-                new = housekeeping.archive(data, archive, apply=args.apply)
-                print(f"arhiva: {len(new)} {'kopirano' if args.apply else 'za kopirati'}")
-            except OSError as exc:
-                print(f"arhiva preskočena: {exc}")
-                if args.apply:
-                    tell(cfg, f"mama-pipeline: arhivski disk nije dostupan ({exc})")
-        stuck = retention.stuck_to_warn(data, con)
-        if stuck:
-            msg = (f"mama-pipeline: {len(stuck)} zaustavljenih poslova čeka više od "
-                   f"{retention.STUCK_DAYS - retention.WARN_DAYS} dana: {', '.join(stuck)}. Za {retention.WARN_DAYS} dana "
-                   "brišem njihove snimke sa servera. Ako ih trebaš: mamactl show <posao>")
-            print(msg)
-            if args.apply and tell(cfg, msg):   # the clock to deleting starts only when Jure was really told
-                retention.mark_warned(data, stuck)
-        rows = retention.run(data, con, days=args.days, apply=args.apply, archive=archive)
-        for r in rows:
-            print(f"{r['job']}: {len(r['files'])} datoteka, {r['bytes'] / 1e9:.2f} GB")
-            for problem in r["problems"]:
-                print(f"  ostaje: {problem}")
-        total = sum(r["bytes"] for r in rows)
-        if not rows:
-            print(f"nema sirovih snimaka starijih od {args.days} dana nakon done")
-        elif args.apply:
-            print(f"obrisano {total / 1e9:.2f} GB sirovih snimaka; gotovi videi i verzije ostaju")
-        else:
-            print(f"probno: obrisalo bi se {total / 1e9:.2f} GB; ništa nije obrisano, pokreni s --apply")
-        # decision D20: render layers after 7 days, old self tests, old Hermes logs, the disk guard
-        tests = housekeeping.clean_selftests(data, con, apply=args.apply)
-        if tests:
-            print(f"stari samotestovi: {len(tests)} {'obrisano' if args.apply else 'za obrisati'}")
-        layers = housekeeping.clean_layers(data, con, apply=args.apply)
-        if layers:
-            gb = sum(r["bytes"] for r in layers) / 1e9
-            print(f"slojevi rendera ({len(layers)} poslova, starije od {housekeeping.LAYER_DAYS} dana): "
-                  f"{'obrisano' if args.apply else 'obrisalo bi se'} {gb:.2f} GB")
-        logs = housekeeping.clean_logs(housekeeping.hermes_log_roots(), apply=args.apply)
-        if logs:
-            print(f"Hermes logovi stariji od {housekeeping.LOG_DAYS} dana: {len(logs)}")
-        g = housekeeping.guard(data, con, cfg, apply=args.apply)
-        print(f"disk: {g['free_gb']} GB slobodno ({g['free_pct']} %)")
-        if g["free_pct"] < g["guard_pct"]:
-            freed = sum(r["bytes"] for r in g["cleaned"]) / 1e9
-            msg = (f"mama-pipeline: disk skoro pun ({g['free_pct']} % slobodno); hitno obrisani slojevi rendera, "
-                   f"{freed:.2f} GB")
-            print(msg)
-            if args.apply:
-                tell(cfg, msg)
+        try:
+            if args.cmd == "backup":
+                print(f"spremljeno: {housekeeping.backup(data, args.file)}")
+            else:
+                print("vraćeno: " + ", ".join(housekeeping.restore(data, args.file)))
+        except (RuntimeError, OSError) as exc:
+            raise SystemExit(str(exc))
         return
     if args.cmd == "health":
-        from pipeline import housekeeping
+        from pipeline import gate, housekeeping
         text = housekeeping.health_text(data, con, Path(__file__).resolve().parents[1])
         print(text)
-        if args.send and not tell(cfg, text):
-            print("Telegram nije poslan (TELEGRAM_BOT_TOKEN i TELEGRAM_CHAT_ID u .env)")
-            raise SystemExit(2)
+        if args.send:
+            import tempfile
+            sent = tell(cfg, text)
+            try:        # the only thing on this disk that nothing else could bring back
+                with tempfile.TemporaryDirectory() as tmp:
+                    z = housekeeping.backup(data, Path(tmp) / f"mama-server-{dt.date.today()}.zip")
+                    gate.send_message(cfg, f"mama-pipeline: kopija servera {dt.date.today():%d.%m.%Y.}",
+                                      "Ako se server pokvari, na novom ju vrati s: mamactl restore OVA_DATOTEKA.zip\n", cfg.get("MAIL_JURE", ""), attachment=z)
+            except (RuntimeError, OSError) as exc:
+                print(f"kopija nije poslana: {exc}")
+            raise SystemExit(0 if sent else 2)
         return
     if args.cmd == "correction":
         from pipeline import corrections

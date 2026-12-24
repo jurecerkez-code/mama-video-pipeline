@@ -18,7 +18,8 @@ import re
 from pathlib import Path
 from typing import Callable
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from pipeline import changes, db, review, timeline, versions, words
@@ -191,6 +192,7 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
         if (db.get_job(con, job_id) or {}).get("state") not in review.REVISABLE:
             return {"deleted": []}
         if n == versions.latest(job):        # her yes also covers the words Hermes confirmed in it
+            versions.take(job, n)
             try:
                 words.learn(data, json.loads((versions.root(job) / f"v{n}" / "decision.json").read_text(encoding="utf-8"))
                             .get("checked_words") or [])
@@ -199,10 +201,14 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
         return {"deleted": versions.keep_newest(job, n)}
 
     @app.post("/v1/videos/{job_id}/restore")
-    async def post_restore(job_id: str, request: Request, authorization: str | None = Header(None)):
+    async def post_restore(job_id: str, request: Request, later: BackgroundTasks, authorization: str | None = Header(None)):
+        """The answer first, the mail after it: a mail of 25 MB took longer than her program waits, so she read that it did not
+        work while version 3 was already there, and pressed again."""
         job = seen(job_id, authorization)
         b = await body(request)
         try:
-            return {"version": changes.restore(job, con, int(b.get("version", 0)))}
+            n = await run_in_threadpool(changes.restore, job, con, int(b.get("version", 0)))
         except (changes.ChangeError, ValueError, TypeError) as exc:
             raise HTTPException(409, str(exc))
+        later.add_task(changes.mail_restored, job, con)
+        return {"version": n}

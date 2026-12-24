@@ -46,6 +46,7 @@ def prepare_with(job, monkeypatch, verdicts, cams=None):
         (job / "package" / n).write_bytes(b"x")
     monkeypatch.setattr(stages, "run_editor", editor)
     monkeypatch.setattr(stages, "mirror", lambda j, clip: {"verdict": verdicts[clip.name]})
+    monkeypatch.setattr(stages, "clip_seconds", lambda clip: 10.0)
     monkeypatch.setattr(stages, "camera", lambda clip: (cams or {}).get(clip.name, ""))
     stages.prepare(job)
     assert len(calls) == 1 and (job / "src.mp4").exists()

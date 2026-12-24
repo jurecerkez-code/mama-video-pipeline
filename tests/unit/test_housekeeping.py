@@ -95,8 +95,8 @@ def test_archive_only_onto_a_prepared_disk_and_only_what_is_new(store, tmp_path)
         housekeeping.archive(data, disk, apply=True)   # unplugged or not prepared: never fill the mount point
     (disk / ".mama-archive").touch()
     new = housekeeping.archive(data, disk, apply=True)
-    assert sorted(new) == ["videi/A/out.mp4", "videi/A/versions/v1/out.mp4"]
-    assert (disk / "videi/A/out.mp4").read_bytes() == b"x" * 1000
+    assert new == ["videi/A/versions/v1/out.mp4"], "the version, not the copy the work still holds"
+    assert (disk / "videi/A/versions/v1/out.mp4").read_bytes() == b"x" * 1000
     assert housekeeping.archive(data, disk, apply=True) == [], "copies already there are not made again"
 
 
@@ -123,8 +123,45 @@ def test_health_report_and_maintenance_summary(store, monkeypatch, capsys):
     monkeypatch.setenv("DATA_DIR", str(data))
     mamactl.main(["maintenance"])
     out = capsys.readouterr().out
-    assert "slojevi rendera (1 poslova" in out and "obrisalo bi se" in out and "disk:" in out
+    assert "OLD: slojevi" in out and "obrisalo bi se" in out and "disk:" in out
     assert (data / "jobs/OLD/work/zoomed.mkv").exists()
+
+
+def test_one_broken_part_of_the_night_does_not_stop_the_others(store, monkeypatch):
+    data, con = store
+    make_job(data, con, "OLD", "done", 9)
+    said = []
+    monkeypatch.setattr("pipeline.notify.deliver", lambda env, text: said.append(text) or "mail")
+    monkeypatch.setattr("pipeline.clients.sync", lambda *a, **k: (_ for _ in ()).throw(KeyError("tag_name")))
+    out = housekeeping.night(data, con, {"MAMA_GUARD_PCT": "0"}, apply=True)
+    assert not (data / "jobs/OLD/work/zoomed.mkv").exists() and any("OLD" in x for x in out)
+    assert len(said) == 1 and 'dio "program" nije uspio' in said[0]
+
+
+def test_a_laptop_that_never_reported_is_missed_after_a_week(store):
+    from pipeline import clients
+    data, con = store
+    db.add_device(con, "mama-laptop")
+    now = dt.datetime.now(dt.timezone.utc)
+    assert clients.silent(con, now=now + dt.timedelta(days=5)) == []
+    assert [d["days"] for d in clients.silent(con, now=now + dt.timedelta(days=9))] == [9], "a wrong token looks like a laptop that is off"
+
+
+def test_a_new_server_knows_moms_laptop_from_the_backup(store, tmp_path):
+    data, con = store
+    make_job(data, con, "A", "done", 1)
+    token = db.add_device(con, "mama-laptop")
+    (data / "known_words.txt").write_text("makadamija\n", encoding="utf-8")
+    (data / "corrections.jsonl").write_text("{}\n", encoding="utf-8")
+    z = housekeeping.backup(data, tmp_path / "kopija.zip")
+    assert z.stat().st_size < 100_000
+    with pytest.raises(RuntimeError):
+        housekeeping.restore(data, z)
+    new = tmp_path / "new"
+    assert sorted(housekeeping.restore(new, z)) == ["corrections.jsonl", "known_words.txt", "queue.sqlite"]
+    fresh = db.connect(new)
+    assert db.device_for_token(fresh, token) == "mama-laptop" and not db.jobs(fresh)
+    assert (new / "known_words.txt").read_text(encoding="utf-8") == "makadamija\n"
 
 
 def test_healthcheck_only_pings_an_https_url():

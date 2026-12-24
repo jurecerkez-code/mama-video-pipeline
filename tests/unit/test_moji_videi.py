@@ -205,9 +205,6 @@ def test_the_worker_renders_a_code_change_once_then_gates_saves_and_mails(env, m
 
 
 def test_an_old_version_comes_back_as_the_newest_and_stale_layers_go(env, monkeypatch):
-    import pipeline.gate as gate
-    mails = []
-    monkeypatch.setattr(gate, "mail", lambda job, cfg, e, con=None: mails.append(cfg["title"]) or "jure")
     j = env["job"]
     (j / "out.mp4").write_bytes(b"video two")
     plan2 = dict(PLAN, segments=PLAN["segments"][:1], duration=15.0)
@@ -215,12 +212,12 @@ def test_an_old_version_comes_back_as_the_newest_and_stale_layers_go(env, monkey
     cfg2 = dict(CFG, title="DRUGI")
     (j / "config.json").write_text(json.dumps(cfg2), encoding="utf-8")
     versions.save(j, "druga")
-    assert changes.restore(j, env["con"], 1, env={}) == 3
+    assert changes.restore(j, env["con"], 1) == 3
     assert (versions.root(j) / "v3" / "out.mp4").read_bytes() == b"video one"
-    assert versions.meta(j, 3)["note"] == "vraćena verzija 1" and mails == ["ZAMISLITE BEBU"]
+    assert versions.meta(j, 3)["note"] == "vraćena verzija 1"
     assert not (j / "work" / "zoomed.mkv").exists(), "layers cut for v2 must not be mixed under v1's captions"
     with pytest.raises(changes.ChangeError, match="zadnja"):
-        changes.restore(j, env["con"], 3, env={})
+        changes.restore(j, env["con"], 3)
 
 
 # ---------------------------------------------------------------- the inbox routes
@@ -233,6 +230,20 @@ def client(env, monkeypatch):
     c = TestClient(create_app(env["data"], "shadow"))
     other = db.add_device(db.connect(env["data"]), "drugi-laptop")
     return c, {"Authorization": f"Bearer {env['token']}"}, {"Authorization": f"Bearer {other}"}
+
+
+def test_the_version_she_takes_back_is_there_before_its_mail_goes(client, env, monkeypatch):
+    """A mail of 25 MB takes longer than her program waits: she read "Server se ne javlja" although it had worked."""
+    import pipeline.gate as gate
+    c, mine, _ = client
+    j, order = env["job"], []
+    (j / "out.mp4").write_bytes(b"video two")
+    (j / "config.json").write_text(json.dumps(dict(CFG, title="DRUGI")), encoding="utf-8")
+    versions.save(j, "druga")
+    versions.release(j)
+    monkeypatch.setattr(gate, "mail", lambda job, cfg, e, con=None: order.append((cfg["title"], versions.latest(job))) or "jure")
+    r = c.post("/v1/videos/01MOJ/restore", json={"version": 1}, headers=mine)
+    assert r.status_code == 200 and r.json() == {"version": 3} and order == [("ZAMISLITE BEBU", 3)]
 
 
 def test_her_app_sees_only_her_videos_and_never_without_a_token(client):

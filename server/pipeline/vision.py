@@ -21,6 +21,10 @@ class NoAnswer(VisionUnavailable):
     """The key is there and the model did not answer three times: wait and ask again, Hermes did nothing wrong."""
 
 
+class KeyRefused(NoAnswer):
+    """HTTP 401, 402 or 403: the wait goes on by itself, but Jure hears at once that the key or the account is the problem."""
+
+
 def image_payload(path: Path) -> str:
     """One JPEG capped at 960 px: enough for face and overlay judgments, less repeated image context."""
     from PIL import Image      # here, so the inbox runs on a machine without Pillow
@@ -57,6 +61,8 @@ def answer(path: Path, question: str, env: dict) -> dict:
                 if attempt == 0:
                     time.sleep(4)
                 continue
+            if r.status_code in (401, 402, 403):
+                raise KeyRefused(f"Nebius odbija ključ ili račun (HTTP {r.status_code}); pogledaj stanje na tokenfactory.nebius.com")
             r.raise_for_status()
             text = r.json()["choices"][0]["message"]["content"]
             m = re.search(r"\{.*\}", text, re.S)

@@ -102,7 +102,7 @@ def find_camera(root: str | Path, dev_mode: bool = False) -> Camera | None:
 def drive_roots() -> list[Path]:
     """Mounted drives other than the system drive (Windows). Elsewhere: MAMA_DRIVES, separated by os.pathsep."""
     if sys.platform != "win32":
-        return [Path(p) for p in os.environ.get("MAMA_DRIVES", "").split(os.pathsep) if p]
+        return [Path(p) for p in os.environ.get("MAMA_DRIVES", "").split(os.pathsep) if p and Path(p).is_dir()]
     import psutil
 
     system = (os.environ.get("SystemDrive", "C:") + "\\").upper()

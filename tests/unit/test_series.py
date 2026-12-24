@@ -149,13 +149,14 @@ def test_all_parts_land_in_one_folder_on_her_laptop(tmp_path):
     assert a == b and a.name == "2026-12-24 Serijal Probava" and finished.file_name(v[1], 1) == "2 od 4 Drugi mozak.mp4"
 
 
-def test_the_clips_of_the_package_go_only_when_every_part_is_done(tmp_path):
+def test_the_clips_of_the_package_go_a_week_after_it_was_divided(tmp_path):
+    """The parts hold their own copies; before 25 Dec one part that was held kept 1.4 GB of the package for ever."""
     job, con = package(tmp_path)
     ready(job)
     stages.advance(job, con)
-    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=9)
-    for k in (1, 2, 3):
-        db.set_state(con, f"PKG-{k}", "done")
-    assert not [r for r in retention.run(tmp_path, con, now=later) if r["job"] == "PKG"]
-    db.set_state(con, "PKG-4", "done")
-    assert len([r for r in retention.run(tmp_path, con, now=later) if r["job"] == "PKG"][0]["files"]) == 5
+    at = lambda days: dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=days)
+    db.set_state(con, "PKG-1", "held")
+    assert not [r for r in retention.run(tmp_path, con, now=at(6)) if r["job"] == "PKG"]
+    retention.run(tmp_path, con, apply=True, now=at(8))
+    assert not list((job / "package").glob("*.MP4")) and not (job / "src.mp4").exists()
+    assert list((tmp_path / "jobs" / "PKG-1" / "package").glob("*.MP4")), "the part still has its clip"

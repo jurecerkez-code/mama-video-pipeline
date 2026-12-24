@@ -137,7 +137,8 @@ class FakeSMTP:
     def __exit__(self, *exc):
         return False
 
-    def starttls(self):
+    def starttls(self, context):
+        assert context.check_hostname, "the app password only goes to a server that proves who it is"
         pass
 
     def login(self, user, password):

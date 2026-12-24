@@ -97,6 +97,12 @@ def set_state(con: sqlite3.Connection, job_id: str, state: str, **fields) -> Non
     con.commit()
 
 
+def settled(con: sqlite3.Connection, job_id: str) -> None:
+    """The step ended well: its tries are forgotten, the state stays."""
+    con.execute("UPDATE jobs SET attempts=0, next_try_at=NULL WHERE id=?", (job_id,))
+    con.commit()
+
+
 def get_job(con: sqlite3.Connection, job_id: str) -> dict | None:
     r = con.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone() or \
         con.execute("SELECT * FROM jobs WHERE id LIKE ? ORDER BY id", (job_id + "%",)).fetchone()

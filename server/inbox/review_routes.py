@@ -15,10 +15,11 @@ need a JSON body, so another site cannot post comments in Jure's name.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from pipeline import db, review, versions
 
@@ -47,13 +48,16 @@ def mount(app: FastAPI, con, data: Path) -> None:
         return await request.json()
 
     @app.get("/review/login")
-    def login(code: str = ""):
+    def login(code: str = "", job: str = ""):
         token = review.redeem(con, code)
         if not token:
             return HTMLResponse(
                 "<p>Ovaj link više ne vrijedi. Otvori zadnji mail o videu i klikni link u njemu, "
                 "ili zamoli Jureta da ti pošalje novi.</p>", status_code=401)
-        r = RedirectResponse("/review", status_code=303)
+        # A page that goes on by itself, not a redirect: a browser does not send a SameSite=Strict cookie along a redirect
+        # that began in another site, so the link in Gmail always ended on "Prijava" (found 25 Dec 2026, tests/e2e).
+        to = f"/review/{job}" if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", job) else "/review"
+        r = HTMLResponse(f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url={to}"><a href="{to}">Otvori video</a>')
         r.set_cookie(COOKIE, token, max_age=review.SESSION_DAYS * 86400, httponly=True, samesite="strict")
         return r
 

@@ -187,7 +187,7 @@ def test_bringing_back_an_old_version_never_leaves_another_versions_full_quality
     (j / "out.mp4").write_bytes(b"two")
     (j / "out_hd.mp4").write_bytes(b"hd two")
     versions.save(j, "x")
-    n = changes.restore(j, env["con"], 1, env={})
+    n = changes.restore(j, env["con"], 1)
     assert versions.best_file(j, n).read_bytes() == b"video one"
 
 

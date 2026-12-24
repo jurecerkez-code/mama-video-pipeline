@@ -18,8 +18,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, corrections as notebook, db, review, series, versions
-from .notify import transition
+from . import config, corrections as notebook, db, llm, review, series, versions
+from .notify import data_of, tell, transition
 
 ROOT = Path(__file__).resolve().parents[2]
 EDITOR = ROOT / "server" / "editor" / "mama_video.py"
@@ -31,9 +31,8 @@ import hints  # noqa: E402  E22: places for graphics, plain Python with no depen
 ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "split", "candidates", "hermes", "render",
           "gate", "needs_fix", "revise", "rerender")
 ORDER = ("prepare", "analyze", "candidates", "hermes", "render")
-# Hermes has its own second chance through the gate. A render that dies (the laptop slept, ffmpeg was killed) is
-# simply made again; one that is really broken fails the same way three times and then Jure hears about it.
-RETRIED = ("prepare", "analyze", "split", "candidates", "render")
+# A stage that dies (the laptop slept, ffmpeg was killed, a Hermes session broke off) is simply made again; one that is really
+# broken fails the same way three times and then Jure hears about it. What Hermes decides badly is not this: the gate sends it back.
 BACKOFF_S = (60, 240)  # wait before the second and the third try; after that the job is failed
 # What each stage writes; `mamactl retry --from S` moves these aside for S and every later stage.
 OUTPUTS = {
@@ -95,8 +94,9 @@ def run_editor(job: Path, *args: str, log: Path | None = None, timeout: int = 18
     if log:
         with open(log, "a", encoding="utf-8") as f:
             f.write(out)
-    if r.returncode != 0:
-        raise RuntimeError(f"editor {args[0]} failed ({r.returncode})\n" + out[-2000:])
+    if r.returncode != 0:      # ffmpeg says why in its last line: that one first, a message to Jure is cut after 300 characters
+        why = next((x.strip() for x in reversed(out.splitlines()) if x.strip() and not x.startswith("$ ")), "")
+        raise RuntimeError(f"{args[0]}: {why[:240]} (izlaz {r.returncode})\n" + out[-1500:])
     return out
 
 
@@ -114,6 +114,14 @@ def _transcript(job: Path) -> str:
         return " ".join(w["w"] for seg in json.loads((job / "work" / "tr.json").read_text(encoding="utf-8")) for w in seg.get("words", []))
     except (OSError, ValueError, AttributeError, KeyError, TypeError):
         return ""
+
+
+def left_out(job: Path) -> list[str]:
+    """Clips of the package that nobody can open (prepare)."""
+    try:
+        return [str(n) for n in json.loads((job / "work" / "left_out.json").read_text(encoding="utf-8"))]
+    except (OSError, ValueError, TypeError):
+        return []
 
 
 def _clip_lines(job: Path) -> list[str]:
@@ -174,6 +182,8 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         for i, s in enumerate(scripts, 1):
             lines += [f"script_{i}:", s or "(none)"]
     lines += _clip_lines(job)
+    if gone := left_out(job):
+        lines += ["", f"Left out, these clips cannot be opened: {', '.join(gone)}. Say so in notes_for_jure."]
     pril = job / "package" / "prilozi"
     if pril.is_dir():
         files = sorted(p.name for p in pril.iterdir() if p.suffix.lower() in (".txt", ".docx", ".doc"))
@@ -251,18 +261,36 @@ def docx_text(path: Path) -> str:
     return re.sub(r"<[^>]+>", "", xml).strip()
 
 
+def plain_text(raw: bytes) -> str:
+    """Her .txt as Windows wrote it: UTF-8, UTF-16 with its mark, or the old Croatian code page. Read as UTF-8 only, a file from
+    an old Notepad lost every č, ć, š and ž without a word."""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", "replace")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1250", "replace")
+
+
 def attachments_text(pkg: Path) -> list[str]:
-    """Mom's Word files as plain text next to the originals; the skill reads package/prilozi/*.txt."""
+    """Mom's Word and text files as UTF-8 text next to the originals; the skill reads package/prilozi/*.txt. A Word file nobody
+    can open (cut off, or locked with a password) says so in its place, it never stops her video."""
+    import zipfile
     pril = pkg / "prilozi"
-    out: list[str] = []
     if not pril.is_dir():
-        return out
-    for d in list(pril.glob("*.docx")) + list(pril.glob("*.DOCX")):
+        return []
+    for d in [p for p in pril.iterdir() if p.suffix.lower() == ".docx"]:
         txt = pril / (d.stem + ".txt")
         if not txt.exists():
-            txt.write_text(docx_text(d), encoding="utf-8")
-    for t in list(pril.glob("*.txt")):
-        out.append(t.read_text(encoding="utf-8", errors="ignore"))
+            try:
+                text = docx_text(d)
+            except (zipfile.BadZipFile, KeyError, OSError):
+                text = f"(Word datoteka {d.name} ne može se otvoriti. Napiši to u notes_for_jure.)"
+            txt.write_text(text, encoding="utf-8")
+    out = []
+    for t in sorted(p for p in pril.iterdir() if p.suffix.lower() == ".txt"):
+        out.append(plain_text(t.read_bytes()))
+        t.write_text(out[-1], encoding="utf-8")
     return out
 
 
@@ -340,8 +368,35 @@ def mirrored_clips(job: Path, clips: list[Path]) -> list[int]:
     return flip
 
 
+MAX_RAW_MIN = 75        # minutes of recordings in one package; her longest recipe so far had 14
+ROOM_GB, ROOM_TIMES = 5.0, 10     # a render needs about ten times the size of her clips for its layers (3.8 GB for 3 minutes)
+
+
+def clip_seconds(clip: Path) -> float:
+    """How long a clip is; 0 when it has no picture or cannot be opened (a card pulled out while it was recording)."""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_type:format=duration",
+                            "-of", "json", str(clip)], capture_output=True, text=True, timeout=120)
+        d = json.loads(r.stdout or "{}")
+        return float(d["format"]["duration"]) if d.get("streams") else 0.0
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return 0.0
+
+
+class NoRoom(RuntimeError):
+    """The disk has no room for the layers of this video: it waits, and Jure hears it once (work_on)."""
+
+
+def room_for(job: Path, clips: list[Path], env: dict) -> None:
+    from . import housekeeping
+    need = max(housekeeping.min_free_gb(env), ROOM_GB if not env.get("MAMA_MIN_FREE_GB") else 0) + ROOM_TIMES * sum(c.stat().st_size for c in clips) / 1e9
+    free = housekeeping.disk(job)["free_gb"]
+    if free < need:
+        raise NoRoom(f"na disku je {free:.0f} GB slobodno, a za ovaj video treba oko {need:.0f} GB")
+
+
 def prepare(job: Path, con=None) -> None:
-    """Join the clips into src.mp4 and write task.md."""
+    """Join the clips into src.mp4 and write task.md. A clip that cannot be opened is left out and named, it does not stop the rest."""
     m = manifest_of(job)
     pkg = job / "package"
     clips = [pkg / c["name"] for c in m.get("clips", [])]
@@ -351,6 +406,17 @@ def prepare(job: Path, con=None) -> None:
     if not clips:
         raise RuntimeError("manifest has no clips")
     (job / "work").mkdir(exist_ok=True)
+    long = {c: clip_seconds(c) for c in clips}
+    bad, clips = [c.name for c in clips if long[c] < 0.2], [c for c in clips if long[c] >= 0.2]
+    if not clips:
+        raise RuntimeError("nijedna snimka se ne može otvoriti: " + ", ".join(bad))
+    minutes = sum(long[c] for c in clips) / 60
+    if con is not None and minutes > MAX_RAW_MIN:
+        transition(con, job.name, "held", hold_reason=f"snimke traju {minutes:.0f} minuta, više od {MAX_RAW_MIN}: podijeli ih u više videa")
+        return
+    if con is not None:
+        room_for(job, clips, config.load())
+    (job / "work" / "left_out.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
     attachments_text(pkg)
     # Written under a temporary name and renamed when complete: a join cut off by a crash must never
     # look like a finished src.mp4 to next_stage().
@@ -359,7 +425,7 @@ def prepare(job: Path, con=None) -> None:
         part.unlink()
     flip = mirrored_clips(job, clips)   # E21, E32: turned back before anything looks at the picture
     turn = ["--hflip=" + ",".join(map(str, flip))] if flip else []
-    said = run_editor(job, "join", *turn, str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
+    said = run_editor(job, "join", *turn, str(part), *[str(c) for c in clips], log=job / "work" / "stage.log", timeout=limit(1800, minutes, 6))
     # Where every clip lies in src.mp4, as `join` prints it: a series is divided by it (series.py)
     at = [(float(a), float(b)) for a, b in re.findall(r"^\s*([\d.]+)  .*\(([\d.]+)s\)\s*$", said or "", re.M)]
     if len(at) == len(clips):
@@ -370,6 +436,18 @@ def prepare(job: Path, con=None) -> None:
     write_task(job)
     if con is not None:
         db.set_state(con, job.name, "prepared")
+
+
+def limit(at_least: int, minutes: float, times: float) -> int:
+    """Seconds a step may take: at least so many, and more for a long recording on a slow computer."""
+    return int(max(at_least, 60 * minutes * times))
+
+
+def minutes_of(job: Path) -> float:
+    try:
+        return json.loads((job / "work" / "clips.json").read_text(encoding="utf-8"))[-1]["e"] / 60
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return clip_seconds(job / "src.mp4") / 60
 
 
 def glossary(job: Path) -> Path:
@@ -394,7 +472,8 @@ def glossary(job: Path) -> Path:
 
 
 def analyze(job: Path, con=None) -> None:
-    run_editor(job, "analyze", "src.mp4", log=job / "work" / "stage.log", timeout=7200, env={"WHISPER_GLOSSARY": str(glossary(job).resolve())})
+    run_editor(job, "analyze", "src.mp4", log=job / "work" / "stage.log", timeout=limit(7200, minutes_of(job), 12),
+               env={"WHISPER_GLOSSARY": str(glossary(job).resolve())})
     if series.is_package(job):
         return              # its parts are transcribed as their own videos; this transcript only divides them
     hints.write(job / "work")   # E22: where she lists, counts steps, says a number or warns
@@ -479,6 +558,8 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
         return p.stat().st_mtime if p.exists() else None
 
     before = {name: stamp(job / name) for name in ("decision.json", "config.json")}
+    if con is not None:
+        llm.awake(config.load())        # llm.Silent: the job waits and nothing was spent (work_on)
     try:
         with open(log_path, "a", encoding="utf-8") as log:
             log.write(f"=== job {job.name} ===\n")
@@ -512,10 +593,8 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
     state = (db.get_job(con, job.name) or {}).get("state")
     if state in ("done", "checked", "held", "failed"):
         return  # the session ended the job itself (submit or hold): never step on that state
-    if state == "needs_fix":
+    if state == "needs_fix" and r.returncode == 0:
         return  # the gate refused once; advance() starts one new session with the reasons
-    if r.returncode != 0:
-        raise RuntimeError(f"hermes exited {r.returncode}, see work/hermes.log")
     # Decision D3: the session decides and stops, the worker renders. It did its job when THIS session wrote
     # decision.json and a config that is past the provisional version prepare leaves behind.
     cfg_path = job / "config.json"
@@ -529,7 +608,9 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
     fresh = {name: stamp(job / name) for name in ("decision.json", "config.json")}
     rewritten = all(fresh[n] is not None and fresh[n] != before[n] for n in fresh)
     if decided and real and rewritten:
-        return
+        return          # its work is there: Hermes also says exit 1 when it used up its turns on one last look
+    if r.returncode != 0:
+        raise RuntimeError(f"hermes je stao (izlaz {r.returncode}), pogledaj work/hermes.log")
     reasons = ""
     gate_path = job / "work" / "gate_reasons.json"
     if gate_path.exists():
@@ -552,11 +633,30 @@ def run_stage(name: str, job: Path, con=None) -> None:
           "render": render}.get(name)
     if fn is None:
         raise SystemExit(f"unknown stage {name}; use prepare, analyze, candidates, hermes or render")
-    if con is not None:
-        db.set_state(con, job.name, name)
-        db.time_stage(con, job.name, name, lambda _: fn(job, con))
-    else:
+    if con is None:
         fn(job, con)
+        return
+    count_try(job, con, name)
+    db.time_stage(con, job.name, name, lambda _: fn(job, con))
+    db.settled(con, job.name)
+
+
+class GaveUp(RuntimeError):
+    """This step was started more often than BACKOFF_S allows and never came back."""
+
+
+BEAT = [0.0]     # when the worker last began something; _pinger tells Healthchecks as long as this is fresh
+
+
+def count_try(job: Path, con, state: str) -> None:
+    """A try counts before it starts, not after it fails: when Linux kills a transcription for memory, the worker may go with it,
+    and then nobody would ever count and the same step would start for ever."""
+    import time
+    BEAT[0] = time.monotonic()
+    n = int((db.get_job(con, job.name) or {}).get("attempts") or 0) + 1
+    if n > len(BACKOFF_S) + 1:
+        raise GaveUp(f"korak je {n - 1} puta počeo i nijednom završio (nestalo memorije ili struje?)")
+    db.set_state(con, job.name, state, attempts=n)
 
 
 def enqueue(data: Path, con, folder: Path, kind: str = "single", name: str = "", scripts: list[str] | None = None,
@@ -670,6 +770,9 @@ def render(job: Path, con=None) -> None:
         run_editor(job, "render", "config.json", log=job / "work" / "render.log", timeout=RENDER_TIMEOUT_S)
         _drop_key(job / "config.json", "mix_only")
         measure(job)
+    out, cfg = job / "out.mp4", (job / "config.json").stat()
+    if out.exists() and out.stat().st_mtime < cfg.st_mtime:      # the clock was set back while it ran: next_stage would render for ever
+        os.utime(out, (cfg.st_atime, cfg.st_mtime))
 
 
 def _drop_key(p: Path, key: str) -> None:
@@ -731,19 +834,44 @@ def state_of(con, job: Path) -> str | None:
 
 
 def stage_failed(job: Path, con, stage: str, exc: Exception, again: str | None = None) -> str:
-    """A stage that throws is tried again later (RETRIED, with BACKOFF_S), then the job is failed.
-    again: the state it goes on from, when that is not the stage itself."""
-    attempts = int((db.get_job(con, job.name) or {}).get("attempts") or 0) + 1
+    """A step that throws is tried again later (BACKOFF_S), then the job is failed. count_try counted it before it began.
+    again: the state it goes on from, when that is not the step itself."""
+    attempts = max(1, int((db.get_job(con, job.name) or {}).get("attempts") or 0))
     msg = f"{stage}: {exc}"[:500]
-    if stage in RETRIED and attempts <= len(BACKOFF_S):
+    if attempts <= len(BACKOFF_S):
         wait = BACKOFF_S[attempts - 1]
-        when = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=wait)).isoformat(timespec="seconds")
-        db.set_state(con, job.name, again or stage, hold_reason=msg, attempts=attempts, next_try_at=when)
+        db.set_state(con, job.name, again or stage, hold_reason=msg, attempts=attempts, next_try_at=in_seconds(wait))
         print(f"[{job.name}] {stage} failed ({attempts}. put), novi pokušaj za {wait} s: {exc}", flush=True)
         return "retry"
     transition(con, job.name, "failed", hold_reason=msg, attempts=attempts)
     print(f"[{job.name}] failed: {exc}", flush=True)
     return "failed"
+
+
+def in_seconds(n: float) -> str:
+    return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=n)).isoformat(timespec="seconds")
+
+
+def session(job: Path, con, reasons: str | None = None) -> bool:
+    """One Hermes session for the state the job is in. True: it ended and the job is where it was, so its caller goes on.
+    False: the job waits for another try, or the session held it. A model that does not answer is not a failure (llm.Silent)."""
+    state = state_of(con, job)
+    try:
+        count_try(job, con, state)
+        write_task(job, reasons)
+        hermes(job, con)
+    except llm.Silent:
+        raise
+    except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
+        stage_failed(job, con, "hermes", exc, again=state)
+        return False
+    if state_of(con, job) != state:
+        return False
+    db.settled(con, job.name)
+    return True
+
+
+UNREADABLE = (ValueError, KeyError, TypeError, AttributeError, IndexError)   # a list where an object belongs, a number as text, no "start"
 
 
 def decision_ok(job: Path, con) -> bool:
@@ -756,8 +884,11 @@ def decision_ok(job: Path, con) -> bool:
     marker, target = job / "work" / "precheck.json", versions.latest(job) + 1
 
     def reasons() -> list[str]:
-        cfg, dec = (json.loads((job / n).read_text(encoding="utf-8")) for n in ("config.json", "decision.json"))
-        return gate.check_decision(job, cfg, dec, env)
+        try:
+            cfg, dec = (json.loads((job / n).read_text(encoding="utf-8")) for n in ("config.json", "decision.json"))
+            return gate.check_decision(job, cfg, dec, env)
+        except UNREADABLE as exc:
+            return [f"decision.json ili config.json nije ispravan ({type(exc).__name__}: {exc}); napiši oba ponovno po shemi"]
 
     try:
         asked = json.loads(marker.read_text(encoding="utf-8")).get("version") == target
@@ -770,15 +901,9 @@ def decision_ok(job: Path, con) -> bool:
         return True
     if not asked and not any(w.startswith(gate.HOLD) for w in why):
         print(f"[{job.name}] odluka ide natrag Hermesu prije slaganja: {'; '.join(why)[:400]}", flush=True)
-        try:
-            write_task(job, "\n".join(why))
-            db.set_state(con, job.name, "hermes")
-            hermes(job, con)
-        except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
-            transition(con, job.name, "failed", hold_reason=f"hermes: {exc}"[:500])
-            return False
-        if state_of(con, job) != "hermes":
-            return False                     # it held the job, or wrote nothing new
+        db.set_state(con, job.name, "hermes")
+        if not session(job, con, "\n".join(why)):
+            return False                     # it waits for another try, or the session held the job
         marker.write_text(json.dumps({"version": target, "reasons": why}, ensure_ascii=False), encoding="utf-8")
         why = reasons()
         if not why:
@@ -789,41 +914,35 @@ def decision_ok(job: Path, con) -> bool:
 
 def advance(job: Path, con) -> str | None:
     """Run stages until Hermes has ended the job (submit or hold), or the job is held, failed or waits to retry."""
-    if state_of(con, job) == "gate":
+    from . import send
+    state = state_of(con, job)
+    if state == "gate":
         # The video is rendered and the vision model did not answer (send.submit): ask again, nothing else is repeated.
-        from . import send
         send.submit(job, con)
         return state_of(con, job)
-    if state_of(con, job) == "rerender":
+    if state == "checked":
+        send.mail_again(job, con)          # the video is fine, only its mail did not go
+        return state_of(con, job)
+    if state == "rerender":
         # Mom's changes that code makes exactly (D23, pipeline/changes.py): no Hermes session. Render (the final
         # mix only when config says mix_only), then the gate and the mail as the next version, like any job.
         try:
             run_stage("render", job, con)
         except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
             return stage_failed(job, con, "render", exc, again="rerender")
-        cfg_path = job / "config.json"
-        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-        if cfg.pop("mix_only", None) is not None:  # one fast render; the next full one must not reuse old layers
-            cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
-        from . import send
+        _drop_key(job / "config.json", "mix_only")      # one fast render; the next full one must not reuse old layers
         send.submit(job, con)
         return state_of(con, job)
-    if state_of(con, job) == "revise":
+    if state == "revise":
         # A new version was asked for on the review page (D16, from Jure or from mom through the link in the
         # mail): one new session, the corrections in task.md.
-        try:
-            write_task(job)
-            hermes(job, con)
-        except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
-            transition(con, job.name, "failed", hold_reason=f"hermes (nova verzija): {exc}"[:500])
-            return "failed"
-        if state_of(con, job) != "revise":
-            return state_of(con, job)  # the session held the job, or hermes() did because nothing was rewritten
+        if not session(job, con):
+            return state_of(con, job)
         # hermes() left `revise` untouched, which means THIS session rewrote decision.json and config.json
         # (decision D3). Leave `revise` now, or the next pass starts yet another session and never renders;
         # the loop below renders the newer config, runs the gate and mails it as the next version.
         db.set_state(con, job.name, "hermes")
-    if state_of(con, job) == "needs_fix":
+    if state == "needs_fix":
         # Exactly one repair session gets the original gate reasons in its task.md.
         reasons_path = job / "work" / "gate_reasons.json"
         reasons = "\n".join(json.loads(reasons_path.read_text(encoding="utf-8"))) if reasons_path.exists() else ""
@@ -832,14 +951,8 @@ def advance(job: Path, con) -> str | None:
             return p.stat().st_mtime if p.exists() else None
 
         before = {n: stamp(job / n) for n in ("decision.json", "config.json")}
-        try:
-            write_task(job, reasons)
-            hermes(job, con)
-        except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
-            transition(con, job.name, "failed", hold_reason=f"hermes: {exc}"[:500])
-            return "failed"
-        if state_of(con, job) != "needs_fix":
-            return state_of(con, job)  # the session held the job, or submitted it itself in a chat run
+        if not session(job, con, reasons):
+            return state_of(con, job)
         if not all(stamp(job / n) is not None and stamp(job / n) != before[n] for n in before):
             transition(con, job.name, "held",
                        hold_reason=("druga Hermes sesija nije poslala ispravljen video. Razlozi gatea: " + reasons)[:500])
@@ -852,7 +965,6 @@ def advance(job: Path, con) -> str | None:
         except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
             return stage_failed(job, con, "render", exc)
         db.set_state(con, job.name, "needs_fix")
-        from . import send
         send.submit(job, con)
         return state_of(con, job)
     while True:
@@ -861,7 +973,6 @@ def advance(job: Path, con) -> str | None:
             if (job / "out.mp4").exists() and (job / "config.json").exists():
                 # Everything is there and rendered: the worker runs the gate and mails it, so a job
                 # finishes without anybody watching.
-                from . import send
                 send.submit(job, con)
                 return state_of(con, job)
             # Hermes' decision is there but the job was never sent: the worker stopped after the session.
@@ -873,17 +984,14 @@ def advance(job: Path, con) -> str | None:
         print(f"[{job.name}] {stage}", flush=True)
         try:
             run_stage(stage, job, con)
+        except (llm.Silent, NoRoom):
+            raise
         except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
             return stage_failed(job, con, stage, exc)
-        db.set_state(con, job.name, state_of(con, job), attempts=0, next_try_at=None)
-        if stage == "split":
-            return state_of(con, job)      # its parts are jobs of their own now, or it is held
-        if stage == "hermes":
-            st = state_of(con, job)
-            if st in ("held", "failed", "needs_fix", "done", "checked"):
-                return st  # the session stopped the job itself, or the gate needs one repair
-            # The session decided and stopped (decision D3): the loop goes on to the render, the gate and
-            # the mail, so a job finishes without anybody typing.
+        if stage == "split" or state_of(con, job) not in ACTIVE:
+            return state_of(con, job)      # its parts are jobs of their own now; or the step held the job itself
+        # Hermes decided and stopped (decision D3): the loop goes on to the render, the gate and the mail, so a job
+        # finishes without anybody typing.
 
 
 def retry(job: Path, con, from_stage: str | None = None) -> tuple[str, list[str]]:
@@ -895,6 +1003,8 @@ def retry(job: Path, con, from_stage: str | None = None) -> tuple[str, list[str]
         return stage, []
     if stage not in ORDER:
         raise SystemExit(f"unknown stage {stage}; use {', '.join(ORDER)}")
+    if stage == "prepare" and (gone := [c["name"] for c in manifest_of(job).get("clips", []) if not (job / "package" / c["name"]).is_file()]):
+        raise SystemExit(f"snimke više nisu na serveru ({', '.join(gone[:3])}), pa ih ne mogu ponovno spojiti; probaj --from analyze")
     keep = job / ("retry_" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M%S"))
     moved: list[str] = []
     for s in ORDER[ORDER.index(stage):]:
@@ -910,24 +1020,85 @@ def retry(job: Path, con, from_stage: str | None = None) -> tuple[str, list[str]
 
 
 PING_EVERY_S = 300
-STUCK_AFTER_S = 3 * 3600   # longer than any stage, Hermes included
+STUCK_AFTER_S = 4 * 3600   # longer than any one step (RENDER_TIMEOUT_S), Hermes included
 
 
-def _pinger(beat: list) -> None:
-    """Decision D20: ping Healthchecks every 5 minutes while the worker loop is alive. A long Hermes session
-    keeps pinging; a loop that has not come round for 3 hours stops, and Healthchecks mails Jure."""
+def door_open(env: dict) -> bool:
+    """Does the inbox answer at the address mom's program uses? A worker that runs behind a closed door is no working server
+    (Tailscale signed out, another address)."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(review.base(env) + "/v1/health", timeout=10) as r:
+            return r.status == 200
+    except (OSError, ValueError):
+        return False
+
+
+def _pinger() -> None:
+    """Decision D20: ping Healthchecks every 5 minutes while the worker begins new steps (BEAT) and the inbox answers. A long
+    render keeps pinging; a worker that has not begun anything for 4 hours stops, and Healthchecks mails Jure."""
     import time
     from .notify import healthcheck
     while True:
-        if time.monotonic() - beat[0] < STUCK_AFTER_S:
-            healthcheck(config.load())
+        env = config.load()
+        if env.get("HEALTHCHECK_URL") and time.monotonic() - BEAT[0] < STUCK_AFTER_S and door_open(env):
+            healthcheck(env)
         time.sleep(PING_EVERY_S)
 
 
-def worker(data: Path, con, once: bool = False, every: int = 60) -> None:
-    """Advance every job that is not finished yet. --once is one pass, used by tests and by hand."""
+def next_job(data: Path, con, skip=()) -> Path | None:
+    """What the worker does now: a small change mom waits for with her eyes on the screen first, then what is already rendered,
+    then the oldest. Read again after every job, so her new title does not wait behind four parts of a series."""
+    marks = ",".join("?" * len(ACTIVE))
+    rows = con.execute(f"SELECT id, next_try_at FROM jobs WHERE state IN ({marks}) OR (state='checked' AND next_try_at IS NOT NULL) "
+                       "ORDER BY CASE state WHEN 'rerender' THEN 0 WHEN 'gate' THEN 1 WHEN 'checked' THEN 1 ELSE 2 END, created_at, id",
+                       ACTIVE).fetchall()
+    for r in rows:
+        job = data / "jobs" / r["id"]
+        if r["id"] in skip or (r["next_try_at"] and r["next_try_at"] > db.now()) or not (job / "package" / "manifest.json").exists():
+            continue
+        return job
+    return None
+
+
+def work_on(job: Path, con) -> None:
+    """advance(), and whatever comes out of it ends here: on 24 Dec one decision that was not valid JSON stopped the worker for
+    every other video, because systemd started it again and it took the same job first."""
+    import time
+    import traceback
+    BEAT[0] = time.monotonic()
+    was = db.get_job(con, job.name) or {}
+    try:
+        advance(job, con)
+    except llm.Silent as exc:
+        from . import send
+        send.ask_later(job, con, exc)
+    except NoRoom as exc:
+        from . import housekeeping
+        freed = housekeeping.clean_layers(job.parents[1], con, days=0, apply=True)
+        db.set_state(con, job.name, "received", hold_reason=f"čeka mjesto: {exc}", attempts=0, next_try_at=in_seconds(1 if freed else 1800))
+        if not freed and not str(was.get("hold_reason") or "").startswith("čeka mjesto"):
+            tell(job.parents[1], config.load(), f"mama-pipeline: posao {job.name} čeka, {exc}. Oslobodi mjesto na serveru, dalje ide sam.")
+    except Exception as exc:  # noqa: BLE001 - one broken job never stops the others
+        traceback.print_exc()
+        try:
+            transition(con, job.name, "failed", hold_reason=f"{type(exc).__name__}: {exc}"[:500])
+        except Exception:  # noqa: BLE001 - not even the queue can be written (full disk): the night clean-up makes room
+            traceback.print_exc()
+            time.sleep(60)
+    now = db.get_job(con, job.name) or {}
+    if now.get("state") == was.get("state") and now.get("state") in ACTIVE and not now.get("next_try_at"):
+        db.set_state(con, job.name, now["state"], next_try_at=in_seconds(60))     # it stands where it stood: never spin on it
+
+
+NOTICES_EVERY_S = 300
+
+
+def worker(data: Path, con, once: bool = False, every: float = 5) -> None:
+    """Advance every job that is not finished yet, one at a time. --once is one pass, used by tests and by hand."""
     import threading
     import time
+    from . import notify
     from .lock import WorkerLock
     lock = WorkerLock(data)
     if not lock.take():
@@ -935,25 +1106,21 @@ def worker(data: Path, con, once: bool = False, every: int = 60) -> None:
         if once:
             return
         raise SystemExit(1)   # systemd tries again in 10 s; the lock is free as soon as the other one ends
-    beat = [time.monotonic()]
+    BEAT[0] = time.monotonic()
     if not once:
-        threading.Thread(target=_pinger, args=(beat,), name="healthcheck", daemon=True).start()
+        threading.Thread(target=_pinger, name="healthcheck", daemon=True).start()
+    seen, notices = set(), 0.0
     while True:
-        beat[0] = time.monotonic()
-        marks = ",".join("?" * len(ACTIVE))
-        rows = con.execute(f"SELECT id, next_try_at FROM jobs WHERE state IN ({marks}) ORDER BY created_at",
-                           ACTIVE).fetchall()
-        progressed = False
-        for r in rows:
-            job = data / "jobs" / r["id"]
-            if not (job / "package" / "manifest.json").exists():
-                continue
-            if r["next_try_at"] and r["next_try_at"] > db.now():
-                continue  # a failed stage waits for its next try
-            advance(job, con)
-            progressed = True
-        if once or not progressed:
-            if once:
-                lock.release()
-                return
-            time.sleep(every)
+        job = next_job(data, con, skip=seen if once else ())
+        if job is not None:
+            seen.add(job.name)
+            work_on(job, con)
+            continue
+        if once:
+            lock.release()
+            return
+        BEAT[0] = time.monotonic()
+        if time.monotonic() >= notices:
+            notify.flush(data, config.load())
+            notices = time.monotonic() + NOTICES_EVERY_S
+        time.sleep(every)

@@ -247,8 +247,17 @@ def submit(job: Path, con, version: int, items: list[dict]) -> dict:
     return {"next": target, "how": how, "lines": [describe(c) for c in todo]}
 
 
-def restore(job: Path, con, n: int, env: dict | None = None) -> int:
-    """"Vrati ovu verziju": version n becomes the newest version again, and is mailed like any new one."""
+def mail_restored(job: Path, con, env: dict | None = None) -> None:
+    """The version she took back is mailed like any new one, but it is in her app either way: this is only the notice."""
+    from . import config as pconfig, gate
+    try:
+        gate.mail(job, _load(job / "config.json"), dict(env if env is not None else pconfig.load()), con)
+    except (RuntimeError, OSError) as exc:
+        print(f"{job.name}: vraćena verzija nije poslana mailom: {exc}", flush=True)
+
+
+def restore(job: Path, con, n: int) -> int:
+    """"Vrati ovu verziju": version n becomes the newest version again."""
     state = (db.get_job(con, job.name) or {}).get("state")
     if state not in review.REVISABLE:
         raise ChangeError("ovaj video se upravo radi; pričekaj da bude gotov")
@@ -274,11 +283,4 @@ def restore(job: Path, con, n: int, env: dict | None = None) -> int:
     for name in ("plan.json", "captions.json", "graphics.json", "audio.json", "first_frame.png"):
         if (src / name).exists():
             shutil.copy2(src / name, job / "work" / name)
-    new = versions.save(job, f"vraćena verzija {n}", by="mama")
-    from . import config as pconfig, gate
-    cfg = _load(job / "config.json")
-    try:
-        gate.mail(job, cfg, dict(env if env is not None else pconfig.load()), con)
-    except (RuntimeError, OSError):
-        pass  # the version is back in her app either way; the mail is only the notice
-    return new
+    return versions.save(job, f"vraćena verzija {n}", by="mama")

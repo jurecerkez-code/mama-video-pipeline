@@ -1,16 +1,12 @@
 """The server cleans and watches itself (decision D20, Block 3.5).
 
-Daily, from `mamactl maintenance --apply` (timer `mama-maintenance.timer`):
-- render layers of jobs done more than LAYER_DAYS (7) days ago: the big intermediate files of a render
-  (`work/native.mkv`, `work/zoomed.mkv`, the voice and music wavs, two pass logs, `asm/*.mov`). Kept: `out.mp4`,
-  `versions/`, `src.mp4`, `config.json`, `decision.json`, every `.json` and `.png` in `work/`. Seven days is the
-  window for mom's changes, which reuse the layers (D18, D19); later a change renders them again.
-- logs: Hermes logs older than LOG_DAYS (30) days.
-- disk guard: below GUARD_PCT (15 %) free, render layers of every finished job go at once and Jure gets a
-  Telegram; below MIN_FREE_GB (5 GB) the inbox refuses new uploads with 507 and the app keeps the clips.
+Every night (`night`, called by `mamactl maintenance --apply`, timer `mama-maintenance.timer`): what belongs to a video goes by the
+table in retention.py; then old self tests, Hermes' logs and sessions older than LOG_DAYS (30); the newest release of mom's program
+is taken from GitHub; and Jure is told about a laptop that has not reported for a week. Below GUARD_PCT (15 %) of free disk everything
+that may go within a week goes now; below MIN_FREE_GB (5 GB) the inbox refuses new uploads with 507 and the app keeps the clips.
 
-Weekly (`mamactl health --send`, timer `mama-health.timer`): one Telegram with free disk, disk health
-(smartctl when installed), battery, jobs per state, and the versions of the app and the server.
+Every week (`mamactl health --send`, timer `mama-health.timer`): one message with free disk, disk health, battery, what waits for
+him, and the versions of the app and the server, and beside it a mail with the small files a new server would need (backup).
 """
 from __future__ import annotations
 
@@ -87,6 +83,17 @@ def clean_layers(data: Path, con, days: float = LAYER_DAYS, apply: bool = False,
     return out
 
 
+def clean_sessions(apply: bool = False) -> str:
+    """Hermes keeps every session of the profile `mama`, with the frames it looked at; older than LOG_DAYS they go. Its line back."""
+    exe = os.environ.get("MAMA_HERMES") or shutil.which("hermes")
+    if not exe or not apply:
+        return ""
+    base = [exe, "-p", os.environ.get("MAMA_HERMES_PROFILE") or "mama", "sessions"]
+    out = _run([*base, "prune", "--older-than", str(LOG_DAYS), "--yes"], timeout=600)
+    _run([*base, "optimize"], timeout=600)
+    return out.splitlines()[-1].strip() if out else ""
+
+
 def clean_logs(roots: list[Path], days: int = LOG_DAYS, apply: bool = False) -> list[Path]:
     """`*.log` files (and rotated ones) under these roots older than `days`."""
     cutoff = dt.datetime.now().timestamp() - days * 86400
@@ -123,7 +130,8 @@ def clean_selftests(data: Path, con, apply: bool = False) -> list[str]:
             continue
         gone.append(r["id"])
         if apply:
-            shutil.rmtree(job, ignore_errors=True)
+            from . import retention
+            retention.remove(data, con, r["id"])
     return gone
 
 
@@ -175,15 +183,89 @@ def min_free_gb(env: dict) -> float:
 
 
 def guard(data: Path, con, env: dict, apply: bool = False) -> dict:
-    """Below GUARD_PCT free: clean every finished job's layers now. Returns the disk state and what it did."""
+    """Below GUARD_PCT free: clean every finished job's layers now, and when that is not enough the clips of finished videos,
+    which her laptop still has. Returns the disk state and what it did."""
+    from . import retention
     pct = float(env.get("MAMA_GUARD_PCT") or GUARD_PCT)
     state = disk(data)
     state["guard_pct"] = pct
     state["cleaned"] = []
     if state["free_pct"] < pct:
         state["cleaned"] = clean_layers(data, con, days=0, apply=apply)
+        if disk(data)["free_pct"] < pct:
+            archive = Path(env["ARCHIVE_DIR"]) if env.get("ARCHIVE_DIR") else None
+            state["cleaned"] += [r for r in retention.run(data, con, days=0, apply=apply, archive=archive) if r["files"]]
         state["after"] = disk(data) if apply else state
     return state
+
+
+def night(data: Path, con, env: dict, apply: bool = False, now: dt.datetime | None = None, days: float | None = None) -> list[str]:
+    """Everything the server does at night, line by line. Each part stands alone: GitHub that does not answer or a file that
+    cannot be deleted never keeps the rest from happening. Without apply nothing changes and nobody is told."""
+    from . import clients, notify, retention
+    out: list[str] = []
+
+    def tell(text: str) -> bool:
+        out.append(text)
+        return apply and notify.tell(data, env, text)
+
+    def part(name: str, do) -> None:
+        try:
+            do()
+        except Exception as exc:  # noqa: BLE001 - the next part still runs, and Jure hears which one did not
+            tell(f"mama-pipeline: noćno čišćenje, dio \"{name}\" nije uspio: {type(exc).__name__}: {exc}")
+
+    def laptops():
+        for d in clients.silent(con, now=now):
+            tell(f"mama-pipeline: laptop {d['name']} se nije javio {d['days']} dana ({'zadnje ' + d['reported_at'][:16] if d['reported_at'] else 'nikad'})")
+
+    def program():
+        if apply:
+            try:
+                info = clients.sync(data, env.get("GITHUB_TOKEN") or None)
+            except OSError as exc:          # GitHub does not answer tonight: tomorrow it will
+                out.append(f"GitHub ne odgovara, nova verzija programa sutra: {type(exc).__name__}")
+                return
+            if info:
+                out.append(f"nova verzija maminog programa: {info['version']}")
+
+    def archived():
+        if disk_ := (Path(env["ARCHIVE_DIR"]) if env.get("ARCHIVE_DIR") else None):
+            new = archive(data, disk_, apply=apply)
+            out.append(f"arhiva: {len(new)} {'kopirano' if apply else 'za kopirati'}")
+
+    def stopped():
+        if stuck := retention.stuck_to_warn(data, con, now):
+            if tell(f"mama-pipeline: zaustavljeni poslovi čekaju više od {retention.STUCK_DAYS - retention.WARN_DAYS} dana: {', '.join(stuck)}. "
+                    f"Za {retention.WARN_DAYS} dana ih brišem. Ako ih trebaš: mamactl show POSAO, pa mamactl retry POSAO"):
+                retention.mark_warned(data, stuck, now)       # the clock to deleting starts only when Jure was really told
+
+    def videos():
+        rows = retention.run(data, con, days=days or retention.DAYS, apply=apply, now=now, archive=Path(env["ARCHIVE_DIR"]) if env.get("ARCHIVE_DIR") else None)
+        out.extend(f"{r['job']}: " + (f"{', '.join(r['what'])}, {r['bytes'] / 1e9:.2f} GB" if r["files"] else "ostaje") + "".join(f"; {p}" for p in r["problems"]) for r in rows)
+        total = sum(r["bytes"] for r in rows) / 1e9
+        out.append(f"obrisano {total:.2f} GB" if apply else f"probno: obrisalo bi se {total:.2f} GB; ništa nije obrisano, pokreni s --apply")
+
+    def rest():
+        for what, n in (("prekinuta slanja", len(retention.clean_uploads(data, con, apply=apply, now=now))),
+                        ("stari samotestovi", len(clean_selftests(data, con, apply=apply))),
+                        ("stari Hermesovi zapisi", len(clean_logs(hermes_log_roots(), apply=apply)))):
+            if n:
+                out.append(f"{what}: {n} {'obrisano' if apply else 'za obrisati'}")
+        if line := clean_sessions(apply=apply):
+            out.append(f"Hermesove sesije: {line}")
+
+    def room():
+        g = guard(data, con, env, apply=apply)
+        out.append(f"disk: {g['free_gb']} GB slobodno ({g['free_pct']} %)")
+        if g["free_pct"] < g["guard_pct"]:
+            tell(f"mama-pipeline: disk skoro pun ({g['free_pct']} % slobodno); oslobođeno {sum(r['bytes'] for r in g['cleaned']) / 1e9:.2f} GB")
+
+    # The archive before the videos: a done job loses its clips only after its video is on the archive disk.
+    for name, do in (("laptopi", laptops), ("program", program), ("arhiva", archived), ("zaustavljeni", stopped), ("videi", videos),
+                     ("ostalo", rest), ("disk", room)):
+        part(name, do)
+    return out
 
 
 def _run(cmd: list[str], timeout: int = 20) -> str:
@@ -209,8 +291,12 @@ def battery() -> str:
     return ""
 
 
-def smart() -> str:
-    """One line from smartctl -H for the first disk, when smartmontools is installed."""
+def smart(data: Path | None = None) -> str:
+    """The disk's own opinion of itself. smartctl needs root, so mama-health.service writes it to DATA_DIR/disk.txt first."""
+    try:
+        return (data / "disk.txt").read_text(encoding="utf-8").strip() if data else ""
+    except OSError:
+        pass
     if not shutil.which("smartctl"):
         return ""
     for dev in ("/dev/nvme0", "/dev/sda"):
@@ -233,6 +319,67 @@ def extras_state(env: dict) -> str:
         if "ok" not in _run([stages.editor_python(), "-c", "from rapidocr_onnxruntime import RapidOCR; print('ok')"], timeout=60):
             off.append("provjera zrcalne slike (pip install --no-deps -r server/editor/requirements-nodeps.txt)")
     return "NE RADE, videi idu bez toga: " + "; ".join(off) if off else "grafike i provjera zrcalne slike rade"
+
+
+SMALL = ("corrections.jsonl", "known_words.txt", "cameras.json", "mode")       # what the server learned; everything else can be made again
+
+
+def backup(data: Path, dest: Path) -> Path:
+    """The small files a new server needs so that mom's laptop and everything learned go on as if nothing happened: the queue
+    (it knows her laptop's token) and the notebooks. A zip of a few hundred kB; `mamactl restore` reads it."""
+    import sqlite3
+    import tempfile
+    import zipfile
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "queue.sqlite"
+        a, b = sqlite3.connect(data / "queue.sqlite"), sqlite3.connect(copy)
+        a.backup(b)                     # whole also while the worker writes into it
+        for t in ("review_codes", "review_sessions"):
+            b.execute(f"DELETE FROM {t}")
+        b.commit(), b.close(), a.close()
+        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+            z.write(copy, "queue.sqlite")
+            for name in SMALL:
+                if (data / name).is_file():
+                    z.write(data / name, name)
+    return dest
+
+
+def restore(data: Path, src: Path) -> list[str]:
+    """On a new, empty server. Refuses when this one already has videos of its own."""
+    import zipfile
+    from . import db
+    con = db.connect(data)
+    if con.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]:
+        raise RuntimeError("ovaj server već ima svoje videe; kopija se vraća samo na prazan server")
+    con.close()
+    with zipfile.ZipFile(src) as z:
+        names = [n for n in z.namelist() if n in ("queue.sqlite", *SMALL)]
+        if "queue.sqlite" not in names:
+            raise RuntimeError("to nije kopija servera")
+        for n in names:
+            tmp = data / f".{n}.new"
+            tmp.write_bytes(z.read(n))
+            os.replace(tmp, data / n)
+    con = db.connect(data)              # the videos themselves stayed on the old disk: their lines would lead nowhere
+    con.execute("DELETE FROM jobs"), con.execute("DELETE FROM packages"), con.execute("DELETE FROM stage_runs")
+    con.commit()
+    return names
+
+
+def services() -> str:
+    """Services of ours that systemd calls failed; empty when all is well or there is no systemd."""
+    return ", ".join(line.split()[0] for line in _run(["systemctl", "--failed", "--no-legend", "--plain", "list-units", "mama-*"]).splitlines() if line.strip())
+
+
+def key_expiry() -> str:
+    """Tailscale ends a machine's key after 180 days unless "Disable key expiry" was clicked: then nobody reaches the server."""
+    import json
+    try:
+        when = json.loads(_run(["tailscale", "status", "--json"]) or "{}")["Self"].get("KeyExpiry") or ""
+    except (ValueError, KeyError, TypeError):
+        return ""
+    return f"UPOZORENJE: Tailscale ključ servera istječe {when[:10]}. U konzoli za server klikni Disable key expiry" if when else ""
 
 
 def health_text(data: Path, con, root: Path) -> str:
@@ -262,8 +409,16 @@ def health_text(data: Path, con, root: Path) -> str:
         lines.append('  Reci Hermesu: "predloži jedno pravilo iz ispravaka"')
     if b := battery():
         lines.append(f"baterija: {b}")
-    if s := smart():
+    if s := smart(data):
         lines.append(f"zdravlje diska: {s}")
+    waiting = con.execute("SELECT id, state, hold_reason FROM jobs WHERE state IN ('held','failed','checked') ORDER BY updated_at DESC").fetchall()
+    if waiting:
+        lines.append(f"čekaju tebe ({len(waiting)}):")
+        lines += [f"  {r['id']} {r['state']}: {(r['hold_reason'] or '')[:140]}" for r in waiting[:5]]
+    if s := services():
+        lines.append(f"UPOZORENJE: servisi koji ne rade: {s}")
+    if s := key_expiry():
+        lines.append(s)
     return "\n".join(lines)
 
 
@@ -277,8 +432,7 @@ def archive(data: Path, target: Path, apply: bool = False) -> list[str]:
     for job in sorted((data / "jobs").glob("*")):
         if is_selftest(job):
             continue
-        files = [p for p in job.glob("out*.mp4") if p.is_file()]
-        files += [p for p in (job / "versions").rglob("*") if p.is_file()] if (job / "versions").is_dir() else []
+        files = [p for p in (job / "versions").rglob("*") if p.is_file()] or [p for p in job.glob("out*.mp4") if p.is_file()]
         for src in files:
             dest = target / "videi" / job.name / src.relative_to(job)
             if dest.exists() and dest.stat().st_size == src.stat().st_size:

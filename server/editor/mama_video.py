@@ -956,7 +956,10 @@ def mix(cfg, ed):
                      "-r", str(FPS), *AAC, "-b:a", "192k", "-t", f"{DUR:.3f}", "-movflags", "+faststart", hd])
         print(f"full quality {hd} {os.path.getsize(hd) / 1e6:.1f} MB", flush=True)
     print("pass 1 done", flush=True)
-    run(base + ["-pass", "2", *AAC, "-b:a", "128k", "-movflags", "+faststart", out])
+    # Under its own name only when it is whole: a power cut in this pass left half a video that looked finished to the worker.
+    part = out + ".part.mp4"
+    run(base + ["-pass", "2", *AAC, "-b:a", "128k", "-movflags", "+faststart", part])
+    os.replace(part, out)
     print(f"DONE {out} {DUR:.2f}s {os.path.getsize(out) / 1e6:.1f} MB", flush=True)
 
 
@@ -1493,7 +1496,8 @@ def assemble(base, out, segs):
 
 def join(out, clips, hflip=()):
     """Phone clips in play order -> one 1080x1920 30 fps source. Each clip's video is trimmed to whole frames and its audio
-    delayed by its start_time, then trimmed or padded to exactly that length, so audio never drifts ahead of the lips.
+    delayed by its start_time, then trimmed or padded to exactly that length, so audio never drifts ahead of the lips. A clip
+    without sound gets silence.
     E14, E32: hflip holds the places (from 1) of the clips to mirror back: her phone records mirrored with the front camera
     and right with the back one, so one video can have both. True means every clip."""
     ins, fc, t = [], [], 0.0
@@ -1501,10 +1505,12 @@ def join(out, clips, hflip=()):
         n = int(re.findall(r"frame=\s*(\d+)", subprocess.run(["ffmpeg", "-i", f, "-vf", f"fps={FPS}", "-an", "-f", "null", "-"],
                                                               capture_output=True, text=True).stderr)[-1])
         st = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time", "-of", "csv=p=0", f],
-                            capture_output=True, text=True).stdout.strip().split(",")[0] or "0"
-        d = n / FPS; ms = round(float(st) * 1000); ins += ["-i", f]
+                            capture_output=True, text=True).stdout.strip().split(",")[0]
+        d = n / FPS; ins += ["-i", f]
+        try: sound, ms = f"[{i}:a]", max(0, round(float(st) * 1000))
+        except ValueError: sound, ms = "anullsrc=r=48000:cl=stereo,", 0        # no sound track, or one without a start
         fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,{'hflip,' if hflip is True or i + 1 in (hflip or ()) else ''}fps={FPS},"
-                  f"trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];[{i}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,"
+                  f"trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];{sound}aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,"
                   f"adelay={ms}:all=1,atrim=end={d:.6f},apad=whole_dur={d:.6f},asetpts=PTS-STARTPTS[a{i}]")
         print(f"{t:8.2f}  {os.path.basename(f)}  ({d:.2f}s)"); t += d
     fc.append("".join(f"[v{i}][a{i}]" for i in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=1[v][a]")

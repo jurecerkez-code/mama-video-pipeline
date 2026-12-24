@@ -142,13 +142,26 @@ def test_window_gets_the_cameras_clips_and_hides_when_it_goes(tmp_path):
     api._attach(win)
     calls = []
     api._js = lambda name, payload: calls.append((name, payload))
-    api.set_clips([c.for_window() for c in cam.clips])
+    api.camera_found(cam.clips)
     assert win.visible and win.on_top  # brought in front of whatever she had open
     name, start = calls[-1]
     assert name == "reset" and start["clips_label"] == "2 snimke" and start["total_min"] == 5
     assert [c["time"] for c in start["clips"]] == ["14:32", "15:02"]
     api.camera_gone()
     assert not win.visible and api.get_start()["clips_label"] == "0 snimaka"
+
+
+def test_the_window_stays_when_she_unplugs_after_sending(tmp_path):
+    """She sent, was told to unplug, opened Moji videi and pulled the cable: her video vanished in front of her (tests/e2e, 24 Dec)."""
+    from mama_uploader import ui
+    api = ui.Api([], demo_mode=False)
+    win = FakeWindow()
+    api._attach(win)
+    api._js = lambda name, payload: None
+    api.camera_found(detect.find_camera(make_drive(tmp_path, POCKET3)).clips)
+    api._clips, api._cam_clips = [], []      # what a finished send leaves
+    api.camera_gone()
+    assert win.visible
 
 
 def test_check_prints_the_camera(tmp_path, monkeypatch, capsys):

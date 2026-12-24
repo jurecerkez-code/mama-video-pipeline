@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import smtplib
+import ssl
 import subprocess
 from email.message import EmailMessage
 from pathlib import Path
@@ -493,12 +494,13 @@ def send_message(env: dict, subject: str, body: str, to: str, attachment: Path |
     msg["To"] = to
     msg.set_content(body)
     if attachment is not None:
-        msg.add_attachment(attachment.read_bytes(), maintype="video", subtype="mp4", filename="video.mp4")
+        kind = ("video", "mp4") if attachment.suffix == ".mp4" else ("application", "zip")
+        msg.add_attachment(attachment.read_bytes(), maintype=kind[0], subtype=kind[1], filename="video.mp4" if kind[0] == "video" else attachment.name)
     size = len(msg.as_bytes())
     # Python counts the socket timeout over the whole upload: allow at least 1 Mbit/s for a 25 MB video (about 34 MB encoded).
     timeout = max(60, size // 125_000)
     with smtplib.SMTP(env.get("SMTP_HOST", "smtp.gmail.com"), int(env.get("SMTP_PORT") or 587), timeout=timeout) as s:
-        s.starttls()
+        s.starttls(context=ssl.create_default_context())       # without a context Python does not look at the certificate
         s.login(env["SMTP_USER"], env["SMTP_APP_PASSWORD"])
         limit = int(s.esmtp_features.get("size") or 0)  # the server's own limit (RFC 1870 SIZE), FACTS M2
         if limit and size > limit:
@@ -569,7 +571,7 @@ def mail(job: Path, cfg: dict, env: dict, con=None, to: str = "") -> str:
     if con is not None:
         try:
             from . import review
-            link = review.link(con, env, minutes=review.MAIL_LINK_DAYS * 24 * 60, one_time=False)
+            link = review.link(con, env, minutes=review.MAIL_LINK_DAYS * 24 * 60, one_time=False, job=job.name)
             body += ("\nAko želiš nešto promijeniti, otvori video na stranici za pregled i označi točno taj "
                      f"dio koji smeta.\nLink vrijedi {review.MAIL_LINK_DAYS} dana: {link}\n")
         except Exception:  # a mail without the link is still a good mail

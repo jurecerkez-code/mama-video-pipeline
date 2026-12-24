@@ -107,8 +107,9 @@ class Api:
             pass
 
     def camera_gone(self) -> None:
-        """Camera unplugged before she sent: hide and forget. While sending, Block 5.1 handles it (R4)."""
-        if self._sending:
+        """Camera unplugged before she sent: hide and forget. Nothing else on screen may vanish with it: after a send she is
+        told to unplug, and by then she may be watching a video. While sending, Block 5.1 handles it (R4)."""
+        if self._sending or not self._cam_clips:
             return
         self._clips, self._cam_clips = [], []
         if self._window is not None:

@@ -198,6 +198,7 @@ def test_hermes_gets_no_secret(job: Path, tmp_path: Path, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:x")
     monkeypatch.setenv("NEBIUS_API_KEY", "k")
     monkeypatch.setenv("WHISPER_THREADS", "4")
+    monkeypatch.setattr(stages.llm, "awake", lambda env: None)
     seen: dict = {}
     fake_hermes(monkeypatch, job, seen)
     stages.hermes(job, db.connect(tmp_path))
@@ -462,3 +463,17 @@ def test_the_worker_render_gate_and_mail_follow_a_session_that_decided(job: Path
     monkeypatch.setattr(stages, "transition", lambda c, j, st, **f: (db.set_state(c, j, st, **f), st)[1])
     stages.advance(job, con)
     assert seen == ["render", "mail"], "no second session after the decision: the worker finishes the job"
+
+
+@pytest.mark.parametrize("code", ["utf-8", "utf-8-sig", "utf-16", "cp1250"])
+def test_her_text_keeps_its_letters_whatever_program_wrote_it(tmp_path: Path, code: str):
+    (tmp_path / "prilozi").mkdir()
+    (tmp_path / "prilozi" / "Tekst.TXT").write_bytes("Šećer, čaj i žličica đumbira".encode(code))
+    assert stages.attachments_text(tmp_path) == ["Šećer, čaj i žličica đumbira"]
+    assert (tmp_path / "prilozi" / "Tekst.TXT").read_text(encoding="utf-8") == "Šećer, čaj i žličica đumbira"
+
+
+def test_a_word_file_nobody_can_open_does_not_stop_her_video(tmp_path: Path):
+    (tmp_path / "prilozi").mkdir()
+    (tmp_path / "prilozi" / "Recept.DOCX").write_bytes(b"PK locked")
+    assert "ne može se otvoriti" in stages.attachments_text(tmp_path)[0]

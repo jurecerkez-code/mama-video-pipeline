@@ -179,13 +179,15 @@ def devices(con) -> list[dict]:
 
 
 def silent(con, days: int = SILENT_DAYS, now: dt.datetime | None = None) -> list[dict]:
-    """Devices that reported once but not in the last `days` days (a device that never reported is new)."""
+    """Devices that have not reported in the last `days` days; one that never did counts from the day it was added, because a
+    laptop with a wrong token looks exactly like one that is switched off."""
     now = now or dt.datetime.now(dt.timezone.utc)
     out = []
     for d in devices(con):
-        if not d["reported_at"] or d["name"] == "selftest":
+        since = d["reported_at"] or d["created_at"]
+        if not since or d["name"] == "selftest":
             continue
-        age = now - dt.datetime.fromisoformat(d["reported_at"])
+        age = now - dt.datetime.fromisoformat(since)
         if age > dt.timedelta(days=days):
             out.append({**d, "days": age.days})
     return out

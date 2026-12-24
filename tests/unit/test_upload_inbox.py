@@ -82,6 +82,76 @@ def test_identical_package_resend_does_not_duplicate_job(inbox, tmp_path):
     assert len(db.jobs(inbox["con"])) == 1
 
 
+def test_every_clip_is_on_the_disk_once(inbox, tmp_path):
+    m, files = make_package(tmp_path)
+    upload.Uploader(inbox["url"], inbox["token"], waits=(0,)).send(m, files, lambda n: None)
+    big = next(iter(files))
+    assert [p.parent.name for p in inbox["data"].rglob(big)] == ["package"] and not (inbox["data"] / "inbox" / m["package_id"]).exists()
+    # her laptop never heard the receipt (the line dropped): it asks again and nothing travels twice
+    up, seen = upload.Uploader(inbox["url"], inbox["token"], waits=(0,)), []
+    assert int(up._call("HEAD", f"/v1/packages/{m['package_id']}/files/{big}").headers["Upload-Offset"]) == files[big].stat().st_size
+    up.send(m, files, seen.append)
+    assert not (inbox["data"] / "inbox" / m["package_id"]).exists()
+
+
+def test_a_power_cut_while_the_package_is_handed_over(inbox, tmp_path):
+    """Before 25 Dec a clip cut off in the copy went to the pipeline with a good receipt, and her camera was emptied."""
+    m, files = make_package(tmp_path)
+    pid, (big, small) = m["package_id"], [c["name"] for c in m["clips"]]
+    up = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))
+    up._call("POST", "/v1/packages", json=m)
+    for name, p in files.items():
+        up._file(pid, name, p, lambda n: None)
+    job = inbox["data"] / "jobs" / pid / "package"
+    job.mkdir(parents=True)
+    (inbox["data"] / "inbox" / pid / small).rename(job / small)      # moved, then the lights went out
+    (job / big).write_bytes(b"half")                                 # what an old version left behind
+    receipt = up.send(m, files, lambda n: None)
+    assert receipt["files"][big] == m["clips"][0]["sha256"] and (job / big).stat().st_size == m["clips"][0]["size"]
+    assert (job / small).stat().st_size == 1000 and len(db.jobs(inbox["con"])) == 1
+
+
+def test_the_same_clips_after_a_failed_video_start_a_new_try(inbox, tmp_path):
+    m1, files = make_package(tmp_path)
+    up = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))
+    up.send(m1, files, lambda n: None)
+    db.set_state(inbox["con"], m1["package_id"], "failed", hold_reason="render: disk pun")
+    m2, files2 = make_package(tmp_path)
+    receipt = up.send(m2, files2, lambda n: None)
+    assert "duplicate_of" not in receipt and [j["id"] for j in db.jobs(inbox["con"])] == [m2["package_id"]]
+    assert not (inbox["data"] / "jobs" / m1["package_id"]).exists(), "the old try leaves nothing behind"
+    db.set_state(inbox["con"], m2["package_id"], "done")
+    m3, files3 = make_package(tmp_path)
+    again = up.send(m3, files3, lambda n: None)
+    assert again["duplicate_of"] == m2["package_id"] and again["state"] == "done", "her program can tell her that it is there already"
+    assert not list((inbox["data"] / "inbox").iterdir()), "and the clips she sent for nothing are gone"
+
+
+def test_the_same_clips_as_another_series_are_another_series(inbox, tmp_path):
+    up = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))
+    for parts in (3, 4):
+        m, files = make_package(tmp_path)
+        m.update(kind="series", name="Probava", parts=parts, scripts_combined=True)
+        assert "duplicate_of" not in up.send(m, files, lambda n: None)
+    assert len(db.jobs(inbox["con"])) == 2
+
+
+@pytest.mark.parametrize("pid", ["..", ".", "a/b", "", "x" * 65])
+def test_a_package_id_is_never_a_way_out_of_the_inbox(inbox, tmp_path, pid):
+    m, _ = make_package(tmp_path)
+    r = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))._call("POST", "/v1/packages", json={**m, "package_id": pid})
+    assert r.status_code == 400 and (inbox["data"] / "queue.sqlite").exists()
+
+
+def test_a_word_file_in_capital_letters_is_a_word_file(inbox, tmp_path):
+    doc = tmp_path / "RECEPT.DOCX"
+    doc.write_bytes(b"PK fake docx")
+    m, files = make_package(tmp_path)
+    a = package.build_manifest({"kind": "single", "attachments": [{"path": str(doc)}]}, m["clips"], "jure-laptop", "0.1.0")
+    files = {n: p for n, p in files.items() if n != "Histamin.docx"} | {"RECEPT.DOCX": doc}
+    assert upload.Uploader(inbox["url"], inbox["token"], waits=(0,)).send(a, files, lambda n: None)["files"]
+
+
 def test_resume_after_a_drop(inbox, tmp_path):
     m, files = make_package(tmp_path)
     up = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))
