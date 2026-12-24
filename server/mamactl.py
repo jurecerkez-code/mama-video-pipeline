@@ -21,7 +21,6 @@ sys.path[:] = [p for p in sys.path if not ("hermes" in p.lower() and "site-packa
 
 from pipeline import config, db  # noqa: E402
 
-RELEASE = "https://github.com/jurecerkez-code/mama-video-pipeline/releases/latest/download"
 
 
 def tell(cfg: dict, text: str) -> bool:
@@ -112,7 +111,8 @@ def main(argv: list[str] | None = None) -> None:
     e2.add_argument("folder")
     e2.add_argument("--kind", default="single")
     e2.add_argument("--script", action="append", default=[])
-    st = sub.add_parser("selftest", help="mamactl e2e on SELFTEST_DIR from the .env; exit 3 when it is not set (Block 4.2)")
+    sub.add_parser("check", help="is this server ready? Uses every part once (model, Hermes, mail, graphics, services) and says it in one line each")
+    st = sub.add_parser("selftest", help="mamactl e2e on SELFTEST_DIR, else on the first good recording retention kept; exit 3 when there is none (Block 4.2)")
     st.add_argument("--send", action="store_true", help="the result to Jure on Telegram")
     co = sub.add_parser("correction", help="the notebook of corrections: list, add, rule or drop one (D22)")
     co.add_argument("action", choices=["list", "add", "rule", "drop"])
@@ -213,12 +213,18 @@ def main(argv: list[str] | None = None) -> None:
         retention.remove(data, con, job.name)
         print(f"{job.name}: obrisano, {size:.0f} MB")
         return
+    if args.cmd == "check":
+        from pipeline import doctor
+        said = doctor.run(data, con, cfg)
+        bad = sum(mark == doctor.BAD for mark, _ in said)
+        print(f"\n{bad} stvari treba popraviti." if bad else "\nServer je spreman.")
+        raise SystemExit(1 if bad else 0)
     if args.cmd == "idle":
         from pipeline import stages
         busy = con.execute(f"SELECT id FROM jobs WHERE state IN ({','.join('?' * len(stages.ACTIVE))}) AND (next_try_at IS NULL OR next_try_at<=?)",
                            (*stages.ACTIVE, db.now())).fetchall()
         print("radi se: " + ", ".join(r["id"] for r in busy) if busy else "slobodan")
-        raise SystemExit(1 if busy else 0)
+        raise SystemExit(4 if busy else 0)       # 4, not 1: update.sh tells a busy server from a broken one
     if args.cmd in ("backup", "restore"):
         from pipeline import housekeeping
         try:
@@ -265,11 +271,10 @@ def main(argv: list[str] | None = None) -> None:
         return
     if args.cmd == "selftest":
         from pipeline import stages
-        folder = (cfg.get("SELFTEST_DIR") or "").strip()
-        if not folder or not Path(folder).is_dir():
-            print(f"samotest preskočen: SELFTEST_DIR {'ne postoji: ' + folder if folder else 'nije podešen u .env'}")
-            if args.send:
-                tell(cfg, "mama-pipeline: samotest nije napravljen, SELFTEST_DIR nije podešen ili mapa ne postoji")
+        folder = (cfg.get("SELFTEST_DIR") or "").strip() or str(data / "selftest")
+        if not Path(folder).is_dir():
+            # Nothing to say to Jure: the first good video of hers leaves its clips there by itself (retention._sample)
+            print(f"samotest preskočen: još nema snimke za probu ({folder})")
             raise SystemExit(3)
         try:
             report = stages.e2e(data, con, Path(folder))
@@ -372,17 +377,17 @@ def main(argv: list[str] | None = None) -> None:
             print(f"  {row['stage']:10} {row['duration_ms'] / 60000:6.1f} min  {status}  {row.get('error') or ''}")
         return
     if args.cmd == "device":
-        token = db.add_device(con, args.name)
         if args.client_toml:
-            p = Path(args.client_toml)
+            token, p = db.add_device(con, args.name), Path(args.client_toml)
             p.write_text(f'server_url = "{args.server_url}"\ndevice_token = "{token}"\ndev_mode = false\n', encoding="utf-8")
             print(f"device {args.name}: token written to {p.resolve()} (server {args.server_url})")
         else:
-            url = config.load().get("REVIEW_BASE_URL") or "http://video-server:8787"
-            print(f"device {args.name}: token (shown once, put it in client.toml as device_token):\n{token}\n\n"
-                  "Or install the app with it. On that Windows laptop open PowerShell and paste this one line:\n\n"
-                  f"$f=\"$env:TEMP\\install-mama.ps1\"; iwr -useb {RELEASE}/install.ps1 -OutFile $f; "
-                  f"powershell -ExecutionPolicy Bypass -File $f -Token {token} -Server {url}")
+            from pipeline import clients
+            code = clients.invite(con, args.name)
+            url, ip = review_base(cfg), f"http://{cfg.get('INBOX_BIND', '127.0.0.1')}:{cfg.get('INBOX_PORT', '8787')}"
+            print(f"{args.name}: na tom laptopu (Tailscale mora biti spojen) desni klik na Start, pa Terminal ili Windows PowerShell.\n"
+                  f"Upiši ovaj red i pritisni Enter:\n\n    irm {url}/novi/{code} | iex\n\n"
+                  f"Vrijedi {clients.INVITE_HOURS} sata." + (f" Ako javi da ne nalazi adresu, umjesto {url} upiši {ip}" if url != ip else ""))
     elif args.cmd == "devices":
         from pipeline import clients
         quiet = {d["name"] for d in clients.silent(con)}

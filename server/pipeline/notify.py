@@ -100,6 +100,26 @@ def job_notice(env: dict, kind: str, job_id: str, title: str = "", reason: str =
         print(f"Telegram obavijest nije poslana: {type(exc).__name__}", flush=True)
 
 
+LATE = ("Video malo kasni", "Bok mama, snimke su stigle, ali video treba još malo. Jure je dobio obavijest i javit će ti se.\n")
+
+
+def late(env: dict, data: Path | None, job_id: str, row: dict) -> None:
+    """Auto mode: nobody but her waits for this video, so she gets one mail (features/04_edit.feature, UX_COPY_HR). In shadow mode she
+    does not know yet that it exists, and a change she asked for already says so in her program."""
+    from . import config, gate
+    if config.mode(env) != "auto" or row.get("mode") != "auto" or not env.get("MAIL_MOM") or data is None:
+        return
+    told = data / "jobs" / job_id / "work" / "mama_zna.txt"
+    if told.exists() or (data / "jobs" / job_id / "versions").is_dir():
+        return
+    try:
+        gate.send_message(env, *LATE, env["MAIL_MOM"])
+        told.parent.mkdir(parents=True, exist_ok=True)
+        told.write_text("Video malo kasni\n", encoding="utf-8")
+    except (RuntimeError, OSError) as exc:      # Jure's notice says what is wrong; this one is only a kindness
+        print(f"mail mami nije poslan: {type(exc).__name__}", flush=True)
+
+
 def data_of(con) -> Path | None:
     """The data folder: the jobs live next to their queue file."""
     queue = con.execute("PRAGMA database_list").fetchone()[2]
@@ -123,6 +143,8 @@ def transition(con, job_id: str, state: str, **fields) -> None:
         if state == "done" and env.get("REVIEW_BASE_URL"):
             hint += f" Pregled i ispravci: {env['REVIEW_BASE_URL'].rstrip('/')}/review/{job_id}"
         job_notice(env, state, job_id, title=row.get("title") or "", reason=(reason[:300] + hint).strip(), data=data)
+        if state in ("held", "failed"):
+            late(env, data, job_id, row)
 
 
 def healthcheck(env: dict, timeout: int = 10) -> bool:

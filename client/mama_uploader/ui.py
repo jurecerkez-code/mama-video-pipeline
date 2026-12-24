@@ -624,6 +624,7 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
                     lambda: upload.Uploader(cfg.server_url, cfg.device_token, waits=(10, 30)),
                     api._lock,
                     lambda: raw.clean(package.videos_dir(), config.app_dir(), cfg.keep_raw_days, api.has_video),
+                    api._poke,      # a video is being made from now on: look for it every minute
                 )
                 api._pending.start()
                 log.info("packages that wait on this laptop are sent at start and every 15 min")

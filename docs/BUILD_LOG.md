@@ -95,11 +95,11 @@ What changed: new decision D12. Captions show every word mom says, so the transc
 
 ## 2026-12-01: new server laptop from zero
 
-What changed: [HANDOVER.md](../server/deploy/HANDOVER.md) now goes from an empty laptop to a running pipeline in four parts: a USB stick made in Berlin with [autoinstall.yaml](../server/deploy/autoinstall.yaml) (Ubuntu Server 24.04 installs itself on the wiped disk after one "yes"; name, user and password typed on screen, so no password in git), three commands for Hermes, and one prompt in which Hermes installs GitHub CLI, clones the repo and runs `bootstrap.sh`. Jure only plugs in, confirms, types passwords and approves two logins on his phone. Facts U1 to U4, H9 and H10 added; a test checks the autoinstall file is valid and holds no password.
+What changed: [HANDOVER.md](arhiva/HANDOVER.md) now goes from an empty laptop to a running pipeline in four parts: a USB stick made in Berlin with [autoinstall.yaml](../server/deploy/autoinstall.yaml) (Ubuntu Server 24.04 installs itself on the wiped disk after one "yes"; name, user and password typed on screen, so no password in git), three commands for Hermes, and one prompt in which Hermes installs GitHub CLI, clones the repo and runs `bootstrap.sh`. Jure only plugs in, confirms, types passwords and approves two logins on his phone. Facts U1 to U4, H9 and H10 added; a test checks the autoinstall file is valid and holds no password.
 
 ## 2026-12-01: transcription models measured on mom's voice
 
-What changed: five free Croatian capable models transcribed 4 of mom's raw recordings ([ASR_BENCHMARK.md](ASR_BENCHMARK.md)). The ParlaSpeech HR model won (4.6 % WER) before large-v3 (6.9 %); the two models with the best published scores were the worst on her voice. Every model invented words in silence, so `analyze` gets hallucination guards and the gate a new check. D12, FACTS A2, A6 to A8 and editor change E2 updated. All test files and models were deleted afterwards; nothing was written to Jure's laptop.
+What changed: five free Croatian capable models transcribed 4 of mom's raw recordings ([ASR_BENCHMARK.md](arhiva/ASR_BENCHMARK.md)). The ParlaSpeech HR model won (4.6 % WER) before large-v3 (6.9 %); the two models with the best published scores were the worst on her voice. Every model invented words in silence, so `analyze` gets hallucination guards and the gate a new check. D12, FACTS A2, A6 to A8 and editor change E2 updated. All test files and models were deleted afterwards; nothing was written to Jure's laptop.
 
 ## 2026-12-01: reality check of the new laptop guide
 
@@ -111,7 +111,7 @@ What changed: Block 0.1 was "save the ProBook data", but the ProBook is not near
 
 ## 2026-12-01: five modules, each tested alone; Tailscale rehearsed in Berlin
 
-What changed: the build is now five modules (M1 Hermes edits, M2 check and send, M3 upload and app, M4 Tailscale path, M5 server from zero), each with one command that tests it alone, joined only through the contracts ([ROADMAP](ROADMAP.md#five-modules-each-tested-alone)). A fake editor (`MAMA_FAKE_EDITOR=1`) stands in for Hermes so the upload, app and Tailscale tests take minutes. New Block 4.3 rehearses the Tailscale path in Berlin with the MacBook playing mom's laptop, so the Zagreb day only does what needs the place and the people (23 steps now). Audit fixes: Linux commands in Windows blocks (systemctl, less, `/data`), `.env.example` (Tailscale bind, transcription model, fake editor), the app goes on the same USB stick as Ubuntu, and every block now has at least one Gherkin scenario (new `07_build_machine.feature`; the test enforces it).
+What changed: the build is now five modules (M1 Hermes edits, M2 check and send, M3 upload and app, M4 Tailscale path, M5 server from zero), each with one command that tests it alone, joined only through the contracts ([ROADMAP](arhiva/ROADMAP.md#five-modules-each-tested-alone)). A fake editor (`MAMA_FAKE_EDITOR=1`) stands in for Hermes so the upload, app and Tailscale tests take minutes. New Block 4.3 rehearses the Tailscale path in Berlin with the MacBook playing mom's laptop, so the Zagreb day only does what needs the place and the people (23 steps now). Audit fixes: Linux commands in Windows blocks (systemctl, less, `/data`), `.env.example` (Tailscale bind, transcription model, fake editor), the app goes on the same USB stick as Ubuntu, and every block now has at least one Gherkin scenario (new `07_build_machine.feature`; the test enforces it).
 
 ## 2026-12-01: secrets in Zagreb are copied, not retyped
 
@@ -147,7 +147,7 @@ The test stick (two 15 s clips of mom's histamin recording) went from the window
 
 ## 2026-12-01 · Sent again later; Jure's own accounts; Hermes start page
 
-What changed: a package that stayed on the laptop because there was no connection is now sent by itself when the app starts and every 15 minutes (`client/mama_uploader/pending.py`), one upload at a time, so it never races mom's own send; the camera wipe stays off until Jure has seen the whole chain work. Decision D14: Jure's own Gmail (app password), his Telegram bot and his existing Nebius key while building, with the app password risk written down (FACTS M3) and a revisit before auto mode. `.env.example` leaves `DATA_DIR` empty, so the worker uses the same folder where the inbox already keeps its token and jobs. New [HERMES_START.md](HERMES_START.md): the prompt Jure pastes into a new Hermes session on his Berlin laptop, the machine's state, what was built ahead of the plan, the route to the first milestone (stick to mail after Block 3.3) and the trigger chain. Checked: 2 new tests (a package left on the laptop is sent later, with its attachment; the resend waits while mom is sending), 74 in all.
+What changed: a package that stayed on the laptop because there was no connection is now sent by itself when the app starts and every 15 minutes (`client/mama_uploader/pending.py`), one upload at a time, so it never races mom's own send; the camera wipe stays off until Jure has seen the whole chain work. Decision D14: Jure's own Gmail (app password), his Telegram bot and his existing Nebius key while building, with the app password risk written down (FACTS M3) and a revisit before auto mode. `.env.example` leaves `DATA_DIR` empty, so the worker uses the same folder where the inbox already keeps its token and jobs. New [HERMES_START.md](arhiva/HERMES_START.md): the prompt Jure pastes into a new Hermes session on his Berlin laptop, the machine's state, what was built ahead of the plan, the route to the first milestone (stick to mail after Block 3.3) and the trigger chain. Checked: 2 new tests (a package left on the laptop is sent later, with its attachment; the resend waits while mom is sending), 74 in all.
 
 
 ## 2026-12-01 · The editor's Hermes profile is an installable distribution (Block 2.1, first task)
@@ -223,7 +223,7 @@ Surprises: the CLI reference does not list `--run-budget`, which the worker pass
 | Result | pass; the review page still has to be used on a real golden job (Block 2.2) |
 
 What changed:
-- [STATUS.md](STATUS.md): the state against the plan and against everything Jure asked for on 5 Dec.
+- [STATUS.md](arhiva/STATUS.md): the state against the plan and against everything Jure asked for on 5 Dec.
 - CI red since 3 Dec, fixed: Pillow in Checks; `Server install` pinned to Ubuntu 24.04, scripts executable and called through bash, `install.sh` once, its `run_as` ran the user's name as a command. The server `.env` is now root owned and readable by the admin user's group (640), never by `mamaedit`; the config loader also takes settings from the environment systemd passes in; `secrets.sh` keeps the data folder it was given and skips Windows paths; `test-mail` reports a refused login without a traceback.
 - Decision D16 (Jure chose option C): `versions/v<n>/` on every gate pass; editor change E4 writes `work/plan.json` (source intervals and their place in the output) and `work/captions.json` (every word with its output time), render unchanged (smoke render passes); the review page in the inbox with a one time login (`mamactl review-link`), version tabs, a timeline with cuts and words, comments pinned to a second and "Napravi v<n+1>"; the job state `revise`; `task.md` lists each correction with the source second and the words there; the skill section "Jure's corrections"; `mamactl versions`; the Telegram notice on done links to the page when `REVIEW_BASE_URL` is set.
 - FACTS P6 (Buffer: media only from a public URL) and P7 (v2: macOS and Linux, days old). Block 5.1 now deletes laptop copies 14 days after the server confirmed them (to build).
@@ -400,7 +400,7 @@ Not tested yet: a recipe, a series, srce and akne with the new cut. `"pace": "ti
 | Commit | branch `claude/self-running-system`, which also holds `claude/day2-look-before-sending` and `claude/e19-natural-pauses` |
 | Machine | Claude cloud workspace; raw golden 1 and 4 copied from Jure's laptop (read only); GitHub Actions |
 | Check | `pytest -q tests`; `Server install` green on a fresh Ubuntu 24.04, with graphics drawn and the text reader loaded there; golden 1 and golden 4 rendered whole, `sync` median 10 ms for both, -14.2 LUFS |
-| Result | pass in code and on two recordings; Hermes himself, the mail and the self test video still have to run on Jure's machines ([FEASIBILITY.md](FEASIBILITY.md)) |
+| Result | pass in code and on two recordings; Hermes himself, the mail and the self test video still have to run on Jure's machines ([FEASIBILITY.md](arhiva/FEASIBILITY.md)) |
 
 What changed: pauses, captions and look before sending from the two open branches; HyperFrames graphics from five templates; a mirrored recording is turned back in `prepare`; OpenCV zoom; `mamactl selftest` and `correction`; retention that waits for the finished video and the archive; one click update for the laptop.
 

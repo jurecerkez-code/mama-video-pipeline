@@ -122,6 +122,16 @@ def test_the_mail_carries_a_one_time_review_link(job: Path, tmp_path: Path, monk
     assert "/review/login?code=" in body["text"], "a mail without the link leaves her no way to ask for a change"
     assert "http://10.0.0.5:8787" in body["text"]
 
+
+def test_the_weekly_self_test_mails_a_line_and_no_video(job: Path, monkeypatch):
+    (job / "package").mkdir(exist_ok=True)
+    (job / "package/manifest.json").write_text(json.dumps({"device": "selftest"}), encoding="utf-8")
+    sent = []
+    monkeypatch.setattr(gate, "send_message", lambda env, subject, text, to, attachment=None: sent.append((subject, attachment)) or to)
+    assert gate.mail(job, cfg(), {"PIPELINE_MODE": "auto", "MAIL_JURE": "j@example.com", "MAIL_MOM": "m@example.com"}, None, to="j@example.com") == "j@example.com"
+    assert sent == [("mama-pipeline: samotest je napravio video", None)]
+
+
 class FakeSMTP:
     """smtplib.SMTP stand in: advertises a SIZE limit like smtp.gmail.com and records what was sent."""
     limit = 35882577

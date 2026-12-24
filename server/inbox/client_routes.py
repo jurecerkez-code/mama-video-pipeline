@@ -12,7 +12,7 @@ from typing import Callable
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 
-from pipeline import clients, config, notify
+from pipeline import clients, config, notify, review
 
 
 def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) -> None:
@@ -28,6 +28,12 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
         if stuck := clients.store_report(con, name, body):      # a package that cannot go by itself: she sees nothing, so Jure hears it
             later.add_task(notify.tell, data, config.load(), f"mama-pipeline: laptop {name} ne može poslati snimke: {'; '.join(stuck)[:400]}")
         return {"ok": True}
+
+    @app.get("/novi/{code}")
+    def new_laptop(code: str):
+        """`irm http://video-server:8787/novi/123456 | iex` on the new laptop (mamactl device add)."""
+        from fastapi.responses import PlainTextResponse
+        return PlainTextResponse(clients.installer(con, code, review.base(config.load())))
 
     @app.get("/v1/client/latest")
     def latest(authorization: str | None = Header(None)):

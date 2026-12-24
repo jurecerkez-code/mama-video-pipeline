@@ -155,7 +155,10 @@ Gotov dio serijala (jedan mail po dijelu)
 Naslov maila: Serijal {ime serijala}: dio {n} od {N} je gotov
 Tekst: Bok mama, u privitku je dio {n} od {N} serijala "{ime serijala}". Objavljuj ih redom.
 
-Video kasni
+Na kraju svakog: Ako želiš nešto promijeniti, otvori Nutricentar na laptopu, pa Moji videi.
+Bez linka: stranica za pregled radi samo unutar Tailscalea, a mail čita na mobitelu.
+
+Video kasni (samo kad videi idu ravno mami, jednom po videu; u programu piše "Jure ga gleda")
 Naslov maila: Video malo kasni
 Tekst: Bok mama, snimke su stigle, ali video treba još malo. Jure je dobio obavijest i javit će ti se.
 

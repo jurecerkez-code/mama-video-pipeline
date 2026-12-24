@@ -446,6 +446,17 @@ def test_a_package_the_server_refuses_does_not_hold_up_the_next_one(inbox, tmp_p
     assert len(told) == 1 and "ne može poslati" in told[0], "Jure hears about it once"
 
 
+def test_a_package_that_went_later_starts_the_watch_for_its_video(tmp_path, monkeypatch):
+    """Sent when the server came back: her window opened up to ten minutes after the video was finished (found by tests/e2e)."""
+    from mama_uploader import pending
+    told = []
+    s = pending.PendingSender(tmp_path, lambda: None, threading.Lock(), on_sent=lambda: (told.append(1), s.stop()))
+    monkeypatch.setattr(pending, "FIRST_CHECK_AFTER_S", 0)
+    monkeypatch.setattr(pending, "send_waiting", lambda *a: 1)
+    s.run()
+    assert told == [1]
+
+
 def test_a_copy_that_never_ended_goes_after_a_day(tmp_path):
     import os
     old, new, hers, sent = (tmp_path / n for n in ("2026-12-01_100000", "2026-12-25_100000", "Moj izlet", "2026-12-02_100000"))

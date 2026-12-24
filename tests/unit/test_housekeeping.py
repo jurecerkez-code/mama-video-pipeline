@@ -167,3 +167,19 @@ def test_a_new_server_knows_moms_laptop_from_the_backup(store, tmp_path):
 def test_healthcheck_only_pings_an_https_url():
     from pipeline.notify import healthcheck
     assert healthcheck({}) is False and healthcheck({"HEALTHCHECK_URL": "http://insecure"}) is False
+
+
+def test_the_disk_report_is_one_line_a_disk(tmp_path):
+    assert housekeeping.smart(tmp_path) == ""
+    (tmp_path / "disk.txt").write_text("""/dev/sda
+=== START OF READ SMART DATA SECTION ===
+SMART overall-health self-assessment test result: PASSED
+  5 Reallocated_Sector_Ct   0x0033   100   100   010    Pre-fail  Always       -       8
+/dev/sdb
+/dev/sdb: Unknown USB bridge
+/dev/nvme0n1
+SMART overall-health self-assessment test result: FAILED!
+Percentage Used:                    91%
+""", encoding="utf-8")
+    assert housekeeping.smart(tmp_path) == ("/dev/sda zdrav, zamijenjenih sektora 8; "
+                                            "/dev/nvme0n1 NIJE DOBAR (FAILED), vrijeme je za novi disk, istrošen 91 %")

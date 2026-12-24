@@ -12,6 +12,13 @@ import sys
 from pathlib import Path
 
 
+def her_words(words: list[dict]) -> list[dict]:
+    """A real recording (the test with a whole machine): two long words of hers from the middle, one after the other."""
+    mid = [w for w in words if len(re.sub(r"\W", "", w["w"])) >= 6 and words[0]["s"] + 12 < w["s"] < words[-1]["e"] - 12]
+    two = mid[:1] + [w for w in mid if mid and w["s"] > mid[0]["s"] + 0.8][:1]
+    return [{"kind": "list", "items": [{"t": w["s"], "text": re.sub(r"\W", "", w["w"]).lower()} for w in two]}] if len(two) == 2 else []
+
+
 def main(argv: list[str]) -> int:
     if "--query-file" not in argv:           # `hermes profile install ...`
         print("stand in:", " ".join(argv))
@@ -27,14 +34,14 @@ def main(argv: list[str]) -> int:
         cfg["intro"]["sub"] = cfg["subtitle"]
         dec["notes_for_jure"] = "Ispravljeno po mami: " + (wish[1][:80] if wish else "?")
     else:
-        at = lambda w: next(x["s"] for x in words if x["w"].startswith(w))
+        at = lambda w: next((x["s"] for x in words if x["w"].startswith(w)), None)
         first = next(x["w"] for x in words if x["w"][-1] in ".?!")
         close = next(words[i + 1]["w"] for i in range(len(words) - 2, -1, -1) if words[i]["w"][-1] in ".?!")
         dec = {"hold": False, "title": "ZAŠTO SMO UMORNI POSLIJE RUČKA", "subtitle": "Redoslijed hrane čini razliku",
                "start": round(words[0]["s"] - 0.6, 2), "end": round(words[-1]["e"] + 1.1, 2), "until_word": first, "intro_y": 1080,
                "card_from_word": close, "fixes": [], "checked_words": [], "keep_pauses": [], "segments": [],
                "graphics": [{"kind": "steps", "items": [{"t": at("povrće"), "text": "Prvo povrće"}, {"t": at("meso"), "text": "Zatim meso"},
-                                                          {"t": at("ostavite"), "text": "Kruh za kraj"}]}],
+                                                          {"t": at("ostavite"), "text": "Kruh za kraj"}]}] if at("povrće") else her_words(words),
                "notes_for_jure": "Proba cijelog puta."}
         cfg = {"src": "src.mp4", **{k: dec[k] for k in ("start", "end", "title", "subtitle", "card_from_word", "fixes", "keep_pauses", "graphics")},
                "intro": {"title": dec["title"], "sub": dec["subtitle"], "y": dec["intro_y"], "until_word": first, "tags": []}, "zoom": "punch", "out": "out.mp4"}

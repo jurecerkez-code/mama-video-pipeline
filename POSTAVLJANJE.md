@@ -1,105 +1,149 @@
 # Postavljanje: server i mamin laptop
 
-Dva računala, jedan redoslijed: **prvo server, onda mamin laptop.** Radi se jednom.
+Dva računala, jedan redoslijed: **prvo server, onda mamin laptop.** Radi se jednom. Ako negdje stane, isti korak pokreneš još jednom: nastavi tamo gdje je stao.
 
-| Računalo | Što radi | Što se stavlja |
+| Računalo | Što radi | Što se na njega stavlja |
 |---|---|---|
-| **Server** (rabljeni ThinkPad) | montira videe, radi 24/7 | Ubuntu, Tailscale, Hermes, ovaj repo |
+| **Server**: stari laptop ili mini računalo | montira videe, dan i noć | Ubuntu, a sve ostalo se instalira samo |
 | **Mamin laptop** (Windows) | šalje snimke, prima gotove videe | Tailscale i jedan program, Nutricentar |
-| **Tvoj laptop** | na njemu se razvija i proba | ništa novo |
+| **Tvoj laptop** (Windows) | serveru pošalje postavke | ništa novo |
 
-## Prije nego kreneš
+Koliko traje: server oko 2 sata (tvog posla je 20 minuta, ostalo je čekanje), mamin laptop oko 45 minuta.
 
-- [ ] Na GitHubu postoji izdanje aplikacije: [Releases](https://github.com/jurecerkez-code/mama-video-pipeline/releases). Novo nastaje samo, čim se promijeni broj verzije programa.
-- [ ] Na tvom laptopu je popunjen `.env`, uključujući Gmail lozinku za aplikacije.
-- [ ] Na tvom laptopu radi Tailscale.
+## Prije puta
+
+- [ ] **Računalo za server:** 16 GB memorije (RAM), SSD od barem 256 GB, Intel ili AMD procesor iz 2016. ili noviji. Ekran, tipkovnica i baterija ne moraju biti dobri. S 8 GB radi, ali sporije, i duga snimka može zapeti. Windows na njemu se briše, zato s njega prije spremi što ti treba.
+- [ ] **USB stick** od 8 GB ili više (i on se briše) i **mrežni kabel** do routera.
+- [ ] **Gmail lozinka za aplikacije**, za slanje mailova. Na [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) napravi novu i nazovi je `mama-pipeline`. Radi samo ako je na računu uključena potvrda u dva koraka. Najbolje je napraviti novi Gmail samo za slanje: ta lozinka stoji na serveru i otvara cijeli račun.
+- [ ] **Mamina mail adresa.**
+- [ ] **Postavke na tvom laptopu.** Dvoklik na `tools\novi_server.cmd`. Program sam pogleda jesu li potpune i otvori datoteku ako nešto nedostaje. Kad pita za adresu servera, zasad ga zatvori.
+- [ ] **Mamin laptop**, pitaj je preko telefona: Start, upiši `Smart App Control`. Ako piše **Uključeno**, Windows ne pušta programe koje ne poznaje, pa ni naš: isključi ga. Ako ga nema ili piše Isključeno ili Procjena, sve je u redu.
+
+GitHub račun ti ne treba ni na serveru ni na maminom laptopu, repozitorij je javan.
 
 ## 1. Server
 
-**a) Laptop i Ubuntu.** Kupi rabljeni **ThinkPad** (serije T, L ili X, 2016. ili noviji) s **16 GB RAM-a** (8 GB je najmanje) i **SSD-om od 256 GB** ili većim. Stanje ekrana i tipkovnice nije važno. Zatim [HANDOVER, dijelovi A i B](server/deploy/HANDOVER.md): USB stick, Ubuntu se instalira sam. Cijeli disk se briše.
+**a) USB stick (na tvom laptopu, 20 minuta)**
 
-- Spoji ga **mrežnim kabelom** na router i ostavi na punjaču.
-- **Baterija:** punjenje samo stane na 80 %. To namjesti instalacija, ti ne diraš ništa. Vidi se u `mamactl health`: „puni do 80 %". Ako piše „bez ograničenja punjenja", izvadi bateriju ako se može vaditi.
-- Poklopac smije biti zatvoren. Laptop ne ide u san.
+1. Skini **Ubuntu Server 24.04 LTS** s [releases.ubuntu.com/24.04](https://releases.ubuntu.com/24.04/) (datoteka koja završava na `live-server-amd64.iso`). Stranica ubuntu.com prvo nudi noviji 26.04, njega nemoj.
+2. Skini [Rufus](https://rufus.ie) i njime napravi stick od te datoteke. Ako pita ISO ili DD, odaberi **ISO**.
+3. Na stick kopiraj datoteku [`server/deploy/autoinstall.yaml`](server/deploy/autoinstall.yaml), pokraj mape `casper`. Ništa u njoj ne mijenjaj. U njoj nema lozinke.
 
-**b) Na serveru** zalijepi ovo. Tailscale ispiše link, otvori ga na mobitelu:
+**b) Ubuntu (na budućem serveru, 30 minuta)**
 
-```bash
-sudo apt update && sudo apt install -y git curl
-git clone https://github.com/jurecerkez-code/mama-video-pipeline ~/mama-video-pipeline
-curl -fsSL https://tailscale.com/install.sh | sh
-sudo tailscale up
-tailscale ip -4
-```
+1. Punjač, mrežni kabel i stick u računalo. Druge USB diskove izvadi.
+2. Upali ga i odmah pritišći tipku za izbor pokretanja (Lenovo i Dell F12, HP F9). Odaberi stick, pa "Try or Install Ubuntu Server".
+3. Na pitanje **"Continue with autoinstall? (yes|no)"** upiši `yes`. Od tog trenutka se cijeli disk briše.
+4. Na jedinom ekranu koji ima pitanja upiši: svoje ime, ime servera **`video-server`**, korisnika `jure` i **dugačku** lozinku. Lozinku odmah spremi. Ako pišeš znakove, pazi: tipkovnica je hrvatska.
+5. Čekaj. Kad se sam ponovno upali, izvadi stick. Na ekranu za prijavu piše **adresa servera**, na primjer `192.168.1.50`.
 
-Zadnji red je adresa servera. Treba ti u sljedećem koraku.
+> Ako ne pita za autoinstall, otvori se obična instalacija. Odaberi: English, tipkovnica Croatian, Ubuntu Server, mreža preko kabela, cijeli disk **bez kvačice na LVM**, ime servera `video-server`, i stavi kvačicu na **Install OpenSSH server**. Sve ostalo samo potvrdi.
 
-**c) Na svom laptopu**, u PowerShellu, pošalji postavke i glazbu. Zamijeni `KORISNIK` i `ADRESA`:
+**c) Sve ostalo (s tvog laptopa, 5 minuta posla i oko sat čekanja)**
 
-```powershell
-$e = "$env:LOCALAPPDATA\mama-pipeline\.env"
-$m = (Select-String $e -Pattern '^MAMA_MUSIC=(.+)$').Matches[0].Groups[1].Value.Trim()
-scp $e KORISNIK@ADRESA:mama.env
-scp $m KORISNIK@ADRESA:mama-music.mp3
-```
+Tvoj laptop mora biti na istom internetu kao server. Dvoklik na **`tools\novi_server.cmd`** i upiši `jure@ADRESA` s ekrana servera.
 
-**d) Opet na serveru:**
+1. Traži lozinku servera dva puta: prvi put da se spoji, drugi put da smije instalirati.
+2. Ispiše link za Tailscale. Otvori ga i prijavi se svojim računom.
+3. Dalje radi sam: postavke, glazba, Hermes, programi, model za slušanje. Smiješ zatvoriti prozor, posao ide dalje, a novi dvoklik te vrati na njega.
+4. Na kraju sam provjeri svaki dio i ispiše popis. `[OK]` je u redu, `[!!]` treba popraviti, `[--]` radi i bez toga, ali dobro je znati. Na mail ti stigne proba.
 
-```bash
-sudo ~/mama-video-pipeline/server/deploy/secrets.sh --from ~/mama.env
-curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --skip-browser
-source ~/.bashrc
-hermes model
-cd ~/mama-video-pipeline && hermes
-```
+**d) Još tri stvari rukom**
 
-**e) Hermesu reci samo ovo:**
+- [ ] [Tailscale konzola](https://login.tailscale.com/admin/machines), kraj `video-server` tri točkice, **Disable key expiry**. Bez toga se veza prekine nakon 180 dana.
+- [ ] U BIOS-u servera uključi opciju da se računalo samo upali kad se vrati struja ("After Power Loss", "AC Recovery" ili slično).
+- [ ] Na [healthchecks.io](https://healthchecks.io) napravi besplatnu provjeru s razmakom od 1 sata, a adresu upiši na serveru u `/etc/mama-pipeline/.env` iza `HEALTHCHECK_URL=`, pa `sudo systemctl restart mama-worker`. Tako dobiješ mail i kad se cijeli server ugasi.
+
+Poklopac smije biti zatvoren i server ne ide u san. Baterija se sama puni samo do 80 %. Ako na popisu piše "bez ograničenja punjenja", izvadi je ako se može vaditi.
+
+### Radije bi da to vodi Hermes?
+
+Na novom računalu instaliraj Hermes, preuzmi ovaj repozitorij, u njegovoj mapi pokreni `hermes` i reci:
 
 ```
-This machine is the new server of my mama video pipeline. Read AGENTS.md and
-server/deploy/HANDOVER.md, part D, and do it until every check passes. Never
-read, print or copy /etc/mama-pipeline/.env. Report to me in Croatian.
+Ti si novi laptop i trebaš postati mamin server. Pročitaj AGENTS.md i postavi se.
 ```
 
-Kad završi, mora pisati `Hermes: ready` i `Music: ready`.
-
-**f) U [Tailscale konzoli](https://login.tailscale.com/admin/machines)**, za server:
-
-- [ ] ime `video-server` i oznaka `tag:video-server` (oznake i pravilo pristupa: [SETUP, dio 2](docs/SETUP.md#2-tailscale-15-min))
-- [ ] tri točkice, **Disable key expiry**. Bez toga se veza prekine nakon 180 dana.
+On provjeri što nedostaje, da ti jedan red koji upišeš ti (jer traži tvoju lozinku), i prati do kraja.
 
 ## 2. Mamin laptop
 
-**a)** Instaliraj Tailscale s tailscale.com i prijavi se svojim računom. U konzoli mu daj oznaku `tag:mama-laptop` i uključi **Disable key expiry**. S pravilom iz SETUP-a taj laptop vidi samo server, i to samo vrata 8787.
+**a) Tailscale.** Skini ga s [tailscale.com/download](https://tailscale.com/download), prijavi se **svojim** računom. U konzoli i njemu uključi **Disable key expiry**.
 
-**b) Na serveru:**
+**b) Na serveru** (s tvog laptopa: `ssh jure@video-server`):
 
 ```bash
 mamactl device add mama-laptop
 ```
 
-Ispiše jedan red za kopiranje.
+Ispiše jedan kratki red s brojem od šest znamenki.
 
-**c) Na maminom laptopu** otvori PowerShell i zalijepi taj red. Skine program, provjeri ga, stavi ikonu **Nutricentar** na radnu površinu i otvori ga.
+**c) Na maminom laptopu** desni klik na Start, pa **Terminal** (ili Windows PowerShell). Prepiši taj red i pritisni Enter. Skine program, provjeri ga, stavi ikonu **Nutricentar** na radnu površinu i otvori ga. Na kraju moraju pisati tri puta `[OK]`.
 
-## 3. Provjera
+**d) Neka njen laptop vidi samo server.** U Tailscale konzoli otvori Access controls, kopiju starog pravila spremi sa strane, i umjesto pravila koje svima dopušta sve stavi ovo:
 
-- [ ] Klik na ikonu Nutricentar otvara aplikaciju.
-- [ ] Jedna kratka snimka se pošalje i vrati gotova, uz zvuk.
-- [ ] Jedna promjena naslova se vrati kao verzija 2.
-- [ ] Server se ugasi i upali, i sve radi samo.
-- [ ] Iz Berlina, s tvog laptopa, `ssh KORISNIK@video-server` otvara server.
+```jsonc
+"tagOwners": {
+  "tag:video-server": ["autogroup:admin"],
+  "tag:mama-laptop":  ["autogroup:admin"]
+},
+"grants": [
+  // ti, na svim svojim uređajima: sve kao i dosad
+  { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+  // mamin laptop: samo vrata za slanje snimaka
+  { "src": ["tag:mama-laptop"], "dst": ["tag:video-server"], "ip": ["tcp:8787"] }
+]
+```
 
-Dok je način rada `shadow`, video prvo gledaš ti i puštaš ga mami. Kad pet zaredom bude dobrih: `mamactl mode auto`.
+Zatim u popisu uređaja serveru daj oznaku `tag:video-server`, a maminom laptopu `tag:mama-laptop`. Provjeri da i dalje piše da im ključ ne istječe. Klik na ikonu Nutricentar mora i dalje otvoriti program bez poruke o serveru.
+
+**e) Kamera i laptop**
+
+- [ ] Kamera: **1080p, 9:16, 30 sličica, normalna boja** (ne D-Log M, ne HLG). Karticu formatiraj u kameri, ne u Windowsima.
+- [ ] Mamin laptop: barem 50 GB slobodno. Na punjaču smije zaspati nakon 30 minuta. Dok šalje, program ga sam drži budnim.
+- [ ] Mail: otvori s mamom prvi mail od servera i označi da nije neželjena pošta.
+- [ ] Kraj laptopa stavi [karticu s četiri koraka](docs/MAMA_KARTICA.md).
+
+## 3. Prva prava proba
+
+Dok server radi u načinu **shadow**, gotov video prvo dođe tebi, a mama ga vidi tek kad ga ti pustiš.
+
+1. Mama snimi nešto od pola minute i spoji kameru. Na ekranu kamere dodirne **File Transfer**. Prozor se sam otvori.
+2. **Jedan video**, zalijepi tekst ako ga ima, **Pošalji**. Kad piše "Hvala ti, mama!", kamera je prazna i smije je izvaditi.
+3. Nakon 40 do 90 minuta tebi stigne mail s videom. Otvori link u mailu i klikni **Pusti mami** (ili na serveru `mamactl release POSAO`).
+4. Kod mame se prozor otvori sam, uz zvuk. Pogleda video, zaustavi ga, promijeni naslov i pošalje. Nova verzija stigne za nekoliko minuta.
+5. **Preuzmi video.** Video je u mapi `Videos\Gotovi videi`, a starije verzije su obrisane.
+6. Izvuci serveru struju i vrati je. Nakon nekoliko minuta sve mora opet raditi samo: `mamactl check`.
+7. Iz Berlina: `ssh jure@video-server`.
+
+Kad pet videa zaredom bude dobro: `mamactl mode auto`. Od tada idu ravno mami.
+
+Ovo je sve provjereno na virtualnom računalu, od praznog Ubuntua do preuzetog videa (`tests/e2e`). Samo prava proba može pokazati ovo:
+
+| Što | Zašto se to ne može provjeriti unaprijed |
+|---|---|
+| Kamera na kabelu | nijedno drugo računalo nema njen Pocket 3 |
+| Gmail i Tailscale | traže tvoju prijavu |
+| Kako Hermes odabere rez i naslov na novoj snimci | ovisi o modelu, zato prvih pet gledaš ti |
+| Koliko dugo traje jedan video | ovisi o procesoru servera |
 
 ## 4. Poslije, iz Berlina
 
+Sve ide preko `ssh jure@video-server`.
+
 | Što želiš | Što napraviš |
 |---|---|
-| Nova verzija servera | Ništa. Spojiš izmjenu na GitHubu, server je noću uzme sam, isproba i vrati staru ako ne radi. |
-| Nova verzija maminog programa | Ništa. Čim se promijeni broj verzije, program se složi i isproba na Windowsima, server ga uzme, a mamin laptop ga zamijeni kad ga ne koristi. |
-| Videi idu ravno mami | `mamactl mode auto`, natrag: `mamactl mode shadow` |
-| Serijal je zadržan | `mamactl show POSAO` ispiše što se čuje u kojoj snimci, pa `mamactl split POSAO "1,2 3 4"` |
-| Zadržan video je ipak dobar | `mamactl approve POSAO` |
-| Mail nije stigao | `mamactl resend POSAO --to jure` |
-| Model ne odgovara | `mamactl test-llm` |
+| Nova verzija servera | Ništa. Spojiš izmjenu na GitHubu, server ju noću sam uzme, isproba i vrati staru ako nova ne radi. |
+| Nova verzija maminog programa | Ništa. Program se sam složi, isproba na Windowsima i stigne na njen laptop kad ga ne koristi. |
+| Je li sve u redu? | `mamactl check`. Nedjeljom ti ionako stigne izvještaj i kopija svega važnog. |
+| Što se radi | `mamactl jobs` i `mamactl devices` |
+| Videi ravno mami, ili opet prvo tebi | `mamactl mode auto`, `mamactl mode shadow` |
+| Nešto ne radi | [KAD_ZAPNE.md](KAD_ZAPNE.md) |
+
+## 5. Ako se server pokvari
+
+Mamine snimke su sigurne: ostaju na njenom laptopu dok ih server ne potvrdi.
+
+1. U Tailscale konzoli obriši stari `video-server`. Tako novi dobije isto ime, i mamin laptop ga nađe sam.
+2. Novo računalo postavi kao u dijelu 1.
+3. Svake nedjelje ti stigne mail s kopijom servera. Pošalji tu datoteku na novi server i upiši `mamactl restore DATOTEKA.zip`. S njom se vrate prepoznavanje maminog laptopa i sve što je server naučio.

@@ -1,6 +1,6 @@
 # Acceptance criteria (Gherkin)
 
-What the pipeline must do, written from mom's side and Jure's side, in Given / When / Then. These files are the definition of done: a block is finished when its "Done when" check passes **and** every scenario tagged with that block passes.
+What the pipeline must do, written from mom's side and Jure's side, in Given / When / Then. These files are the definition of done.
 
 The whole project in one line is [00_success.feature](00_success.feature): mom finishes recording, plugs the camera into her laptop, and gets the video by mail.
 
@@ -24,7 +24,7 @@ The whole project in one line is [00_success.feature](00_success.feature): mom f
 
 | Tag | Meaning |
 |---|---|
-| `@block-X.Y` | the block in [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) that makes this scenario pass; `python tools/next.py` lists them for the next block |
+| `@block-X.Y` | the step of the [old building plan](../docs/arhiva/IMPLEMENTATION_PLAN.md) that made this scenario pass |
 | `@manual` | checked by Jure by hand (real camera, mom's laptop); the result goes into [BUILD_LOG.md](../docs/BUILD_LOG.md) |
 | `@client` `@server` `@ops` | which part of the system |
 | `@success` | the project's success criterion |
@@ -33,4 +33,4 @@ The whole project in one line is [00_success.feature](00_success.feature): mom f
 
 - Keywords in English (`Given`, `When`, `Then`), so `pytest-bdd` can run them.
 - Every text mom sees is quoted exactly as in [UX_COPY_HR.md](../docs/UX_COPY_HR.md); `tests/test_docs_consistency.py` fails if they differ.
-- Step definitions live in `tests/acceptance/`, written by the agent in the block that makes the scenario pass. A scenario never changes to make a test pass; if the behaviour should change, Jure changes the scenario first.
+- Step definitions live in `tests/acceptance/`; what they do not run is covered by `tests/unit` and by the whole path in `tests/e2e`. A scenario never changes to make a test pass; if the behaviour should change, Jure changes the scenario first.

@@ -1,0 +1,40 @@
+name: Whole path
+# From the camera to the video she took, with nobody to help: tests/e2e/whole_path.py. Her real program, the real inbox, worker,
+# editor, graphics, gate, mail and clean-up; the camera, Whisper's ears, Hermes' judgement, Nebius and Gmail are stand ins.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tests/e2e/**", ".github/workflows/whole-path.yml"]
+  pull_request:
+    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tests/e2e/**", ".github/workflows/whole-path.yml"]
+concurrency:
+  group: whole-path-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  whole-path:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg hunspell hunspell-hr
+      - run: |
+          pip install -q -r server/requirements.txt -r server/editor/requirements.txt -r client/requirements.txt playwright
+          pip install -q --no-deps -r server/editor/requirements-nodeps.txt
+      - run: python server/graphics/gfx.py install
+      - run: python tests/e2e/whole_path.py --keep "$RUNNER_TEMP/put" --shots
+        env:
+          # the runner's Chrome plays H.264; the Chromium that comes with playwright does not
+          MAMA_E2E_CHROME: /usr/bin/google-chrome
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: whole-path
+          path: |
+            ${{ runner.temp }}/put/shots
+            ${{ runner.temp }}/put/server/*.log
+            ${{ runner.temp }}/put/mama/app/*.log
+          retention-days: 7

@@ -13,6 +13,7 @@ from __future__ import annotations
 import datetime as dt
 import os
 import platform
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -149,7 +150,7 @@ def skill_state(root: Path, homes: list[Path] | None = None) -> str:
     ours = root / "skills" / "mama-video-auto" / "SKILL.md"
     rel = Path("profiles") / "mama" / "skills" / "mama-video-auto" / "SKILL.md"
     local = os.environ.get("LOCALAPPDATA")
-    homes = homes or [Path("/home/mamaedit/.hermes"), Path.home() / ".hermes"] + ([Path(local) / "hermes"] if local else [])
+    homes = homes or [Path.home() / ".hermes"] + ([Path(local) / "hermes"] if local else [])
     for h in homes:
         try:
             installed = (h / rel).read_text(encoding="utf-8")
@@ -161,9 +162,9 @@ def skill_state(root: Path, homes: list[Path] | None = None) -> str:
 
 
 def hermes_log_roots() -> list[Path]:
-    """Where Hermes keeps logs for the users that run it (the video profile runs as mamaedit)."""
+    """Where Hermes keeps its logs."""
     roots = []
-    for home in (Path("/home/mamaedit"), Path.home()):
+    for home in (Path.home(),):
         roots += [home / ".hermes" / "logs", home / ".hermes" / "profiles" / "mama" / "logs"]
     return roots
 
@@ -292,19 +293,24 @@ def battery() -> str:
 
 
 def smart(data: Path | None = None) -> str:
-    """The disk's own opinion of itself. smartctl needs root, so mama-health.service writes it to DATA_DIR/disk.txt first."""
+    """The disks' own opinion of themselves, one short part for each. Only root may ask them, so mama-health.service writes the
+    answer of smartctl to DATA_DIR/disk.txt first (server/deploy/install.sh, mama-disk)."""
     try:
-        return (data / "disk.txt").read_text(encoding="utf-8").strip() if data else ""
+        text = (data / "disk.txt").read_text(encoding="utf-8", errors="replace") if data else ""
     except OSError:
-        pass
-    if not shutil.which("smartctl"):
         return ""
-    for dev in ("/dev/nvme0", "/dev/sda"):
-        out = _run(["smartctl", "-H", dev])
-        for line in out.splitlines():
-            if "overall-health" in line or "SMART Health Status" in line:
-                return f"{dev}: {line.split(':', 1)[1].strip()}"
-    return ""
+    out = []
+    for part in re.split(r"(?m)^(?=/dev/)", text):
+        said = re.search(r"(?:overall-health[^:\n]*|SMART Health Status): *(\w+)", part)
+        if not said:
+            continue        # a card reader or a USB stick has no opinion
+        line = part.split()[0] + (" zdrav" if said[1] in ("PASSED", "OK") else f" NIJE DOBAR ({said[1]}), vrijeme je za novi disk")
+        if (n := re.search(r"Reallocated_Sector_Ct.*?(\d+) *$", part, re.M)) and int(n[1]):
+            line += f", zamijenjenih sektora {n[1]}"
+        if n := re.search(r"Percentage Used: *(\d+)%", part):
+            line += f", istrošen {n[1]} %"
+        out.append(line)
+    return "; ".join(out)
 
 
 def extras_state(env: dict) -> str:
@@ -334,7 +340,7 @@ def backup(data: Path, dest: Path) -> Path:
         copy = Path(tmp) / "queue.sqlite"
         a, b = sqlite3.connect(data / "queue.sqlite"), sqlite3.connect(copy)
         a.backup(b)                     # whole also while the worker writes into it
-        for t in ("review_codes", "review_sessions"):
+        for t in ("review_codes", "review_sessions", "invites"):
             b.execute(f"DELETE FROM {t}")
         b.commit(), b.close(), a.close()
         with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:

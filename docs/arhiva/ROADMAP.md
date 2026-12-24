@@ -7,7 +7,7 @@
 ## Three rules to remember
 
 1. **One step per evening.** `python tools/next.py` tells you which one.
-2. **Done means it works on your screen.** The step's check passes, and its scenarios in [features/](../features/README.md) pass.
+2. **Done means it works on your screen.** The step's check passes, and its scenarios in [features/](../../features/README.md) pass.
 3. **Nothing reaches mom without the gate.** Hermes edits, code checks, then it is sent.
 
 ## The route card
@@ -56,7 +56,7 @@ Each step is one block. The full "how" for every step (machine, your part, the a
 
 ## Five modules, each tested alone
 
-Every module is finished and tested on its own before the next one is connected to it. They meet only through the contracts in [`contracts/`](../contracts/) (the package manifest and Hermes' decision), so a later module never needs an earlier one to be perfect. Everything up to module 5 happens in Berlin.
+Every module is finished and tested on its own before the next one is connected to it. They meet only through the contracts in [`contracts/`](../../contracts) (the package manifest and Hermes' decision), so a later module never needs an earlier one to be perfect. Everything up to module 5 happens in Berlin.
 
 | Module | Steps | What it does | Test it alone | Stand ins, so it does not wait for others |
 |---|---|---|---|---|
@@ -75,7 +75,7 @@ Everything before this is done and tested in Berlin. In Zagreb (about one day):
 1. **Server laptop** (morning): HANDOVER parts B to D with the USB stick from Berlin. Ubuntu installs itself, you log in to GitHub and Tailscale, type the secrets, Hermes runs the bootstrap. Then `mamactl selftest` PASS twice, once after a reboot with the lid closed.
 2. **Tailscale** (15 min): tag the server `video-server` and mom's laptop `mama-laptop`, key expiry off, the policy from [SETUP section 2](SETUP.md#2-tailscale-15-min). From mom's laptop only port 8787 on the server answers.
 3. **Mom's laptop** (30 min): Tailscale for Windows, logged in with your Tailscale account, then tagged `mama-laptop` (step 2); the app from the USB stick (`install.ps1`, one device token; it checks WebView2 and records the Windows version); one reboot to see it start by itself.
-4. **Camera** (10 min): D9 settings, the card from [MAMA_KARTICA.md](MAMA_KARTICA.md) next to the laptop.
+4. **Camera** (10 min): D9 settings, the card from [MAMA_KARTICA.md](../MAMA_KARTICA.md) next to the laptop.
 5. **Mom** (afternoon): she records, plugs in, chooses, sends, and unplugs at "Hvala ti, mama!". You watch without helping. The video arrives (in shadow mode to you first). That is Block 6.3.
 
 ## The three other pages you need
@@ -84,4 +84,4 @@ Everything before this is done and tested in Berlin. In Zagreb (about one day):
 |---|---|
 | [SETUP_MAP.md](SETUP_MAP.md) | What do I set up at mom's, and what on my side? |
 | [TESTING.md](TESTING.md) | How is each part tested, and how do I know it all fits together? |
-| [MAMA_KARTICA.md](MAMA_KARTICA.md) | The card mom keeps next to her laptop |
+| [MAMA_KARTICA.md](../MAMA_KARTICA.md) | The card mom keeps next to her laptop |

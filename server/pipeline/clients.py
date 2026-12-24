@@ -10,16 +10,21 @@ Where the exe comes from:
   match the download.
 - `mamactl client publish <exe> --version X`: by hand, for an immediate update.
 
+A new laptop: `mamactl device add mama-laptop` gives a six digit code, and one short line typed on that laptop swaps it for the
+program with a token of its own (`invite`, `installer`).
+
 Reports: every device posts its version, waiting packages, free disk and its last log lines; `mamactl devices`
 lists them and `mamactl maintenance` sends a Telegram when a device has been silent for 7 days.
 """
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import tempfile
 import urllib.request
@@ -33,8 +38,37 @@ SILENT_DAYS = 7
 MAX_REPORT_BYTES = 64_000
 
 
+INVITE_HOURS, INVITE_TRIES = 24, 10
+INSTALL_PS1 = Path(__file__).resolve().parents[2] / "client" / "install.ps1"
+
+
 def folder(data: Path) -> Path:
     return data / "client"
+
+
+def invite(con, name: str) -> str:
+    """A code short enough to type on the new laptop. It works for a day, only for this name, also twice (a broken download);
+    every use makes a new token and ends the one before."""
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    until = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=INVITE_HOURS)).isoformat(timespec="seconds")
+    con.execute("DELETE FROM invites WHERE name=? OR expires_at<?", (name, db.now()))
+    con.execute("INSERT INTO invites(code_hash, name, expires_at) VALUES(?,?,?)", (db.hash_token(code), name, until))
+    con.commit()
+    return code
+
+
+def installer(con, code: str, server: str) -> str:
+    """What the new laptop's PowerShell runs: client/install.ps1 of this very server with a fresh token, or one sentence."""
+    row = con.execute("SELECT name FROM invites WHERE code_hash=? AND expires_at>=?", (db.hash_token(code), db.now())).fetchone()
+    if row is None:
+        con.execute("UPDATE invites SET tries=tries+1")
+        con.execute("DELETE FROM invites WHERE tries>=?", (INVITE_TRIES,))
+        con.commit()
+        return 'Write-Host "Ovaj kod ne vrijedi. Na serveru napravi novi: mamactl device add mama-laptop"'
+    script = base64.b64encode(INSTALL_PS1.read_bytes()).decode()
+    return (f"$f = Join-Path $env:TEMP 'install-mama.ps1'\n[IO.File]::WriteAllBytes($f, [Convert]::FromBase64String('{script}'))\n"
+            f"try {{ powershell -NoProfile -ExecutionPolicy Bypass -File $f -Token '{db.add_device(con, row['name'])}' -Server '{server}' }}\n"
+            "finally { Remove-Item $f -ErrorAction SilentlyContinue }\n")
 
 
 def parse_version(v: str) -> tuple[int, ...]:

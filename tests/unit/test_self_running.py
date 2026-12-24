@@ -82,10 +82,31 @@ def test_a_second_worker_does_not_start(data, capsys):
     assert WorkerLock(data).take()
 
 
-def test_selftest_without_a_folder_says_so_and_exits_3(data, capsys):
+def test_selftest_without_a_recording_says_so_and_uses_the_one_retention_keeps(data, capsys, monkeypatch):
+    monkeypatch.setattr(mamactl, "tell", lambda *a: pytest.fail("a new server has no recording yet: nothing to alarm Jure with"))
+    with pytest.raises(SystemExit) as e:
+        mamactl.main(["selftest", "--send"])
+    assert e.value.code == 3 and "još nema snimke" in capsys.readouterr().out
+    (data / "selftest").mkdir(parents=True)
+    ran = []
+    monkeypatch.setattr(stages, "e2e", lambda d, con, folder: ran.append(folder) or {"state": "done", "seconds": 60, "hold_reason": ""})
     with pytest.raises(SystemExit) as e:
         mamactl.main(["selftest"])
-    assert e.value.code == 3 and "SELFTEST_DIR" in capsys.readouterr().out
+    assert e.value.code == 0 and ran == [data / "selftest"]
+
+
+def test_the_check_goes_through_every_part_and_one_that_breaks_hides_none(data, capsys, monkeypatch):
+    from pipeline import doctor
+    monkeypatch.setattr(doctor, "machine", lambda d: (doctor.OK, "Ubuntu"))
+    monkeypatch.setattr(doctor, "extras", lambda env: (doctor.OK, "grafike rade"))
+    monkeypatch.setattr(doctor, "hearing", lambda env: (doctor.NOTE, "opći model"))
+    monkeypatch.setattr(doctor, "hermes", lambda env: 1 / 0)
+    with pytest.raises(SystemExit) as e:
+        mamactl.main(["check"])
+    said = capsys.readouterr().out
+    assert e.value.code == 1 and "[!!] Hermes: ZeroDivisionError" in said and "[OK] grafike rade" in said
+    assert "[!!] Tailscale nije u postavkama" in said and "MAIL_JURE nije upisan" in said and "Glazbe nema" in said
+    assert "mamactl device add mama-laptop" in said, "the next step is on the screen"
 
 
 def test_old_self_tests_go_and_real_jobs_stay(data, clips):

@@ -38,25 +38,57 @@ def reply(messages: list[dict]) -> str:
     return json.dumps({"word": "crjeva"})
 
 
+def session(messages: list[dict]) -> dict:
+    """The model behind a real Hermes session (tests with a whole machine): its first answer runs stand_ins/hermes.py in Hermes' own
+    terminal, its second ends the session. So Hermes, its profile, its skill and its tools are real, and only the taste is not."""
+    text = " ".join(m["content"] if isinstance(m["content"], str) else " ".join(p.get("text", "") for p in m["content"] or [])
+                    for m in messages if m["role"] == "user")
+    if any(m["role"] == "tool" for m in messages):
+        return {"role": "assistant", "content": "Gotovo, decision.json i config.json su zapisani."}
+    job, skill = re.search(r"(?m)^job_dir: (.+)$", text), re.search(r"(?m)^skill_dir: (.+)$", text)
+    if not job or not skill:
+        return {"role": "assistant", "content": "RADI"}
+    script = Path(skill[1]).parents[1] / "tests" / "e2e" / "stand_ins" / "hermes.py"
+    return {"role": "assistant", "content": None, "tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {
+        "name": "terminal", "arguments": json.dumps({"command": f"python3 {script.as_posix()} --query-file {job[1]}/task.md"})}}]}
+
+
 class Nebius:
     def __init__(self, port: int = 0):
         self.asked: list[dict] = []      # {"picture": bytes of it, "text": ...} for every question
+        self.sessions: list[dict] = []   # what a real Hermes was told
         self.silent = False              # True: the model does not answer (HTTP 503)
         world = self
 
         class H(BaseHTTPRequestHandler):
             def log_message(self, *a): pass
 
-            def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                content = body["messages"][0]["content"]
-                pics = [] if isinstance(content, str) else [p["image_url"]["url"] for p in content if p["type"] == "image_url"]
-                world.asked.append({"picture": sum(len(p) for p in pics) * 3 // 4, "text": str(content)[:300], "key": self.headers.get("Authorization", "")})
-                out = json.dumps({"choices": [{"message": {"content": reply(body["messages"])}}]}).encode()
+            def do_GET(self):
+                self.answer(json.dumps({"object": "list", "data": [{"id": "deepseek-ai/DeepSeek-V4.1-Flash-1017", "context_length": 163840}]}).encode())
+
+            def answer(self, out: bytes, kind: str = "application/json"):
                 self.send_response(503 if world.silent else 200)
+                self.send_header("Content-Type", kind)
                 self.send_header("Content-Length", str(len(out)))
                 self.end_headers()
                 self.wfile.write(out)
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if body.get("tools"):                                   # only Hermes brings tools along
+                    said = session(body["messages"])
+                    world.sessions.append({"tools": [t["function"]["name"] for t in body["tools"]], "said": said})
+                    end = "tool_calls" if said.get("tool_calls") else "stop"
+                    whole = {"id": "x", "object": "chat.completion", "created": 1, "model": body.get("model"), "usage": {"prompt_tokens": 9, "completion_tokens": 9, "total_tokens": 18}}
+                    if not body.get("stream"):
+                        return self.answer(json.dumps({**whole, "choices": [{"index": 0, "message": said, "finish_reason": end}]}).encode())
+                    parts = [{**whole, "object": "chat.completion.chunk", "usage": None, "choices": [{"index": 0, "delta": said, "finish_reason": None}]},
+                             {**whole, "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": end}]}]
+                    return self.answer(("".join(f"data: {json.dumps(p)}\n\n" for p in parts) + "data: [DONE]\n\n").encode(), "text/event-stream")
+                content = body["messages"][0]["content"]
+                pics = [] if isinstance(content, str) else [p["image_url"]["url"] for p in content if p["type"] == "image_url"]
+                world.asked.append({"picture": sum(len(p) for p in pics) * 3 // 4, "text": str(content)[:300], "key": self.headers.get("Authorization", "")})
+                self.answer(json.dumps({"choices": [{"message": {"content": reply(body["messages"])}}]}).encode())
         self.http = ThreadingHTTPServer(("127.0.0.1", port), H)
         self.url = f"http://127.0.0.1:{self.http.server_address[1]}/v1/"
         threading.Thread(target=self.http.serve_forever, daemon=True).start()

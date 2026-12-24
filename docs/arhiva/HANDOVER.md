@@ -13,13 +13,13 @@ Before you go: Block 6.1 is green on GitHub (the `bootstrap` job). That job prov
 | C. Logins and secrets | at mom's | you, a few commands | 20 min |
 | D. One prompt | at mom's | Hermes; you approve and type your sudo password | 1 to 2 hours |
 
-Facts behind every step, with sources: [FACTS.md](../../docs/FACTS.md) rows U1 to U4, H9 to H12 and T4.
+Facts behind every step, with sources: [FACTS.md](../FACTS.md) rows U1 to U4, H9 to H12 and T4.
 
 ## A. USB stick (Berlin, 20 min)
 
 1. Download **Ubuntu Server 24.04 LTS** (the "live server amd64" ISO) from ubuntu.com/download/server.
 2. Download **Rufus** from rufus.ie. Make the USB stick (8 GB or more, it will be erased) from the ISO. If Rufus asks ISO or DD mode, choose **ISO mode**, so the stick stays a normal drive you can copy files to.
-3. Copy [`server/deploy/autoinstall.yaml`](autoinstall.yaml) from this repo to the **root** of the stick, next to the `casper` folder. Do not edit it: it holds no password.
+3. Copy [`server/deploy/autoinstall.yaml`](../../server/deploy/autoinstall.yaml) from this repo to the **root** of the stick, next to the `casper` folder. Do not edit it: it holds no password.
 
 4. Copy `MamaUploader.exe` and `install.ps1` from the latest GitHub release onto the same stick, into a folder `mama-app`. That is what you install on mom's laptop (Zagreb day step 3).
 
@@ -111,7 +111,7 @@ Hermes asks before commands it treats as dangerous. Read what it wants to run an
 
 ## After the prompt (you, 15 min)
 
-1. Tailscale admin console: tag the machine `video-server`, rename it `video-server`, disable key expiry by hand (tagging does not do it), set the policy ([SETUP section 2](../../docs/SETUP.md#2-tailscale-15-min)).
+1. Tailscale admin console: tag the machine `video-server`, rename it `video-server`, disable key expiry by hand (tagging does not do it), set the policy ([SETUP section 2](SETUP.md#2-tailscale-15-min)).
 2. From Windows: `scp -r ~\golden video-server:golden`. If the report says the Croatian model was not converted (less than 16 GB RAM), copy the one your Windows laptop converted in Block 1.3: `scp -r <its folder from WHISPER_MODEL in your Windows .env> video-server:/tmp/whisper-hr`, then `ssh video-server "sudo server/deploy/install.sh --whisper-from /tmp/whisper-hr"`.
 3. `ssh video-server "mamactl selftest"`, then `ssh video-server "sudo reboot"` with the lid closed, wait 3 minutes, `mamactl selftest` again. Both PASS means Block 6.2 is done.
 4. **BIOS, once, at the laptop** (decision D20): set "power on after AC loss" (the name differs by vendor: "AC Power Recovery", "Restore on AC Power Loss", "Power On with AC Attach") to on, so the server starts by itself after a power cut. If the BIOS has a battery charge limit, set it to 80 %; `mamactl health` shows whether a limit is active.

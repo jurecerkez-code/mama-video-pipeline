@@ -88,8 +88,8 @@ def send_waiting(videos_dir: Path, uploader: upload.Uploader, lock: threading.Lo
 
 class PendingSender:
     def __init__(self, videos_dir: Path, make_uploader: Callable[[], upload.Uploader], lock: threading.Lock,
-                 chores: Callable[[], object] = lambda: None):
-        self.videos_dir, self.make_uploader, self.lock, self.chores = videos_dir, make_uploader, lock, chores
+                 chores: Callable[[], object] = lambda: None, on_sent: Callable[[], object] = lambda: None):
+        self.videos_dir, self.make_uploader, self.lock, self.chores, self.on_sent = videos_dir, make_uploader, lock, chores, on_sent
         self._stop = threading.Event()
         self._now = threading.Event()
 
@@ -105,7 +105,8 @@ class PendingSender:
             if self._stop.is_set():
                 return
             try:
-                send_waiting(self.videos_dir, self.make_uploader(), self.lock)
+                if send_waiting(self.videos_dir, self.make_uploader(), self.lock):
+                    self.on_sent()
             except Exception:
                 log.exception("pending: check failed")
             try:

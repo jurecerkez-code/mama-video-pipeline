@@ -220,3 +220,27 @@ def test_hours_of_recordings_are_held_with_a_clear_sentence(data, monkeypatch):
     monkeypatch.setattr(stages, "clip_seconds", lambda c: 90 * 60.0)
     stages.worker(data, con, once=True)
     assert state(con, "A") == "held" and "90 minuta" in db.get_job(con, "A")["hold_reason"]
+
+
+def test_mom_hears_once_that_her_video_is_late_and_only_when_videos_go_straight_to_her(data, monkeypatch):
+    from pipeline import config
+    ux = (ROOT / "docs/UX_COPY_HR.md").read_text(encoding="utf-8")
+    assert notify.LATE[0] in ux and notify.LATE[1].strip() in ux
+    env = {"MAIL_MOM": "mama@example.com", "MAIL_JURE": "jure@example.com", "PIPELINE_MODE": "auto"}
+    monkeypatch.setattr(config, "load", lambda path=None: dict(env))
+    mails = []
+    monkeypatch.setattr(gate, "send_message", lambda e, subject, body, to, attachment=None: mails.append((subject, to)) or to)
+    con = db.connect(data)
+    make(data, con, "A"), make(data, con, "B")
+    con.execute("UPDATE jobs SET mode='auto' WHERE id='A'")
+    con.commit()
+    notify.transition(con, "A", "held", hold_reason="nema osmijeha")
+    notify.transition(con, "A", "failed", hold_reason="opet")
+    notify.transition(con, "B", "held", hold_reason="posao iz shadow načina")
+    assert mails == [("Video malo kasni", "mama@example.com")] and len(TOLD) == 3
+    env["PIPELINE_MODE"] = "shadow"
+    make(data, con, "C")
+    con.execute("UPDATE jobs SET mode='auto' WHERE id='C'")
+    con.commit()
+    notify.transition(con, "C", "held", hold_reason="x")
+    assert len(mails) == 1

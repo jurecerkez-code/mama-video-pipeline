@@ -133,6 +133,9 @@ def test_moms_mail_never_carries_jures_notes(tmp_path, monkeypatch):
     cfg = {"title": "NASLOV", "subtitle": "pod"}
     gate.mail(tmp_path, cfg, {"PIPELINE_MODE": "auto", "MAIL_MOM": "mama@example.com", "MAIL_JURE": "j@example.com"})
     assert "Grafike" not in sent["body"]
+    ux = (ROOT / "docs/UX_COPY_HR.md").read_text(encoding="utf-8")
+    assert sent["body"].splitlines()[0].replace("NASLOV", "{naslov videa}") in ux and "otvori Nutricentar na laptopu" in sent["body"]
+    assert "http" not in sent["body"], "the review page does not answer on her phone"
     gate.mail(tmp_path, cfg, {"PIPELINE_MODE": "shadow", "MAIL_JURE": "j@example.com"})
     assert "Grafike: 0 nacrtano" in sent["body"]
 

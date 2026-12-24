@@ -84,6 +84,12 @@ def hermes_env() -> dict:
     return e
 
 
+# Listening on Linux: Whisper unpacks its model into pieces that glibc keeps for itself afterwards, 4.8 GB at the peak instead of
+# 3.1 GB, and 4.6 instead of 1.8 GB for the whole recording (measured 25 Dec 2026). With 8 GB that was the difference between a
+# transcript and a killed process. Windows does not read these.
+LESS_MEMORY = {"MALLOC_MMAP_THRESHOLD_": "131072", "MALLOC_TRIM_THRESHOLD_": "131072", "MALLOC_ARENA_MAX": "2"}
+
+
 def run_editor(job: Path, *args: str, log: Path | None = None, timeout: int = 1800, env: dict | None = None) -> str:
     cmd = [editor_python(), str(EDITOR), *args]
     line = "$ " + " ".join(cmd) + "\n"
@@ -473,7 +479,7 @@ def glossary(job: Path) -> Path:
 
 def analyze(job: Path, con=None) -> None:
     run_editor(job, "analyze", "src.mp4", log=job / "work" / "stage.log", timeout=limit(7200, minutes_of(job), 12),
-               env={"WHISPER_GLOSSARY": str(glossary(job).resolve())})
+               env={"WHISPER_GLOSSARY": str(glossary(job).resolve()), **LESS_MEMORY})
     if series.is_package(job):
         return              # its parts are transcribed as their own videos; this transcript only divides them
     hints.write(job / "work")   # E22: where she lists, counts steps, says a number or warns

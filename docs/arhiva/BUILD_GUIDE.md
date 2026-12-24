@@ -16,8 +16,8 @@ python tools/next.py
 2. **Go to the right machine** (the "Where" row). Everything up to Block 6.1 happens on your Windows laptop (the build machine): open PowerShell in the repo and start the agent there, so it can run what it builds. Linux parts are proven by GitHub Actions. Block 6.2 moves everything to the server host.
 3. **Do your part first** if the block has a "You" step (an account, a cable, a camera).
 4. **Give the agent the prompt** from the block. Every prompt starts the same way, so the agent reads the rules before it touches anything.
-5. **Run the check yourself.** The block is done only when the check passes on your screen and the block's scenarios in [features/](../features/README.md) pass (`tools/next.py` lists them; `[manual]` ones you check by hand). Not when the agent says so.
-6. **Close the block:** the agent ticks the boxes in IMPLEMENTATION_PLAN.md, adds one entry to [BUILD_LOG.md](BUILD_LOG.md), commits and pushes.
+5. **Run the check yourself.** The block is done only when the check passes on your screen and the block's scenarios in [features/](../../features/README.md) pass (`tools/next.py` lists them; `[manual]` ones you check by hand). Not when the agent says so.
+6. **Close the block:** the agent ticks the boxes in IMPLEMENTATION_PLAN.md, adds one entry to [BUILD_LOG.md](../BUILD_LOG.md), commits and pushes.
 
 The base prompt (blocks add one or two lines to it):
 
@@ -331,7 +331,7 @@ This is the heart of the project: Hermes doing for mom's videos what Claude does
    notepad $env:LOCALAPPDATA\mama-pipeline\.env
    ```
 
-2. Check that Hermes really "sees": in a `mama` session ask it to describe `~/golden/1/work/sheet_start.png` with its vision tool. The answer must name what is in the frames (mom, the kitchen, the banner area). Since 14 Dec the editing model sees the pixels itself (`supports_vision: true`, `image_input_mode: native`, [FACTS H15](FACTS.md#hermes-agent)); `work/hermes.log` shows "Image loaded into your context" for a native look.
+2. Check that Hermes really "sees": in a `mama` session ask it to describe `~/golden/1/work/sheet_start.png` with its vision tool. The answer must name what is in the frames (mom, the kitchen, the banner area). Since 14 Dec the editing model sees the pixels itself (`supports_vision: true`, `image_input_mode: native`, [FACTS H15](../FACTS.md#hermes-agent)); `work/hermes.log` shows "Image loaded into your context" for a native look.
 
 **Agent prompt:**
 
@@ -795,7 +795,7 @@ install.ps1 (which checks that WebView2 is present, FACTS W1).
 2. **Activate** the camera with the DJI Mimo app on **your** phone (one time; the camera locks itself after a few skipped prompts) and install any **firmware update** it offers. Updates only work through the app, so later ones are yours too, never mom's.
 3. **Mic 2**: link the transmitter to the camera once; after that it connects by itself when switched on.
 
-**You:** set the camera per [decision D9](DECISIONS.md#d9-camera-settings-) (1080p, 9:16, 30 fps, normal colour). Record two clips of 20 seconds talking into the camera. Plug in, choose the file transfer option on the camera screen. Take a photo of that camera screen for screen E1.
+**You:** set the camera per [decision D9](../DECISIONS.md#d9-camera-settings-) (1080p, 9:16, 30 fps, normal colour). Record two clips of 20 seconds talking into the camera. Plug in, choose the file transfer option on the camera screen. Take a photo of that camera screen for screen E1.
 
 **Agent prompt:**
 
@@ -890,8 +890,8 @@ server/deploy/HANDOVER.md in step with the script.
 
 Everything you built on the build machine moves to the machine that runs it for good. One script does it, started by Hermes, so it is the same every time.
 
-**You:** follow [server/deploy/HANDOVER.md](../server/deploy/HANDOVER.md), four parts:
-1. **A, in Berlin:** USB stick with Ubuntu Server 24.04 and [autoinstall.yaml](../server/deploy/autoinstall.yaml) on it.
+**You:** follow [server/deploy/HANDOVER.md](HANDOVER.md), four parts:
+1. **A, in Berlin:** USB stick with Ubuntu Server 24.04 and [autoinstall.yaml](../../server/deploy/autoinstall.yaml) on it.
 2. **B, at mom's:** boot from the stick, type `yes`, enter name `video-server`, user and password. Ubuntu installs itself on the wiped disk.
 3. **C:** you log in to GitHub and Tailscale (approve both on your phone), type the secrets into `secrets.sh`, install Hermes. Nothing secret passes through Hermes.
 4. **D:** one prompt. Hermes runs `server/deploy/bootstrap.sh` (proven in GitHub Actions in Block 6.1) in the background and reports. You type only your sudo password.
@@ -919,7 +919,7 @@ Note the times: an old laptop is slower than your build machine. Up to about an 
 | Who | You |
 | Time | 1 hour plus her first try |
 
-Follow [SETUP sections 4 to 6](SETUP.md#4-moms-laptop-at-her-place-about-45-min) as a checklist: Tailscale with `tag:mama-laptop` and key expiry off, the app from the release (bring `MamaUploader.exe` and `install.ps1` on a USB stick, the repository is private), camera settings, test mail marked "not spam" together with her, the card from [MAMA_KARTICA.md](MAMA_KARTICA.md) next to the laptop.
+Follow [SETUP sections 4 to 6](SETUP.md#4-moms-laptop-at-her-place-about-45-min) as a checklist: Tailscale with `tag:mama-laptop` and key expiry off, the app from the release (bring `MamaUploader.exe` and `install.ps1` on a USB stick, the repository is private), camera settings, test mail marked "not spam" together with her, the card from [MAMA_KARTICA.md](../MAMA_KARTICA.md) next to the laptop.
 
 **Check:** she records a short video and does everything alone while you watch without helping. Write down every moment she hesitates; afterwards the agent fixes those texts in UX_COPY_HR.md. The video arrives in your inbox (still shadow mode).
 

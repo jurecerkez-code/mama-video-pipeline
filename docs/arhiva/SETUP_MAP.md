@@ -11,8 +11,8 @@ Mom never sets anything up herself. You do everything once: your side over the c
 | 1 | **Her laptop** | Tailscale logged in, tagged `mama-laptop`, key expiry off. MamaUploader installed from your USB stick, starts with Windows. At least 50 GB free; on charger, sleep after 30 min. | `ssh video-server "mamactl devices"` shows `mama-laptop` with a fresh report. After a reboot the app icon is in the tray. |
 | 2 | **The camera** | 1080p, 9:16, 30 fps, colour normal (not D-Log M, not HLG). microSD formatted in the camera. | A 10 second test clip plays upright on her laptop. |
 | 3 | **Her mail** | One test mail from the sender account, marked "not spam", sender added to contacts. | The test mail is in her inbox, not in spam. |
-| 4 | **The card** | [MAMA_KARTICA.md](MAMA_KARTICA.md) printed, next to the laptop. | She does a full run alone while you watch (E2E 5). |
-| 5 | **Old laptop as the server** (only if D8 chooses it) | Ubuntu Server 24.04, `bootstrap.sh` through [HANDOVER](../server/deploy/HANDOVER.md), on the charger, cable to the router, lid closed, battery limited or removed (Block 6.2). | `ssh video-server "mamactl selftest"` PASS after a reboot. |
+| 4 | **The card** | [MAMA_KARTICA.md](../MAMA_KARTICA.md) printed, next to the laptop. | She does a full run alone while you watch (E2E 5). |
+| 5 | **Old laptop as the server** (only if D8 chooses it) | Ubuntu Server 24.04, `bootstrap.sh` through [HANDOVER](HANDOVER.md), on the charger, cable to the router, lid closed, battery limited or removed (Block 6.2). | `ssh video-server "mamactl selftest"` PASS after a reboot. |
 
 Bring with you: USB stick with `MamaUploader.exe` and `install.ps1`, the printed card, the device token (`mamactl device add mama-laptop`).
 

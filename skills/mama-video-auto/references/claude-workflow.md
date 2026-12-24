@@ -1,6 +1,6 @@
 # How Claude edits mom's videos (workflow and the reasons)
 
-This is the procedure Claude follows in the chat with Jure when he sends a folder of mom's clips, written down so Hermes can do the same work on the server. It is the long form of the rules in `SKILL.md`; the editor commands are the same (`server/editor/mama_video.py`). A full real example with every step, time and mistake: [`docs/worklogs/2026-12-10_claude_three_videos.md`](../../../docs/worklogs/2026-12-10_claude_three_videos.md).
+This is the procedure Claude follows in the chat with Jure when he sends a folder of mom's clips, written down so Hermes can do the same work on the server. It is the long form of the rules in `SKILL.md`; the editor commands are the same (`server/editor/mama_video.py`). A full real example with every step, time and mistake: [`docs/worklogs/2026-12-10_claude_three_videos.md`](../../../docs/arhiva/worklogs/2026-12-10_claude_three_videos.md).
 
 The difference to Hermes: in the chat Jure answers questions, on the server nobody does. Wherever this file says "ask Jure", Hermes decides with the rule given and writes the choice into `notes_for_jure`, or holds when the rule says so.
 
