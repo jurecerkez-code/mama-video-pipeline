@@ -511,3 +511,11 @@ Found on the way and fixed:
 | A title change | Rendered in 11 minutes from the app, then the gate refused the untouched card frame it had accepted in version 1 and sent Hermes to repair a video with nothing wrong in it |
 | Fixed | E29: code measures her chin and puts the hook under it. The gate asks only about the cover text when the cuts and the card are those of the version that passed |
 | Not fixed | Real words in the wrong place: nothing in code finds them yet. A Croatian dictionary (hunspell hr_HR) tried on this transcript marks 3 of the 7 wrong words and one foreign word, out of 180 |
+
+## 2026-12-22 · A render that dies is made again (Block 3.5)
+
+| | |
+|---|---|
+| Seen | Jure's laptop, the title change on the baby video: ffmpeg ended with an error and no message 29 s into the render. The same step had worked an hour earlier. The job went to `failed` for good, although every stage before Hermes is tried three times. Why ffmpeg ended is not known |
+| Built | `render` is tried again after 1 and 4 minutes like the other stages; mom's own change goes on as `rerender`, without a Hermes session |
+| Check | `pytest -q tests`, new test in `test_moji_videi.py` |
