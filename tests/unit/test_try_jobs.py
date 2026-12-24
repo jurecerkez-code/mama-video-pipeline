@@ -45,3 +45,16 @@ def test_an_interrupted_try_goes_on_with_a_new_look_at_the_rendered_video(tmp_pa
     monkeypatch.setattr(stages, "measure", measured.append)
     assert try_jobs.pick_up(con, tmp_path, said.append) == [try_jobs.job_id("1-recept")]
     assert measured == [job] and db.get_job(con, "PROBA-1-RECEPT")["state"] == "gate" and not (job / "work" / "gate_reasons.json").exists()
+
+
+def test_a_finished_try_goes_on_with_the_part_that_had_no_turn(tmp_path):
+    con, home = db.connect(tmp_path / "out"), tmp_path / "proba"
+    (home / "s").mkdir(parents=True)
+    (tmp_path / "b.mp4").write_bytes(b"clip")
+    (home / "s" / "posao.json").write_text(json.dumps({"clips": ["../../b.mp4"]}), encoding="utf-8")
+    pkg = tmp_path / "out" / "jobs" / "P-2" / "package"
+    pkg.mkdir(parents=True)
+    (pkg / "manifest.json").write_text(json.dumps({"clips": [{"name": "b.mp4"}]}), encoding="utf-8")
+    con.execute("INSERT INTO jobs(id, package_id, video_index, state) VALUES('P-2', 'P', 2, 'received')")
+    try_jobs.clips_back(home, "s", con, tmp_path / "out")
+    assert (pkg / "b.mp4").read_bytes() == b"clip"
