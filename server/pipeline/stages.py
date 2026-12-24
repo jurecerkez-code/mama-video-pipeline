@@ -85,11 +85,12 @@ def hermes_env() -> dict:
     return e
 
 
-def run_editor(job: Path, *args: str, log: Path | None = None, timeout: int = 1800) -> str:
+def run_editor(job: Path, *args: str, log: Path | None = None, timeout: int = 1800, env: dict | None = None) -> str:
     cmd = [editor_python(), str(EDITOR), *args]
     line = "$ " + " ".join(cmd) + "\n"
     print(line, flush=True)
-    r = subprocess.run(cmd, cwd=job, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=clean_env())
+    r = subprocess.run(cmd, cwd=job, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                       env={**clean_env(), **(env or {})})
     out = line + (r.stdout or "") + (r.stderr or "")
     if log:
         with open(log, "a", encoding="utf-8") as f:
@@ -113,6 +114,19 @@ def _transcript(job: Path) -> str:
         return " ".join(w["w"] for seg in json.loads((job / "work" / "tr.json").read_text(encoding="utf-8")) for w in seg.get("words", []))
     except (OSError, ValueError, AttributeError, KeyError, TypeError):
         return ""
+
+
+def _clip_lines(job: Path) -> list[str]:
+    """Where every clip starts in src.mp4 and what is said first: she names clips by their time ("1. 194411"), and a recipe is
+    built from pieces of them."""
+    try:
+        clips = series.clips_said(job)
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    if len(clips) < 2:
+        return []
+    return ["", "## Clips in src.mp4 (in recording order; she may ask for another order)", ""] + [
+        f"- {c['n']}. {c['name']}: {c['s']:.2f} to {c['e']:.2f} s, \"{' '.join(c['text'].split()[:8]) or 'no speech'}\"" for c in clips]
 
 
 def _noises(job: Path, limit: int = 25) -> list[tuple[float, float]]:
@@ -159,6 +173,7 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
     else:
         for i, s in enumerate(scripts, 1):
             lines += [f"script_{i}:", s or "(none)"]
+    lines += _clip_lines(job)
     pril = job / "package" / "prilozi"
     if pril.is_dir():
         files = sorted(p.name for p in pril.iterdir() if p.suffix.lower() in (".txt", ".docx", ".doc"))
@@ -284,8 +299,9 @@ def camera(clip: Path) -> str:
         return ""
 
 
-# Her phone (Redmi Note 15 Pro, FACTS U7): she films herself with the front camera, which records mirrored, and the food with
-# the back one, which does not (Jure, 24 Dec 2026). Used only when nothing readable in the frame says it.
+# Her phone (Redmi Note 15 Pro): the front camera records mirrored and writes a turn of 90, the back one is right and writes
+# -90. What she films says nothing: the cooking of the fruit cake, from above, came from the front camera too (its cup logo
+# reads "Caffe" only when turned back). Used only when nothing readable in the frame says it.
 FRONT_BACK = {"1920,1080,90": "mirrored", "1920,1080,-90": "normal"}
 
 
@@ -302,13 +318,13 @@ def mirrored_clips(job: Path, clips: list[Path]) -> list[int]:
     front camera (mirrored) and the food with the back one (right). A clip without readable text follows the clips of the
     same camera, in this job, then in every earlier one, then FRONT_BACK; else it stays as it was recorded."""
     seen = [mirror(job, c).get("verdict", "unknown") for c in clips]
-    cams = [camera(c) for c in clips]
+    cams, read = [camera(c) for c in clips], list(seen)
     for i, v in enumerate(list(seen)):
         same = {seen[k] for k in range(len(clips)) if cams[k] and cams[k] == cams[i]} - {"unknown"}
         if v == "unknown" and len(same) == 1:
             seen[i] = same.pop()
     book = known_cameras(job.parents[1])
-    for c, v in zip(cams, seen):                       # what the text in the frame proved is remembered per camera
+    for c, v in zip(cams, read):                       # what the text in the frame proved is remembered per camera
         if c and v in ("normal", "mirrored"):
             book.setdefault(c, {"normal": 0, "mirrored": 0})[v] += 1
     for i, v in enumerate(seen):
@@ -356,8 +372,27 @@ def prepare(job: Path, con=None) -> None:
         db.set_state(con, job.name, "prepared")
 
 
+def glossary(job: Path) -> Path:
+    """work/glossary.txt: what the transcription may expect to hear. Her usual words, the longer words of her own text for this
+    video (a recipe names pirova krupica and makadamije, which Whisper alone writes as something else), and the right form
+    of words mom corrected before. Whisper reads about 220 tokens, so it stays short."""
+    m = manifest_of(job)
+    try:
+        usual = Path(config.load().get("WHISPER_GLOSSARY") or "").read_text(encoding="utf-8").strip()
+    except OSError:
+        usual = "Inzulinska rezistencija, prehrana, salo, šećer, nutricentarzg.com"
+    pril = job / "package" / "prilozi"
+    text = " ".join([*(m.get("scripts") or []), m.get("name") or "", *(p.read_text(encoding="utf-8", errors="ignore") for p in sorted(pril.glob("*.txt")))])
+    seen: dict[str, None] = {}
+    for w in [*notebook.glossary(job.parents[1]).values(), *re.findall(r"[a-zčćđšž]{5,}", text.lower())]:
+        seen.setdefault(w)
+    p = job / "work" / "glossary.txt"
+    p.write_text((usual[:220] + (". " + ", ".join(list(seen)[:40]) if seen else ""))[:600] + ".", encoding="utf-8")
+    return p
+
+
 def analyze(job: Path, con=None) -> None:
-    run_editor(job, "analyze", "src.mp4", log=job / "work" / "stage.log", timeout=7200)
+    run_editor(job, "analyze", "src.mp4", log=job / "work" / "stage.log", timeout=7200, env={"WHISPER_GLOSSARY": str(glossary(job).resolve())})
     if series.is_package(job):
         return              # its parts are transcribed as their own videos; this transcript only divides them
     hints.write(job / "work")   # E22: where she lists, counts steps, says a number or warns
@@ -426,6 +461,8 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
     session that ends without a decision, or leaving the provisional config prepare wrote, holds the job
     with what its gate reasons say.
     """
+    if budget == 2700 and (job / "package" / "manifest.json").exists() and manifest_of(job).get("kind") == "recipe":
+        budget = 3300           # 21 pieces, 28 corrected places and 6 notes took 45 minutes (24 Dec 2026)
     exe = os.environ.get("MAMA_HERMES") or "hermes"
     task = job / "task.md"
     if not task.exists():

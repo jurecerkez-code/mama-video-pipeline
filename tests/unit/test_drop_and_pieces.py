@@ -106,3 +106,41 @@ def test_the_delay_of_the_cleaned_voice_is_measured(job):
     assert ed.advance_of({}) == .025 and ed.advance_of({"voice_advance": .04}) == .04
     Path("work/audio.json").unlink()
     assert ed.advance_of({}) == ed.VOICE_ADVANCE
+
+
+def said(text, s=0.0):
+    return [{"w": w, "s": s + i * .4, "e": s + i * .4 + .3, "p": .9} for i, w in enumerate(text.split())]
+
+
+def test_invented_phrases_go_and_the_place_is_heard_again_once():
+    out = [{"text": "", "words": said("Hvala što pratite kanal.", 1)}, {"text": "", "words": said("Umutimo jaja.", 20)}]
+    asked = []
+
+    def hear(a, b):
+        asked.append((round(a, 1), round(b, 1)))
+        return said("Pomiješamo suhe sastojke. Hvala što pratite kanal.", a + .3)
+    got = ed.fill_holes([[1, 11], [20, 20.8]], out, hear)
+    assert [s["text"] for s in got] == ["Pomiješamo suhe sastojke.", "Umutimo jaja."] and asked == [(0.8, 11.2)]
+
+
+def test_a_second_hearing_with_fewer_words_changes_nothing_and_long_holes_are_heard_in_parts():
+    out = [{"text": "", "words": said("Jedna dvije tri.", 1)}]
+    asked = []
+    got = ed.fill_holes([[1, 41]], out, lambda a, b: asked.append(b - a) or [])
+    assert got[0]["text"] == "Jedna dvije tri." and len(asked) == 3 and max(asked) < 15
+
+
+def test_what_she_really_says_is_never_taken_for_invented():
+    assert not any(ed.invented(said(t)) for t in ("Hvala vam na pažnji.", "Pogledajte ovu žlicu.", "Naš kanal ima puno recepata.", "Vidimo se."))
+
+
+def test_a_sum_and_an_amount_stay_on_one_line():
+    assert ed.keep_together("VOĆNI KOLAČ 5 + 5") == ["VOĆNI", "KOLAČ", "5 + 5"] and ed.keep_together("SAMO 200 G ŠEĆERA")[1] == "200 G"
+
+
+def test_a_muted_piece_has_no_sound_and_no_words(job):
+    ed.assemble(".", "asm", [[0.6, 2.2], {"talk": [2.8, 7.9], "whole": True, "mute": True}])
+    words = json.loads(Path("work/tr.json").read_text(encoding="utf-8"))[0]["words"]
+    assert [w["w"] for w in words] == ["Dobar", "dan."]
+    a = ed.pcm("asm/src.mov")
+    assert np.abs(a[int(2 * 16000):int(6 * 16000)]).max() < 1e-4 < np.abs(a[:16000]).max()

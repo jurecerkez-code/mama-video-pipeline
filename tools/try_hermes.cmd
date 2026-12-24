@@ -3,7 +3,7 @@ rem One recording through Hermes with the newest code, in a folder of its own. M
 rem running pipeline. Takes about an hour; the window can stay in the background.
 set REPO=%USERPROFILE%\mama-video-pipeline
 set TEST=%USERPROFILE%\mama-hermes-test
-set BRANCH=origin/claude/self-running-system
+set BRANCH=origin/main
 set PYTHONPATH=
 git -C "%REPO%" fetch origin || goto bad
 git -C "%REPO%" rev-parse --verify -q %BRANCH% >nul || set BRANCH=origin/main

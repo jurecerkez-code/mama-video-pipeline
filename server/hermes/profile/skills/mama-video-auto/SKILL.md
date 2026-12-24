@@ -24,7 +24,7 @@ The video must look like the ones she already publishes: her first frame is the 
 ## Steps
 
 1. Read `task.md`. With "Gate reasons" fix exactly those. With "corrections for version" change only what they ask.
-2. Read `work/tr.json` as a text from top to bottom, next to her script or attachment when there is one (`package/prilozi/*.txt` counts as a script).
+2. Read `work/tr.json` as a text from top to bottom, next to her script or attachment when there is one (`package/prilozi/*.txt` counts as a script). Her text may also be a wish ("izbaci dio gdje tata kašlje", an order of clips by the time in their names): do it.
 3. Look at `work/candidates.png` (faces with source seconds; the first 4 tiles are after her last word), `work/sheet_start.png`, `work/sheet_end.png` (last 15 s).
 4. Write `decision.json` (schema `contracts/edit_decision.schema.json`), then `config.json` from it:
 

@@ -116,7 +116,7 @@
     },
     "segments": {
       "type": "array",
-      "description": "empty = use the joined source as is; otherwise the pieces of src.mp4 in play order for editor assemble: [s, e], or an object with a speed (sped work), whole (no pause is taken out) or an insert (picture from another clip)",
+      "description": "empty = use the joined source as is; otherwise the pieces of src.mp4 in play order for editor assemble: [s, e], or an object with a speed (sped work), whole (no pause is taken out), mute (without its sound) or an insert (picture from another clip)",
       "items": {
         "anyOf": [
           {
@@ -172,6 +172,9 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "mute": {
+                "type": "boolean"
               }
             }
           }
