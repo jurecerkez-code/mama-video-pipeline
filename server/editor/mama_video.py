@@ -101,6 +101,24 @@ def pause_gap(path):
     return round(float(np.percentile(e, 70) - np.percentile(e, 5)), 1)
 
 
+def voice_lag(raw, done):
+    """E35: how much later the cleaned voice is than the raw one, in seconds. The noise filters look ahead, each by its own
+    amount: 0.025 s for the light chain, 0.035 for the strong one (24 Dec 2026). None when it cannot be told."""
+    a, b = pcm(raw, t=120), pcm(done, t=120); n = min(len(a), len(b))
+    if n < 16000: return None
+    N = 1 << (2 * n - 1).bit_length()
+    c = np.abs(np.fft.irfft(np.fft.rfft(b[:n], N) * np.conj(np.fft.rfft(a[:n], N)), N)[:1600]); k = int(np.argmax(c))
+    return round(k / 16000, 4) if c[k] > 5 * np.median(c) else None
+
+
+def advance_of(cfg):
+    """How much earlier the voice is laid down so that it meets her lips: the config, else what this voice measured."""
+    if "voice_advance" in cfg: return float(cfg["voice_advance"])
+    try: lag = json.load(open("work/audio.json", encoding="utf-8")).get("voice_lag_s")
+    except (OSError, ValueError): lag = None
+    return VOICE_ADVANCE if lag is None else lag
+
+
 def music_start(path):
     """E26: seconds into the track where it is full: the first second within MUSIC_FULL_DB of the median second of its
     first minute. A soft intro otherwise sits under her voice and the ducking, and the video starts with no music."""
@@ -710,6 +728,7 @@ def render(cfg):
           f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
     run(["ffmpeg", "-y", "-v", "error", "-i", "work/voice_raw.wav", "-af", pre + "," + ln + ",aresample=48000", "-ac", "2", "work/voice.wav"])
     audio["pause_gap_db"] = pause_gap("work/voice.wav")
+    audio["voice_lag_s"] = voice_lag("work/voice_raw.wav", "work/voice.wav")
     json.dump(audio, open("work/audio.json", "w", encoding="utf-8"), indent=1)
     print(f"voice: {audio['clean']} cleaning (SNR {audio['snr_db']} dB), pauses {audio['pause_gap_db']} dB under her voice", flush=True)
     print("voice done", flush=True)
@@ -777,6 +796,7 @@ def hd_name(out):
 def mix(cfg, ed):
     """Final mix only: reuses work/voice.wav and work/zoomed.mkv. cfg mix_only re-runs just this (about 4 min instead of 15)
     after a music or level change."""
+    clear_card(cfg, ed)
     DUR = ed.DUR
     # music + final mix (E16)
     mf = cfg.get("music_file") or os.environ.get("MAMA_MUSIC")
@@ -794,7 +814,7 @@ def mix(cfg, ed):
     json.dump(audio, open("work/audio.json", "w", encoding="utf-8"), indent=1)
     print(f"music from {mo:.1f} s of the track", flush=True)
     mm = run(["ffmpeg", "-hide_banner", "-ss", f"{mo:.2f}", "-i", "work/music.wav", "-af", "ebur128", "-f", "null", "-"])
-    va = cfg.get("voice_advance", VOICE_ADVANCE)
+    va = advance_of(cfg)
     gain = cfg.get("music_lufs", MUSIC_LUFS) - float(re.findall(r"I:\s+(-?[\d.]+) LUFS", mm)[-1])
     fo = DUR - 0.3
     fc = (f"[2:a]aresample=48000,atrim={mo:.3f}:{mo + DUR:.3f},asetpts=PTS-STARTPTS,volume={gain:.2f}dB,afade=t=in:d=0.4,afade=t=out:st={DUR - 1.5:.3f}:d=1.5[mus];"
@@ -931,6 +951,36 @@ def clear_chin(cfg):
         print(f"hook: her chin was not measured ({exc})"); return
     if new != y:
         it["y"] = new; print(f"hook moved from {y} to {new}: it lay on her chin")
+
+
+CARD_H = 256       # height of the booking card, book_card_png
+
+
+def card_place(top, faces):
+    """E36: where the booking card stands without lying on a face. faces: [(top, bottom)] in output pixels while it shows.
+    The wanted place first, then the usual one at the bottom, then under the banner; the wanted one when all are taken."""
+    free = lambda y: not any(a < y + CARD_H and b > y for a, b in faces)
+    return next((y for y in (top, 1355, 450) if free(y)), top)
+
+
+def clear_card(cfg, ed):
+    """E36: card_top 450 is for a plate at the bottom and no face in the picture. Code looks whether that is so."""
+    if cfg.get("card_style", "book") != "book" or not getattr(ed, "iv", None): return
+    try:
+        cv2 = get_cv2(); det = yunet(cv2); faces = []
+        for t in np.linspace(ed.card_t + 0.5, max(ed.card_t + 0.5, ed.DUR - 0.4), 4):
+            src = next((s + t - ed.remap(s) for s, e in ed.iv if ed.remap(s) <= t <= ed.remap(e) + 1e-6), None)
+            if src is None: continue
+            img = cv2.imdecode(np.frombuffer(frame(cfg["src"], src), np.uint8), cv2.IMREAD_COLOR)
+            sh, sw = img.shape[:2]; det.setInputSize((sw, sh)); _, f = det.detect(img)
+            if f is None: continue
+            k = max(W / sw, H / sh); off = (sh * k - H) / 2
+            faces += [(b[1] * k - off, (b[1] + b[3]) * k - off) for b in f if b[2] * k > 120]
+    except Exception as exc:  # noqa: BLE001 - the check must never stop a render
+        print(f"card: her face was not measured ({exc})"); return
+    top = cfg.get("card_top", 1355); new = card_place(top, faces)
+    if new != top:
+        cfg["card_top"] = new; print(f"booking card moved from {top} to {new}: it lay on her face")
 
 
 def face_scan(cfg, step=0.25):
@@ -1163,9 +1213,9 @@ def sync(cfg):
     res = sync_offsets(cfg); med = float(np.median(res)) if res else 0.0
     os.makedirs("work", exist_ok=True)
     json.dump({"offsets_ms": res, "median_ms": med, "intervals": len(res),
-               "voice_advance": round(cfg.get("voice_advance", VOICE_ADVANCE) - med / 1000, 3)}, open("work/sync.json", "w", encoding="utf-8"))
+               "voice_advance": round(advance_of(cfg) - med / 1000, 3)}, open("work/sync.json", "w", encoding="utf-8"))
     print(f"voice vs lips per interval (ms, negative = voice late): {res}\nmedian {med:.0f} ms" + ("  OK" if abs(med) <= 15 else
-          f"  -> set voice_advance {cfg.get('voice_advance', VOICE_ADVANCE) - med / 1000:.3f} and re-run render with mix_only"))
+          f"  -> set voice_advance {advance_of(cfg) - med / 1000:.3f} and re-run render with mix_only"))
 
 
 def sheets_of(src, outdir="work"):
@@ -1191,7 +1241,7 @@ def sheets_of(src, outdir="work"):
 
 
 def plan(cfg):
-    ed = Edit(cfg); card = ed.subs()
+    ed = Edit(cfg); card = ed.subs(); clear_card(cfg, ed)
     for l in getattr(ed, "reg_log", []): print("camera noise:", l)
     for r, idx in sorted(ed.groups.items()):
         print(f"{ed.REG[r][0]:6.2f}-{ed.REG[r][1]:6.2f}", " ".join(ed.words[k][0] for k in idx))

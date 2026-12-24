@@ -87,3 +87,22 @@ def test_a_whole_piece_keeps_its_pauses_and_a_note_finds_its_moment(job):
 def test_whole_parts_gives_back_only_what_belongs_to_them():
     assert ed.whole_parts([[0, 1], [3, 4], [6, 7]], [[2.5, 6.5]]) == [[0, 1], [2.5, 3], [3, 6], [6, 7]]
     assert ed.without([[0, 5]], [[1, 2], [4, 9]]) == [[0, 1], [2, 4]]
+
+
+@pytest.mark.parametrize("top, faces, place", [(1355, [], 1355), (450, [], 450), (450, [(420, 830)], 1355), (1355, [(1200, 1500)], 450),
+                                               (450, [(400, 700), (1300, 1500)], 450)])
+def test_the_booking_card_leaves_her_face(top, faces, place):
+    assert ed.card_place(top, faces) == place
+
+
+def test_the_delay_of_the_cleaned_voice_is_measured(job):
+    rng = np.random.default_rng(1)
+    x = np.repeat(rng.normal(0, .2, 4800), 20) * rng.normal(0, 1, 96000)
+    from scipy.io import wavfile
+    wavfile.write("work/raw.wav", 48000, np.float32(x))
+    wavfile.write("work/done.wav", 48000, np.float32(np.r_[np.zeros(1200), x][:96000]))
+    assert ed.voice_lag("work/raw.wav", "work/done.wav") == pytest.approx(.025, abs=.0005)
+    Path("work/audio.json").write_text('{"voice_lag_s": 0.025}')
+    assert ed.advance_of({}) == .025 and ed.advance_of({"voice_advance": .04}) == .04
+    Path("work/audio.json").unlink()
+    assert ed.advance_of({}) == ed.VOICE_ADVANCE
