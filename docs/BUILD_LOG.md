@@ -537,3 +537,16 @@ Found on the way and fixed:
 | Found | It was not, and CI hid it, because it runs without Hermes. On a real server: the profile was installed for a user the worker does not run as, without the Nebius key (`profile.py` looked for a `.env` in the wrong place), and the service did not know where Hermes is; the picture questions of the gate were off (`MAMA_VLM_GATE` was not copied); the music was missing without a word; Whisper was downloaded into a folder nobody reads; the nightly update would have refused, because the profile step changes files in the repo. No release of the app exists |
 | Built | All of the above in `install.sh`, `secrets.sh`, `profile.py`, `prefetch.py`, `update.sh`; `mamactl device add` prints one line that installs the app on mom's laptop, `install.ps1` downloads and checks the exe by itself; `POSTAVLJANJE.md`, one page |
 | Check | `server-install` now puts a stand in Hermes where the real installer does and checks the user, the key, the path, the music and the picture checks; `client.yml` runs the installer on Windows and checks both shortcuts and that the app starts. Not checked: a real Hermes on a real Ubuntu, a Mac mini, a download from a release |
+
+## 2026-12-24 · What Claude's edit of the fruit cake taught the pipeline (E30 to E33, Blocks 1.3, 2.5, 6.1)
+
+| | |
+|---|---|
+| Asked by | Jure, after the fruit cake video (22 Dec, five clips, 2:57, edited by Claude): what of it belongs in the pipeline, and the server will be tried on his brother's Mac mini from 2012 |
+| Found | Four faults that Hermes' videos would have had too: the music ends at 2:14 and nothing says so; ffmpeg's AAC encoder made a burst of +6.9 dB out of a spoon on a bowl; the mirror check turns all clips or none, while she films herself with the front camera (mirrored) and the food with the back one; the orange recipe boxes lie on the bowl when it is filmed from above. `POSTAVLJANJE.md` said nothing about key expiry, so the connection to mom's laptop would have ended after 180 days |
+| Built | E30 to E33; an ingredient added off camera gets a note instead of a held job; the server never sleeps; Tailscale key expiry, tags and the Mac mini in `POSTAVLJANJE.md` |
+| Check | `pytest -q tests`, new `test_long_recipe.py` and `test_mirror.py`. On the real files: the five cake clips give `--hflip=1,5`; Leva, Eternity lasts 189 s for a video of 177 s without a silent second. Not checked: a full render of golden video 1 before and after (E31 changes only the encoding of the sound, the other three do nothing on a single short clip); anything on the Mac mini |
+
+Tried for the cake and not built, because both need PyTorch on the server (ask Jure first):
+- `classla/wav2vec2-xls-r-parlaspeech-hr` gives the exact time of every Croatian word, and reads the sound without guessing words. Where it disagrees with Whisper, the word is worth a second look: a way to find real words in the wrong place, the open point of 22 Dec.
+- `MIT/ast-finetuned-audioset-10-10-0.4593` finds sounds: it found dad's cough at 0:38 of a clip. Without it "cut out the cough" is a wish Hermes cannot carry out.

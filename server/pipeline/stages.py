@@ -241,7 +241,37 @@ def mirror(job: Path, video: Path) -> dict:
 
 MIRROR_LINE = {"mirrored": "turned back: the camera recorded mirrored, src.mp4 is already right. Never flip it again",
                "normal": "right way round, checked on text in the frame",
+               "mixed": "turned back: only the clips her front camera recorded mirrored, src.mp4 is already right. Never flip it again",
                "unknown": "not checked: no readable text in the frame. If a logo reads backwards, say it in notes_for_jure"}
+
+
+def camera(clip: Path) -> str:
+    """Which camera made a clip: picture size and turn. Her phone writes the front camera with a turn of 90 and the back one
+    with -90 (measured 22 Dec 2026, Redmi Note 15 Pro). Empty when it cannot be read."""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                            "stream=width,height:stream_side_data=rotation", "-of", "csv=p=0", str(clip)],
+                           capture_output=True, text=True, timeout=60)
+        return " ".join(r.stdout.split())
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def mirrored_clips(job: Path, clips: list[Path]) -> list[int]:
+    """E32: the places (from 1) of the clips to turn back. Every clip is checked by itself, because she films herself with the
+    front camera (mirrored) and the food with the back one (right). A clip without readable text follows the clips of the
+    same camera; with no answer from that camera it stays as it was recorded."""
+    seen = [mirror(job, c).get("verdict", "unknown") for c in clips]
+    cams = [camera(c) if len(clips) > 1 else "" for c in clips]
+    for i, v in enumerate(list(seen)):
+        same = {seen[k] for k in range(len(clips)) if cams[k] and cams[k] == cams[i]} - {"unknown"}
+        if v == "unknown" and len(same) == 1:
+            seen[i] = same.pop()
+    flip = [i + 1 for i, v in enumerate(seen) if v == "mirrored"]
+    verdict = ("mirrored" if len(flip) == len(clips) else "mixed" if flip else "normal" if "normal" in seen else "unknown")
+    (job / "work" / "mirror.json").write_text(json.dumps(
+        {"verdict": verdict, "clips": dict(zip([c.name for c in clips], seen))}, ensure_ascii=False), encoding="utf-8")
+    return flip
 
 
 def prepare(job: Path, con=None) -> None:
@@ -261,9 +291,9 @@ def prepare(job: Path, con=None) -> None:
     part = job / "src.part.mp4"
     if part.exists():
         part.unlink()
-    run_editor(job, "join", str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
-    if mirror(job, part)["verdict"] == "mirrored":   # E21: turned back before anything looks at the picture
-        run_editor(job, "join", "--hflip", str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
+    flip = mirrored_clips(job, clips)   # E21, E32: turned back before anything looks at the picture
+    turn = ["--hflip=" + ",".join(map(str, flip))] if flip else []
+    run_editor(job, "join", *turn, str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
     os.replace(part, job / "src.mp4")
     write_task(job)
     if con is not None:

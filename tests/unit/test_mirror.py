@@ -32,8 +32,9 @@ def job(tmp_path):
     return j
 
 
-@pytest.mark.parametrize("verdict, joins, line", [("mirrored", 2, "turned back"), ("normal", 1, "right way round"), ("unknown", 1, "not checked")])
-def test_prepare_turns_only_a_mirrored_recording(job, monkeypatch, verdict, joins, line):
+def prepare_with(job, monkeypatch, verdicts, cams=None):
+    """Run prepare with a stand in editor; verdicts and cameras by clip name. Returns the one join call."""
+    (job / "package" / "manifest.json").write_text(json.dumps({"clips": [{"name": n} for n in verdicts], "scripts": [], "kind": "single"}), encoding="utf-8")
     calls = []
 
     def editor(j, *args, **kw):
@@ -41,15 +42,31 @@ def test_prepare_turns_only_a_mirrored_recording(job, monkeypatch, verdict, join
         (j / "src.part.mp4").write_bytes(b"v")
         return ""
 
-    def look(j, video):
-        (j / "work" / "mirror.json").write_text(json.dumps({"verdict": verdict}), encoding="utf-8")
-        return {"verdict": verdict}
-
+    for n in verdicts:
+        (job / "package" / n).write_bytes(b"x")
     monkeypatch.setattr(stages, "run_editor", editor)
-    monkeypatch.setattr(stages, "mirror", look)
+    monkeypatch.setattr(stages, "mirror", lambda j, clip: {"verdict": verdicts[clip.name]})
+    monkeypatch.setattr(stages, "camera", lambda clip: (cams or {}).get(clip.name, ""))
     stages.prepare(job)
-    assert len(calls) == joins and ("--hflip" in calls[-1]) == (verdict == "mirrored")
-    assert (job / "src.mp4").exists() and line in (job / "task.md").read_text(encoding="utf-8")
+    assert len(calls) == 1 and (job / "src.mp4").exists()
+    return calls[0]
+
+
+@pytest.mark.parametrize("verdict, line", [("mirrored", "turned back"), ("normal", "right way round"), ("unknown", "not checked")])
+def test_prepare_turns_only_a_mirrored_recording(job, monkeypatch, verdict, line):
+    call = prepare_with(job, monkeypatch, {"a.mp4": verdict})
+    assert ("--hflip=1" in call) == (verdict == "mirrored")
+    assert line in (job / "task.md").read_text(encoding="utf-8")
+
+
+def test_each_clip_is_judged_by_its_own_camera(job, monkeypatch):
+    """The fruit cake of 22 Dec 2026: she films herself with the front camera and the food with the back one (E32)."""
+    front, back = "1920,1080 90", "1920,1080 -90"
+    call = prepare_with(job, monkeypatch, {"a.mp4": "mirrored", "b.mp4": "unknown", "c.mp4": "unknown", "d.mp4": "unknown"},
+                        {"a.mp4": front, "b.mp4": back, "c.mp4": front, "d.mp4": ""})
+    assert "--hflip=1,3" in call, "c has no readable text but comes from the camera that mirrors; b and d stay"
+    assert "only the clips her front camera" in (job / "task.md").read_text(encoding="utf-8")
+    assert json.loads((job / "work" / "mirror.json").read_text(encoding="utf-8"))["verdict"] == "mixed"
 
 
 def test_a_failed_check_never_stops_a_job(job, monkeypatch):

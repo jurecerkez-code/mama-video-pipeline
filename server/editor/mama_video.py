@@ -31,6 +31,9 @@ PAUSE_GAP_MIN = 28.0
 RNNOISE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "rnnoise-sh.rnnn")  # GregorR/rnnoise-models, not copyrighted
 MUSIC_FULL_DB = 3.0    # E26: the music starts where a second of it is within 3 dB of its body (Leva, Eternity: about 6 s in)
 MUSIC_SKIP_MAX = 15.0
+# E31: ffmpeg's AAC encoder turns a sharp click (a spoon on a bowl) into a burst: a mix at -3.6 dB came out at +6.9 dB. Its noise
+# substitution (PNS) and TNS do it; without both the encoded peak stays within 0.1 dB of the mix.
+AAC = ["-c:a", "aac", "-aac_pns", "0", "-aac_tns", "0"]
 VOICE_ADVANCE = 0.05   # E15: the voice chain (atrim + afftdn) lands about 50 ms late; `sync` measures it
 
 
@@ -108,6 +111,34 @@ def music_start(path):
     off = next((i for i, v in enumerate(sec) if v >= body - MUSIC_FULL_DB), 0)
     off = float(min(off, MUSIC_SKIP_MAX))
     return off, round(sec[int(off)] - body, 1)
+
+
+def longer_music(path, need):
+    """E30: the music lasts as long as the video. A track that is too short (a recipe of 3 minutes, a track of 2:23) goes back
+    to an earlier place that sounds the same and plays on, so its own ending comes at the end. Two seconds of overlap when no
+    such place exists. Returns the new length in seconds."""
+    from scipy.io import wavfile
+    from scipy.signal import fftconvolve
+    R, x = wavfile.read(path); x = x.astype(np.float32) / 32768; total = len(x) / R
+    if total >= need or total < 8:
+        return total
+    m = x.mean(1) if x.ndim == 2 else x; w = int(min(6, total / 8) * R); best = (-1.0, 0, 0)
+    for share in (0.5, 0.55, 0.6):
+        a = int(share * len(m)); seg = m[a:a + w]; lo, hi = max(0, a - 60 * R), a - int(min(15, total / 4) * R)
+        s = m[lo:hi + w - 1]; c = fftconvolve(s, seg[::-1], "valid")
+        e = np.concatenate([[0], np.cumsum(s.astype(np.float64) ** 2)]); e = np.sqrt(np.maximum((e[w:] - e[:-w]) * float((seg ** 2).sum()), 1e-9))
+        r = c[:len(e)] / e; i = int(r.argmax())
+        if r[i] > best[0]: best = (float(r[i]), a, lo + i)
+    r, a, b = best; f = int((0.3 if r > 0.6 else 2.0) * R); k = np.linspace(0, 1, f, dtype=np.float32)
+    k = k[:, None] if x.ndim == 2 else k
+    up, down = (k, 1 - k) if r > 0.6 else (np.sqrt(k), np.sqrt(1 - k))
+    turn = np.concatenate([x[a:a + f] * down + x[b:b + f] * up, x[b + f:a]]); parts, n = [x[:a]], len(x)
+    while n < need * R: parts.append(turn); n += len(turn)
+    # the last turn plays on past `a` into the rest of the track
+    y = np.concatenate(parts + [x[a:]])
+    wavfile.write(path, R, (np.clip(y, -1, 1) * 32767).astype(np.int16))
+    print(f"music {total:.0f} s is shorter than the video: goes back {(a - b) / R:.2f} s, {len(parts) - 1} times (alike {r:.2f})", flush=True)
+    return len(y) / R
 
 
 def envelope(src):
@@ -410,7 +441,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         # recipe notes: small orange boxes under the banner; t = src seconds, dur = output seconds, \N = line break
         for nt in self.c.get("notes", []):
             s = self.remap(nt["t"]); e = min(DUR - 0.3, s + nt.get("dur", 4.0))
-            ev.append(f"Dialogue: 2,{ts(s)},{ts(e)},Note,,0,0,0,,{{\\fscx85\\fscy85\\t(0,160,\\fscx100\\fscy100)\\fad(150,200)}}{nt['text']}")
+            y = nt.get("y", self.c.get("notes_y"))      # E33: 1365 = under the captions, off a bowl filmed from above
+            at = f"\\an8\\pos({W // 2},{int(y)})" if y else ""
+            ev.append(f"Dialogue: 2,{ts(s)},{ts(e)},Note,,0,0,0,,{{{at}\\fscx85\\fscy85\\t(0,160,\\fscx100\\fscy100)\\fad(150,200)}}{nt['text']}")
         open("work/subs.ass", "w", encoding="utf-8").write(head + "\n".join(ev) + "\n")
         bad = broken_letters(open("work/subs.ass", encoding="utf-8").read())   # what libass will draw, read back
         if bad:
@@ -682,6 +715,7 @@ def mix(cfg, ed):
     elif not os.path.exists("work/music.wav") or cfg.get("remake_music"): make_music("work/music.wav", DUR + MUSIC_SKIP_MAX + 5)
     mo, edge = (0.0, 0.0) if cfg.get("music_start") == 0 else music_start("work/music.wav")
     mo = float(cfg.get("music_start", mo))
+    longer_music("work/music.wav", mo + DUR + 0.5)   # E30
     try:
         audio = json.load(open("work/audio.json", encoding="utf-8"))
     except (OSError, ValueError):
@@ -743,10 +777,10 @@ def mix(cfg, ed):
         k = first.index("[aout]"); del first[k - 1:k + 1]
         run(first + ["-pass", "1", "-an", "-f", "null", os.devnull,
                      "-map", "[vhd]", "-map", "[aout]", "-c:v", "libx264", "-crf", str(HD_CRF), "-preset", "veryfast", "-profile:v", "high",
-                     "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-t", f"{DUR:.3f}", "-movflags", "+faststart", hd])
+                     "-r", str(FPS), *AAC, "-b:a", "192k", "-t", f"{DUR:.3f}", "-movflags", "+faststart", hd])
         print(f"full quality {hd} {os.path.getsize(hd) / 1e6:.1f} MB", flush=True)
     print("pass 1 done", flush=True)
-    run(base + ["-pass", "2", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out])
+    run(base + ["-pass", "2", *AAC, "-b:a", "128k", "-movflags", "+faststart", out])
     print(f"DONE {out} {DUR:.2f}s {os.path.getsize(out) / 1e6:.1f} MB", flush=True)
 
 
@@ -1214,10 +1248,11 @@ def assemble(base, out, segs):
           f"use src.mov, start 0, end {off:.2f}")
 
 
-def join(out, clips, hflip=False):
+def join(out, clips, hflip=()):
     """Phone clips in play order -> one 1080x1920 30 fps source. Each clip's video is trimmed to whole frames and its audio
     delayed by its start_time, then trimmed or padded to exactly that length, so audio never drifts ahead of the lips.
-    E14: hflip mirrors every clip back (the camera recorded mirrored: the NutricentarZg shirt logo reads backwards)."""
+    E14, E32: hflip holds the places (from 1) of the clips to mirror back: her phone records mirrored with the front camera
+    and right with the back one, so one video can have both. True means every clip."""
     ins, fc, t = [], [], 0.0
     for i, f in enumerate(clips):
         n = int(re.findall(r"frame=\s*(\d+)", subprocess.run(["ffmpeg", "-i", f, "-vf", f"fps={FPS}", "-an", "-f", "null", "-"],
@@ -1225,13 +1260,13 @@ def join(out, clips, hflip=False):
         st = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time", "-of", "csv=p=0", f],
                             capture_output=True, text=True).stdout.strip().split(",")[0] or "0"
         d = n / FPS; ms = round(float(st) * 1000); ins += ["-i", f]
-        fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,{'hflip,' if hflip else ''}fps={FPS},"
+        fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,{'hflip,' if hflip is True or i + 1 in (hflip or ()) else ''}fps={FPS},"
                   f"trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];[{i}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,"
                   f"adelay={ms}:all=1,atrim=end={d:.6f},apad=whole_dur={d:.6f},asetpts=PTS-STARTPTS[a{i}]")
         print(f"{t:8.2f}  {os.path.basename(f)}  ({d:.2f}s)"); t += d
     fc.append("".join(f"[v{i}][a{i}]" for i in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=1[v][a]")
     run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "16",
-         "-preset", "veryfast", "-c:a", "aac", "-b:a", "256k", out])
+         "-preset", "veryfast", *AAC, "-b:a", "256k", out])
     print(f"{out}: {t:.2f}s (clip start times above)")
 
 
@@ -1239,8 +1274,9 @@ if __name__ == "__main__":
     cmd, arg = sys.argv[1], sys.argv[2]
     if cmd == "analyze": analyze(arg)
     elif cmd == "sheets": sheets_of(arg, sys.argv[3] if len(sys.argv) > 3 else "work")  # E12
-    elif cmd == "join":   # E14: optional --hflip anywhere after the command
-        a = [x for x in sys.argv[2:] if x != "--hflip"]; join(a[0], a[1:], "--hflip" in sys.argv)
+    elif cmd == "join":   # E14: --hflip turns every clip back, E32: --hflip=1,5 only those
+        fl = [x for x in sys.argv[2:] if x.startswith("--hflip")]; a = [x for x in sys.argv[2:] if x not in fl]
+        join(a[0], a[1:], [int(n) for n in fl[0].split("=")[1].split(",")] if fl and "=" in fl[0] else bool(fl))
     elif cmd == "assemble": assemble(arg, sys.argv[3], json.loads(sys.argv[4]))
     else:
         cfg = json.load(open(arg, encoding="utf-8"))
