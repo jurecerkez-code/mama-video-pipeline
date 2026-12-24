@@ -54,3 +54,10 @@ def test_the_hermes_test_leaves_no_big_files(tmp_path):
     assert not stopped.exists()
     assert sorted(p.name for p in done.rglob("*") if p.is_file()) == ["decision.json", "izvjestaj.txt", "video.mp4"]
     assert (hers / "jobs/TEST/package/a.mp4").exists(), "a folder that is not a test is never touched"
+
+
+def test_the_copy_of_the_skill_never_stops_the_update():
+    """24 Dec: Jure's repo stood at PR #19 with a changed server/hermes/profile, and git pull refuses to write over that."""
+    lines = (ROOT / "tools" / "update_laptop.cmd").read_text(encoding="utf-8").splitlines()
+    clean = next(i for i, ln in enumerate(lines) if ln.startswith("git checkout -q -- server/hermes/profile"))
+    assert clean < next(i for i, ln in enumerate(lines) if ln.startswith("git pull"))
