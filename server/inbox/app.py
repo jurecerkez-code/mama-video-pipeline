@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import threading
 from pathlib import Path
 
 import jsonschema
@@ -99,15 +100,6 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
     def health():
         return {"ok": True, "version": VERSION}
 
-    @app.get("/v1/jobs/{pid}")
-    def job_state(pid: str, authorization: str | None = Header(None)):
-        """How far the job made from this package is; the window wipes the card only once it moved."""
-        device(authorization)
-        row = con.execute("SELECT id, state, hold_reason FROM jobs WHERE id=?", (pid,)).fetchone()
-        if row is None:
-            raise HTTPException(404, "no such job")
-        return {"id": row["id"], "state": row["state"], "hold_reason": row["hold_reason"]}
-
     @app.post("/v1/packages")
     async def create_package(request: Request, authorization: str | None = Header(None)):
         dev = device(authorization)
@@ -164,9 +156,15 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
             f.write(body)
         return Response(status_code=204, headers={"Upload-Offset": str(have + len(body))})
 
+    one_at_a_time = threading.Lock()
+
     @app.post("/v1/packages/{pid}/finalize")
     def finalize(pid: str, authorization: str | None = Header(None)):
         device(authorization)
+        with one_at_a_time:         # her laptop asks again when the line drops, also while the first answer is still being made
+            return _finalize(pid)
+
+    def _finalize(pid: str) -> dict:
         row = con.execute("SELECT receipt_json FROM packages WHERE id=?", (pid,)).fetchone()
         if row and row["receipt_json"]:
             return json.loads(row["receipt_json"])

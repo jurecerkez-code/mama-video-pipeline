@@ -396,8 +396,9 @@ def health_text(data: Path, con, root: Path) -> str:
     ]
     for dev in clients.devices(con):
         if dev.get("reported_at"):
-            lines.append(f"{dev['name']}: verzija {dev.get('client_version')}, čeka {dev.get('pending')}, "
-                         f"slobodno {dev.get('free_gb')} GB, javio se {dev['reported_at'][:16]}")
+            lines.append(f"{dev['name']}: verzija {dev.get('client_version')}, čeka {dev.get('pending')}, slobodno {dev.get('free_gb')} GB, "
+                         f"njezine snimke {dev.get('raw_gb') or 0} GB, javio se {dev['reported_at'][:16]}")
+            lines += [f"  ne može poslati: {x}" for x in dev.get("problems") or []]
     if s := skill_state(root.parent if root.name == "server" else root):
         lines.append(f"Hermesov skill: {s}")
     from . import config

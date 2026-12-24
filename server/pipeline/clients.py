@@ -155,14 +155,18 @@ def sync(data: Path, token: str | None = None, opener=_get) -> dict | None:
 
 
 # ---------------------------------------------------------------- reports
-def store_report(con, device: str, report: dict) -> None:
-    clean = {k: report.get(k) for k in ("client_version", "pending", "free_gb", "windows", "update", "log_tail")}
+def store_report(con, device: str, report: dict) -> list[str]:
+    """Keep the laptop's report. Returns the problems it did not have the last time."""
+    before = next((d.get("problems") or [] for d in devices(con) if d["name"] == device), [])
+    clean = {k: report.get(k) for k in ("client_version", "pending", "problems", "raw_gb", "free_gb", "windows", "update", "log_tail")}
     text = json.dumps(clean, ensure_ascii=False)
     if len(text.encode("utf-8")) > MAX_REPORT_BYTES:
         clean["log_tail"] = (clean.get("log_tail") or [])[-20:]
         text = json.dumps(clean, ensure_ascii=False)[:MAX_REPORT_BYTES]
     con.execute("UPDATE devices SET last_report_at=?, last_report_json=? WHERE name=?", (db.now(), text, device))
     con.commit()
+    now = clean.get("problems")
+    return [str(x)[:200] for x in now if x not in before] if isinstance(now, list) else []
 
 
 def devices(con) -> list[dict]:

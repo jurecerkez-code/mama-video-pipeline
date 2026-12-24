@@ -1,21 +1,35 @@
-"""Resumable upload to the inbox (ARCHITECTURE section 3, D7). 8 MB chunks; after a drop it asks the server
+"""Resumable upload to the inbox (ARCHITECTURE section 3, D7). 1 MB chunks; after a drop it asks the server
 for the offset and continues; the server's receipt must name every file with the hash the laptop computed."""
 from __future__ import annotations
 
 import time
 from pathlib import Path
 from typing import Callable
+from urllib.parse import quote
 
 import requests
 
 from .log import log
 
-CHUNK = 8 * 1024 * 1024
+CHUNK = 1024 * 1024     # one piece has 60 s: with 8 MB a line slower than 1.1 Mbit/s never got a single piece through
 RETRY_WAITS = (10, 30, 60, 120, 300)  # ARCHITECTURE "Client numbers": then screen E5
 
 
 class SendFailed(Exception):
     """Retries exhausted or the server refused: the package stays on the laptop and the camera is not wiped."""
+
+
+class Refused(SendFailed):
+    """The server answers and will not take this package as it is: trying again right away changes nothing."""
+
+
+class NoAccess(SendFailed):
+    """HTTP 401: this laptop's token is not (or no longer) on the server's list. Only Jure can fix that."""
+
+
+def failed(what: str, r: requests.Response) -> SendFailed:
+    kind = NoAccess if r.status_code == 401 else SendFailed if r.status_code >= 500 or r.status_code in (408, 429) else Refused
+    return kind(f"{what}: HTTP {r.status_code} {r.text[:200]}")
 
 
 class Uploader:
@@ -27,11 +41,11 @@ class Uploader:
         self.s.headers["Authorization"] = f"Bearer {token}"
         self.waits, self.timeout = waits, timeout
 
-    def _call(self, method: str, path: str, **kw) -> requests.Response:
+    def _call(self, method: str, path: str, timeout: float | None = None, **kw) -> requests.Response:
         """One request with the retry waits; returns the response for any HTTP status (callers decide)."""
         for attempt in range(len(self.waits) + 1):
             try:
-                return self.s.request(method, self.base + path, timeout=self.timeout, **kw)
+                return self.s.request(method, self.base + path, timeout=timeout or self.timeout, **kw)
             except requests.RequestException as e:
                 if attempt == len(self.waits):
                     raise SendFailed(f"{method} {path}: {e}") from e
@@ -46,24 +60,12 @@ class Uploader:
         except requests.RequestException:
             return False
 
-    def job_state(self, pid: str) -> dict:
-        """The job the server made from this package, so the window knows when work really started.
-
-        Empty while the server has no job for it yet; the caller decides how long to wait.
-        """
-        r = self._call("GET", f"/v1/jobs/{pid}")
-        if r.status_code == 404:
-            return {}
-        if not r.ok:
-            raise SendFailed(f"GET /v1/jobs/{pid}: HTTP {r.status_code}")
-        return r.json()
-
     def _file(self, pid: str, name: str, path: Path, on_bytes: Callable[[int], None]) -> None:
-        url = f"/v1/packages/{pid}/files/{name}"
+        url = f"/v1/packages/{pid}/files/{quote(name, safe='')}"
         size = path.stat().st_size
         r = self._call("HEAD", url)
         if r.status_code != 200:
-            raise SendFailed(f"HEAD {name}: {r.status_code}")
+            raise failed(f"HEAD {name}", r)
         offset = int(r.headers.get("Upload-Offset", 0))
         on_bytes(offset)
         with open(path, "rb") as f:
@@ -75,7 +77,7 @@ class Uploader:
                 if r.status_code in (204, 409):  # 409: the server has a different offset, continue from there
                     new = int(r.headers.get("Upload-Offset", offset))
                 else:
-                    raise SendFailed(f"PATCH {name}: {r.status_code} {r.text[:200]}")
+                    raise failed(f"PATCH {name}", r)
                 on_bytes(new - offset)
                 offset = new
 
@@ -83,11 +85,11 @@ class Uploader:
         pid = manifest["package_id"]
         r = self._call("POST", "/v1/packages", json=manifest)
         if r.status_code != 200:
-            raise SendFailed(f"create package: {r.status_code} {r.text[:200]}")
+            raise failed("create package", r)
         for name, path in files.items():
             self._file(pid, name, path, on_bytes)
         for _ in range(2):  # a 422 names a file the server dropped: send it again from 0, once
-            r = self._call("POST", f"/v1/packages/{pid}/finalize")
+            r = self._call("POST", f"/v1/packages/{pid}/finalize", timeout=900)      # it reads every byte again: 8 GB on an old disk
             if r.status_code == 200:
                 break
             if r.status_code == 422:
@@ -95,7 +97,7 @@ class Uploader:
                 log.warning("server hash differs for %s, sending it again", bad)
                 self._file(pid, bad, files[bad], lambda n: None)
                 continue
-            raise SendFailed(f"finalize: {r.status_code} {r.text[:200]}")
+            raise failed("finalize", r)
         else:
             raise SendFailed("finalize failed twice")
         receipt = r.json()

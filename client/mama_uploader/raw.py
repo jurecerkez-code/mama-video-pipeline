@@ -3,8 +3,9 @@
 Videos\\Nutricentar holds a copy of everything she ever sent, about 1 GB for every ten minutes, and nobody ever emptied it.
 A clip is deleted only when all of this is true:
 - the server confirmed the package, and its receipt names this clip with the hash this laptop computed;
-- she pressed "Preuzmi video" for the newest version of that video, or of every part of that series;
-- KEEP_DAYS have passed since the last of those downloads (`keep_raw_days` in client.toml, 0 keeps everything);
+- she pressed "Preuzmi video" for the newest version of that video, or of every part of that series, KEEP_DAYS ago or more
+  (`keep_raw_days` in client.toml, 0 keeps everything); or she never did, because the video came by mail: then THREE times as
+  long after she sent it, and only when the server says that the video, or every part, is finished (decision D28);
 - the file still has the size it was sent with.
 Never touched: finished videos, her texts, manifest.json and state.json, and any file this app did not write down itself.
 """
@@ -17,6 +18,7 @@ from pathlib import Path
 from .log import log
 
 KEEP_DAYS = 30
+THREE = 3
 TAKEN = "taken.json"        # next to the exe: {job id: day she last downloaded its newest version}
 
 
@@ -43,7 +45,18 @@ def videos_of(manifest: dict, state: dict) -> list[str]:
     return [f"{pid}-{k}" for k in range(1, n + 1)] if manifest.get("kind") == "series" and n > 1 else [pid]
 
 
-def due(videos_dir: Path, app_dir: Path, days: int = KEEP_DAYS, today: dt.date | None = None) -> list[tuple[Path, list[Path]]]:
+def _go(d: Path, manifest: dict, state: dict, have: dict, days: int, today: dt.date, has_video) -> bool:
+    jobs = videos_of(manifest, state)
+    try:
+        if all(j in have for j in jobs):
+            return (today - max(dt.date.fromisoformat(have[j]) for j in jobs)).days >= days
+        return (today - dt.date.fromisoformat(d.name[:10])).days >= THREE * days and all(has_video(j) for j in jobs)
+    except ValueError:
+        return False
+
+
+def due(videos_dir: Path, app_dir: Path, days: int = KEEP_DAYS, today: dt.date | None = None,
+        has_video=lambda job: False) -> list[tuple[Path, list[Path]]]:
     """(package folder, its clips that may go), oldest first."""
     out = []
     if days <= 0 or not Path(videos_dir).is_dir():
@@ -53,12 +66,6 @@ def due(videos_dir: Path, app_dir: Path, days: int = KEEP_DAYS, today: dt.date |
         state, manifest = _load(d / "state.json"), _load(d / "manifest.json")
         if state.get("state") != "confirmed" or not manifest:
             continue
-        try:
-            last = max(dt.date.fromisoformat(have[j]) for j in videos_of(manifest, state))
-        except (KeyError, ValueError):
-            continue                      # a video she has not taken yet
-        if (today - last).days < days:
-            continue
         receipt = (state.get("receipt") or {}).get("files") or {}
         clips = []
         for c in manifest.get("clips", []):
@@ -66,15 +73,15 @@ def due(videos_dir: Path, app_dir: Path, days: int = KEEP_DAYS, today: dt.date |
             if Path(c["name"]).name == c["name"] and receipt.get(c["name"]) == c["sha256"] and p.is_file() \
                     and p.stat().st_size == c["size"]:
                 clips.append(p)
-        if clips:
+        if clips and _go(d, manifest, state, have, days, today, has_video):      # the server is asked last, and only about old ones
             out.append((d, clips))
     return out
 
 
-def clean(videos_dir: Path, app_dir: Path, days: int = KEEP_DAYS, today: dt.date | None = None) -> int:
+def clean(videos_dir: Path, app_dir: Path, days: int = KEEP_DAYS, has_video=lambda job: False, today: dt.date | None = None) -> int:
     """Delete what is due. Returns the bytes freed. A file that Windows holds open waits for the next round."""
     freed = 0
-    for d, clips in due(videos_dir, app_dir, days, today):
+    for d, clips in due(videos_dir, app_dir, days, today, has_video):
         gone = 0
         for p in clips:
             try:
@@ -88,5 +95,5 @@ def clean(videos_dir: Path, app_dir: Path, days: int = KEEP_DAYS, today: dt.date
             state = _load(d / "state.json")
             state["raw_deleted"] = (today or dt.date.today()).isoformat()
             (d / "state.json").write_text(json.dumps(state), encoding="utf-8")
-            log.info("%s: %d raw clips deleted, the finished video was taken %d days ago or more", d.name, gone, days)
+            log.info("%s: %d raw clips deleted, their video is finished", d.name, gone)
     return freed

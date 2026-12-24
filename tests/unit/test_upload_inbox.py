@@ -228,10 +228,9 @@ def test_after_the_receipt_the_sent_clips_leave_the_camera(inbox, tmp_path, monk
     calls = []
     api._js = lambda name, payload: calls.append((name, payload))
     api._use_camera(cam.clips)
-    # the card goes only after the server has begun; here the worker is on it
-    monkeypatch.setattr(ui.Api, "_wait_started", lambda self, up, pid, receipt, seconds=240: True)
+    t0 = time.monotonic()        # nobody works on it (the worker is busy with another video): she is not held up for that
     api._send({"kind": "single", "scripts": ["tekst"]})
-    assert calls[-1][0] == "done", calls[-3:]
+    assert calls[-1][0] == "done" and time.monotonic() - t0 < 20, calls[-3:]
     assert not any(c.path.exists() for c in cam.clips)
     assert not any(s.exists() for c in cam.clips for s in c.sidecars)
     assert foreign.exists(), "only the files of the package are deleted"
@@ -339,33 +338,155 @@ def test_pending_waits_while_mom_is_sending(inbox, tmp_path):
     assert pending.send_waiting(tmp_path / "Videos", upload.Uploader(inbox["url"], inbox["token"], waits=(0,)), lock) == 0
 
 
-def test_job_state_endpoint_the_window_waits_on(inbox):
-    """How far the job of a package has come; for Jure's tools, the wipe does not wait on it (decision D2)."""
-    auth = {"Authorization": "Bearer " + inbox["token"]}
-    assert requests.get(inbox["url"] + "/v1/jobs/nope", headers=auth, timeout=10).status_code == 404
-    jid = "01JOBSTATE00000000000000"
-    db.set_state(inbox["con"], jid, "prepared")
-    r = requests.get(f"{inbox['url']}/v1/jobs/{jid}", headers=auth, timeout=10)
-    assert r.ok, r.text
-    assert r.json()["state"] == "prepared"
-    assert requests.get(f"{inbox['url']}/v1/jobs/{jid}", timeout=10).status_code in (401, 403)
-
-
-def test_a_confirmed_package_whose_job_never_started_keeps_the_camera(inbox, tmp_path, monkeypatch):
-    """Her card is the only copy until the server is actually working on the video."""
+def camera(tmp_path, monkeypatch, inbox, wipe=True, **cfg):
     from mama_uploader import config, detect, ui
     sys.path.insert(0, str(ROOT / "tests" / "unit"))
     from test_client_detect import POCKET3, make_drive
     monkeypatch.setattr(package, "videos_dir", lambda: tmp_path / "Videos" / "Nutricentar")
-    root = make_drive(tmp_path / "D", POCKET3)
-    cam = detect.find_camera(root)
-    api = ui.Api([], demo_mode=False, cfg=config.Config(server_url=inbox["url"], device_token=inbox["token"],
-                                                       wipe_camera=True))
+    cam = detect.find_camera(make_drive(tmp_path / "D", POCKET3))
+    api = ui.Api([], demo_mode=False, cfg=config.Config(server_url=inbox["url"], device_token=cfg.get("token", inbox["token"]), wipe_camera=wipe))
     calls = []
     api._js = lambda name, payload: calls.append((name, payload))
     api._use_camera(cam.clips)
-    monkeypatch.setattr(ui.Api, "_wait_started", lambda self, up, pid, receipt, seconds=240: False)
-    api._send({"kind": "single", "scripts": ["tekst"]})
+    return api, cam, calls, tmp_path / "Videos" / "Nutricentar"
+
+
+def test_a_cable_pulled_while_copying_says_so_and_leaves_nothing_behind(inbox, tmp_path, monkeypatch):
+    """Before 25 Dec she read "Snimke su sigurno spremljene na laptopu", and they were not: nothing was ever sent from there."""
+    api, cam, calls, videos = camera(tmp_path, monkeypatch, inbox)
+    real, n = package.copy_verified, []
+
+    def pulled(src, dest, on_bytes):
+        n.append(dest)
+        if len(n) == 2:
+            dest.write_bytes(b"half")
+            raise OSError(5, "Input/output error")
+        return real(src, dest, on_bytes)
+    monkeypatch.setattr(package, "copy_verified", pulled)
+    api._send({"kind": "single", "scripts": [""]})
+    assert calls[-1][0] == "notCopied" and not list(videos.iterdir()) and not db.jobs(inbox["con"])
+    assert all(c.path.exists() for c in cam.clips)
+
+
+def test_the_same_clips_again_tell_her_that_the_video_is_there(inbox, tmp_path, monkeypatch):
+    api, cam, calls, _ = camera(tmp_path, monkeypatch, inbox, wipe=False)
+    api._send({"kind": "single", "scripts": [""]})
+    assert calls[-1] == ("done", {"package": calls[-1][1]["package"], "there": ""})
+    db.set_state(inbox["con"], db.jobs(inbox["con"])[0]["id"], "done")
+    api._use_camera(cam.clips)
+    time.sleep(1.1)         # the folder's name is the second
+    api._send({"kind": "single", "scripts": [""]})
+    assert calls[-1][0] == "done" and calls[-1][1]["there"] == "done" and len(db.jobs(inbox["con"])) == 1
+
+
+def test_a_laptop_the_server_does_not_know_says_so(inbox, tmp_path, monkeypatch):
+    api, _, calls, videos = camera(tmp_path, monkeypatch, inbox, token="wrong")
+    api._send({"kind": "single", "scripts": [""]})
+    assert calls[-1] == ("offline", {"access": False})
+    assert json.loads(next(videos.glob("*/state.json")).read_text())["state"] == "local_ok", "the clips are safe and go once Jure fixed it"
+
+
+def test_two_parts_may_both_have_a_file_with_the_same_name(inbox, tmp_path, monkeypatch):
+    api, _, calls, _ = camera(tmp_path, monkeypatch, inbox)
+    att = []
+    for k in (1, 2):
+        p = tmp_path / f"dio{k}" / "tekst.txt"
+        p.parent.mkdir()
+        p.write_text(f"tekst za dio {k}", encoding="utf-8")
+        att.append({"path": str(p), "part": k})
+    api._send({"kind": "series", "name": "Probava", "parts": 2, "scripts": ["", ""], "attachments": att})
     assert calls[-1][0] == "done", calls[-3:]
-    assert all(c.path.exists() for c in cam.clips), "nothing is deleted while the server has not begun"
-    assert calls[-1][1]["unplug"] is False, "she keeps the camera plugged in"
+    pril = next((inbox["data"] / "jobs").glob("*/package/prilozi"))
+    assert {p.name: p.read_text(encoding="utf-8") for p in pril.iterdir()} == {"tekst.txt": "tekst za dio 1", "tekst (2).txt": "tekst za dio 2"}
+
+
+def test_a_camera_that_comes_while_she_sends_waits_its_turn(inbox, tmp_path, monkeypatch):
+    api, cam, calls, _ = camera(tmp_path, monkeypatch, inbox, wipe=False)
+    api._sending = True
+    api._clips, api._cam_clips = [], []
+    api.camera_found(cam.clips)
+    assert calls == [] and api.send({"kind": "single"})["error"].startswith("Još šaljem"), "nothing changes under her"
+    api._sending = False
+    api._window = type("W", (), {"hide": lambda self: calls.append("hidden")})()
+    api._show = lambda fill: fill()
+    api.close()
+    for _ in range(50):
+        if calls:
+            break
+        time.sleep(0.05)
+    assert calls[-1][0] == "reset" and calls[-1][1]["clips_label"] == "2 snimke", "after U redu it is their turn"
+
+
+def test_a_package_the_server_refuses_does_not_hold_up_the_next_one(inbox, tmp_path, monkeypatch):
+    from mama_uploader import pending, update
+    videos, up = tmp_path / "Videos", upload.Uploader(inbox["url"], inbox["token"], waits=(0,))
+    for k, spoil in enumerate(("kind", "file", "")):
+        m, files = make_package(tmp_path / str(k), sizes=(1000 + k,))
+        d = videos / f"2026-12-2{k}_100000"
+        (d / "prilozi").mkdir(parents=True)
+        for n, p in files.items():
+            (d / ("prilozi" if n.endswith(".docx") else ".") / n).write_bytes(p.read_bytes())
+        if spoil == "kind":
+            m["kind"] = "nobody knows this"
+        if spoil == "file":
+            (d / m["clips"][0]["name"]).unlink()
+        (d / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+        package.write_state(d, {"state": "local_ok"})
+    assert pending.send_waiting(videos, up, threading.Lock()) == 1 and len(db.jobs(inbox["con"])) == 1
+    why = pending.problems(videos)
+    assert len(why) == 2 and why[0].startswith("2026-12-20") and "400" in why[0]
+    calls = []
+    monkeypatch.setattr(up, "send", lambda *a: calls.append(1))
+    pending.send_waiting(videos, up, threading.Lock())
+    assert not calls, "and it is not tried again every 15 minutes"
+    told = []
+    monkeypatch.setattr("pipeline.notify.tell", lambda data, env, text: told.append(text))
+    u = update.Updater(inbox["url"], inbox["token"], tmp_path, videos, lambda: True, threading.Lock())
+    assert u.report() and u.report()
+    assert len(told) == 1 and "ne može poslati" in told[0], "Jure hears about it once"
+
+
+def test_a_copy_that_never_ended_goes_after_a_day(tmp_path):
+    import os
+    old, new, hers, sent = (tmp_path / n for n in ("2026-12-01_100000", "2026-12-25_100000", "Moj izlet", "2026-12-02_100000"))
+    for d in (old, new, hers, sent):
+        d.mkdir()
+        (d / "DJI_0001.MP4").write_bytes(b"x")
+    package.write_state(sent, {"state": "confirmed"})
+    for d in (old, hers, sent):
+        os.utime(d, (1000, 1000))
+    assert package.clean_broken(tmp_path) == ["2026-12-01_100000"]
+    assert new.exists() and hers.exists() and sent.exists()
+
+
+def test_the_camera_that_only_charges_is_asked_for_its_clips_once(tmp_path):
+    from mama_uploader import detect
+    cable, asked = [True], []
+    w = detect.Watcher(lambda cam: None, lambda root: None, roots=lambda: [], on_charging=asked.append, on_cable=lambda: cable[0])
+    for t in (0, 10, 19):
+        w.charging(t)
+    assert not asked
+    w.charging(21), w.charging(300)
+    assert asked == [True], "once per plug in"
+    cable[0] = False
+    w.charging(301)
+    cable[0] = True
+    w.charging(302), w.charging(330)
+    assert asked == [True, False, True]
+    (tmp_path / "DCIM").mkdir()
+    w.known = {tmp_path}
+    w.charging(331), w.charging(400)
+    assert asked == [True, False, True, False], "an empty card is not a wrong choice on the camera"
+
+
+def test_a_window_nobody_touches_does_not_stop_updates(monkeypatch):
+    from mama_uploader import ui
+    api = ui.Api([], demo_mode=False)
+    assert api.idle()
+    api._visible = True
+    api.touched()
+    assert not api.idle()
+    api._touched -= ui.Api.IDLE_AFTER_S + 1
+    assert api.idle()
+    api._sending = True
+    assert not api.idle()

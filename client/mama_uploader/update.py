@@ -10,7 +10,7 @@ Switching on Windows (a running exe can be renamed, not overwritten):
   MamaUploader.exe -> MamaUploader.old.exe, update/MamaUploader-<v>.exe -> MamaUploader.exe,
   release the single instance lock, start the new exe with --after-update <marker>, and wait for the marker.
   The marker appears once the new version is running and watching for the camera: the old process exits.
-  No marker within 60 s: the new process is stopped, the files are put back, the old version keeps running,
+  No marker within START_TIMEOUT_S: the new process is stopped, the files are put back, the old version keeps running,
   remembers the bad version so it does not try it again, and the next report says so.
 
 Only the packaged exe updates itself; started from source (python -m mama_uploader) it only reports.
@@ -37,7 +37,7 @@ from .log import log, log_path
 
 CHECK_EVERY_S = 60 * 60
 FIRST_CHECK_AFTER_S = 60
-START_TIMEOUT_S = 60
+START_TIMEOUT_S = 180       # an old disk and an antivirus that reads a new exe for the first time
 EXE = "MamaUploader.exe"
 OLD = "MamaUploader.old.exe"
 
@@ -80,6 +80,14 @@ def free_gb(p: Path) -> float | None:
         return None
 
 
+def raw_gb(videos_dir: Path) -> float:
+    """What her sent clips still take on this laptop."""
+    try:
+        return round(sum(p.stat().st_size for p in Path(videos_dir).rglob("*") if p.is_file()) / 1e9, 1)
+    except OSError:
+        return 0.0
+
+
 class Updater:
     def __init__(self, server_url: str, token: str, app_dir: Path, videos_dir: Path,
                  is_idle: Callable[[], bool], lock: threading.Lock, current: str = __version__,
@@ -91,7 +99,11 @@ class Updater:
         self.is_idle, self.lock = is_idle, lock
         self.current = current
         self.frozen = getattr(sys, "frozen", False) if frozen is None else frozen
-        self.launch = launch or (lambda args: subprocess.Popen(args, cwd=str(self.app_dir), close_fds=True))
+        self.launch = launch or (lambda args: subprocess.Popen(
+            args, cwd=str(self.app_dir), close_fds=True,
+            # a one file exe takes a start from its own path for a helper and gives it the OLD version's unpacked folder,
+            # which is deleted when the old version ends (PyInstaller 6.9 and later)
+            env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}))
         self.timeout = timeout
         # the running exe (install.ps1 names it MamaUploader.exe); from source there is none
         self.exe = Path(sys.executable) if self.frozen and getattr(sys, "frozen", False) else app_dir / EXE
@@ -119,6 +131,8 @@ class Updater:
         body = {
             "client_version": self.current,
             "pending": len(pending.waiting(self.videos_dir)),
+            "problems": pending.problems(self.videos_dir)[:5],
+            "raw_gb": raw_gb(self.videos_dir),
             "free_gb": free_gb(self.videos_dir),
             "windows": platform.platform(),
             "update": self._state().get("last_result", ""),
@@ -214,6 +228,8 @@ class Updater:
             log.exception("update %s: the new exe did not start", version)
         # fall back: stop the new one, put the old exe back, keep running
         if proc is not None and proc.poll() is None:
+            if sys.platform == "win32":      # the exe is two processes, and kill() stops only the unpacker
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
             proc.kill()
             try:
                 proc.wait(10)

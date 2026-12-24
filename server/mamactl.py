@@ -391,12 +391,14 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"{d['name']:16} nikad se nije javio (dodan {(d['created_at'] or '')[:16]})")
                 continue
             line = (f"{d['name']:16} javio se {d['reported_at'][:16]}  verzija {d.get('client_version') or '?'}"
-                    f"  čeka {d.get('pending', '?')}  slobodno {d.get('free_gb', '?')} GB")
+                    f"  čeka {d.get('pending', '?')}  slobodno {d.get('free_gb', '?')} GB  njezine snimke {d.get('raw_gb', '?')} GB")
             if d.get("update"):
                 line += f"  update: {d['update']}"
             if d["name"] in quiet:
                 line += "  ŠUTI VIŠE OD 7 DANA"
             print(line)
+            for x in d.get("problems") or []:
+                print(f"{'':18}ne može poslati: {x}")
             if args.log:
                 for ln in d.get("log_tail") or []:
                     print(f"    {ln}")

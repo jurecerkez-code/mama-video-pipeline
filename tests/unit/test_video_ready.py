@@ -163,6 +163,12 @@ def test_a_video_in_the_making_shows_its_step(client, env):  # noqa: F811
     db.set_state(con, "01MOJ", "hermes")
     v = c.get("/v1/videos", headers=mine).json()["videos"][0]
     assert (v["status"], v["step"], v["step_text"]) == ("radim", 3, "Biram rezove i naslov")
+    con.execute("INSERT INTO packages(id, device, manifest_json) SELECT '02DRUGI', device, manifest_json FROM packages")
+    db.add_job(con, "02DRUGI", "auto")
+    two = {v["id"]: (v["step"], v["step_text"]) for v in c.get("/v1/videos", headers=mine).json()["videos"]}
+    assert two == {"01MOJ": (3, "Biram rezove i naslov"), "02DRUGI": (None, "Čeka na red")}, "one video at a time: the other says that it waits"
+    db.set_state(con, "01MOJ", "done")
+    assert [v["step_text"] for v in c.get("/v1/videos", headers=mine).json()["videos"] if v["id"] == "02DRUGI"] == ["Pripremam snimke"]
 
 
 def test_every_working_state_has_a_step():

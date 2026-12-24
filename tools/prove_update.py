@@ -58,6 +58,7 @@ def main(exe: Path) -> int:
         (home / old).unlink(missing_ok=True)
     shutil.copyfile(exe, home / "MamaUploader.exe")
     (home / "client.toml").write_text(f'server_url = "http://127.0.0.1:{PORT}"\ndevice_token = "{token}"\n', encoding="utf-8")
+    before = set(Path(tempfile.gettempdir()).glob("_MEI*"))
     subprocess.Popen([str(home / "MamaUploader.exe"), "--background"], cwd=home)
 
     want, seen, t0 = clients.sha256_file(newer_exe), [], time.monotonic()
@@ -73,9 +74,12 @@ def main(exe: Path) -> int:
     running = subprocess.run(["tasklist", "/FI", "IMAGENAME eq MamaUploader.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True).stdout
     # a one file exe is two processes: the unpacker and the app
     count = running.count("MamaUploader.exe")
-    ok = seen[-1:] == [newer] and clients.sha256_file(home / "MamaUploader.exe") == want and 1 <= count <= 2
+    # the new version needs its own unpacked folder with the window's page in it: until 24 Dec it ran on the old one, which
+    # goes away with the old version, and mom would have looked at an empty window
+    page = any((p / "ui" / "index.html").is_file() for p in set(Path(tempfile.gettempdir()).glob("_MEI*")) - before)
+    ok = seen[-1:] == [newer] and clients.sha256_file(home / "MamaUploader.exe") == want and count == 2 and page
     print((home / "mama_uploader.log").read_text(encoding="utf-8", errors="replace")[-3000:])
-    print(json.dumps({"heard": seen, "newer": newer, "exe_is_new": clients.sha256_file(home / "MamaUploader.exe") == want, "processes": count}))
+    print(json.dumps({"heard": seen, "newer": newer, "exe_is_new": clients.sha256_file(home / "MamaUploader.exe") == want, "processes": count, "page": page}))
     subprocess.run(["taskkill", "/F", "/IM", "MamaUploader.exe"], capture_output=True)
     print("PASS: the app updated itself" if ok else "FAIL")
     return 0 if ok else 1

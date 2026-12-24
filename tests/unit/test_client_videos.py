@@ -108,7 +108,11 @@ def test_the_cache_keeps_only_the_last_videos(tmp_path):
         os.utime(p, (1000 + i, 1000 + i))
     v.clean()
     left = sorted(p.name for p in v.cache.glob("*.mp4"))
-    assert len(left) == videos.CACHE_KEEP and "J0_v1.mp4" not in left and not (v.cache / "J0_v1.png").exists()
+    assert len(left) == videos.CACHE_KEEP and "J0_v1.mp4" not in left and (v.cache / "J0_v1.png").exists(), "the list still shows its cover"
+    for i in range(videos.COVERS_KEEP):
+        (v.cache / f"N{i}_v1.png").write_bytes(b"x")
+    v.clean()
+    assert len(list(v.cache.glob("*.png"))) == videos.COVERS_KEEP, "covers used to stay for ever"
 
 
 def test_her_desktop_shortcut_reaches_the_running_app_once(tmp_path):

@@ -127,9 +127,18 @@
   }
 
   async function send(kind) {
+    const from = state.current;
     show('send');
     progress({ percent: 0, status: 'Kopiram snimke na laptop', eta_min: 0 });
-    if (api) await api.send(choice(kind));
+    const r = api ? await api.send(choice(kind)) : null;
+    if (r && !r.ok) { show(from); note(r.error); }
+  }
+
+  // one sentence at the bottom of whatever screen she is on
+  let noteTimer = 0;
+  function note(text) {
+    const t = $('#toast'); t.textContent = text; t.hidden = false;
+    clearTimeout(noteTimer); noteTimer = setTimeout(() => { t.hidden = true; }, 12000);
   }
 
   function progress(p) {
@@ -139,12 +148,13 @@
     $('#status').textContent = p.status + (p.eta_min ? ' · još oko ' + p.eta_min + ' min' : '');
   }
 
+  // p.there: these same clips were sent before, and this is how far their video is
   function done(p) {
-    const lead = $('#done-lead');
-    if (lead) lead.textContent = (p && p.unplug === false)
-      ? 'Snimke su na serveru, ali obrada još nije počela. Kameru ostavi u laptopu dok ne dobiješ potvrdu.'
-      : 'Možeš izvaditi kameru. Video stiže ovdje, čut ćeš zvuk kad bude gotov.';
-    $('#done-sub').hidden = !!(p && p.unplug === false);
+    const there = (p && p.there) || '';
+    $('#done-lead').textContent = 'Možeš izvaditi kameru. ' + (!there ? 'Video stiže ovdje, čut ćeš zvuk kad bude gotov.'
+      : there === 'done' || there === 'checked' ? 'Od ovih snimaka je video već napravljen, čeka te u Mojim videima.'
+      : 'Ove snimke su već stigle prije, na tom videu se već radi.');
+    $('#done-sub').hidden = !!there;
     show('done');
     chime([[659.25, 0], [987.77, 0.14]]);
   }
@@ -223,6 +233,10 @@
       if (r.start) fill(r.start);
       $('#add-note').textContent = r.error || '';
     });
+    let told = 0;                          // Python may start a new version only while nobody is at the window
+    ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => {
+      if (Date.now() - told > 60000 && api && api.touched) { told = Date.now(); api.touched(); }
+    }, true));
     $('#ok').addEventListener('click', () => api && api.close());
     $$('[data-close]').forEach(b => b.addEventListener('click', () => api && api.close()));
     // a file dropped outside every field goes to the screen's main field
@@ -245,12 +259,19 @@
   }
 
   // Python calls these through evaluate_js
-  function offline() { show('offline'); }
+  function offline(p) {
+    $('#offline-lead').textContent = p && p.access === false
+      ? 'Možeš izvaditi kameru. Ovaj laptop nije spojen na server, zato javi Juri.'
+      : 'Slanje trenutno ne ide. Možeš izvaditi kameru. Čim se veza vrati, šaljem ih, ne moraš ništa raditi.';
+    show('offline');
+  }
   function lowDisk() { show('lowdisk'); }
+  function notCopied() { show('notcopied'); }
+  function charging() { show('charging'); }
 
   function openVideos(p) { if (window.videos) window.videos.open(p || {}); }
 
-  window.app = { progress, done, offline, lowDisk, addFiles, show, reset, openVideos, readySound,
+  window.app = { progress, done, offline, lowDisk, notCopied, charging, note, addFiles, show, reset, openVideos, readySound,
     downloading: p => window.videos && window.videos.downloading(p), hidden: () => window.videos && window.videos.hidden(),
     theme, _state: state, api: () => api };
 

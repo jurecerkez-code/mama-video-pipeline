@@ -2,10 +2,13 @@
 
 Pravila: kratko, bez tehničkih riječi, obraćanje s "ti", mamu zovemo "mama". Svaki ekran ima najviše jedan gumb koji mora pritisnuti. Izgled: [client/ui/DESIGN.md](../client/ui/DESIGN.md) (odluka D13).
 
-## E1 Kamera spojena, ali disk se ne pojavljuje (nakon 20 s)
-Naslov: **Na kameri odaberi "Prijenos datoteka"**
-Tekst: Na malom ekranu kamere pojavio se izbor. Dodirni opciju za prijenos datoteka.
-(slika: ekran kamere s označenom opcijom, napraviti na prvom testu)
+## E1 Kamera je na kabelu, ali samo se puni (nakon 20 s)
+Izbornik na kameri je na engleskom (File Transfer), zato tu riječ i mama vidi na ekranu.
+Crtež kamere s malim ekranom, na njemu gumb koji lagano diše.
+Naslov: **Na kameri dodirni File Transfer**
+Tekst: Na malom ekranu kamere pojavio se izbor. File Transfer znači prijenos snimaka. Čim ga dodirneš, snimke su ovdje.
+Gumb: Samo punim kameru
+Jednom po spajanju. Nestane sam kad snimke stignu ili kad izvadi kabel.
 
 ## E2 Što šalješ?
 Gore lijevo njen logo, gore desno: {broj} snimaka · {min} min.
@@ -64,7 +67,9 @@ Gore: {broj} snimaka (blijedo dok se šalje)
 Naslov: **Ne vadi kameru i ne zatvaraj laptop.**
 Tekst: Javit ću ti kad bude gotovo. 🙏
 Iznad trake lijevo, redom: Kopiram snimke na laptop / Šaljem {n}. od {broj} snimaka / Provjeravam da je sve stiglo; uz prva dva · još oko {min} min. Desno {posto} %
-Ako veza pukne usred slanja: Veza je prekinuta. Čekam i nastavljam sama.
+Ako jedan paket još čeka od prije: Prvo šaljem prethodne snimke
+Ako veza pukne usred slanja: Veza je prekinuta. Čekam i nastavljam.
+Ako stisne Pošalji dok se prethodne snimke još šalju (poruka na dnu): Još šaljem prethodne snimke. Pričekaj da završim pa pošalji ove.
 Ako server uopće ne odgovara kad slanje počne: odmah E5 (snimke su na laptopu i na kameri).
 Traka napretka koja se uvijek lagano miče
 
@@ -74,15 +79,25 @@ Naslov: **Hvala ti, mama! <3** ("mama" u zelenom kurzivu, "<3" kao srce s tipkov
 Tekst: Možeš izvaditi kameru. Video stiže ovdje, čut ćeš zvuk kad bude gotov.
 Manje, ispod: Obično traje oko sat vremena. Ako zatvoriš laptop, video te čeka kad ga opet otvoriš.
 Gumb: U redu
+Iste snimke poslane drugi put, umjesto druge rečenice:
+- video je već gotov: Možeš izvaditi kameru. Od ovih snimaka je video već napravljen, čeka te u Mojim videima.
+- na videu se radi: Možeš izvaditi kameru. Ove snimke su već stigle prije, na tom videu se već radi.
 
 ## E5 Nema interneta ili server ne odgovara
 Naslov: **Snimke su sigurno spremljene na laptopu**
-Tekst: Slanje trenutno ne ide. Možeš izvaditi kameru. Poslat ću sve sam kad sljedeći put upališ laptop. Snimke ostaju i na kameri dok ne stignu.
+Tekst: Slanje trenutno ne ide. Možeš izvaditi kameru. Čim se veza vrati, šaljem ih, ne moraš ništa raditi.
+Ako server ne poznaje ovaj laptop: Možeš izvaditi kameru. Ovaj laptop nije spojen na server, zato javi Juri.
+Gumb: U redu
+
+## E5a Kabel je izvađen dok su se snimke kopirale
+Naslov: **Snimke nisu kopirane do kraja**
+Tekst: Sve su i dalje na kameri, ništa se nije izgubilo. Izvadi kabel, spoji kameru ponovno i pošalji još jednom.
 Gumb: U redu
 
 ## E6 Malo mjesta na disku
 Naslov: **Laptop ima malo slobodnog mjesta**
 Tekst: Javi Juri. Snimke su i dalje na kameri.
+Gumb: U redu
 
 ## E9 Video je gotov
 Prozor se sam otvori uz tri tona koji rastu (drugačije od dva tona za kameru). Nikad preko slanja ni preko snimki s kamere: tada čeka dok ne završi.
@@ -99,11 +114,12 @@ Učitavanje: Učitavam tvoje videe…
 Prazno: Još nema videa. Spoji kameru ili pritisni Novi video i odaberi snimke.
 Bez novih snimki: Za novi video spoji kameru ili pritisni Novi video i odaberi snimke. (Novi video odmah otvara prozor za odabir)
 Dok se nešto radi: Radim na videu. Čut ćeš zvuk kad bude gotov.
-Video koji se tek radi: Novi video, s trakom od četiri koraka: Pripremam snimke / Slušam što govoriš / Biram rezove i naslov / Slažem video · {n} od 4
+Video koji se tek radi: Novi video, s trakom od četiri koraka: Pripremam snimke / Slušam što govoriš / Biram rezove i naslov / Slažem video · {n} od 4. Dok server radi na drugom videu: Čeka na red
 Stanje: Gotov / Radim na videu / Jure ga gleda
 Dno: Natrag (kad je kamera spojena) ili Zatvori (kad nije)
 Bez servera: Ovaj laptop nije spojen na server. Javi Juri.
-Greška: {rečenica sa servera} [Probaj ponovno]
+Greška: {rečenica sa servera} [Probaj ponovno] / ako se ne zna što je: Nešto nije u redu. Javi Juri.
+Datoteka s laptopa koja nije video: Ta datoteka nije video koji mogu otvoriti.
 
 ## E8 Jedan video
 Iznad videa: {naslov videa} · Verzija {n} (ili: Starija verzija {n} od {zadnja})
@@ -121,8 +137,8 @@ Kraj videa: [polje: Što treba promijeniti na kraju]
 Gumbi obrasca: Odustani / Spremi (nastavlja gledati gumbom na videu)
 Popis: Tvoje promjene; uz svaku × (Ukloni promjenu)
 Dno: Natrag / Starije verzije / jedan glavni gumb: Preuzmi video dok nema promjena, Pošalji promjene kad ih ima
-Preuzimanje: Preuzimam… {posto} % / Video je spremljen. Mapa: {datum naslov} · Starije verzije su obrisane. (samo ako ih je bilo) [Pokaži u mapi]
-Ne može se mijenjati: Ovo je starija verzija. Promjene se šalju na zadnju verziju. / Upravo radim novu verziju. Promjene možeš poslati kad bude gotova. / Danas su poslane već tri runde promjena. Sutra možeš poslati nove.
+Preuzimanje: Preuzimam… {posto} % / Video je spremljen. Mapa: {datum naslov} · Starije verzije su obrisane. (samo ako ih je bilo) [Pokaži u mapi] / ako ga je u međuvremenu maknula: Video više nije u toj mapi. Preuzmi ga ponovno.
+Ne može se mijenjati: Ovo je starija verzija. Promjene se šalju na zadnju verziju. / Upravo radim novu verziju. Promjene možeš poslati kad bude gotova. / Danas su poslane već tri runde promjena. Sutra možeš poslati nove. / nakon 30 dana: Stariji je od mjesec dana, pa ga više ne mogu mijenjati. Ako ti treba promjena, javi Juri.
 Potvrda: Ovo šaljem / Ostalo u videu ostaje kako je. [Natrag] [Pošalji]
 Poslano: Poslano / Nova verzija stiže ovdje za nekoliko minuta. Čut ćeš zvuk kad bude gotova. (samo naslov, titlovi, zvuk, micanje) ili Nova verzija stiže ovdje. Obično traje oko sat vremena, čut ćeš zvuk kad bude gotova. [U redu]
 Starije verzije: Možeš ih pogledati ili vratiti. Brišu se kad preuzmeš zadnju. / Verzija {n} (zadnja) / {datum} · {tvoje promjene ili bilješka} [Pogledaj] [Vrati ovu → Sigurno vrati?]

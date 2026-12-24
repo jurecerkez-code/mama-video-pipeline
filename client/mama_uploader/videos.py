@@ -23,6 +23,7 @@ import requests
 from .log import log
 
 CACHE_KEEP = 8           # copies of videos kept on her laptop (about 25 MB each)
+COVERS_KEEP = 40         # and of their covers, for the list (about 0.6 MB each)
 SIGNAL = "show-videos.flag"
 SEEN = "seen-videos.json"
 TIMEOUT = 20
@@ -124,11 +125,10 @@ class Videos:
 
     def clean(self) -> None:
         """Keep the CACHE_KEEP videos used last, and their covers; the server keeps every version anyway."""
-        vids = sorted(self.cache.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for p in vids[CACHE_KEEP:]:
-            for q in (p, p.with_suffix(".png")):
+        for kind, keep in (("*.mp4", CACHE_KEEP), ("*.png", COVERS_KEEP)):
+            for p in sorted(self.cache.glob(kind), key=lambda p: p.stat().st_mtime, reverse=True)[keep:]:
                 try:
-                    q.unlink()
+                    p.unlink()
                 except OSError:
                     pass
         for p in self.cache.glob("*.part"):

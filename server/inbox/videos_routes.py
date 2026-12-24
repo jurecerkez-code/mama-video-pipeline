@@ -33,6 +33,7 @@ WORKING = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates
 STEPS = {"received": 1, "prepare": 1, "prepared": 1, "analyze": 2, "analyzed": 2, "candidates": 2, "split": 2, "gate": 4,
          "hermes": 3, "revise": 3, "render": 4, "rerender": 4, "needs_fix": 4}
 STEP_WORDS = {1: "Pripremam snimke", 2: "Slušam što govoriš", 3: "Biram rezove i naslov", 4: "Slažem video"}
+WAITS = "Čeka na red"       # the server works on one video at a time
 
 
 def status(state: str | None) -> str:
@@ -107,9 +108,12 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
             c, m = (cfg_of(job, n), meta(job, n)) if n else ({}, {})
             a = about(job, c)
             step = STEPS.get(r["state"]) if st == "radim" else None
+            words_ = STEP_WORDS.get(step, "")
+            if r["state"] == "received" and any(x["state"] in WORKING[1:] for x in rows):
+                step, words_ = None, WAITS
             out.append({"id": r["id"], "title": c.get("title", ""), "version": n, "status": st,
                         "name": a["name"], "part": a["part"],
-                        "step": step, "step_text": STEP_WORDS.get(step, ""),
+                        "step": step, "step_text": words_,
                         "created": m.get("created") or r["created_at"], "duration": m.get("duration")})
         return {"videos": out}
 

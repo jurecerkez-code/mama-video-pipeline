@@ -80,6 +80,16 @@ def test_a_package_sent_twice_follows_the_first_one(home):
     assert clean(home, 31) == 1000
 
 
+def test_a_video_that_came_by_mail_frees_her_laptop_after_three_months(home):
+    """She publishes from the mail and never presses "Preuzmi video": before 25 Dec those clips stayed for ever."""
+    d = sent(home).rename(home / "videos" / f"{DAY.isoformat()}_143200")
+    asked = []
+    has = lambda job: asked.append(job) or True
+    assert clean(home, 89, has_video=has) == 0 and not asked, "the server is asked only about old ones"
+    assert clean(home, 90, has_video=lambda job: False) == 0, "a video that was never finished keeps its clips: they are the only ones left"
+    assert clean(home, 90, has_video=has) == 1000 and asked == ["P1"] and left(d) == ["tekst.docx", "vlastiti.MP4"]
+
+
 def test_the_number_of_days_is_in_client_toml(tmp_path):
     (tmp_path / "c.toml").write_text('keep_raw_days = 7\n')
     assert config.load(tmp_path / "c.toml").keep_raw_days == 7 and config.Config().keep_raw_days == raw.KEEP_DAYS

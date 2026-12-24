@@ -7,9 +7,12 @@ from __future__ import annotations
 import datetime as dt
 import errno
 import hashlib
+import json
 import os
+import re
 import secrets
 import shutil
+import time
 from pathlib import Path
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -105,6 +108,40 @@ def has_room(folder: Path, need: int, margin: int = FREE_MARGIN_BYTES) -> bool:
 def is_disk_full(exc: BaseException) -> bool:
     """A write that failed because the disk is full (ENOSPC; Windows ERROR_DISK_FULL 112 or ERROR_HANDLE_DISK_FULL 39)."""
     return isinstance(exc, OSError) and (exc.errno == errno.ENOSPC or getattr(exc, "winerror", None) in (39, 112))
+
+
+def write_state(d: Path, state: dict) -> None:
+    """state.json is what makes a folder a package: written whole or not at all."""
+    tmp = Path(d) / "state.json.part"
+    tmp.write_text(json.dumps(state), encoding="utf-8")
+    os.replace(tmp, Path(d) / "state.json")
+
+
+def free_name(p: Path) -> Path:
+    """p, or "tekst (2).docx" when that name is taken."""
+    k, out = 2, p
+    while out.exists():
+        out, k = p.with_name(f"{p.stem} ({k}){p.suffix}"), k + 1
+    return out
+
+
+FOLDER = re.compile(r"^\d{4}-\d\d-\d\d_\d{6}$")
+
+
+def clean_broken(videos: Path, older_than_s: float = 86400) -> list[str]:
+    """Folders of a copy that never ended (the app was killed, Windows restarted): named by this program, without its state.json,
+    and a day old. Her clips are still on the camera, nothing was ever sent from there."""
+    gone, now = [], time.time()
+    if not Path(videos).is_dir():
+        return gone
+    for d in Path(videos).iterdir():
+        try:
+            if d.is_dir() and FOLDER.match(d.name) and not (d / "state.json").exists() and now - d.stat().st_mtime > older_than_s:
+                shutil.rmtree(d)
+                gone.append(d.name)
+        except OSError:
+            continue        # still open somewhere: next time
+    return gone
 
 
 def copy_verified(src: Path, dest: Path, on_bytes=lambda n: None) -> str:

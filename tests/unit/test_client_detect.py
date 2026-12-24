@@ -173,19 +173,20 @@ def test_check_prints_the_camera(tmp_path, monkeypatch, capsys):
     assert "CAMERA (pocket3), 2 clips" in out and "DJI_20261224143200_0001_D.MP4  14:32  130 s" in out
 
 
-def test_send_from_a_detected_camera_hashes_the_real_clips(tmp_path, monkeypatch):
+def test_a_laptop_without_a_token_keeps_the_clips_and_never_says_thanks(tmp_path, monkeypatch):
+    """Before 25 Dec a client.toml without the token played the whole send back and said "Hvala ti, mama!"."""
     import hashlib
     import json
     from mama_uploader import ui
     cam = detect.find_camera(make_drive(tmp_path / "cam", POCKET3))
-    monkeypatch.setattr(ui.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
-    monkeypatch.setattr(ui.demo, "simulate_send", lambda clips, cb: None)
+    monkeypatch.setattr(ui.package, "videos_dir", lambda: tmp_path / "Videos")
     api = ui.Api([], demo_mode=False)
     calls = []
     api._js = lambda name, payload: calls.append((name, payload))
     api.set_clips([c.for_window() for c in cam.clips])
     api._send({"kind": "single", "scripts": [""]})
-    m = json.loads((Path(calls[-1][1]["package"]) / "manifest.json").read_text(encoding="utf-8"))
+    assert calls[-1] == ("offline", {"access": False}) and not any(n == "done" for n, _ in calls)
+    m = json.loads(next((tmp_path / "Videos").glob("*/manifest.json")).read_text(encoding="utf-8"))
     assert m["clips"][0]["sha256"] == hashlib.sha256(cam.clips[0].path.read_bytes()).hexdigest()
     assert not api._sending
 
