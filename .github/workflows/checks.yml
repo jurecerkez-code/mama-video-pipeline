@@ -11,6 +11,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: pip install pytest pytest-bdd numpy pillow pyyaml jsonschema fastapi uvicorn requests httpx
+      - run: pip install pytest pytest-bdd numpy scipy pillow pyyaml jsonschema fastapi uvicorn requests httpx
       - run: python tools/next.py
       - run: pytest -q tests
