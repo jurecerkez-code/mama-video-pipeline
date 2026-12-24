@@ -7,6 +7,7 @@ the scripts and her attachments are never touched here.
 |---|---|---|
 | raw clips, in `inbox/<id>/` and `jobs/<id>/package/` | done | DAYS (7) after the mail |
 | `src.mp4`, the joined clips | done | SRC_DAYS (30), when the correction link in the mail ends |
+| both, of a series package | parts | DAYS (7) after every part of it is done; the parts keep their own clips by this table |
 | both | held, failed | STUCK_DAYS (30), and only WARN_DAYS (7) after Jure got a Telegram about it |
 
 A done job loses nothing unless its finished video is there, and when an archive disk is set, only after the
@@ -117,6 +118,12 @@ def _plan(data: Path, con, days: int, now: dt.datetime, archive: Path | None) ->
         if raw_files(data, j) or (data / "jobs" / j / "package" / "manifest.json").is_file():
             plan[j] = plan.get(j, []) + source_files(data, j)
     out = [(j, files, not_safe_yet(data / "jobs" / j, archive)) for j, files in plan.items() if files]
+    for j in due(con, days, now, ("parts",)):
+        kids = con.execute("SELECT state, updated_at FROM jobs WHERE package_id=? AND video_index>0", (j,)).fetchall()
+        rested = [(_parse(k["updated_at"]), k["state"]) for k in kids]
+        files = raw_files(data, j) + source_files(data, j)
+        if files and rested and all(s == "done" and t and now - t > dt.timedelta(days=days) for t, s in rested):
+            out.append((j, files, ""))
     told = warnings(data, con)
     for j in due(con, STUCK_DAYS, now, ("held", "failed")):
         t = _parse(told.get(j))

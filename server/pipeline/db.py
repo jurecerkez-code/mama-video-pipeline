@@ -98,7 +98,8 @@ def set_state(con: sqlite3.Connection, job_id: str, state: str, **fields) -> Non
 
 
 def get_job(con: sqlite3.Connection, job_id: str) -> dict | None:
-    r = con.execute("SELECT * FROM jobs WHERE id=? OR id LIKE ?", (job_id, job_id + "%")).fetchone()
+    r = con.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone() or \
+        con.execute("SELECT * FROM jobs WHERE id LIKE ? ORDER BY id", (job_id + "%",)).fetchone()
     return dict(r) if r else None
 
 

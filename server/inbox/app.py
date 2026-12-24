@@ -40,7 +40,6 @@ def signature_of(m: dict) -> tuple:
 def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI:
     cfg = config.load()
     data = data_dir or config.data_dir(cfg)
-    pipeline_mode = mode or cfg.get("PIPELINE_MODE", "shadow")
     con = db.connect(data)
     inbox = data / "inbox"
     jobs_dir = data / "jobs"
@@ -181,7 +180,7 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
         (inbox / pid / "receipt.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
         con.execute("UPDATE packages SET finalized_at=?, receipt_json=? WHERE id=?", (db.now(), json.dumps(result), pid))
         con.commit()
-        db.add_job(con, pid, pipeline_mode)
+        db.add_job(con, pid, mode or config.mode({**cfg, "DATA_DIR": str(data)}))
         return result
 
     from inbox.review_routes import mount  # the review page (decision D16)

@@ -91,6 +91,17 @@ def main(argv: list[str] | None = None) -> None:
     sb.add_argument("job")
     sh = sub.add_parser("show", help="one job: state, reason, stage history, gate reasons and the end of Hermes' log")
     sh.add_argument("job")
+    sp = sub.add_parser("split", help="a held series: say which clips are which part, for example \"1,2 3 4\"")
+    sp.add_argument("job")
+    sp.add_argument("parts", help="clip numbers as `mamactl show` lists them: commas inside a part, a space between parts")
+    md = sub.add_parser("mode", help="shadow: finished videos go to Jure first; auto: straight to mom. Without a word: which one it is")
+    md.add_argument("to", nargs="?", choices=["shadow", "auto"])
+    rs = sub.add_parser("resend", help="mail the newest version of a finished video again")
+    rs.add_argument("job")
+    rs.add_argument("--to", choices=["jure", "mom"], default="jure")
+    av = sub.add_parser("approve", help="a held job whose video Jure watched and likes: keep it as a version, show it to mom, mail it")
+    av.add_argument("job")
+    sub.add_parser("test-llm", help="one question to the model on Nebius, with text and with a picture")
     rt = sub.add_parser("retry", help="run a held or failed job again; outputs from that stage on are moved to retry_<time>/")
     rt.add_argument("job")
     rt.add_argument("--from", dest="from_stage", choices=["prepare", "analyze", "candidates", "hermes"])
@@ -99,6 +110,7 @@ def main(argv: list[str] | None = None) -> None:
     eq.add_argument("--kind", default="single")
     eq.add_argument("--name", default="")
     eq.add_argument("--script", action="append", default=[], help="repeatable, mom's own words")
+    eq.add_argument("--parts", type=int, default=1, help="series: how many videos")
     eq.add_argument("--move", action="store_true", help="move the clips instead of copying them")
     e2 = sub.add_parser("e2e", help="one folder of clips all the way to a sent video (Blocks 3.5, 6.2)")
     e2.add_argument("folder")
@@ -302,6 +314,64 @@ def main(argv: list[str] | None = None) -> None:
         versions.release(job)
         print(f"{job.name}: mama ga sad vidi u Mojim videima")
         return
+    if args.cmd == "mode":
+        if args.to:
+            data.mkdir(parents=True, exist_ok=True)
+            (data / "mode").write_text(args.to + "\n", encoding="utf-8")
+        now = config.mode(cfg)
+        print(f"način rada: {now} ({'gotov video ide mami' if now == 'auto' else 'gotov video prvo gleda Jure'})")
+        return
+    if args.cmd == "test-llm":
+        import tempfile
+        from PIL import Image
+        from pipeline import llm, vision
+        try:
+            d = llm.ask('Which word is misspelled: "crjeva" or "crijeva"? JSON: {"word": "..."}', cfg, lambda d: d["word"].lower())
+            print(f"tekst: radi, odgovor {d['word']}")
+            with tempfile.TemporaryDirectory() as tmp:
+                Image.new("RGB", (64, 64), "red").save(Path(tmp) / "red.png")
+                d = vision.answer(Path(tmp) / "red.png", "Is this picture red?", cfg)
+            print(f"slika: radi, odgovor {d['answer']}")
+        except RuntimeError as exc:
+            print(f"model ne odgovara: {exc}")
+            raise SystemExit(1)
+        return
+    if args.cmd == "split":
+        from pipeline import series, stages
+        job = stages.open_job(data, args.job)
+        if not series.is_package(job) or series.children(con, job.name):
+            raise SystemExit(f"{job.name}: ovo nije serijal koji čeka podjelu")
+        try:
+            print("dijelovi: " + ", ".join(stages.split_as(job, con, series.by_hand(job, args.parts))))
+        except series.CannotSplit as exc:
+            raise SystemExit(str(exc))
+        return
+    if args.cmd in ("resend", "approve"):
+        from pipeline import gate, stages, versions
+        from pipeline.notify import transition
+        job = stages.open_job(data, args.job)
+        state = (db.get_job(con, job.name) or {}).get("state")
+        if args.cmd == "approve":
+            if state != "held" or not (job / "out.mp4").exists():
+                raise SystemExit(f"{job.name}: odobriti se može samo zadržan posao koji ima složen video (stanje: {state})")
+            versions.save(job, "Jure je odobrio zadržan video", by="jure")
+            versions.release(job)
+        elif not versions.latest(job):
+            raise SystemExit(f"{job.name}: još nema gotove verzije")
+        cur = json.loads((versions.root(job) / f"v{versions.latest(job)}" / "config.json").read_text(encoding="utf-8"))
+        mom = args.cmd == "approve" or args.to == "mom"
+        try:
+            to = gate.mail(job, cur, cfg, con, to=(cfg.get("MAIL_MOM") if mom else "") or cfg.get("MAIL_JURE", ""))
+        except (RuntimeError, OSError) as exc:
+            if args.cmd == "approve":
+                transition(con, job.name, "checked", title=cur.get("title"), hold_reason=f"mail nije poslan: {exc}"[:500])
+                print(f"{job.name}: mama ga vidi u aplikaciji, ali mail nije poslan: {exc}")
+                return
+            raise SystemExit(f"mail nije poslan: {exc}")
+        if state in ("held", "checked"):
+            transition(con, job.name, "done", title=cur.get("title"), hold_reason=None)
+        print(f"{job.name}: poslano na {to}")
+        return
     if args.cmd == "versions":
         from pipeline import review, stages, versions
         job = stages.open_job(data, args.job)
@@ -393,6 +463,12 @@ def main(argv: list[str] | None = None) -> None:
             print("  kraj hermes.log:")
             for line in log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:]:
                 print("    " + line)
+        from pipeline import series
+        if series.is_package(job):
+            for c in series.children(con, job.name):
+                print(f"  dio {c['video_index']}: {c['id']}  {c['state']}  {c.get('title') or ''}")
+            if (job / "work" / "clips.json").exists() and (job / "work" / "tr.json").exists():
+                print("  " + series.found(series.clips_said(job)).replace("; ", "\n  "))
         print(f"  dalje: mamactl retry {job.name} [--from prepare|analyze|candidates|hermes]")
     elif args.cmd == "retry":
         from pipeline import stages
@@ -409,7 +485,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "enqueue":
         from pipeline import stages
         stages.enqueue(data, con, Path(args.folder), kind=args.kind, name=args.name,
-                       scripts=args.script, move=args.move)
+                       scripts=args.script, move=args.move, parts=args.parts)
     elif args.cmd in ("run", "status", "worker"):
         from pipeline import stages
         if args.cmd == "status":

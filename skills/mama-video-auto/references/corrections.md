@@ -1,10 +1,10 @@
 # Corrections (a new version)
 
-When `task.md` has a section "Jure's corrections for version vN", someone watched the previous version on the review page and pinned comments to its timeline (decision D16): Jure, or mom through the link at the end of every video mail. This is a repair, not a new edit:
+When `task.md` has a section "Jure's corrections for version vN", someone watched the previous version and said what to change at which second: Jure on the review page (D16) or mom in her app (D23). Lines marked "already changed by code" are done; keep them. This is a repair, not a new edit:
 1. Start from the current `config.json` and `decision.json`: they made the previous version, and a copy of both is in `versions/v<N-1>/`. Keep title, cover, cuts and ending exactly as they are unless a correction asks to change them.
 2. Every line gives the second in the previous version's output, the source second (seconds of the config's `src`, already worked out from `work/plan.json`) and the words she says there. Find the place by the source second and the words in `work/tr.json`, never by the output second alone.
 3. What a correction usually means:
-   - "makni ovaj dio", a slip, a repeated sentence: drop that span with `segments` (then `references/assemble.md`) or move `start` or `end` when it is at an edge
+   - "makni ovaj dio", a slip, a repeated sentence: put that span into `drop`, or move `start` or `end` when it is at an edge
    - a pause that is too long or a cut that is too hard: `keep_pauses`, or widen the segment edge by a few tenths of a second
    - a caption word that is wrong: `fixes`
    - the title, subtitle or a recipe note: those fields, then check the cover again (step 6)

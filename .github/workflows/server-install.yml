@@ -31,6 +31,11 @@ jobs:
           systemctl show -p Environment --value mama-worker | tr ' ' '\n' | grep -q "^PATH=$HOME/.local/bin:"
           systemctl show -p User --value mama-worker | grep -qx "$USER"
           test "$(systemctl is-enabled suspend.target)" = masked
+          test "$(systemctl is-enabled mama-battery.service)" = enabled
+          mkdir -p "$RUNNER_TEMP/ps/BAT0" && echo 100 > "$RUNNER_TEMP/ps/BAT0/charge_control_end_threshold" && echo 96 > "$RUNNER_TEMP/ps/BAT0/charge_control_start_threshold"
+          sudo /usr/local/sbin/mama-battery "$RUNNER_TEMP/ps"
+          test "$(cat "$RUNNER_TEMP/ps/BAT0/charge_control_end_threshold" "$RUNNER_TEMP/ps/BAT0/charge_control_start_threshold" | tr '\n' ' ')" = "80 75 "
+          test "$(printf 'crijeva\ncrjeva\n' | hunspell -i utf-8 -d hr_HR -l)" = crjeva
           git diff --quiet -- . ':!server/hermes/profile' || { git status --short; echo "installing must not change the repo: the nightly update would refuse"; git diff | head -40; exit 1; }
       - name: Three-second editor render, including bundled fonts
         run: PYTHONPATH= server/.venv/bin/python tools/smoke_editor.py "$RUNNER_TEMP/editor-smoke"

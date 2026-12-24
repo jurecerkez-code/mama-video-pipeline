@@ -12,12 +12,13 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from . import config, db, review, versions
+from . import config, corrections as notebook, db, review, series, versions
 from .notify import transition
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,21 +28,21 @@ sys.path.insert(0, str(ROOT / "server" / "graphics"))
 import hints  # noqa: E402  E22: places for graphics, plain Python with no dependencies
 
 # States the worker moves on by itself. A stage name means that stage was running and starts again.
-ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "render",
-          "needs_fix", "revise", "rerender")
+ACTIVE = ("received", "prepare", "prepared", "analyze", "analyzed", "split", "candidates", "hermes", "render",
+          "gate", "needs_fix", "revise", "rerender")
 ORDER = ("prepare", "analyze", "candidates", "hermes", "render")
 # Hermes has its own second chance through the gate. A render that dies (the laptop slept, ffmpeg was killed) is
 # simply made again; one that is really broken fails the same way three times and then Jure hears about it.
-RETRIED = ("prepare", "analyze", "candidates", "render")
+RETRIED = ("prepare", "analyze", "split", "candidates", "render")
 BACKOFF_S = (60, 240)  # wait before the second and the third try; after that the job is failed
 # What each stage writes; `mamactl retry --from S` moves these aside for S and every later stage.
 OUTPUTS = {
     "prepare": ["src.mp4", "src.part.mp4", "task.md"],
-    "analyze": ["work/tr.json", "work/regions.json", "work/sheet_start.png", "work/sheet_end.png", "work/graphics_hints.json"],
+    "analyze": ["work/tr.json", "work/regions.json", "work/tr_src.json", "work/regions_src.json", "work/assemble.json", "work/sheet_start.png", "work/sheet_end.png", "work/graphics_hints.json"],
     "candidates": ["work/candidates.png"],
     "hermes": ["decision.json", "config.json", "out.mp4", "task.md", "work/gate_reasons.json",
                "work/first_frame.png", "work/preview.png"],
-    "render": ["out.mp4", "out_hd.mp4", "work/subs.ass", "work/first_frame.png", "work/cover.png", "work/preview.png", "work/cuts.json"],
+    "render": ["work/precheck.json", "out.mp4", "out_hd.mp4", "work/subs.ass", "work/first_frame.png", "work/cover.png", "work/preview.png", "work/cuts.json"],
 }
 # Environment names Hermes never gets (ARCHITECTURE section 6, Isolation). Its own Nebius key is in its profile.
 SECRET_PREFIXES = ("SMTP_", "MAIL_", "TELEGRAM_", "HEALTHCHECK")
@@ -107,6 +108,24 @@ def mamactl_cmd() -> str:
     return os.environ.get("MAMA_MAMACTL") or f"{Path(sys.executable).as_posix()} {(ROOT / 'server' / 'mamactl.py').as_posix()}"
 
 
+def _transcript(job: Path) -> str:
+    try:
+        return " ".join(w["w"] for seg in json.loads((job / "work" / "tr.json").read_text(encoding="utf-8")) for w in seg.get("words", []))
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        return ""
+
+
+def _noises(job: Path, limit: int = 25) -> list[tuple[float, float]]:
+    """Parts of the recording that are as loud as speech and where nobody says a word: places Whisper is silent about."""
+    try:
+        regs = json.loads((job / "work" / "regions.json").read_text(encoding="utf-8"))["regions"]
+        ws = [(w["s"], w["e"]) for seg in json.loads((job / "work" / "tr.json").read_text(encoding="utf-8")) for w in seg["words"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    out = [(a, b) for a, b in regs if b - a >= 0.2 and not any(s < b + 0.1 and e > a - 0.1 for s, e in ws)]
+    return sorted(sorted(out, key=lambda r: r[0] - r[1])[:limit])
+
+
 def write_task(job: Path, reasons: str | None = None) -> Path:
     """task.md: the source of truth Hermes reads. Paths are absolute so the profile never guesses, and use
     forward slashes: Hermes' shell on Windows is Git Bash, which eats backslashes, and native tools accept C:/..."""
@@ -131,9 +150,8 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         pass  # a job from before E21
     if m.get("name"):
         lines.append(f"name: {m['name']}")
-    lines.append(f"parts: {m.get('parts', 1)}")
-    if m.get("scripts_combined"):
-        lines.append("scripts_combined: true")
+    if series.label(m):
+        lines += [f"part: {m['part']} of {m['parts']}", f"series_label: {series.label(m)} (the code writes it on the video)"]
     lines += ["", "## Scripts (mom's own words)", ""]
     scripts = m.get("scripts") or []
     if len(scripts) <= 1:
@@ -151,9 +169,18 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         lines += hints.task_lines(json.loads((job / "work" / "graphics_hints.json").read_text(encoding="utf-8")))
     except (OSError, ValueError):
         pass
+    if noises := _noises(job):
+        lines += ["", "## Loud places without a word (a cough, a clatter, somebody else, work in the kitchen)", "",
+                  "Seconds of src.mp4. When her text asks for one to go, or it is not part of the video, put it into `drop`.", ""]
+        lines += [f"- {a:.2f} to {b:.2f}" for a, b in noises]
     target = versions.latest(job) + 1
     corrections = review.task_lines(job, target) if versions.latest(job) else []
     lines += read_first(m.get("kind", "single"), bool(corrections))
+    known = notebook.glossary(job.parents[1])
+    said = {w.strip("\"„“.,:;?!").lower() for w in _transcript(job).split()}
+    if hit := {k: v for k, v in known.items() if k in said}:
+        lines += ["", "## Words mom corrected before (they are in this transcript too: fix them)", ""]
+        lines += [f"- {k} -> {v}" for k, v in sorted(hit.items())[:40]]
     if corrections:
         # Decision D16: Jure, or mom through the link in the mail, watched version v{n} on the review page and
         # pinned these to its timeline.
@@ -257,16 +284,39 @@ def camera(clip: Path) -> str:
         return ""
 
 
+# Her phone (Redmi Note 15 Pro, FACTS U7): she films herself with the front camera, which records mirrored, and the food with
+# the back one, which does not (Jure, 24 Dec 2026). Used only when nothing readable in the frame says it.
+FRONT_BACK = {"1920,1080,90": "mirrored", "1920,1080,-90": "normal"}
+
+
+def known_cameras(data: Path) -> dict:
+    """data/cameras.json: {"1920,1080,90": {"normal": 0, "mirrored": 12}}, learned from clips with text in the frame."""
+    try:
+        return json.loads((data / "cameras.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def mirrored_clips(job: Path, clips: list[Path]) -> list[int]:
     """E32: the places (from 1) of the clips to turn back. Every clip is checked by itself, because she films herself with the
     front camera (mirrored) and the food with the back one (right). A clip without readable text follows the clips of the
-    same camera; with no answer from that camera it stays as it was recorded."""
+    same camera, in this job, then in every earlier one, then FRONT_BACK; else it stays as it was recorded."""
     seen = [mirror(job, c).get("verdict", "unknown") for c in clips]
-    cams = [camera(c) if len(clips) > 1 else "" for c in clips]
+    cams = [camera(c) for c in clips]
     for i, v in enumerate(list(seen)):
         same = {seen[k] for k in range(len(clips)) if cams[k] and cams[k] == cams[i]} - {"unknown"}
         if v == "unknown" and len(same) == 1:
             seen[i] = same.pop()
+    book = known_cameras(job.parents[1])
+    for c, v in zip(cams, seen):                       # what the text in the frame proved is remembered per camera
+        if c and v in ("normal", "mirrored"):
+            book.setdefault(c, {"normal": 0, "mirrored": 0})[v] += 1
+    for i, v in enumerate(seen):
+        if v == "unknown" and cams[i]:
+            b = book.get(cams[i]) or {}
+            seen[i] = ("mirrored" if b.get("mirrored") and not b.get("normal") else
+                       "normal" if b.get("normal") and not b.get("mirrored") else FRONT_BACK.get(cams[i], "unknown"))
+    (job.parents[1] / "cameras.json").write_text(json.dumps(book, indent=1), encoding="utf-8")
     flip = [i + 1 for i, v in enumerate(seen) if v == "mirrored"]
     verdict = ("mirrored" if len(flip) == len(clips) else "mixed" if flip else "normal" if "normal" in seen else "unknown")
     (job / "work" / "mirror.json").write_text(json.dumps(
@@ -293,7 +343,13 @@ def prepare(job: Path, con=None) -> None:
         part.unlink()
     flip = mirrored_clips(job, clips)   # E21, E32: turned back before anything looks at the picture
     turn = ["--hflip=" + ",".join(map(str, flip))] if flip else []
-    run_editor(job, "join", *turn, str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
+    said = run_editor(job, "join", *turn, str(part), *[str(c) for c in clips], log=job / "work" / "stage.log")
+    # Where every clip lies in src.mp4, as `join` prints it: a series is divided by it (series.py)
+    at = [(float(a), float(b)) for a, b in re.findall(r"^\s*([\d.]+)  .*\(([\d.]+)s\)\s*$", said or "", re.M)]
+    if len(at) == len(clips):
+        (job / "work" / "clips.json").write_text(json.dumps(
+            [{"n": i + 1, "name": c.name, "s": a, "e": round(a + d, 3)} for i, (c, (a, d)) in enumerate(zip(clips, at))],
+            ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(part, job / "src.mp4")
     write_task(job)
     if con is not None:
@@ -302,6 +358,8 @@ def prepare(job: Path, con=None) -> None:
 
 def analyze(job: Path, con=None) -> None:
     run_editor(job, "analyze", "src.mp4", log=job / "work" / "stage.log", timeout=7200)
+    if series.is_package(job):
+        return              # its parts are transcribed as their own videos; this transcript only divides them
     hints.write(job / "work")   # E22: where she lists, counts steps, says a number or warns
     write_task(job)
     if con is not None:
@@ -320,6 +378,28 @@ def candidates(job: Path, con=None) -> None:
     run_editor(job, "candidates", "config.json", log=job / "work" / "stage.log", timeout=3600)
     if con is not None:
         db.set_state(con, job.name, "candidates")
+
+
+def split(job: Path, con=None) -> None:
+    """A series package becomes one job per part (series.py). When it is not clear what goes where, the job is held with
+    what each clip says; nothing is guessed."""
+    try:
+        plan = series.decide(job, config.load())
+    except series.CannotSplit as exc:
+        if con is None:
+            raise
+        transition(con, job.name, "held", hold_reason=f"serijal: {exc}. Rukom: mamactl split {job.name} \"1,2 3 4\""[:900])
+        return
+    split_as(job, con, plan)
+
+
+def split_as(job: Path, con, plan: dict) -> list[str]:
+    (job / "work" / "split.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+    made = series.make_parts(job, con, plan)
+    db.set_state(con, job.name, "parts", hold_reason=None, attempts=0, next_try_at=None,
+                 title=manifest_of(job).get("name") or None)
+    print(f"[{job.name}] serijal podijeljen: {', '.join(made)}", flush=True)
+    return made
 
 
 def _rejected_run_budget(log, log_path: Path, start: int) -> bool:
@@ -429,7 +509,7 @@ def hermes(job: Path, con=None, timeout: int = 3600, max_turns: int = 120, budge
 
 def run_stage(name: str, job: Path, con=None) -> None:
     """One stage by name; the worker calls them in order and stops where the job waits for Hermes."""
-    fn = {"prepare": prepare, "analyze": analyze, "candidates": candidates, "hermes": hermes,
+    fn = {"split": split, "prepare": prepare, "analyze": analyze, "candidates": candidates, "hermes": hermes,
           "render": render}.get(name)
     if fn is None:
         raise SystemExit(f"unknown stage {name}; use prepare, analyze, candidates, hermes or render")
@@ -441,7 +521,7 @@ def run_stage(name: str, job: Path, con=None) -> None:
 
 
 def enqueue(data: Path, con, folder: Path, kind: str = "single", name: str = "", scripts: list[str] | None = None,
-            move: bool = False, device: str = "enqueue") -> str:
+            move: bool = False, device: str = "enqueue", parts: int = 1) -> str:
     """Make a job out of a folder of clips, exactly as if the window had uploaded them (Block 3.1).
 
     CI and Jure use this to test the whole chain without the camera: the worker finds the job in `received`
@@ -470,8 +550,9 @@ def enqueue(data: Path, con, folder: Path, kind: str = "single", name: str = "",
         entries.append({"name": src.name, "size": dest.stat().st_size, "sha256": h.hexdigest(),
                         "recorded_at": dt.datetime.fromtimestamp(src.stat().st_mtime).isoformat(timespec="seconds")})
     manifest = {"package_id": pid, "created_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-                "device": device, "client_version": "0", "kind": kind, "name": name, "parts": 1,
-                "scripts": list(scripts or []), "clips": entries}
+                "device": device, "client_version": "0", "kind": kind, "name": name, "parts": parts,
+                "scripts": list(scripts or []), "scripts_combined": kind == "series" and len(scripts or []) != parts,
+                "clips": entries}
     (pkg / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     if con is not None:
         con.execute("INSERT INTO packages(id, device, manifest_json, received_at) VALUES(?,?,?,?)",
@@ -543,7 +624,42 @@ def render(job: Path, con=None) -> None:
     session. `sync` writes work/sync.json, and the gate refuses a video whose voice runs away from her lips."""
     if not (job / "config.json").exists():
         raise RuntimeError("config.json ne postoji, nema što renderirati")
+    series.put_label(job)
     run_editor(job, "render", "config.json", log=job / "work" / "render.log", timeout=RENDER_TIMEOUT_S)
+    measure(job)
+    if lips_corrected(job):          # the voice runs beside her lips: a fast mix with the measured correction, once
+        run_editor(job, "render", "config.json", log=job / "work" / "render.log", timeout=RENDER_TIMEOUT_S)
+        _drop_key(job / "config.json", "mix_only")
+        measure(job)
+
+
+def _drop_key(p: Path, key: str) -> None:
+    """Take a key out of config.json without making the finished video look older than its config."""
+    cfg, st = json.loads(p.read_text(encoding="utf-8")), p.stat()
+    if cfg.pop(key, None) is not None:
+        p.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.utime(p, (st.st_atime, st.st_mtime))
+
+
+def lips_corrected(job: Path) -> bool:
+    """`sync` measured the voice off her lips and says which voice_advance puts it right (E15). The recording decides how
+    much: 0.050 s fits most, the fruit cake wanted 0.018. Refusing the video for it cost Hermes' one repair."""
+    try:
+        s = json.loads((job / "work" / "sync.json").read_text(encoding="utf-8"))
+        want, med, n = float(s["voice_advance"]), abs(float(s["median_ms"])), len(s["offsets_ms"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    if med <= 15 or n < 3 or not 0 <= want <= 0.15:
+        return False
+    p = job / "config.json"
+    cfg = json.loads(p.read_text(encoding="utf-8"))
+    cfg.update(voice_advance=round(want, 3), mix_only=True)
+    p.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"[{job.name}] glas pomaknut na usne: voice_advance {want:.3f}", flush=True)
+    return True
+
+
+def measure(job: Path) -> None:
     for extra in (("sheets", "out.mp4"), ("sync", "config.json"), ("cuts", "config.json")):
         try:
             run_editor(job, *extra, log=job / "work" / "render.log", timeout=1800)
@@ -557,6 +673,8 @@ def next_stage(job: Path) -> str | None:
         return "prepare"
     if not (job / "work" / "tr.json").exists() or not (job / "work" / "sheet_start.png").exists():
         return "analyze"
+    if series.is_package(job):
+        return "split"
     if not (job / "work" / "candidates.png").exists():
         return "candidates"
     if not (job / "decision.json").exists():
@@ -589,8 +707,54 @@ def stage_failed(job: Path, con, stage: str, exc: Exception, again: str | None =
     return "failed"
 
 
+def decision_ok(job: Path, con) -> bool:
+    """The gate reads the decision before the render, which takes about an hour: a word that is not Croatian or a missing
+    title goes back to Hermes at once (features/04_edit.feature "A wrong decision does not cost a render"). This one
+    extra session is not the second chance the finished video has. False: the job was held or is no longer ours."""
+    from . import gate
+    env = dict(config.load())
+    env["scripts"] = list(manifest_of(job).get("scripts") or [])
+    marker, target = job / "work" / "precheck.json", versions.latest(job) + 1
+
+    def reasons() -> list[str]:
+        cfg, dec = (json.loads((job / n).read_text(encoding="utf-8")) for n in ("config.json", "decision.json"))
+        return gate.check_decision(job, cfg, dec, env)
+
+    try:
+        asked = json.loads(marker.read_text(encoding="utf-8")).get("version") == target
+    except (OSError, ValueError):
+        asked = False
+    why = reasons()
+    if not asked and not any(w.startswith(gate.HOLD) for w in why):
+        why += gate.doubts(job, env)        # an opinion of the model: Hermes answers it once, it never holds a video
+    if not why:
+        return True
+    if not asked and not any(w.startswith(gate.HOLD) for w in why):
+        print(f"[{job.name}] odluka ide natrag Hermesu prije slaganja: {'; '.join(why)[:400]}", flush=True)
+        try:
+            write_task(job, "\n".join(why))
+            db.set_state(con, job.name, "hermes")
+            hermes(job, con)
+        except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
+            transition(con, job.name, "failed", hold_reason=f"hermes: {exc}"[:500])
+            return False
+        if state_of(con, job) != "hermes":
+            return False                     # it held the job, or wrote nothing new
+        marker.write_text(json.dumps({"version": target, "reasons": why}, ensure_ascii=False), encoding="utf-8")
+        why = reasons()
+        if not why:
+            return True
+    transition(con, job.name, "held", hold_reason="; ".join(why)[:500])
+    return False
+
+
 def advance(job: Path, con) -> str | None:
     """Run stages until Hermes has ended the job (submit or hold), or the job is held, failed or waits to retry."""
+    if state_of(con, job) == "gate":
+        # The video is rendered and the vision model did not answer (send.submit): ask again, nothing else is repeated.
+        from . import send
+        send.submit(job, con)
+        return state_of(con, job)
     if state_of(con, job) == "rerender":
         # Mom's changes that code makes exactly (D23, pipeline/changes.py): no Hermes session. Render (the final
         # mix only when config says mix_only), then the gate and the mail as the next version, like any job.
@@ -665,12 +829,16 @@ def advance(job: Path, con) -> str | None:
             transition(con, job.name, "held",
                        hold_reason="posao je stao nakon Hermesove odluke i nije poslan; pogledaj i pokreni mamactl retry")
             return "held"
+        if stage == "render" and not decision_ok(job, con):
+            return state_of(con, job)
         print(f"[{job.name}] {stage}", flush=True)
         try:
             run_stage(stage, job, con)
         except Exception as exc:  # noqa: BLE001 - the worker keeps going for other jobs
             return stage_failed(job, con, stage, exc)
         db.set_state(con, job.name, state_of(con, job), attempts=0, next_try_at=None)
+        if stage == "split":
+            return state_of(con, job)      # its parts are jobs of their own now, or it is held
         if stage == "hermes":
             st = state_of(con, job)
             if st in ("held", "failed", "needs_fix", "done", "checked"):
@@ -683,6 +851,9 @@ def retry(job: Path, con, from_stage: str | None = None) -> tuple[str, list[str]
     """`mamactl retry`: run the job again from a stage. Outputs of that stage and every later one are moved
     into retry_<time>/ in the job folder (nothing is deleted), and the worker takes the job from there."""
     stage = from_stage or next_stage(job) or "hermes"
+    if stage == "split":      # a series package that was held: decide again, nothing to move aside
+        db.set_state(con, job.name, "received", hold_reason=None, attempts=0, next_try_at=None)
+        return stage, []
     if stage not in ORDER:
         raise SystemExit(f"unknown stage {stage}; use {', '.join(ORDER)}")
     keep = job / ("retry_" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M%S"))

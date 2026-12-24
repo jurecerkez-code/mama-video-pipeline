@@ -11,7 +11,7 @@ ones that need judgment go to a Hermes session, with the second and the words.
     sound      music_loud | music_quiet | noise       code: music_lufs 3 dB down or up, or the strong voice chain
     graphic    n, remove                              code: that graphic leaves config and decision
     image      n, remove                              code: that overlay leaves config
-    cut        word indexes of a sentence             Hermes: cut it out and keep the cut clean
+    cut        word indexes of a sentence             code: a `drop` range (E34); Hermes when she also wrote something
     graphic    n, text                                Hermes: new words for a graphic must still be hers
     card, comment, general                            Hermes; a comment is her own words at a second
 
@@ -27,7 +27,7 @@ import json
 import shutil
 from pathlib import Path
 
-from . import db, review, versions
+from . import corrections, db, review, versions
 
 KINDS = ("title", "captions", "sound", "graphic", "image", "cut", "card", "comment", "general")
 SOUND = ("music_loud", "music_quiet", "noise")
@@ -55,6 +55,8 @@ def is_code(item: dict) -> bool:
     k = item.get("kind")
     if k in ("title", "captions", "sound"):
         return True
+    if k == "cut":      # exactly this sentence; with a wish written next to it Hermes reads the wish
+        return not item.get("text")
     return k in ("graphic", "image") and item.get("choice") == "remove"
 
 
@@ -118,10 +120,30 @@ def describe(c: dict) -> str:
     return c["text"]
 
 
+def confirm(dec: dict, text: str) -> None:
+    """Words mom typed herself are right: the gate must not ask Hermes about them."""
+    have = dec.setdefault("checked_words", [])
+    have += [w for w in (x.strip("\"„“.,:;?!") for x in text.split()) if w and w not in have]
+
+
+def sentence_range(job: Path, v: int, i: int, j: int) -> list[float]:
+    """Seconds of the source from word i to word j of version v, with half of the air around them (at most 0.15 s): the
+    editor gives the new pause the length its punctuation asks for."""
+    words = _load(versions.root(job) / f"v{v}" / "captions.json")
+    a, b = words[i], words[j]
+    before = a["s"] - words[i - 1]["e"] if i else 0.3
+    after = words[j + 1]["s"] - b["e"] if j + 1 < len(words) else 0.3
+    s, e = versions.to_source(job, v, a["s"] + 0.01)["src"], versions.to_source(job, v, b["e"] - 0.01)["src"]
+    if s is None or e is None or e <= s:
+        raise ChangeError("ne mogu naći tu rečenicu u snimci; napiši u opću poruku što da izrežem")
+    return [round(s - 0.01 - min(0.15, max(0.0, before / 2)), 3), round(e + 0.01 + min(0.15, max(0.0, after / 2)), 3)]
+
+
 def _apply(job: Path, v: int, cfg: dict, dec: dict, c: dict) -> None:
     k = c["kind"]
     if k == "title":
         title = c["text"].upper()
+        confirm(dec, title)
         cfg["title"] = dec["title"] = title
         if isinstance(cfg.get("intro"), dict):
             cfg["intro"]["title"] = title
@@ -134,6 +156,9 @@ def _apply(job: Path, v: int, cfg: dict, dec: dict, c: dict) -> None:
         if first is not None:
             fix["after"] = round(first - 0.2, 2)
         cfg.setdefault("fixes", []).append(fix)
+        confirm(dec, c["text"])
+    elif k == "cut":
+        cfg.setdefault("drop", []).append(sentence_range(job, v, *c["words"]))
     elif k == "sound":
         if c["choice"] == "noise":
             cfg["voice_clean"] = "strong"
@@ -150,6 +175,18 @@ def _apply(job: Path, v: int, cfg: dict, dec: dict, c: dict) -> None:
         ov = cfg.get("overlays") or []
         if 0 < c["n"] <= len(ov):
             ov.pop(c["n"] - 1)
+
+
+def learn(job: Path, v: int, todo: list[dict]) -> None:
+    """Every change she asks for goes into the notebook (corrections.py), so the same mistake can become a rule. A caption
+    word she corrected is used from the next video on."""
+    data = job.parents[1]
+    for c in todo:
+        pairs = corrections.swapped(c["said"], c["text"]) if c["kind"] == "captions" else []
+        for heard, right in pairs:
+            corrections.add(data, describe(c), "mama", job.name, v, c.get("t"), heard, right)
+        if not pairs:
+            corrections.add(data, describe(c), "mama", job.name, v, c.get("t"))
 
 
 def rounds_today(job: Path) -> int:
@@ -177,6 +214,9 @@ def submit(job: Path, con, version: int, items: list[dict]) -> dict:
     except (OSError, ValueError):
         pass
     todo = [check(i, words) for i in items]
+    gone = sum(c["words"][1] - c["words"][0] + 1 for c in todo if c["kind"] == "cut")
+    if words and gone > 0.7 * len(words):
+        raise ChangeError("to bi izrezalo gotovo cijeli video; označi manje rečenica")
     if not (job / "src.mp4").exists():
         raise ChangeError("snimka ovog videa više nije na serveru, pa ga ne mogu ponovno složiti; javi Juri")
     vdir = versions.root(job) / f"v{latest}"
@@ -186,7 +226,7 @@ def submit(job: Path, con, version: int, items: list[dict]) -> dict:
             _apply(job, latest, cfg, dec, c)
     hermes = [c for c in todo if not is_code(c)]
     layers = all((job / "work" / f).exists() for f in ("voice.wav", "zoomed.mkv"))
-    if not hermes and layers and not any(c["kind"] == "sound" and c["choice"] == "noise" for c in todo):
+    if not hermes and layers and not any(c["kind"] == "cut" or (c["kind"] == "sound" and c["choice"] == "noise") for c in todo):
         cfg["mix_only"] = True   # titles, captions, graphics and music live in the final mix (editor `mix`)
     else:
         cfg.pop("mix_only", None)
@@ -201,6 +241,7 @@ def submit(job: Path, con, version: int, items: list[dict]) -> dict:
                           "status": "sent", "into": target, "by": "mama", "done_by": "code" if is_code(c) else "hermes",
                           "line": describe(c)})   # her words as she wrote them stay in text; line says the whole change
     review._write(job, items_all)
+    learn(job, latest, todo)
     how = "hermes" if hermes else "code"
     db.set_state(con, job.name, "revise" if hermes else "rerender", hold_reason=None, attempts=0, next_try_at=None)
     return {"next": target, "how": how, "lines": [describe(c) for c in todo]}

@@ -1,12 +1,19 @@
 name: Client build
-# MamaUploader.exe: on a client-v* tag (becomes a GitHub release that mamactl client sync picks up)
-# or by hand from the Actions tab (artifact only). Windows minutes cost more, so never on every push (FACTS B6).
+# MamaUploader.exe. A new number in client/mama_uploader/__init__.py on main builds it, proves on Windows that it installs,
+# opens and updates itself to a newer version, and publishes the release client-v<number> that mamactl client sync takes to
+# the server. A client-v* tag or the Actions tab does the same by hand. Nothing runs on other pushes (FACTS B6).
 on:
   push:
+    branches: [main]
+    paths: ["client/mama_uploader/__init__.py"]
     tags: ["client-v*"]
+  pull_request:
+    paths: ["client/mama_uploader/__init__.py", ".github/workflows/client.yml"]
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: client-${{ github.ref }}
 jobs:
   build:
     runs-on: windows-latest
@@ -15,13 +22,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r client/requirements.txt pyinstaller
-      - name: Tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/client-v')
+      - run: pip install -r client/requirements.txt pyinstaller -r server/requirements.txt
+      - name: Which version
+        id: v
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $v = (Select-String -Path client/mama_uploader/__init__.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
-          if ("client-v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} but __version__ is $v" }
+          if ("${{ github.ref }}" -like "refs/tags/*" -and "client-v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} but __version__ is $v" }
+          $there = gh release list --limit 100 --json tagName --jq ".[].tagName" | Where-Object { $_ -eq "client-v$v" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "publish=$(if ($there) { 'no' } else { 'yes' })" >> $env:GITHUB_OUTPUT
+          "version $v, release already there: $([bool]$there)"
       - name: Build
         working-directory: client
         run: pyinstaller --noconfirm --onefile --windowed --name MamaUploader --add-data "ui;ui" --paths . run_uploader.py
@@ -47,6 +60,9 @@ jobs:
           Get-Content "$dir\mama_uploader.log"
           Get-Process MamaUploader | Stop-Process -Force
           Remove-Item client/MamaUploader.exe
+      - name: The installed app updates itself from the server, nobody touches the laptop
+        shell: pwsh
+        run: python tools/prove_update.py client/dist/MamaUploader.exe
       - uses: actions/upload-artifact@v4
         with:
           name: MamaUploader
@@ -54,11 +70,12 @@ jobs:
             client/dist/MamaUploader.exe
             client/install.ps1
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/client-v')
+        if: github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch' && steps.v.outputs.publish == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
+          $tag = "client-v${{ steps.v.outputs.version }}"
           # The server's mamactl client sync checks the download against this file (Block 5.4)
           (Get-FileHash client/dist/MamaUploader.exe -Algorithm SHA256).Hash.ToLower() + "  MamaUploader.exe" | Set-Content -NoNewline client/dist/MamaUploader.exe.sha256
-          gh release create ${{ github.ref_name }} client/dist/MamaUploader.exe client/dist/MamaUploader.exe.sha256 client/install.ps1 --title "${{ github.ref_name }}" --notes "Mama Uploader ${{ github.ref_name }}"
+          gh release create $tag client/dist/MamaUploader.exe client/dist/MamaUploader.exe.sha256 client/install.ps1 --target ${{ github.sha }} --title $tag --notes "Nutricentar $tag"

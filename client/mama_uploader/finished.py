@@ -73,16 +73,18 @@ def folder_for(root: Path, memory_dir: Path, video: dict, day: dt.date | None = 
         seen = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         seen = {}
-    old = seen.get(video["id"])
+    # The parts of a series are jobs of their own ("<package>-1", "<package>-2") and share one folder.
+    key = video["id"].rsplit("-", 1)[0] if video.get("part") and "-" in video["id"] else video["id"]
+    old = seen.get(key)
     if old and Path(old).is_dir() and Path(old).parent == Path(root):
         return Path(old)
     name = folder_name(video, day or dt.date.today())
-    taken = {str(v) for k, v in seen.items() if k != video["id"]}
+    taken = {str(v) for k, v in seen.items() if k != key}
     d, i = Path(root) / name, 2
     while str(d) in taken:       # two different videos with the same title on one day
         d, i = Path(root) / f"{name} ({i})", i + 1
     d.mkdir(parents=True, exist_ok=True)
-    seen[video["id"]] = str(d)
+    seen[key] = str(d)
     p.write_text(json.dumps(seen, ensure_ascii=False, indent=1), encoding="utf-8")
     return d
 

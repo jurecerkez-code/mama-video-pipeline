@@ -21,15 +21,15 @@ from typing import Callable
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 
-from pipeline import changes, db, review, timeline, versions
+from pipeline import changes, db, review, timeline, versions, words
 
 LIST_MAX = 30
 WORKING = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates", "hermes", "render",
-           "needs_fix", "revise", "rerender")
+           "split", "gate", "needs_fix", "revise", "rerender")
 
 
 # What she reads while a video is being made: (step, words). Four steps, so she sees that it moves (D24).
-STEPS = {"received": 1, "prepare": 1, "prepared": 1, "analyze": 2, "analyzed": 2, "candidates": 2,
+STEPS = {"received": 1, "prepare": 1, "prepared": 1, "analyze": 2, "analyzed": 2, "candidates": 2, "split": 2, "gate": 4,
          "hermes": 3, "revise": 3, "render": 4, "rerender": 4, "needs_fix": 4}
 STEP_WORDS = {1: "Pripremam snimke", 2: "Slušam što govoriš", 3: "Biram rezove i naslov", 4: "Slažem video"}
 
@@ -75,6 +75,8 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
             m = json.loads((job / "package" / "manifest.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             m = {}
+        if m.get("part"):
+            return {"kind": "series", "name": m.get("name", ""), "part": [int(m["part"]), int(m["parts"])]}
         part = re.search(r"(\d+)\s*/\s*(\d+)", str(c.get("series") or ""))
         return {"kind": m.get("kind", "single"), "name": m.get("name", ""),
                 "part": [int(part[1]), int(part[2])] if part else None}
@@ -93,7 +95,7 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
     def videos(authorization: str | None = Header(None)):
         dev = device(authorization)
         rows = con.execute("SELECT j.id, j.state, j.mode, j.created_at FROM jobs j JOIN packages p ON p.id = j.package_id "
-                           "WHERE p.device = ? ORDER BY j.created_at DESC LIMIT ?", (dev, LIST_MAX)).fetchall()
+                           "WHERE p.device = ? AND j.state <> 'parts' ORDER BY j.created_at DESC LIMIT ?", (dev, LIST_MAX)).fetchall()
         out = []
         for r in rows:
             job = jobs / r["id"]
@@ -102,8 +104,10 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
             if not n and st == "gotov":
                 st = "zadrzan"   # finished, waits for Jure
             c, m = (cfg_of(job, n), meta(job, n)) if n else ({}, {})
+            a = about(job, c)
             step = STEPS.get(r["state"]) if st == "radim" else None
             out.append({"id": r["id"], "title": c.get("title", ""), "version": n, "status": st,
+                        "name": a["name"], "part": a["part"],
                         "step": step, "step_text": STEP_WORDS.get(step, ""),
                         "created": m.get("created") or r["created_at"], "duration": m.get("duration")})
         return {"videos": out}
@@ -186,6 +190,12 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
             raise HTTPException(400, "version must be a number")
         if (db.get_job(con, job_id) or {}).get("state") not in review.REVISABLE:
             return {"deleted": []}
+        if n == versions.latest(job):        # her yes also covers the words Hermes confirmed in it
+            try:
+                words.learn(data, json.loads((versions.root(job) / f"v{n}" / "decision.json").read_text(encoding="utf-8"))
+                            .get("checked_words") or [])
+            except (OSError, ValueError):
+                pass
         return {"deleted": versions.keep_newest(job, n)}
 
     @app.post("/v1/videos/{job_id}/restore")

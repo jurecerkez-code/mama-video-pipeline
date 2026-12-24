@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "edit_decision.schema.json",
   "title": "Edit decision (written by Hermes in the edit step, validated by the gate)",
-  "description": "Written by Hermes following skills/mama-video-auto/SKILL.md, one per output video (decision.json, or decision_1.json to decision_N.json for a series), together with the editor config. mamactl submit validates it. All times are seconds in src (after join, or after assemble when segments is set).",
+  "description": "Written by Hermes following skills/mama-video-auto/SKILL.md, one per output video (decision.json; every part of a series is a job of its own), together with the editor config. mamactl submit validates it. All times are seconds in src (after join, or after assemble when segments is set).",
   "type": "object",
   "required": [
     "hold",
@@ -116,14 +116,66 @@
     },
     "segments": {
       "type": "array",
-      "description": "empty = use the joined source as is; otherwise [[s,e],...] in play order for editor assemble (drop retakes, off camera talk)",
+      "description": "empty = use the joined source as is; otherwise the pieces of src.mp4 in play order for editor assemble: [s, e], or an object with a speed (sped work), whole (no pause is taken out) or an insert (picture from another clip)",
       "items": {
-        "type": "array",
-        "items": {
-          "type": "number"
-        },
-        "minItems": 2,
-        "maxItems": 2
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          {
+            "type": "object",
+            "required": [
+              "talk"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "talk": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "speed": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "whole": {
+                "type": "boolean"
+              },
+              "insert": {
+                "type": "object",
+                "required": [
+                  "src",
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "src": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "number"
+                  },
+                  "to": {
+                    "type": "number"
+                  },
+                  "hflip": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "missing_script_lines": {
@@ -144,7 +196,7 @@
     "series_label": {
       "type": "string",
       "maxLength": 24,
-      "description": "series only: the small label above the banner, e.g. PROBAVA 2/4"
+      "description": "series only, written by code (server/pipeline/series.py): the small label above the banner, e.g. PROBAVA 2/4"
     },
     "notes": {
       "type": "array",
@@ -152,26 +204,45 @@
       "items": {
         "type": "object",
         "required": [
-          "t",
           "text"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "t"
+            ]
+          },
+          {
+            "required": [
+              "src_t"
+            ]
+          }
         ],
         "additionalProperties": false,
         "properties": {
           "t": {
-            "type": "number"
+            "type": "number",
+            "description": "seconds of src"
+          },
+          "src_t": {
+            "type": "number",
+            "description": "seconds of src.mp4, for a source made by assemble"
           },
           "dur": {
             "type": "number"
           },
           "text": {
             "type": "string"
+          },
+          "y": {
+            "type": "number"
           }
         }
       }
     },
     "speedups": {
       "type": "array",
-      "description": "recipe only: slow wordless parts played faster, [start, end, factor] in source seconds",
+      "description": "older decisions only: the speed now stands in segments",
       "items": {
         "type": "array",
         "items": {
@@ -316,6 +387,18 @@
             "maxLength": 58
           }
         }
+      }
+    },
+    "drop": {
+      "type": "array",
+      "description": "[s, e] ranges of src that must not be in the video: a cough, someone in the background, a sentence mom cut out in her app",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2
       }
     }
   }

@@ -122,9 +122,7 @@ Thresholds: a sped part lands at 3.5 to 6.2 s on screen (here 3.50 to 6.15 s); o
 27 s of source is kept (5x), the rest is dropped, never sped further. Sped sound is time-stretched (`atempo`) at volume
 0.4, a low kitchen bed; no word of hers falls inside a sped part (checked: 0 of 151 words).
 
-The editor cannot do this yet (E10): until it can, the source is built outside it, `references/speedup-source.md`
-and `tools/claude_helpers/assemble_speed.py` (whole 1x steps keep their energy regions and write one keep pair per
-gap inside them; a single region per step stretched the captions up to 10 s late).
+All of this is `segments` now: a piece with `speed` for the sped work, `whole` for the steps she explains (`assemble.md`).
 
 ## Air
 

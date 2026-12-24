@@ -14,6 +14,8 @@ from pathlib import Path
 
 import jsonschema
 
+from . import config, corrections, llm, words
+
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "contracts" / "edit_decision.schema.json"
 
@@ -70,7 +72,7 @@ def apply_fixes(tokens: list[dict], fixes: list[dict]) -> list[dict]:
         i = 0
         while i <= len(seq) - len(src):
             same = [s["w"].strip("\"„“.,:;?!") for s in seq[i:i + len(src)]]
-            if same == [s.strip("\"„“.,:;?!") for s in src]:
+            if same == [s.strip("\"„“.,:;?!") for s in src] and seq[i]["s"] >= f.get("after", -1):
                 s0, e0 = seq[i]["s"], seq[i + len(src) - 1]["e"]
                 n = max(1, len(dst))
                 step = (e0 - s0) / n
@@ -82,11 +84,64 @@ def apply_fixes(tokens: list[dict], fixes: list[dict]) -> list[dict]:
     return seq
 
 
-def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
-    """Every reason the video must not go out; an empty list means the rules pass."""
+HOLD = "Hermes je poslao hold"
+
+
+def on_screen(cfg: dict, dec: dict, shown: list[dict]) -> list[str]:
+    """Every text the viewer reads, for the dictionary: captions, title, subtitle, recipe notes, tags and graphics."""
+    out = [" ".join(t["w"] for t in shown), str(cfg.get("title", "")), str(cfg.get("subtitle", ""))]
+    out += [str(n.get("text", "")).replace("\\N", " ") for n in cfg.get("notes") or [] if isinstance(n, dict)]
+    out += [str(t.get(k, "")) for t in (cfg.get("intro") or {}).get("tags") or [] for k in ("text", "note")]
+
+    def texts(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k in ("text", "big", "unit") or isinstance(v, (dict, list)):
+                    yield from texts(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from texts(v)
+        elif isinstance(x, str):
+            yield x
+    return out + list(texts(cfg.get("graphics") or []))
+
+
+def dropped(cfg: dict, t: dict) -> bool:
+    return any(a <= (t["s"] + t["e"]) / 2 <= b for a, b in cfg.get("drop") or [])
+
+
+def confirmed(job: Path, dec: dict, env: dict) -> set[str]:
+    """Words that are right although a dictionary or a model may not know them: Hermes read them, she wrote them, or the
+    text she attached has them."""
+    written = list(env.get("scripts") or [])
+    pril = job / "package" / "prilozi"
+    if pril.is_dir():
+        written += [p.read_text(encoding="utf-8", errors="ignore") for p in pril.glob("*.txt")]
+    return ({w.strip("\"„“.,:;?!").lower() for w in dec.get("checked_words") or []} | set(words_of(" ".join(written)))
+            | words.learned(job.parents[1]))
+
+
+def doubts(job: Path, env: dict) -> list[str]:
+    """What the model finds odd when it reads the captions as a text (words.misheard). Asked once, before the render."""
+    if env.get("MAMA_VLM_GATE") != "1":
+        return []
+    try:
+        cfg, dec = (json.loads((job / n).read_text(encoding="utf-8")) for n in ("config.json", "decision.json"))
+        shown = [t for t in apply_fixes(keep_words(cfg, transcript_words(job)), cfg.get("fixes") or []) if not dropped(cfg, t)]
+        odd = words.misheard(" ".join(t["w"] for t in shown), confirmed(job, dec, env), env)
+    except (llm.ModelUnavailable, OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"[{job.name}] titlovi nisu dodatno pročitani: {exc}", flush=True)
+        return []
+    return [f"možda krivo čuta riječ: \"{x['word']}\", možda \"{x['should_be']}\" ({x['why']}). Ako je krivo, ispravi u fixes; "
+            f"ako je dobro, dodaj je u checked_words" for x in odd]
+
+
+def check_decision(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
+    """What can be judged before a render: the decision, the words and the letters. The worker asks it before it spends an
+    hour, and `check` asks it again on the finished video."""
     reasons: list[str] = []
     if dec.get("hold"):
-        reasons.append("Hermes je poslao hold: " + (dec.get("hold_reason") or "bez razloga"))
+        reasons.append(HOLD + ": " + (dec.get("hold_reason") or "bez razloga"))
         return reasons
     if cfg.get("provisional"):
         reasons.append("config.json je još privremen iz faze candidates, Hermes ga nije napisao")
@@ -109,7 +164,8 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
         reasons.append(f"u videu ima samo {speech:.1f} s govora")
 
     tw = transcript_words(job)
-    tokens = keep_words(cfg, tw)
+    said = keep_words(cfg, tw)
+    tokens = [t for t in said if not dropped(cfg, t)]
     if not tokens:
         reasons.append("nijedna riječ iz transkripta nije unutar start i end")
         return reasons
@@ -120,7 +176,8 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     shown = apply_fixes(tokens, cfg.get("fixes") or [])
     if script.strip():
         want = set(words_of(script))
-        got = set(words_of(" ".join(t["w"] for t in shown)))
+        # what was taken out on purpose (drop) was still said: a cough or a sentence mom cut is not a skipped script
+        got = set(words_of(" ".join(t["w"] for t in shown + [t for t in said if dropped(cfg, t)])))
         share = len(want & got) / max(1, len(want))
         if share < 0.70:
             reasons.append(f"pokrivenost skripte je {share:.0%} (mama je preskočila rečenice)")
@@ -134,6 +191,18 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
             if w not in fixed and w not in checked and w not in script_words:
                 reasons.append(f"nesigurna riječ na ekranu: {t['w']} (p {t['p']:.2f})")
 
+    sure = confirmed(job, dec, env)
+    strange = words.unknown(on_screen(cfg, dec, shown), sure)
+    if strange:
+        reasons.append("nema u hrvatskom rječniku: " + ", ".join(strange[:12]) + ". Krivo napisanu ispravi u fixes (ili u "
+                       "naslovu i natpisu), točnu dodaj u checked_words")
+    again = corrections.glossary(job.parents[1])
+    for t in shown:
+        w = t["w"].strip("\"„“.,:;?!").lower()
+        if w in again and w not in {str(x).lower() for x in dec.get("checked_words") or []}:
+            reasons.append(f"ova riječ je već jednom ispravljena: \"{w}\" u \"{again[w]}\"; ispravi je u fixes ili je potvrdi u checked_words")
+            again.pop(w)
+
     flat = [t["w"].strip("\"„“.,:;?!").lower() for t in shown]
     for i in range(len(flat) - 5):
         if flat[i:i + 3] == flat[i + 3:i + 6]:
@@ -143,7 +212,23 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     late = [t["w"] for t in shown if t["s"] > last_speech + 0.05]
     if late:
         reasons.append("riječi poslije zadnjeg govora: " + " ".join(late[:8]))
+    return reasons
 
+
+def planned_duration(job: Path, cfg: dict) -> tuple[float, float]:
+    """(seconds, tolerance): the plan of this render says exactly how long it is; without one, the cut and 20 s."""
+    try:
+        plan = job / "work" / "plan.json"
+        return float(json.loads(plan.read_text(encoding="utf-8"))["duration"]), 1.0
+    except (OSError, ValueError, KeyError, TypeError):
+        return cfg["end"] - cfg["start"], 20.0
+
+
+def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
+    """Every reason the video must not go out; an empty list means the rules pass."""
+    reasons = check_decision(job, cfg, dec, env)
+    if dec.get("hold") or any(r.startswith("nijedna riječ") for r in reasons):
+        return reasons
     out = job / "out.mp4"
     if not out.exists():
         reasons.append("out.mp4 ne postoji")
@@ -164,8 +249,9 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     if not a:
         reasons.append("nema zvuka")
     dur = float((info.get("format") or {}).get("duration") or 0)
-    if abs(dur - (cfg["end"] - cfg["start"])) > 20:
-        reasons.append(f"trajanje {dur:.1f} s ne odgovara rezu")
+    want, slack = planned_duration(job, cfg)
+    if abs(dur - want) > slack:
+        reasons.append(f"trajanje {dur:.1f} s ne odgovara rezu ({want:.1f} s)")
     loud = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(out), "-af", "ebur128", "-f", "null", "-"],
                           capture_output=True, text=True).stderr
     got = re.findall(r"I:\s*(-?\d+\.\d+)\s*LUFS", loud)
@@ -361,6 +447,8 @@ def visual_reasons(job: Path, env: dict, cfg: dict | None = None) -> list[str]:
             continue
         try:
             result = vision.answer(path, question, env)
+        except vision.NoAnswer:
+            raise                     # not a fault of the video: send.submit waits and asks again
         except Exception as exc:
             out.append(f"{rel}: {exc}")
             continue
@@ -423,7 +511,18 @@ def for_jure(job: Path) -> str:
     return "\n" + "\n".join(out) + "\n"
 
 
-def mail(job: Path, cfg: dict, env: dict, con=None) -> str:
+def subject(job: Path, cfg: dict) -> str:
+    """One part of a series says which one it is (UX_COPY_HR, features/02_script.feature)."""
+    try:
+        m = json.loads((job / "package" / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        m = {}
+    if m.get("kind") == "series" and m.get("part"):
+        return f"Serijal {m.get('name') or 'bez imena'}: dio {m['part']} od {m['parts']} je gotov"
+    return f"Tvoj video je gotov: {cfg['title']}"
+
+
+def mail(job: Path, cfg: dict, env: dict, con=None, to: str = "") -> str:
     """One mail with the video attached; returns the recipient.
 
     With a connection it also carries a one-time link to the review page, so she can watch the video and pin
@@ -433,8 +532,11 @@ def mail(job: Path, cfg: dict, env: dict, con=None) -> str:
     # and a job from the shadow weeks carry mode "shadow": they go to Jure, whatever the .env says now (D22).
     from . import db
     row = db.get_job(con, job.name) if con is not None else None
-    for_mom = env.get("PIPELINE_MODE") == "auto" and (row is None or row.get("mode") == "auto")
-    to = (env.get("MAIL_MOM") or env.get("MAIL_JURE")) if for_mom else env.get("MAIL_JURE")
+    for_mom = config.mode(env) == "auto" and (row is None or row.get("mode") == "auto")
+    if to:                     # mamactl resend and approve say who; Jure's notes never go to mom
+        for_mom = to != env.get("MAIL_JURE")
+    else:
+        to = (env.get("MAIL_MOM") or env.get("MAIL_JURE")) if for_mom else env.get("MAIL_JURE")
     body = f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n"
     if not for_mom:
         body += for_jure(job)
@@ -450,4 +552,4 @@ def mail(job: Path, cfg: dict, env: dict, con=None) -> str:
                      f"dio koji smeta.\nLink vrijedi {review.MAIL_LINK_DAYS} dana: {link}\n")
         except Exception:  # a mail without the link is still a good mail
             pass
-    return send_message(env, f"Tvoj video je gotov: {cfg['title']}", body, to, attachment=job / "out.mp4")
+    return send_message(env, subject(job, cfg), body, to, attachment=job / "out.mp4")

@@ -87,7 +87,8 @@
       b.innerHTML = '<span class="cv" aria-hidden="true"></span><span class="tx"><b></b><small></small><span class="pill"></span></span>';
       if (v.cover) $('.cv', b).style.backgroundImage = 'url("' + v.cover.replace(/"/g, '%22') + '")';
       b.dataset.id = v.id;
-      const title = v.title || (v.version ? 'Video bez naslova' : 'Novi video');
+      const which = v.part ? (v.name || 'Serijal') + ' ' + v.part[0] + ' od ' + v.part[1] : '';
+      const title = (which && v.title ? which + ': ' : which) + (v.title || (which ? '' : v.version ? 'Video bez naslova' : 'Novi video'));
       $('b', b).textContent = title;
       $('small', b).textContent = [day(v.created), v.duration ? mmss(v.duration) : ''].filter(Boolean).join(' · ');
       const pill = $('.pill', b); pill.classList.add(v.status);

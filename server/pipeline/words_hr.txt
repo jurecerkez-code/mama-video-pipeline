@@ -1,0 +1,11 @@
+# Words of her trade that the Croatian dictionary (hunspell hr_HR) does not have. One entry covers every ending: probioti*.
+# Add a word only when it is written correctly in Croatian; a name she says once is confirmed by Hermes in checked_words.
+nutricentar* nutricentarzg com hr www kcal kj ml dl kg mg ing mag itm itd npr tzv
+hdl ldl dnk rna itm bmi epa dha gerb ibs pcos
+airfryer* ashwagand* ašvagand* bezgluten* cappuccin* chia espress* eritritol* fitoterapeut* glikemijsk* gluten*
+granol* hashimot* holesterol* humus* hummus* kimchi* klorel* kombuch* kortizol* ksilitol* kurkumin* kvercetin* kvinoj*
+makadamij* match* melatonin* mikrobiom* mikrobiot* multipraktik* pizz* prebioti* probioti* sinbioti* psilijum* resveratrol*
+smoothie* spirulin* stevij* tahini* tempeh* tofu* vege* veganov* antioksid* polifenol* flavonoid* antocijan* karoten*
+bjelančevin* aminokiselin* elektrolit* magnezij* suplement* nutricionist* konzultacij* fermentir* inzulin* rezistencij*
+intoleranc* izmiks* modl* modul* rižin* žgaravic* natašte protuupaln* psih* resveratrol* nutrijent* fitokemik* superhran*
+oleokantal* oleurope* omega* laktoz* fruktoz* galaktoz* dekstroz* maltodekstrin* autoimun* permeabiln* mitohondrij*
