@@ -569,6 +569,8 @@ Tried for the cake and not built, because both need PyTorch on the server (ask J
 
 Found by these runs, and by no test before them: 18 false "no face" reasons on bowls filmed from above (E37); an invented "Hvala što pratite kanal" seven times in one recipe (E38); a comma after every word, and small words swallowed, both because Whisper copied the hint list that E38 had added the same afternoon (E39: 77 words at 0.88 with the list, 89 at 0.97 without it, so the list left the first hearing); "PROBAVA 1/4" on her mouth (E40); "podkožno" on a card, because the laptop has no dictionary (`words.misspelt` needs none); cards torn out of a sentence ("lisnatom tijestu"); and a subtitle that dropped her condition: she says the brain is 60 % fat "kad maknemo vodu", the cover said it without. The last two are now asked of the model before the render (`words.screen`) and stand in the skill.
 
+`tools/update_laptop.cmd` would have stopped on Jure's laptop: `tools/profile.py` leaves a changed copy of the skill in the repo and `git pull` refuses to write over it. It is reset first now, as `server/deploy/update.sh` already did.
+
 Wrong on the way: the fruit cake Claude delivered on 22 Dec shows the overhead part mirrored. It was filmed with the front camera (the cup logo reads right only when flipped), so "food means back camera" is not a rule. `mirrored_clips` measures every clip and remembers only what a text in the picture proved.
 
 Not proven: a real mail (needs the Gmail app password), Pocket 3, the real server over Tailscale, 30 days of clearing on mom's laptop, Jure's and mom's opinion of the two videos.
