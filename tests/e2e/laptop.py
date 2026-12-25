@@ -1,6 +1,7 @@
 """Mom's laptop: her program as install.ps1 leaves it, the camera, and her clicks in a real browser."""
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import shutil
@@ -105,7 +106,7 @@ class Installed(Laptop):
         self.shots, self.browsers, self.line, self.dialog = shots, playwright.chromium, line, None
         self.home, self.app = Path.home(), Path(os.environ["LOCALAPPDATA"]) / "MamaUploader"
         self.icon = Path(self.home) / "Desktop" / "Nutricentar.lnk"
-        self.env = {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={self.PORT} --autoplay-policy=no-user-gesture-required"}
+        self.env = self.open_port()
         self.cable = self.page = self.browser = self.shelf = None
         self.errors: list[str] = []
         beside = Path(self.env["TEMP"]) / "MamaUploader.exe"          # install.ps1 looks here before it goes to GitHub
@@ -115,6 +116,16 @@ class Installed(Laptop):
         print(said)
         check(said.count("[OK]") == 3 and "[!!]" not in said, "the installer is not happy")
         self.turn_off()                                               # it opens the window once; the test begins with a laptop that was just switched on
+
+    def open_port(self) -> dict:
+        """WebView2 gets the port from the environment, but not in a program that runs as administrator (FACTS W10), as everything does
+        on GitHub: there only the policy of the machine counts."""
+        flags = f"--remote-debugging-port={self.PORT} --autoplay-policy=no-user-gesture-required"
+        policy = [r"HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments", "/v", "MamaUploader.exe"]
+        if subprocess.run(["reg", "add", *policy, "/d", flags, "/f"], capture_output=True).returncode:
+            return {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": flags}
+        atexit.register(subprocess.run, ["reg", "delete", *policy, "/f"], capture_output=True)
+        return dict(os.environ)
 
     def turn_on(self) -> None:
         subprocess.Popen([str(self.app / "MamaUploader.exe"), "--background"], cwd=self.app, env=self.env)

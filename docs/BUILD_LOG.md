@@ -574,3 +574,30 @@ Found by these runs, and by no test before them: 18 false "no face" reasons on b
 Wrong on the way: the fruit cake Claude delivered on 22 Dec shows the overhead part mirrored. It was filmed with the front camera (the cup logo reads right only when flipped), so "food means back camera" is not a rule. `mirrored_clips` measures every clip and remembers only what a text in the picture proved.
 
 Not proven: a real mail (needs the Gmail app password), Pocket 3, the real server over Tailscale, 30 days of clearing on mom's laptop, Jure's and mom's opinion of the two videos.
+
+## 2026-12-25 · The whole way, on empty machines, with everything that can go wrong (D28, app 0.2.1)
+
+| | |
+|---|---|
+| Asked by | Jure, 24 Dec 23:15: read everything once more without changing it, then fix and check in a loop until this is true: mom films, plugs the camera in, the program sends, the server makes the video, it comes back into her program, she can ask for a change there, she downloads it, and the working files go. All of it tried on virtual machines, so that only two things are left for him: find a computer for the server, and send the first real video from mom's laptop |
+| Found | About 140 points in four passes (the code, the documents, the files that pile up, the installation). The ones that would have stopped the first real try are in the table below |
+| Built | `setup.sh` makes a server in one run and `tools\novi_server.cmd` starts it from Jure's laptop; one short line installs mom's program; `mamactl check` really uses every part once; `retention.py` is the one table of what is deleted and when; every ending of a send has its own honest screen; README, POSTAVLJANJE and KAD_ZAPNE in Croatian, AGENTS for agents, everything from the time of building in `docs/arhiva` |
+| Check | `tests/e2e/whole_path.py`, in three shapes: the parts on one computer (GitHub, Ubuntu), the real MamaUploader.exe installed by its real line (GitHub, Windows), and a whole empty Ubuntu that `novi_server.cmd` and `setup.sh` turned into a server, with a real recording, the real Whisper and the real Hermes |
+
+| Would have stopped the first real try | Now |
+|---|---|
+| One decision that was not valid JSON stopped the worker for every other video, and systemd started it again on the same one | whatever comes out of one video ends with that video (`stages.work_on`) |
+| The cable pulled out during the copy ended with "snimke su sigurno spremljene na laptopu" | its own screen: "Snimke nisu kopirane do kraja" |
+| After an update from a distance the new program ran out of the old one's temporary folder and lost its page | `PYINSTALLER_RESET_ENVIRONMENT`, and `prove_update.py` looks at the page |
+| HyperFrames refused the cache folder of every fresh Ubuntu, and only a warning said so: no graphics at all | `gfx.private_cache` |
+| Whisper on ten minutes of a recipe was killed at 5.5 GB, for ever, on a computer with 8 GB | 3.1 GB at the peak, and a try is counted before it begins |
+| The install and the nightly update ran the tests with the real settings: 17 false alarms on Jure's phone | the tests see no settings of the machine |
+| After a release of mom's program the server would have installed itself again every night | it compares commits, not names |
+| Hermes was to install the server, but that needs a password in a place where nobody can type it | Jure starts one script, Hermes reads its log |
+
+| Found only by going the whole way | Now |
+|---|---|
+| A video from a package that went out later never opened her window | the sender wakes the window (`pending.PendingSender.on_sent`) |
+| A recording nobody can open was tried three times over ten minutes | held at once, and Jure reads which file |
+| The size of the mail copy was Hermes' to write. A decision without it came out at 28 MB, and the gate sent him to repair what he cannot repair | code writes it before every render (`stages.fit_mail`) |
+| A video deleted while the worker made it came back as an empty row, and that night's update waited for it | `mamactl delete` says that it is being worked on, and a row without a folder leaves the queue |

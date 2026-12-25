@@ -46,7 +46,7 @@ jobs:
           python -m pytest -q tests/unit/test_client_detect.py tests/unit/test_client_ui.py tests/unit/test_client_videos.py tests/unit/test_client_window.py tests/unit/test_raw_clips.py tests/unit/test_wipe.py tests/unit/test_remote_update.py tests/unit/test_upload_inbox.py tests/unit/test_series.py
       - name: Build
         working-directory: client
-        run: pyinstaller --noconfirm --onefile --windowed --name MamaUploader --add-data "ui;ui" --paths . run_uploader.py
+        run: pyinstaller --noconfirm --onefile --windowed --name MamaUploader --icon ui/nutricentar.ico --add-data "ui;ui" --paths . run_uploader.py
       - name: The exe starts and finds no camera (--check)
         working-directory: client
         shell: pwsh
