@@ -178,6 +178,20 @@ def take_signal(app_dir: Path) -> bool:
     return True
 
 
+FROZEN_AFTER_S = 90      # a healthy one looks every second, and after the longest wait for a server that is not there well within this
+
+
+def nobody_takes_it(app_dir: Path, seconds: float = FROZEN_AFTER_S) -> bool:
+    """She clicked, and the copy that runs did not take the signal: it stands still."""
+    import time
+    end = time.monotonic() + seconds
+    while (Path(app_dir) / SIGNAL).exists():
+        if time.monotonic() > end:
+            return True
+        time.sleep(0.5)
+    return False
+
+
 def mark_seen(app_dir: Path, job: str, version: int) -> None:
     """A version she made herself by "Vrati ovu": no sound and no "video je gotov" for it."""
     p = Path(app_dir) / SEEN

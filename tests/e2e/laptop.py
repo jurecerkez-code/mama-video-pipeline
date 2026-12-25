@@ -141,6 +141,13 @@ class Installed(Laptop):
     def click_icon(self) -> None:
         subprocess.run(["cmd", "/c", "start", "", str(self.icon)], env=self.env, check=True)
 
+    def freeze(self) -> None:
+        import psutil
+        for p in psutil.process_iter(["name"]):
+            if p.info["name"] == "MamaUploader.exe":
+                p.suspend()
+        self.page = None            # its window is gone with it: the next one is found again
+
     def visible(self) -> bool:
         import ctypes
         w = ctypes.windll.user32.FindWindowW(None, "Nutricentar")

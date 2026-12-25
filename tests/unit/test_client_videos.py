@@ -202,11 +202,27 @@ def test_a_click_asks_for_the_window_and_windows_own_start_does_not(tmp_path, mo
     from mama_uploader import __main__ as m, single
     monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
     monkeypatch.setattr(single, "first_instance", lambda *a: first)
+    monkeypatch.setattr(videos, "nobody_takes_it", lambda d: False)       # the copy that runs is well
     ran = []
     monkeypatch.setattr(ui, "run", lambda **k: ran.append(k))
     monkeypatch.setattr("sys.argv", ["mama_uploader", *args])
     m.main()
     assert videos.take_signal(tmp_path) is asks and bool(ran) is first
+
+
+def test_her_click_puts_right_a_program_that_stands_still(tmp_path, monkeypatch):
+    """FACTS W11: a frozen program keeps its lock, so before 25 Dec only a restart of the laptop helped, and nobody would have told her."""
+    from mama_uploader import __main__ as m, single
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    done, ran = [], []
+    monkeypatch.setattr(single, "first_instance", lambda *a: "ended" in done)
+    monkeypatch.setattr(single, "end_the_others", lambda: done.append("ended"))
+    monkeypatch.setattr(videos, "FROZEN_AFTER_S", 0.1)
+    monkeypatch.setattr(videos.nobody_takes_it, "__defaults__", (0.1,))
+    monkeypatch.setattr(ui, "run", lambda **k: ran.append(k))
+    monkeypatch.setattr("sys.argv", ["mama_uploader"])
+    m.main()
+    assert done == ["ended"] and len(ran) == 1 and videos.take_signal(tmp_path), "the new one opens the window she asked for"
 
 
 @pytest.mark.parametrize("screen, window", [((1536, 824), (1320, 800)), ((1366, 728), (1320, 704)),

@@ -608,4 +608,5 @@ Not proven: a real mail (needs the Gmail app password), Pocket 3, the real serve
 | A video waited until ten times the size of her clips was free: 100 GB for ten minutes of 4K from her camera, which a small disk never has | the room is counted in minutes: 1.6 GB measured for 52 s (`stages.room_for`) |
 | One odd line in the notebook of corrections stopped every change she asked for, and under her new title stood 'can only concatenate str (not "int") to str' | the notebook never blocks a change, and only sentences written for her reach her screen |
 | After "Pusti mami" up to ten minutes could pass before she heard it: a video that waited for Jure counted as finished work | asked about every minute, like one that is being made |
+| A program that stands still keeps its lock, so a click on the icon did nothing until the laptop was restarted | the click waits 90 s for an answer, then ends the old copy and takes over (`single.end_the_others`) |
 | Her program had the grey icon of the tool that packs it, on the desktop and in the taskbar | the green apple of her logo |

@@ -359,6 +359,13 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.page.locator("#videos-back").click()
     check(s.ctl("idle").strip() == "slobodan", "the server still works on something")
 
+    if exe:
+        step("Her program stands still for good. She clicks the icon, and it is there again")
+        m.freeze()
+        m.click_icon()
+        m.on("videos", seconds=150)
+        m.page.locator("#videos-back").click()
+
     # ---------------------------------------------------------------- what is left
     step("The nights of four months: working files go, the finished videos stay")
     print(f"  the server's data now: {s.mb():.0f} MB")
