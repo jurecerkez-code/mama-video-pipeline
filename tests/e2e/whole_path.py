@@ -498,7 +498,9 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     print(f"  after four months: {left:.0f} MB, {trial:.0f} MB of it the clip of the Sunday trial")
     check(set(s.jobs()) == {*videos, whole}, f"jobs after four months: {s.jobs()}")
     check(s.versions(job) == ["v3"] and "out.mp4" in s.names(f"jobs/{job}/versions/v3"), "a finished video is gone")
-    check(trial <= 600 and left - trial < 20 + 25 * len(videos), f"{left:.0f} MB left: her program (14 MB) and {len(videos)} videos as they go into a mail")
+    programs, room = [x for x in s.names("client") if x.endswith(".exe")], s.mb("client")       # the one she has and the one before it
+    check(len(programs) <= 2, f"old copies of her program stay on the server: {programs}")
+    check(trial <= 600 and left - trial - room < 6 + 25 * len(videos), f"{left:.0f} MB left: her program {room:.0f} MB and {len(videos)} videos as they go into a mail")
     m.turn_off()
     freed = m.python("from mama_uploader import config, package, raw; import datetime as dt; "
                      "print(raw.clean(package.videos_dir(), config.app_dir(), 30, lambda job: True, dt.date.today() + dt.timedelta(days=31)))")
