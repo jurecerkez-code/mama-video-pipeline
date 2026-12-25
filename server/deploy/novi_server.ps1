@@ -1,8 +1,9 @@
-﻿# Jure's Windows laptop -> the new server (POSTAVLJANJE.md, part 1). Started by novi_server.cmd.
+﻿# Jure's Windows laptop -> the new server (POSTAVLJANJE.md, part 1). Started by tools/novi_server.cmd.
 # 1. looks whether the settings are complete (names only, never a value on the screen)
 # 2. asks for the server's address and user, and gives the server this laptop's SSH key: its password is typed once
 # 3. sends the settings, the music, the Croatian speech model and what the pipeline learned here
-# 4. runs server/deploy/setup.sh there, in a session that survives a closed window: a second double click comes back to it
+# 4. runs setup.sh there, in a session that survives a closed window: a second double click comes back to it, or starts it again
+#    when it has stopped
 $ErrorActionPreference = "Continue"     # every step below looks at its own result; with Stop, Windows PowerShell ends at any line ssh prints
 $envFile = if ($env:MAMA_ENV) { $env:MAMA_ENV } else { Join-Path $env:LOCALAPPDATA "mama-pipeline\.env" }
 $remember = Join-Path $env:LOCALAPPDATA "mama-pipeline\novi_server.txt"
@@ -31,7 +32,8 @@ if (-not (Test-Path $music)) { Stop-Here "Nema datoteke s glazbom: $music" }
 Write-Host "Postavke su potpune." -ForegroundColor Green
 
 $last = if (Test-Path $remember) { Get-Content $remember -Raw } else { "" }
-$target = (Read-Host "Korisnik i adresa servera, npr. jure@192.168.1.50 (piše na njegovom ekranu)$(if ($last) { ". Enter za $($last.Trim())" })").Trim()
+Write-Host "Adresa piše na ekranu servera. Ako ne piše, prijavi se na njemu i upiši: hostname -I"
+$target = (Read-Host "Korisnik i adresa servera, npr. jure@192.168.1.50$(if ($last) { ". Enter za $($last.Trim())" })").Trim()
 if (-not $target) { $target = $last.Trim() }
 if ($target -notmatch '^[a-z_][\w-]*@[\w.-]+$') { Stop-Here "Treba oblik korisnik@adresa." }
 $target | Set-Content $remember
@@ -41,33 +43,49 @@ if (-not (Test-Path $key)) {
     New-Item -ItemType Directory -Force -Path (Split-Path $key) | Out-Null
     & cmd /c "ssh-keygen -q -t ed25519 -N `"`" -f `"$key`""
 }
-$o = @("-i", $key, "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15")
-& ssh @o -o BatchMode=yes $target true 2>$null
+$o = @("-i", $key, "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15")      # and -n where ssh needs no input, or it swallows what is typed ahead
+$said = & ssh @o -n -o BatchMode=yes $target true 2>&1 | Out-String
+if ($said -match "IDENTIFICATION HAS CHANGED") {      # ssh refuses a computer that is not the one it met at this address before
+    Write-Host "Na toj adresi je prije bio drugi server. To je u redu samo ako si Ubuntu na njemu upravo ponovno instalirao."
+    if ((Read-Host "Je li tako? Upiši DA") -ne "da") { Stop-Here "Ništa nije poslano." }
+    $at = ($target -split "@")[1]
+    & ssh-keygen -q -R $at 2>&1 | Out-Null
+    & ssh @o -n -o BatchMode=yes $target true 2>$null
+}
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "Upiši lozinku servera (ne vidi se dok tipkaš). Poslije toga se više ne traži."
+    Write-Host "Upiši lozinku servera (ne vidi se dok tipkaš). Ovaj laptop je poslije toga više ne treba."
     Get-Content "$key.pub" -Raw | & ssh @o $target "umask 077; mkdir -p ~/.ssh; tr -d '\r' >> ~/.ssh/authorized_keys"
     if ($LASTEXITCODE -ne 0) { Stop-Here "Spajanje na $target nije uspjelo. Je li lozinka točna? Je li server upaljen i na istoj mreži (ili na Tailscaleu)? Pokreni ponovno." }
+}
+
+& ssh @o -n $target "tmux has-session -t postavljanje 2>/dev/null && ! flock -n .mama-setup.lock true"
+if ($LASTEXITCODE -eq 0) {
+    Write-Host "Postavljanje još radi. Vraćam te na njega." -ForegroundColor Green
+    & ssh @o -t $target "tmux attach -t postavljanje"
+    exit 0
 }
 
 Write-Host "Šaljem glazbu i postavke..."
 & scp @o -q $music "${target}:mama-music.mp3"; Sent "Slanje glazbe"
 $model = Setting "WHISPER_MODEL"
 if ($model -and (Test-Path (Join-Path $model "model.bin"))) {
-    & ssh @o $target "test -s /opt/mama-pipeline/whisper-hr/model.bin"
+    & ssh @o -n $target "test -s /opt/mama-pipeline/whisper-hr/model.bin"
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Šaljem hrvatski model za slušanje (do 3 GB, nekoliko minuta)..."
-        & ssh @o $target "rm -rf mama-whisper"
+        & ssh @o -n $target "rm -rf mama-whisper"
         & scp @o -r $model "${target}:mama-whisper"; Sent "Slanje modela"
     }
 }
 $data = Setting "DATA_DIR"; if (-not $data) { $data = Join-Path $env:LOCALAPPDATA "mama-pipeline\data" }
 $learned = @("corrections.jsonl", "known_words.txt", "cameras.json" | ForEach-Object { Join-Path $data $_ } | Where-Object { Test-Path $_ })
 if ($learned.Count) {
-    & ssh @o $target "mkdir -p mama-learned"
+    & ssh @o -n $target "mkdir -p mama-learned"
     & scp @o -q @learned "${target}:mama-learned/"; Sent "Slanje bilježaka"
 }
-& scp @o -q (Join-Path $PSScriptRoot "..\server\deploy\setup.sh") "${target}:mama-setup.sh"; Sent "Slanje skripte"
+& scp @o -q (Join-Path $PSScriptRoot "setup.sh") "${target}:mama-setup.sh"; Sent "Slanje skripte"
 & scp @o -q $envFile "${target}:mama.env"; Sent "Slanje postavki"      # last: setup.sh starts with it only when the rest is there
 
-Write-Host "Pokrećem postavljanje na serveru. Smiješ zatvoriti ovaj prozor, posao ide dalje; dvoklik te vraća na njega." -ForegroundColor Green
-& ssh @o -t $target "sed -i 's/\r$//' mama-setup.sh; if command -v tmux >/dev/null; then tmux new-session -A -s postavljanje 'bash mama-setup.sh; echo; echo Enter zatvara prozor; read x'; else bash mama-setup.sh; fi"
+& ssh @o -n $target "command -v tmux >/dev/null"
+if ($LASTEXITCODE -eq 0) { Write-Host "Pokrećem postavljanje na serveru. Smiješ zatvoriti ovaj prozor, posao ide dalje; dvoklik te vraća na njega." -ForegroundColor Green }
+else { Write-Host "Pokrećem postavljanje na serveru. Ne zatvaraj ovaj prozor dok ne piše Gotovo, oko sat vremena. Ako se prekine, dvoklik nastavlja." -ForegroundColor Green }
+& ssh @o -t $target "sed -i 's/\r$//' mama-setup.sh; if command -v tmux >/dev/null; then tmux kill-session -t postavljanje 2>/dev/null; tmux new-session -s postavljanje 'bash mama-setup.sh; echo; echo Enter zatvara prozor; read x'; else bash mama-setup.sh; fi"

@@ -20,6 +20,8 @@ mamactl maintenance            # what the night would delete; deletes nothing
 mamactl correction list        # what Jure and mom corrected, and what came of it
 ```
 
+`[!!]` in `mamactl check` names its own fix. What is missing on the server itself is repaired by one line, as often as one likes: `bash ~/mama-video-pipeline/server/deploy/setup.sh`. Jure types it in his own terminal, because it asks for his password; you read `~/mama-setup.log`.
+
 ## Change (say what will happen, wait for his yes)
 ```
 mamactl retry <job> [--from <stage>]

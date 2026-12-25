@@ -1,0 +1,32 @@
+name: USB stick
+# The first hour of the installation (POSTAVLJANJE.md, part 1 a and b): the newest Ubuntu Server 24.04 image, a stick like Rufus makes it,
+# our autoinstall.yaml on it, an empty virtual computer, and the keys Jure presses. Once a month too, because Ubuntu publishes new images.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 2 * *"
+  push:
+    branches: [main]
+    paths: ["server/deploy/autoinstall.yaml", "tests/e2e/usb_stick.py", ".github/workflows/usb-stick.yml"]
+  pull_request:
+    paths: ["server/deploy/autoinstall.yaml", "tests/e2e/usb_stick.py", ".github/workflows/usb-stick.yml"]
+concurrency:
+  group: usb-stick-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  empty-computer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf tesseract-ocr sshpass imagemagick dosfstools rsync > /dev/null
+          sudo chmod 666 /dev/kvm; df -h / /mnt | cat
+      - run: python3 -u tests/e2e/usb_stick.py "$RUNNER_TEMP/stick"
+      - name: The screens he sees
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: screens
+          path: ${{ runner.temp }}/stick/shots
+          retention-days: 7

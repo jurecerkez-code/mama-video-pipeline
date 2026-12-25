@@ -38,6 +38,8 @@ def test_moji_videi_clicked_through_in_light_and_dark():
         assert t["main"] == ["Preuzmi video"] and t["mainChanged"] == ["Pošalji promjene"], "one main button at a time"
         assert "Slušam što govoriš · 2 od 4" in t["waiting"] and "Jure ga gleda" in t["waiting"]
         assert t["ready"] == "Video je gotov!" and t["focus"] == "ready-open"
+        assert t["two"] == ["Videi su gotovi!", "Broj gotovih videa: 2"], "the second part of a series does not hide the first one"
+        assert t["again"] == "NASLOV", "what she has already closed is not counted again"
         assert t["saved"].startswith("Video je spremljen.") and "2026-12-22" in t["saved"]
         assert t["stays"], "another finished video never takes her away from the one she is changing"
         assert t["back"] == "Zatvori", "without the camera there is nothing to go back to"

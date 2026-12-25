@@ -34,6 +34,9 @@
       toast(fresh.length > 1 ? 'Gotovi su novi videi. Čekaju te u Mojim videima.' : 'Gotov je video: ' + fresh[0].title + '. Čeka te u Mojim videima.');
       return;
     }
+    if (p.was_open && current() === 'ready') {      // she was away while the parts of a series came one by one: all of them count
+      return ready([...st.fresh.filter(v => !fresh.some(x => x.id === v.id)), ...fresh]);
+    }
     ready(fresh);
   }
 

@@ -18,7 +18,12 @@ def main():
         print(f"YuNet -> {yunet}", flush=True)
         urlretrieve("https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/"
                     "face_detection_yunet/face_detection_yunet_2023mar.onnx", yunet)
-    model = os.environ.get("WHISPER_MODEL", "large-v3")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from pipeline import config
+    model = os.environ.get("WHISPER_MODEL") or config.load().get("WHISPER_MODEL") or "large-v3"
+    if Path(model).is_dir():        # the Croatian one came along from the Windows laptop: no 3 GB for one that nobody asks
+        print(f"Model ready: {model}  YuNet ready: {yunet}")
+        return 0
     if model == "5roop/whisper-large-v3-ParlaSpeech-HR":
         print(f"{model} is a Transformers model, not a faster-whisper local model. "
               "Convert it on the build machine (16 GB RAM), or copy its folder to the host. "

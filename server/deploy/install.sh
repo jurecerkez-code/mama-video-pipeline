@@ -190,7 +190,12 @@ systemctl enable mama-inbox mama-worker
 systemctl restart mama-inbox mama-worker
 systemctl enable --now mama-maintenance.timer mama-health.timer mama-update.timer mama-selftest.timer
 # Without the real settings: with them the tests wrote 17 Telegrams to Jure and asked the live model (24 Dec 2026)
-env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 MAMA_ENV=/nonexistent "$VENV/bin/python" -m pytest -q -p no:cacheprovider "$ROOT/tests"
+if ! env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 MAMA_ENV=/nonexistent "$VENV/bin/python" -m pytest -q -p no:cacheprovider "$ROOT/tests"; then
+    # At night this sends the server back to the version before. In setup.sh there is no version before, and `mamactl check`, which
+    # really uses every part, says what works.
+    [[ -n "${MAMA_BY_HAND:-}" ]] || exit 1
+    echo "!! Neki testovi nisu prošli. Postavljanje ide dalje, a agentu pokaži ovaj dio zapisa."
+fi
 # A service is "activating" for a moment after start; wait for it, and show why when it does not come up.
 for svc in mama-inbox mama-worker; do
     for _ in $(seq 1 20); do

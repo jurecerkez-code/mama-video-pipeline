@@ -168,6 +168,19 @@ def test_a_word_file_becomes_plain_text_next_to_it(tmp_path: Path):
     assert (pril / "skripta.txt").read_text(encoding="utf-8").startswith("Kokosovo ulje je mast.")
 
 
+def test_amounts_in_a_word_table_and_after_a_line_break_keep_their_distance(tmp_path: Path):
+    """Her recipes are lists of amounts; "250 g heljde100 g oraha" is read as another amount."""
+    import zipfile
+    cell = lambda t: f"<w:tc><w:tcPr/><w:p><w:r><w:t>{t}</w:t></w:r></w:p></w:tc>"
+    (tmp_path / "prilozi").mkdir()
+    with zipfile.ZipFile(tmp_path / "prilozi" / "kolač.docx", "w") as z:
+        z.writestr("word/document.xml", "<w:document><w:p><w:pPr><w:tabs><w:tab w:val='left' w:pos='720'/></w:tabs></w:pPr><w:r><w:t>250 g heljde</w:t><w:br/>"
+                   "<w:t>100 g oraha &amp; badema</w:t></w:r></w:p><w:p><w:del><w:r><w:delText xml:space='preserve'>3 jaja</w:delText></w:r></w:del>"
+                   f"<w:ins><w:r><w:t>4 jaja</w:t></w:r></w:ins></w:p><w:tbl><w:tr>{cell('med')}{cell('2 žlice')}</w:tr><w:tr>{cell('voda')}{cell('1 dl')}</w:tr></w:tbl></w:document>")
+    lines = stages.attachments_text(tmp_path)[0].splitlines()
+    assert [x.strip() for x in lines] == ["250 g heljde", "100 g oraha & badema", "4 jaja", "med\t2 žlice", "voda\t1 dl"]
+
+
 def fake_hermes(monkeypatch, job, seen, does=lambda: None):
     import subprocess as sp
 

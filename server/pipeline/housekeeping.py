@@ -313,18 +313,23 @@ def smart(data: Path | None = None) -> str:
     return "; ".join(out)
 
 
+ROOT = Path(__file__).resolve().parents[2]
+# One remedy for whatever is missing: what sets a computer up also repairs it, and does it again as often as one likes.
+REPAIR = "dvoklik na tools\\update_laptop.cmd" if os.name == "nt" else f"pokreni: bash {ROOT}/server/deploy/setup.sh"
+
+
 def extras_state(env: dict) -> str:
     """The two helpers that switch themselves off quietly when something is missing (E21, E22): say so once a week."""
     from . import stages
     off = []
     if (env.get("MAMA_GRAPHICS") or "1") != "0":
-        gfx = Path(__file__).resolve().parents[1] / "graphics" / "gfx.py"
+        gfx = ROOT / "server" / "graphics" / "gfx.py"
         if "graphics: ok" not in _run([stages.editor_python(), str(gfx), "doctor"], timeout=120):
-            off.append("grafike (python server/graphics/gfx.py install)")
+            off.append("grafike")
     if (env.get("MAMA_MIRROR") or "1") != "0":
         if "ok" not in _run([stages.editor_python(), "-c", "from rapidocr_onnxruntime import RapidOCR; print('ok')"], timeout=60):
-            off.append("provjera zrcalne slike (pip install --no-deps -r server/editor/requirements-nodeps.txt)")
-    return "NE RADE, videi idu bez toga: " + "; ".join(off) if off else "grafike i provjera zrcalne slike rade"
+            off.append("provjera zrcalne slike")
+    return f"NE RADE {' i '.join(off)}, videi dotad idu bez toga; {REPAIR}" if off else "grafike i provjera zrcalne slike rade"
 
 
 SMALL = ("corrections.jsonl", "known_words.txt", "cameras.json", "mode")       # what the server learned; everything else can be made again

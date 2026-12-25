@@ -11,6 +11,20 @@ Svaki dio servera se stvarno upotrijebi jednom: model, Hermes, mail, grafike, se
 
 **Snimke su sigurne u svakom od ovih slučajeva.** Ostaju na kameri i na maminom laptopu dok ih server ne potvrdi.
 
+## Postavljanje servera je stalo
+
+Lijek je uvijek isti: popravi ono što piše i ponovi dvoklik na `tools\novi_server.cmd`. Nastavi gdje je stalo, a napravljeno preskoči.
+
+| Piše | Što napraviti |
+|---|---|
+| "Spajanje na ... nije uspjelo" | je li server upaljen i na istom internetu kao tvoj laptop, i je li adresa ona s njegovog ekrana (na serveru: `hostname -I`) |
+| "Na toj adresi je prije bio drugi server" | ako si Ubuntu upravo ponovno instalirao, upiši DA |
+| "Premalo mjesta" ili "Premalo memorije" | to računalo je preslabo: 16 GB memorije, najmanje 8, i 30 GB slobodno |
+| "Stalo je na koraku ..." | najčešće je pukao internet usred skidanja. Ponovi dvoklik |
+| "Google ne prima prijavu za mail" | nova lozinka za aplikacije na [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), upiši je u postavke (dvoklik ih otvori ako nedostaju, inače `%LOCALAPPDATA%\mama-pipeline\.env`) |
+| `[!!]` na popisu na kraju | iza njega piše što napraviti |
+| dvaput stane na istom mjestu | na serveru `cd ~/mama-video-pipeline && hermes`, pa mu reci: "Postavljanje je stalo, pogledaj ~/mama-setup.log i objasni mi." |
+
 ## Mama javi da nešto ne ide
 
 | Mama kaže | Što je | Što napraviti |

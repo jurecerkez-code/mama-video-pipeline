@@ -1,14 +1,15 @@
 name: Double clicks
 # What Jure double clicks on his Windows laptop on the day the server is set up, in the PowerShell that Windows has: the settings, the
 # music and the speech model travel to a server over SSH, the password is asked once, and afterwards the trial server here ends.
-# The server is this same machine: the SSH server of Windows with Git's bash. setup.sh itself runs in "Server install".
+# The server is this same machine: the SSH server of Windows with Git's bash. What setup.sh does then is tried in "Server install",
+# from-nothing.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["tools/*.ps1", "tools/*.cmd", ".github/workflows/double-clicks.yml"]
+    paths: ["server/deploy/*.ps1", "tools/*.cmd", ".github/workflows/double-clicks.yml"]
   pull_request:
-    paths: ["tools/*.ps1", "tools/*.cmd", ".github/workflows/double-clicks.yml"]
+    paths: ["server/deploy/*.ps1", "tools/*.cmd", ".github/workflows/double-clicks.yml"]
 concurrency:
   group: double-clicks-${{ github.ref }}
   cancel-in-progress: true
@@ -49,6 +50,17 @@ jobs:
           echo.| tools\novi_server.cmd > drugi.txt 2>&1
           type drugi.txt
           findstr /C:"SETUP RADI" drugi.txt >nul || exit /b 1
+      - name: Ubuntu was installed again at the same address, so ssh refuses it. He is asked once, and only his DA goes on
+        shell: cmd
+        run: |
+          powershell -Command "Stop-Service sshd; Remove-Item C:\ProgramData\ssh\ssh_host_*; Start-Service sshd; Start-Sleep 3"
+          (echo.& echo ne)| tools\novi_server.cmd > treci.txt 2>&1
+          type treci.txt
+          findstr /C:"prije bio drugi server" treci.txt >nul || exit /b 1
+          findstr /C:"SETUP RADI" treci.txt >nul && (echo sent without his yes & exit /b 1)
+          (echo.& echo DA)| tools\novi_server.cmd > cetvrti.txt 2>&1
+          type cetvrti.txt
+          findstr /C:"SETUP RADI" cetvrti.txt >nul || exit /b 1
       - name: The trial server on his laptop ends, and only what is ours goes
         shell: powershell
         run: |

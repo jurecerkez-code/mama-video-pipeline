@@ -52,6 +52,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.evaluate(() => window.app.openVideos({ fresh: [{ id: 'J1', title: 'NASLOV', version: 1 }], camera: false, was_open: false }));
     await p.waitForSelector('#ready.on'); r.ready = await p.$eval('#ready-h', e => e.textContent);
     r.focus = await p.evaluate(() => document.activeElement.id);
+    const more = (id, title, was_open) => p.evaluate(f => window.app.openVideos(f), { fresh: [{ id, title, version: 1 }], camera: false, was_open });
+    await more('J2', 'DRUGI', true); r.two = await p.$$eval('#ready-h, #ready-lead', x => x.map(e => e.textContent));
+    await more('J1', 'NASLOV', false); r.again = await p.$eval('#ready-lead', e => e.textContent);      // she closed it in between
     await p.click('#ready-open'); await p.waitForSelector('#video.on');
     await p.click('#download'); await p.waitForSelector('#saved button');
     r.saved = await p.$eval('#saved p', e => e.textContent);

@@ -258,13 +258,17 @@ def read_first(kind: str, corrections: bool) -> list[str]:
 
 
 def docx_text(path: Path) -> str:
-    """The text of a .docx without python-docx: it is a zip and the prose is in word/document.xml."""
+    """The text of a .docx without python-docx: it is a zip and the prose is in word/document.xml. A line break and the next cell of
+    a table keep their distance, or Hermes reads "250 g heljde100 g oraha"; what she crossed out with tracked changes is not text."""
+    import html
     import re
     import zipfile
     with zipfile.ZipFile(path) as z:
         xml = z.read("word/document.xml").decode("utf-8", "ignore")
-    xml = re.sub(r"</w:p>", "\n", xml)
-    return re.sub(r"<[^>]+>", "", xml).strip()
+    xml = re.sub(r"<(w:delText|w:instrText|mc:Fallback)\b.*?</\1>", "", xml, flags=re.S)
+    xml = re.sub(r"</w:p>\s*</w:tc>|<w:tab\s*/>", "\t", xml)
+    xml = re.sub(r"</w:p>|</w:tr>|<w:(?:br|cr)\b[^>]*>", "\n", xml)
+    return html.unescape(re.sub(r"<[^>]+>", "", xml)).strip()
 
 
 def plain_text(raw: bytes) -> str:

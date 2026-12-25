@@ -165,8 +165,8 @@ class Here(Server):
     def read(self, rel: str) -> bytes:
         return (self.data / rel).read_bytes()
 
-    def mb(self) -> float:
-        return sum(p.stat().st_size for p in self.data.rglob("*") if p.is_file()) / 1e6
+    def mb(self, rel: str = ".") -> float:
+        return sum(p.stat().st_size for p in (self.data / rel).rglob("*") if p.is_file()) / 1e6
 
     def tail(self, name: str, n: int = 40) -> str:
         p = self.work / f"{name}.log"
@@ -211,8 +211,8 @@ class Machine(Server):
     def read(self, rel: str) -> bytes:
         return subprocess.run(["docker", "exec", self.name, "cat", f"/data/{rel}"], capture_output=True).stdout
 
-    def mb(self) -> float:
-        return int(self.sh("du -sk /data").stdout.split()[0]) / 1e3
+    def mb(self, rel: str = ".") -> float:
+        return int((self.sh(f"du -sk /data/{rel} 2>/dev/null").stdout.split() or ["0"])[0]) / 1e3
 
     def tail(self, name: str, n: int = 40) -> str:
         return self.sh(f"journalctl -u mama-{name} -n {n} --no-pager", "root").stdout

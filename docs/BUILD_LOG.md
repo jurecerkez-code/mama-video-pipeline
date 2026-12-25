@@ -598,7 +598,7 @@ Not proven: a real mail (needs the Gmail app password), Pocket 3, the real serve
 | Found only by going the whole way | Now |
 |---|---|
 | A video from a package that went out later never opened her window | the sender wakes the window (`pending.PendingSender.on_sent`) |
-| Her whole program could freeze for good a moment after its window came to the front: no camera, no new video, no word in the log, until the laptop was restarted (one Windows run in four; made on purpose, twice out of two) | the window's own thread does it (`ui.Api._on_top`, FACTS W11), and `window_stress.py` calls it 370 times on every change of the client |
+| Her whole program could freeze for good a moment after its window came to the front: no camera, no new video, no word in the log, until the laptop was restarted (one Windows run in four; made on purpose, twice out of two) | the window's own thread does it (`ui.Api._on_top`, FACTS W11), and `window_stress.py` calls it for 40 s on every change of the client (370 times in 90 s stood the trial) |
 | Her program looked while the mail of a new version was still going out, wrote it down as shown, and never called her for it (seen on Windows; the longer a mail of 25 MB takes, the more often) | only a finished version is remembered (`videos.new_versions`) |
 | Two questions at the same moment met on one database connection of the inbox and got each other's answers: an error, or "unknown device", which her program shows as "Ovaj laptop nije spojen na server" (one Windows run; in a flood of 1500 questions 272 went wrong, now none) | a connection for every thread (`db.PerThread`) |
 | A recording nobody can open was tried three times over ten minutes | held at once, and Jure reads which file |
@@ -612,3 +612,20 @@ Not proven: a real mail (needs the Gmail app password), Pocket 3, the real serve
 | Every update left 340 MB of its tests in `/tmp`, three times over | the folders of tests that passed go at once (`pytest.ini`) |
 | The day of the installation: a password copied from Google has spaces that are not plain ones, and the mail died on them; settings saved by Notepad may begin with a mark that hides the first one; a wrong password looked like a server that is off | all three are read right or said plainly, and GitHub does Jure's two double clicks on a real Windows (`double-clicks.yml`) |
 | Her program had the grey icon of the tool that packs it, on the desktop and in the taskbar | the green apple of her logo |
+| The whole path knew only "Jedan video". With "Recept" and "Serijal" in it: she is away while the parts of a series come one by one, and the window said "Video je gotov!" with the last of them, as if the others were not there | it counts them all: "Videi su gotovi!" (`videos.js`) |
+| In a recipe from Word a line break or the next cell of a table left no space: "250 g heljde100 g oraha" is another amount | they keep their distance (`stages.docx_text`) |
+
+Then somebody who knew nothing was put in front of an empty computer with only this repository and Jure's one sentence, "Ti si novi laptop i trebaš postati mamin server. Pročitaj AGENTS.md i postavi se." (a fresh agent, 25 Dec). It read everything and said what would have stopped him or Jure:
+
+| What it ran into | Now |
+|---|---|
+| AGENTS gave Jure one line to type, and the line cannot finish: the settings and the music are only on his Windows laptop | the double click there is the one way in, and `setup.sh --check` ends with it, this computer's address included |
+| Too little memory or disk was said only after his password, and `--check` did not say it at all | both say it at once |
+| `secrets.sh` asked for six values by their English names | nothing is typed on the server: what is missing is named, and the double click opens the file |
+| After an error the closed window left its old session behind, and the next double click only came back to the old error | it starts again; to a run that still works it comes back and sends nothing |
+| Ubuntu installed twice at one address: ssh refuses it, and the script asked whether the password was right | it says so, asks once, and goes on |
+| Two runs at once, a script replaced while it runs, an error that ends in English with no next step | one lock, one block, and "Stalo je na koraku ..." with what to do |
+| One failed test would have stopped the installation itself, where there is no version to go back to | only the nightly update goes back; on the first day `mamactl check` decides |
+| `mamactl check` named four different repairs with paths that work from one folder only | one remedy: `setup.sh`, which also repairs |
+| The Croatian speech model came along, and 3 GB of another one were downloaded that nobody would have asked | not downloaded (`prefetch.py`) |
+| "Novi server iz ničega" on GitHub never ran `setup.sh` itself | it does now, with the real installers, on every change and every Monday (`server-install.yml`, from-nothing) |

@@ -22,6 +22,9 @@ HIGH = [860 + 110 * i for i in range(8)]
 SENTENCES = ["Zašto smo umorni poslije ručka?", "Kad pojedemo puno bijelog kruha, šećer u krvi naglo naraste.",
              "Zato prvo pojedite povrće, zatim meso, a kruh ostavite za kraj.", "Tako ćete imati energije cijeli dan.",
              "Zapamtite, redoslijed je važan."]
+SECOND = ["Koliko vode trebaš popiti?", "Čaša vode prije jela smanji glad.", "Kava i čaj se također broje.",
+          "Zapamtite, žeđ nije isto što i glad."]                  # the other part of a series
+WORDS = [w for s in SENTENCES + SECOND for w in s.split()]         # 64 pairs of tones is all there is
 WORD_S, GAP_S, SENTENCE_S, START_S, END_S = 0.34, 0.09, 0.62, 1.2, 2.4
 
 
@@ -36,19 +39,19 @@ def spoken(sentences=SENTENCES) -> list[dict]:
     return out
 
 
-def tones(word: str, sentences=SENTENCES) -> tuple[int, int]:
-    n = [w for s in sentences for w in s.split()].index(word)
+def tones(word: str) -> tuple[int, int]:
+    n = WORDS.index(word)
     return LOW[n % 8], HIGH[n // 8 % 8]
 
 
-def write_voice(path: Path, words: list[dict], sentences=SENTENCES) -> float:
+def write_voice(path: Path, words: list[dict]) -> float:
     """The recording: quiet like hers (about -30 LUFS) with the hiss of a room under it. Returns its length."""
     dur = words[-1]["e"] + END_S
     rng = np.random.default_rng(3)
     x = rng.normal(0, 0.0004, int(dur * SR))
     for w in words:
         n = int((w["e"] - w["s"]) * SR)
-        t, (lo, hi) = np.arange(n) / SR, tones(w["w"], sentences)
+        t, (lo, hi) = np.arange(n) / SR, tones(w["w"])
         edge = np.minimum(1, np.minimum(t, t[::-1]) / 0.03)
         i = int(w["s"] * SR)
         x[i:i + n] += edge * (0.055 * np.sin(2 * np.pi * lo * t) + 0.045 * np.sin(2 * np.pi * hi * t))
@@ -106,7 +109,7 @@ def make(folder: Path, when: dt.datetime | None = None, sentences=SENTENCES, tin
     tmp = Path(folder).parent / f"clip-{when:%H%M%S}-{tint}"
     tmp.mkdir(parents=True, exist_ok=True)
     words = spoken(sentences)
-    dur = write_voice(tmp / "voice.wav", words, sentences)
+    dur = write_voice(tmp / "voice.wav", words)
     for i, m in enumerate((0.0, 0.45, 0.9)):
         im = woman(m)
         if tint:

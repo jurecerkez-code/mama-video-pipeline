@@ -16,6 +16,7 @@ cleaned up", features/11_self_healing.feature; decisions D20, D21, D22, D25, D28
 | a series package | clips and work, DAYS after it was divided: its parts hold their own copies |
 | an upload that never ended | UPLOAD_DAYS (14) after its last byte; her laptop still has the clips and would start again |
 | a self test | all but the newest finished one (housekeeping.clean_selftests) |
+| `selftest/`: the clips of one short video of hers, SAMPLE_MB (600) at most | never: every Sunday and after every update a real video is made of them |
 
 Older versions go when she downloads a newer one (versions.keep_newest), the layers of a video that stops go at once
 (housekeeping.drop_layers), and below 15 % of free disk everything that may go in 7 days goes now (housekeeping.guard). A video is never

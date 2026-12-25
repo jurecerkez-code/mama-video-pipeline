@@ -1,5 +1,5 @@
 ﻿# Jure's Windows laptop was the server while everything was built. Once the real one runs, this ends that: two servers would both
-# answer, and the copies of mom's clips here would stay for ever. Started by ugasi_probni_server.cmd. Safe to run again.
+# answer, and the copies of mom's clips here would stay for ever. Started by tools/ugasi_probni_server.cmd. Safe to run again.
 $ErrorActionPreference = "Continue"
 $ours = 'mamactl\.py|inbox_dev\.cmd|uploader_dev\.cmd|mama_uploader|run_uploader\.py'
 

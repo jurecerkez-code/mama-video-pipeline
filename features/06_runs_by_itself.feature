@@ -92,6 +92,6 @@ Feature: Set up once, then it runs by itself
   Scenario: The server laptop sets itself up from the USB stick
     Given an empty laptop, the USB stick from Berlin and a network cable
     When Jure confirms the disk wipe and types his name, user and password
-    And he logs in to GitHub and Tailscale and types the secrets
-    And Hermes runs the bootstrap
-    Then mamactl e2e passes, and passes again after a reboot with the lid closed
+    And he double clicks novi_server.cmd on his Windows laptop, types the address and logs in to Tailscale
+    Then everything else is installed without a question
+    And mamactl check says the server is ready, and says it again after a reboot with the lid closed

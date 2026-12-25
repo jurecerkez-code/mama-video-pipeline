@@ -2,7 +2,7 @@
 # Copy only known pipeline settings into /etc/mama-pipeline/.env. Print key names, never their values.
 #   secrets.sh --from ~/mama.env    the settings of the Windows laptop; next to it may lie mama-music.mp3, the folder mama-whisper
 #                                   (the converted Croatian model) and the folder mama-learned (what the pipeline learned there)
-#   secrets.sh                      asks for what is missing; everything already set on this server stays
+#   secrets.sh                      everything already set on this server stays, only its own address is worked out again
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -45,20 +45,15 @@ if [[ -n "$SOURCE" ]]; then
         if [[ -n "$value" ]]; then VALUES["$key"]="$value"; fi
     done
 fi
-need=(SMTP_USER SMTP_APP_PASSWORD MAIL_JURE NEBIUS_API_KEY LLM_TEXT_MODEL LLM_VISION_MODEL)
-for key in "${need[@]}"; do
-    if [[ -z "${VALUES[$key]:-}" ]]; then
-        if [[ "$CI" -eq 1 ]]; then
-            VALUES["$key"]="ci-test-value"
-        else
-            printf 'Enter %s (not shown): ' "$key" >/dev/tty
-            read -rs value </dev/tty
-            printf '\n' >/dev/tty
-            [[ -n "$value" ]] || { echo "$key cannot be empty" >&2; exit 1; }
-            VALUES["$key"]="$value"
-        fi
-    fi
+missing=()
+for key in SMTP_USER SMTP_APP_PASSWORD MAIL_JURE NEBIUS_API_KEY LLM_TEXT_MODEL LLM_VISION_MODEL; do
+    [[ -z "${VALUES[$key]:-}" ]] || continue
+    if [[ "$CI" -eq 1 ]]; then VALUES["$key"]="ci-test-value"; else missing+=("$key"); fi
 done
+if [[ ${#missing[@]} -gt 0 ]]; then
+    echo "!! U postavkama nedostaje: ${missing[*]}. Na Windows laptopu ponovi dvoklik na tools\\novi_server.cmd, on otvori datoteku u koju se upisuju. Ovdje ništa nije promijenjeno." >&2
+    exit 1
+fi
 # The data folder: from the copied .env, else the one bootstrap was given (CI), else /data.
 DATA="${VALUES[DATA_DIR]:-${DATA_DIR:-/data}}"
 bind="$(tailscale ip -4 2>/dev/null | head -n1 || true)"

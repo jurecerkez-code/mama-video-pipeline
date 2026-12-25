@@ -16,7 +16,7 @@ Koliko traje: server oko 2 sata (tvog posla je 20 minuta, ostalo je čekanje), m
 - [ ] **USB stick** od 8 GB ili više (i on se briše) i **mrežni kabel** do routera.
 - [ ] **Gmail lozinka za aplikacije**, za slanje mailova. Na [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) napravi novu i nazovi je `mama-pipeline`. Radi samo ako je na računu uključena potvrda u dva koraka. Najbolje je napraviti novi Gmail samo za slanje: ta lozinka stoji na serveru i otvara cijeli račun.
 - [ ] **Mamina mail adresa.**
-- [ ] **Postavke na tvom laptopu.** Prvo dvoklik na `tools\update_laptop.cmd`, da na njemu bude zadnja verzija. Onda dvoklik na `tools\novi_server.cmd`. Program sam pogleda jesu li potpune i otvori datoteku ako nešto nedostaje. Kad pita za adresu servera, zasad ga zatvori.
+- [ ] **Postavke na tvom laptopu.** U File Exploreru gore, u traku s adresom, upiši `%USERPROFILE%\mama-video-pipeline\tools`. Prvo dvoklik na `tools\update_laptop.cmd`, da na laptopu bude zadnja verzija. Onda dvoklik na `tools\novi_server.cmd`. Program sam pogleda jesu li postavke potpune i otvori datoteku ako nešto nedostaje. Kad pita za adresu servera, zasad ga zatvori.
 - [ ] **Mamin laptop**, pitaj je preko telefona: Start, upiši `Smart App Control`. Ako piše **Uključeno**, Windows ne pušta programe koje ne poznaje, pa ni naš: isključi ga. Ako ga nema ili piše Isključeno ili Procjena, sve je u redu.
 
 GitHub račun ti ne treba ni na serveru ni na maminom laptopu, repozitorij je javan.
@@ -37,15 +37,15 @@ GitHub račun ti ne treba ni na serveru ni na maminom laptopu, repozitorij je ja
 4. Na jedinom ekranu koji ima pitanja upiši: svoje ime, ime servera **`video-server`**, korisnika `jure` i **dugačku** lozinku. Lozinku odmah spremi. Ako pišeš znakove, pazi: tipkovnica je hrvatska.
 5. Čekaj. Kad se sam ponovno upali, izvadi stick. Na ekranu za prijavu piše **adresa servera**, na primjer `192.168.1.50`.
 
-> Ako ne pita za autoinstall, otvori se obična instalacija. Odaberi: English, tipkovnica Croatian, Ubuntu Server, mreža preko kabela, cijeli disk **bez kvačice na LVM**, ime servera `video-server`, i stavi kvačicu na **Install OpenSSH server**. Sve ostalo samo potvrdi.
+> Ako ne pita za autoinstall, otvori se obična instalacija. Odaberi: English, tipkovnica Croatian, Ubuntu Server, mreža preko kabela, cijeli disk **bez kvačice na LVM**, ime servera `video-server`, i stavi kvačicu na **Install OpenSSH server**. Sve ostalo samo potvrdi. Adresa tada ne piše na ekranu: prijavi se i upiši `hostname -I`, prva je ona koju trebaš.
 
 **c) Sve ostalo (s tvog laptopa, 5 minuta posla i oko sat čekanja)**
 
 Tvoj laptop mora biti na istom internetu kao server. Dvoklik na **`tools\novi_server.cmd`** i upiši `jure@ADRESA` s ekrana servera.
 
-1. Traži lozinku servera dva puta: prvi put da se spoji, drugi put da smije instalirati.
+1. Traži lozinku servera dva puta: prvi put da se spoji, drugi put da smije instalirati. Dok tipkaš, ništa se ne vidi. To je normalno.
 2. Ispiše link za Tailscale. Otvori ga i prijavi se svojim računom.
-3. Dalje radi sam: postavke, glazba, Hermes, programi, model za slušanje. Smiješ zatvoriti prozor, posao ide dalje, a novi dvoklik te vrati na njega.
+3. Dalje radi sam: postavke, glazba, Hermes, programi, model za slušanje. Smiješ zatvoriti prozor, posao ide dalje, a novi dvoklik te vrati na njega. Ako stane, isti dvoklik nastavi gdje je stalo ([popis najčešćih razloga](KAD_ZAPNE.md#postavljanje-servera-je-stalo)).
 4. Na kraju sam provjeri svaki dio i ispiše popis. `[OK]` je u redu, `[!!]` treba popraviti, `[--]` radi i bez toga, ali dobro je znati. Na mail ti stigne proba.
 
 **d) Još tri stvari rukom**
@@ -56,15 +56,23 @@ Tvoj laptop mora biti na istom internetu kao server. Dvoklik na **`tools\novi_se
 
 Poklopac smije biti zatvoren i server ne ide u san. Baterija se sama puni samo do 80 %. Ako na popisu piše "bez ograničenja punjenja", izvadi je ako se može vaditi.
 
-### Radije bi da to vodi Hermes?
+### Radije bi da te kroz to vodi Hermes?
 
-Na novom računalu instaliraj Hermes, preuzmi ovaj repozitorij, u njegovoj mapi pokreni `hermes` i reci:
+Dvoklik iz dijela c) instalira i Hermesa, pa je to najkraći put. Ako ga želiš od prve minute, na novom računalu upiši redom:
+
+```bash
+curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
+git clone https://github.com/jurecerkez-code/mama-video-pipeline.git ~/mama-video-pipeline
+cd ~/mama-video-pipeline && ~/.local/bin/hermes
+```
+
+i reci mu:
 
 ```
 Ti si novi laptop i trebaš postati mamin server. Pročitaj AGENTS.md i postavi se.
 ```
 
-On provjeri što nedostaje, da ti jedan red koji upišeš ti (jer traži tvoju lozinku), i prati do kraja.
+On pogleda što nedostaje, kaže ti koja dva dvoklika napraviš na svom laptopu i što upišeš, prati zapis i objasni ako nešto stane. Lozinku i prijavu na Tailscale upisuješ ti, nikad u razgovor s njim.
 
 ## 2. Mamin laptop
 

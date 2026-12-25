@@ -39,6 +39,7 @@ U načinu `shadow` gotov video prvo vidi Jure i pusti ga mami jednim klikom. Kad
 | starije verzije videa | čim preuzme zadnju |
 | ono iz čega se radi izmjena | 30 dana nakon videa, do tada ga još može mijenjati |
 | neuspjeli pokušaji | 30 dana, a Jure dobije poruku tjedan dana prije |
+| jedna kratka mamina snimka za nedjeljnu probu | ostaje na serveru, najviše 600 MB |
 | **gotovi videi** | **nikad** |
 
 Nijedna snimka se ne briše dok ne postoje barem dvije provjerene kopije ili gotov video. Točna pravila su na jednom mjestu, na vrhu datoteke [retention.py](server/pipeline/retention.py).

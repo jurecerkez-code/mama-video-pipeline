@@ -6,29 +6,27 @@ This repository is the pipeline that turns mom's recordings into finished videos
 
 | You see | This is | Do |
 |---|---|---|
-| Linux, and `/etc/mama-pipeline` exists | **the running server** | section 2 |
-| Linux, no `/etc/mama-pipeline`, and Jure says it is the new laptop, computer or server | **the future server** | section 3 |
+| Linux, and the command `mamactl` exists | **the running server** | section 2 |
+| Linux without `mamactl`, and Jure says it is the new laptop, computer or server | **the future server**, also when an installation stopped half way | section 3 |
 | anything else (Jure's Windows laptop, a cloud sandbox) | a place to work on the code | section 4 |
 
 ## 2. On the server: operate, never change the code
 
-- Everything goes through `mamactl`. `mamactl check` first, then the skill [mama-pipeline-ops](skills/mama-pipeline-ops/SKILL.md) and [KAD_ZAPNE.md](KAD_ZAPNE.md).
+- Everything goes through `mamactl`. `mamactl check` first, then the skill [mama-pipeline-ops](skills/mama-pipeline-ops/SKILL.md) and [KAD_ZAPNE.md](KAD_ZAPNE.md). `[!!]` has to be fixed and says how, `[--]` works without it. One remedy repairs whatever is missing: section 3, step 3.
 - **Never edit, commit or push in this folder, never `git pull`.** The nightly update brings what Jure merged and refuses when it finds local changes. A fix is a pull request made on another computer.
 - **Never read, print, copy or change `/etc/mama-pipeline/.env`.** It holds passwords. When a setting is missing or wrong, tell Jure the name of the setting and the two commands from KAD_ZAPNE.md.
 - Never touch `/data` by hand and never send, release or approve anything to mom without Jure's yes in this conversation.
 
 ## 3. A new computer that should become the server
 
-Everything is in one script, `server/deploy/setup.sh`. It installs what is missing, skips what is there, and ends with a list of `[OK]` and `[!!]`.
+Everything is in one script, `server/deploy/setup.sh`. It installs what is missing, skips what is there, and ends with `mamactl check`. But the settings, the music and the speech model are only on Jure's Windows laptop, and **the double click there that brings them also starts the script.** So:
 
-1. Run `bash server/deploy/setup.sh --check`. It changes nothing and needs no password. Tell Jure in a few lines what is missing.
-2. **You cannot run the installation yourself:** it asks for his sudo password and for a Tailscale login in a browser. Never ask for the password in the chat. Give him this one line to type in a second terminal, and say that it takes about an hour, most of it downloads:
-   `bash ~/mama-video-pipeline/server/deploy/setup.sh`
-   If the settings are not here yet, he first double clicks `tools\novi_server.cmd` on his Windows laptop; that also starts the script.
-3. Follow `~/mama-setup.log` and tell him where it is. When it stops, read the last 30 lines, explain the cause in one sentence, and propose one fix. The fix is always followed by the same line again.
+1. Run `bash server/deploy/setup.sh --check`. It needs no password and changes nothing. Its last lines say what comes next, with the address of this computer.
+2. Tell Jure in a few lines what is missing, and the two double clicks on his Windows laptop, on the same network as this computer: `tools\update_laptop.cmd`, then `tools\novi_server.cmd`, where he types `user@address`. It asks twice for this computer's password (nothing shows while he types) and shows a link to log in to Tailscale. About an hour, most of it downloads. **You cannot do this for him, and never ask for a password in the chat.**
+3. The story is in `~/mama-setup.log` from the moment it starts. Read its last 30 lines when he writes to you; do not wait for the end in one command, yours are cut off after ten minutes. When it stopped: the cause in one sentence, one fix, and then the same double click again. Once the settings are here, this line in his own terminal on this computer does the same: `bash ~/mama-video-pipeline/server/deploy/setup.sh`
 4. It is done when `mamactl check` ends with "Server je spreman". Then he goes on with [POSTAVLJANJE.md](POSTAVLJANJE.md), part 1 d) and part 2.
 
-Facts for this part: Ubuntu Server **24.04** only; x86-64; 16 GB of memory (8 works, slower); a network cable; the repository is public, so no GitHub login.
+Facts for this part: Ubuntu Server **24.04** only; x86-64; 16 GB of memory (8 works, slower); 30 GB free on the disk; a network cable; the repository is public, so no GitHub login.
 
 ## 4. Changing the code
 

@@ -1,6 +1,10 @@
 """The two companies the pipeline talks to, on this computer: Nebius (the model) and Gmail (the mail).
 
-Both only listen on 127.0.0.1. Nothing the test sends leaves the machine and no real key or password is needed."""
+Both only listen on 127.0.0.1. Nothing the test sends leaves the machine and no real key or password is needed.
+
+    python tests/e2e/world.py <folder>     Gmail on port 2525 and Nebius on 9999, for a server that setup.sh makes (server-install.yml);
+                                           the certificate it has to trust is <folder>/mail.crt
+"""
 from __future__ import annotations
 
 import base64
@@ -9,7 +13,9 @@ import re
 import socketserver
 import ssl
 import subprocess
+import sys
 import threading
+import time
 from email import message_from_bytes, policy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -174,3 +180,13 @@ def text_of(letter) -> str:
 
 def video_of(letter) -> bytes:
     return next((a.get_payload(decode=True) for a in letter.iter_attachments()), b"")
+
+
+if __name__ == "__main__":
+    gmail, nebius, seen = Gmail(Path(sys.argv[1]), 2525), Nebius(9999), 0
+    print("ready", flush=True)
+    while True:
+        time.sleep(1)
+        for to, letter in gmail.letters[seen:]:
+            print("mail", to, letter["Subject"], "|", " / ".join(text_of(letter).split("\n"))[:300], flush=True)
+            seen += 1

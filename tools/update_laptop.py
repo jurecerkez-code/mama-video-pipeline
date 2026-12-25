@@ -30,7 +30,9 @@ def main(run=subprocess.run) -> int:
             ok = False
         if not ok:
             bad.append(name)
-    print("\nNIJE USPJELO: " + ", ".join(bad) if bad else "\nSve je spremno. Ponovno pokreni worker da učita novi kod.")
+    print(f"\nNIJE USPJELO: {', '.join(bad)}. Ponovi dvoklik, a ako opet ne uspije, pokaži ovaj prozor agentu.\nNovi server možeš postaviti i bez toga: "
+          "tools\\novi_server.cmd." if bad else "\nSve je spremno, na ovom laptopu je zadnja verzija.\n"
+          "Ako na njemu još radi probni server, uzet će je kad sljedeći put upališ laptop.")
     return 1 if bad else 0
 
 

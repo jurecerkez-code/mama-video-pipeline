@@ -1,0 +1,17 @@
+#!/bin/bash
+# Tailscale for the test of a whole server (server-install.yml): no address until somebody has "logged in", 3 seconds after the link is
+# shown. Its address and name then lead back to this same machine.
+S=/var/lib/tailscale-stand-in ADDRESS=100.101.102.103 NAME=video-server.tail-test.ts.net
+case "$1" in
+  ip) [ -e $S ] && echo $ADDRESS || { echo "no current Tailscale IPs; state: NeedsLogin" >&2; exit 1; } ;;
+  status)
+      if [ -e $S ]; then
+          echo "{\"BackendState\":\"Running\",\"Self\":{\"DNSName\":\"$NAME.\",\"HostName\":\"video-server\"},\"CurrentTailnet\":{\"Name\":\"jure\",\"MagicDNSEnabled\":true}}"
+      else echo '{"BackendState":"NeedsLogin","Self":{"DNSName":""},"CurrentTailnet":null}'; fi ;;
+  up) [ "$(id -u)" = 0 ] || { echo "Access denied: use sudo" >&2; exit 1; }
+      printf '\nTo authenticate, visit:\n\n\thttps://login.tailscale.com/a/proba\n\n'; sleep 3
+      ip addr show dev lo | grep -q $ADDRESS || ip addr add $ADDRESS/32 dev lo
+      grep -q $NAME /etc/hosts || echo "$ADDRESS $NAME" >> /etc/hosts
+      touch $S; echo Success. ;;
+  *) echo "stand in: $*" ;;
+esac
