@@ -1,0 +1,68 @@
+name: Double clicks
+# What Jure double clicks on his Windows laptop on the day the server is set up, in the PowerShell that Windows has: the settings, the
+# music and the speech model travel to a server over SSH, the password is asked once, and afterwards the trial server here ends.
+# The server is this same machine: the SSH server of Windows with Git's bash. setup.sh itself runs in "Server install".
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/*.ps1", "tools/*.cmd", ".github/workflows/double-clicks.yml"]
+  pull_request:
+    paths: ["tools/*.ps1", "tools/*.cmd", ".github/workflows/double-clicks.yml"]
+concurrency:
+  group: double-clicks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: A server to talk to, and the settings of his laptop
+        shell: powershell
+        run: |
+          if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) { Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 }
+          New-Item -Path HKLM:\SOFTWARE\OpenSSH -Force | Out-Null
+          New-ItemProperty -Path HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value "C:\Program Files\Git\bin\bash.exe" -PropertyType String -Force | Out-Null
+          $word = "Aa1-" + [guid]::NewGuid()
+          New-LocalUser jure -Password (ConvertTo-SecureString $word -AsPlainText -Force) | Out-Null
+          Add-LocalGroupMember -Group Users -Member jure -ErrorAction SilentlyContinue
+          Add-LocalGroupMember -Group "OpenSSH Users" -Member jure -ErrorAction SilentlyContinue      # Windows Server 2025 lets only these in
+          Start-Service sshd
+          Set-Content askpass.cmd "@echo $word"
+          $d = "$env:LOCALAPPDATA\mama-pipeline"; New-Item -ItemType Directory -Force "$d\data", "$d\model" | Out-Null
+          Set-Content "$d\leva.mp3" "glazba"; Set-Content "$d\model\model.bin" "model"; Set-Content "$d\data\known_words.txt" "psilijum"
+          @("SMTP_USER=x@gmail.com", "SMTP_APP_PASSWORD=abcd efgh", "MAIL_JURE=j@example.com", "MAIL_MOM=m@example.com", "NEBIUS_API_KEY=k", "LLM_TEXT_MODEL=m",
+            "LLM_VISION_MODEL=m", "MAMA_MUSIC=$d\leva.mp3", "WHISPER_MODEL=$d\model") | Set-Content "$d\.env" -Encoding UTF8
+          [IO.File]::WriteAllText("$pwd\server\deploy\setup.sh", "echo SETUP RADI`ncat ~/mama-music.mp3 ~/mama-learned/known_words.txt ~/mama-whisper/model.bin`ngrep -c = ~/mama.env`n")
+      - name: The first double click, with the server's password
+        shell: cmd
+        run: |
+          set SSH_ASKPASS=%CD%\askpass.cmd
+          set SSH_ASKPASS_REQUIRE=force
+          echo jure@127.0.0.1| tools\novi_server.cmd > prvi.txt 2>&1
+          type prvi.txt
+          for %%w in ("SETUP RADI" glazba psilijum model) do findstr /C:%%w prvi.txt >nul || (echo nema %%w & exit /b 1)
+      - name: The second one asks for no password and remembers the address
+        shell: cmd
+        run: |
+          echo.| tools\novi_server.cmd > drugi.txt 2>&1
+          type drugi.txt
+          findstr /C:"SETUP RADI" drugi.txt >nul || exit /b 1
+      - name: The trial server on his laptop ends, and only what is ours goes
+        shell: powershell
+        run: |
+          $start = [Environment]::GetFolderPath("Startup"); New-Item -ItemType Directory -Force $start | Out-Null
+          $s = New-Object -ComObject WScript.Shell
+          $l = $s.CreateShortcut("$start\Mama server.lnk"); $l.TargetPath = "$pwd\tools\inbox_dev.cmd"; $l.Save()
+          $o = $s.CreateShortcut("$start\Nesto drugo.lnk"); $o.TargetPath = "C:\Windows\notepad.exe"; $o.Save()
+          Set-Content mamactl.py "import time; time.sleep(600)"
+          $p = Start-Process python -ArgumentList "mamactl.py", "worker" -PassThru
+          Start-Sleep 3
+          "DA" | cmd /c "tools\ugasi_probni_server.cmd"
+          if (Test-Path "$start\Mama server.lnk") { throw "it still starts with Windows" }
+          if (-not (Test-Path "$start\Nesto drugo.lnk")) { throw "a shortcut that is not ours is gone" }
+          Start-Sleep 2; if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) { throw "the worker still runs" }
+          $d = "$env:LOCALAPPDATA\mama-pipeline"
+          if (Test-Path "$d\data") { throw "the trial videos are still here" }
+          if (-not (Test-Path "$d\.env")) { throw "the settings are gone" }

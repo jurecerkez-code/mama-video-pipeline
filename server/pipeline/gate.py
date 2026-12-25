@@ -509,9 +509,12 @@ def send_message(env: dict, subject: str, body: str, to: str, attachment: Path |
     size = len(msg.as_bytes())
     # Python counts the socket timeout over the whole upload: allow at least 1 Mbit/s for a 25 MB video (about 34 MB encoded).
     timeout = max(60, size // 125_000)
-    with smtplib.SMTP(env.get("SMTP_HOST", "smtp.gmail.com"), int(env.get("SMTP_PORT") or 587), timeout=timeout) as s:
+    host, password = env.get("SMTP_HOST") or "smtp.gmail.com", env["SMTP_APP_PASSWORD"]
+    if host.endswith("gmail.com"):      # Google shows it in four groups, and copied from there the spaces are not even plain ones
+        password = "".join(password.split())
+    with smtplib.SMTP(host, int(env.get("SMTP_PORT") or 587), timeout=timeout) as s:
         s.starttls(context=ssl.create_default_context())       # without a context Python does not look at the certificate
-        s.login(env["SMTP_USER"], env["SMTP_APP_PASSWORD"])
+        s.login(env["SMTP_USER"], password)
         limit = int(s.esmtp_features.get("size") or 0)  # the server's own limit (RFC 1870 SIZE), FACTS M2
         if limit and size > limit:
             raise RuntimeError(f"poruka ima {size / 1e6:.1f} MB nakon kodiranja, server prima najviše {limit / 1e6:.1f} MB")
