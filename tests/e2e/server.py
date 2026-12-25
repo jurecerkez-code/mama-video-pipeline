@@ -74,7 +74,7 @@ class Server:
             return False
 
     def jobs(self) -> dict[str, str]:
-        rows = [json.loads(x) for x in self.ctl("jobs", "--last", "50").splitlines() if x.startswith("{")]
+        rows = [json.loads(x) for x in self.ctl("jobs", "--json", "--last", "50").splitlines()]
         return {r["id"]: r["state"] for r in reversed(rows)}
 
     def install_line(self) -> str:

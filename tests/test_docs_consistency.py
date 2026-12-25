@@ -43,6 +43,22 @@ def test_port_server_name_and_mail_limit_agree():
         assert "video-server" in read(g), f"{g} must use the name video-server"
 
 
+def test_the_tailscale_policy_he_pastes_is_whole():
+    """He deletes what stands in the JSON editor and pastes this: half of a file would close his whole network."""
+    policy = json.loads(re.sub(r"^\s*//.*$", "", re.search(r"```jsonc\n(.*?)```", read("POSTAVLJANJE.md"), re.S)[1], flags=re.M))
+    assert set(policy) == {"tagOwners", "grants", "ssh"} and set(policy["tagOwners"]) == {"tag:video-server", "tag:mama-laptop"}
+    his, hers = policy["grants"]
+    assert his == {"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]} and hers == {"src": ["tag:mama-laptop"], "dst": ["tag:video-server"], "ip": ["tcp:8787"]}
+
+
+def test_every_state_of_a_job_is_explained():
+    sys.path.insert(0, str(ROOT / "server"))
+    from pipeline.notify import WORDS
+    page = read("KAD_ZAPNE.md")
+    for state in ("held", "failed", "checked", "parts", "received"):
+        assert WORDS[state] in page, f"mamactl jobs says '{WORDS[state]}', and KAD_ZAPNE.md does not say what it means"
+
+
 def test_the_front_page_says_what_retention_does():
     from importlib import util
     sys.path.insert(0, str(ROOT / "server"))

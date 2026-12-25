@@ -35,7 +35,7 @@ jobs:
           Set-Content "$d\leva.mp3" "glazba"; Set-Content "$d\model\model.bin" "model"; Set-Content "$d\data\known_words.txt" "psilijum"
           @("SMTP_USER=x@gmail.com", "SMTP_APP_PASSWORD=abcd efgh", "MAIL_JURE=j@example.com", "MAIL_MOM=m@example.com", "NEBIUS_API_KEY=k", "LLM_TEXT_MODEL=m",
             "LLM_VISION_MODEL=m", "MAMA_MUSIC=$d\leva.mp3", "WHISPER_MODEL=$d\model") | Set-Content "$d\.env" -Encoding UTF8
-          [IO.File]::WriteAllText("$pwd\server\deploy\setup.sh", "echo SETUP RADI`ncat ~/mama-music.mp3 ~/mama-learned/known_words.txt ~/mama-whisper/model.bin`ngrep -c = ~/mama.env`n")
+          [IO.File]::WriteAllText("$pwd\server\deploy\setup.sh", "echo SETUP RADI`ncat ~/mama-music.mp3 ~/mama-learned/known_words.txt ~/mama-whisper/model.bin`ngrep -c = ~/mama.env`ncat ~/mama-server.zip 2>/dev/null; true`n")
       - name: The first double click, with the server's password
         shell: cmd
         run: |
@@ -61,6 +61,18 @@ jobs:
           (echo.& echo DA)| tools\novi_server.cmd > cetvrti.txt 2>&1
           type cetvrti.txt
           findstr /C:"SETUP RADI" cetvrti.txt >nul || exit /b 1
+      - name: The copy of the old server lies in his Downloads. It goes along when he says DA
+        shell: cmd
+        run: |
+          echo stara kopija> %USERPROFILE%\Downloads\mama-server-2026-12-27.zip
+          (echo.& echo.)| tools\novi_server.cmd > peti.txt 2>&1
+          type peti.txt
+          findstr /C:"kopija starog servera" peti.txt >nul || exit /b 1
+          findstr /C:"stara kopija" peti.txt >nul && (echo sent without his yes & exit /b 1)
+          (echo.& echo da)| tools\novi_server.cmd > sesti.txt 2>&1
+          type sesti.txt
+          findstr /C:"stara kopija" sesti.txt >nul || exit /b 1
+          del %USERPROFILE%\Downloads\mama-server-2026-12-27.zip
       - name: The trial server on his laptop ends, and only what is ours goes
         shell: powershell
         run: |

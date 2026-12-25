@@ -412,7 +412,7 @@ def same_picture_as_before(job: Path, cfg: dict) -> bool:
     beginning, the end and the card are the same frames. On 22 Dec the gate passed a video, mom's app changed only its
     title, and the model then refused the untouched card frame it had accepted before (Hermes was sent to repair it)."""
     from . import versions
-    n = versions.latest(job)
+    n = versions.good(job)
     if not n:
         return False
     try:

@@ -137,7 +137,7 @@ def stuck_to_warn(data: Path, con, now: dt.datetime | None = None) -> list[str]:
     """Held and failed jobs that go within WARN_DAYS and that Jure has not been told about."""
     told = warnings(data)
     return [j for j in due(con, STUCK_DAYS - WARN_DAYS, now, ("held", "failed"))
-            if j not in told and not versions.latest(data / "jobs" / j) and (data / "jobs" / j).is_dir()]
+            if j not in told and not versions.good(data / "jobs" / j) and (data / "jobs" / j).is_dir()]
 
 
 def mark_warned(data: Path, ids: list[str], now: dt.datetime | None = None) -> None:
@@ -184,7 +184,7 @@ def _plan(data: Path, con, days: float, now: dt.datetime, archive: Path | None) 
             if idle > days and con.execute("SELECT 1 FROM jobs WHERE package_id=? AND video_index>0", (r["id"],)).fetchone():
                 add("snimke", raw_files(data, r["id"]) + source_files(data, r["id"]))
                 add("ostalo", leftovers(job))
-        elif r["state"] in ("held", "failed") and not versions.latest(job):
+        elif r["state"] in ("held", "failed") and not versions.good(job):
             w = _parse(told.get(r["id"]))
             if idle > STUCK_DAYS and w is not None and now - w > dt.timedelta(days=WARN_DAYS):
                 out.append({"job": r["id"], "what": ["cijeli posao"], "files": [p for p in job.rglob("*") if p.is_file()], "wait": "", "whole": True})

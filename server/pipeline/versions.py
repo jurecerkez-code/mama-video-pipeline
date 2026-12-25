@@ -39,6 +39,18 @@ def latest(job: Path) -> int:
     return n[-1] if n else 0
 
 
+def good(job: Path) -> int:
+    """The newest finished version. A video the gate stopped is kept as a version too, once Jure pins a correction to it, so that the
+    correction has something to point at; mom never sees that one, and it does not keep a stopped job alive (retention.py)."""
+    return max((n for n in numbers(job) if not meta(job, n).get("held")), default=0)
+
+
+def held_back(job: Path, state: str | None) -> bool:
+    """out.mp4 is a video the gate stopped and no version holds yet: only the review page shows it."""
+    out, prev = job / "out.mp4", root(job) / f"v{latest(job)}" / "out.mp4"
+    return state == "held" and out.is_file() and not (prev.is_file() and prev.stat().st_size == out.stat().st_size and _same(prev, out))
+
+
 def meta(job: Path, n: int) -> dict:
     p = root(job) / f"v{n}" / "meta.json"
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"n": n}
@@ -54,10 +66,11 @@ def _place(src: Path, dest: Path) -> None:
         shutil.copy2(src, dest)
 
 
-def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = None) -> int:
+def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = None, held: bool = False) -> int:
     """Keep the current out.mp4 and what made it as the next version. Returns its number.
 
-    Saving the same out.mp4 twice (a repeated submit) returns the existing version instead of a copy."""
+    Saving the same out.mp4 twice (a repeated submit) returns the existing version instead of a copy. A held one that Jure approves
+    after all is an ordinary version from then on."""
     out = job / "out.mp4"
     if not out.exists():
         raise FileNotFoundError(f"{out} does not exist")
@@ -66,6 +79,9 @@ def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = 
         prev = root(job) / f"v{last}" / "out.mp4"
         if prev.exists() and prev.stat().st_size == out.stat().st_size and _same(prev, out):
             (job / "out_hd.mp4").unlink(missing_ok=True)
+            m = meta(job, last)
+            if m.pop("held", False) and not held:
+                (root(job) / f"v{last}" / "meta.json").write_text(json.dumps({**m, "note": note, "by": by}, ensure_ascii=False, indent=1), encoding="utf-8")
             return last
     n = last + 1
     d = root(job) / f"v{n}"
@@ -85,6 +101,7 @@ def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = 
         "feedback": feedback or [],
         "duration": plan.get("duration"),
         "cuts": plan.get("cuts"),
+        **({"held": True} if held else {}),
     }, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmp, d)
     for old in numbers(job)[:-HD_KEEP]:

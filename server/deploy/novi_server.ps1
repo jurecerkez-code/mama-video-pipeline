@@ -56,6 +56,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "Upiši lozinku servera (ne vidi se dok tipkaš). Ovaj laptop je poslije toga više ne treba."
     Get-Content "$key.pub" -Raw | & ssh @o $target "umask 077; mkdir -p ~/.ssh; tr -d '\r' >> ~/.ssh/authorized_keys"
     if ($LASTEXITCODE -ne 0) { Stop-Here "Spajanje na $target nije uspjelo. Je li lozinka točna? Je li server upaljen i na istoj mreži (ili na Tailscaleu)? Pokreni ponovno." }
+    & ssh-keygen -q -R video-server 2>&1 | Out-Null      # a server that stood under this name before was another computer
 }
 
 & ssh @o -n $target "tmux has-session -t postavljanje 2>/dev/null && ! flock -n .mama-setup.lock true"
@@ -82,6 +83,11 @@ if ($learned.Count) {
     & ssh @o -n $target "mkdir -p mama-learned"
     & scp @o -q @learned "${target}:mama-learned/"; Sent "Slanje bilježaka"
 }
+$copy = Get-ChildItem (Join-Path $env:USERPROFILE "Downloads") -Filter "mama-server-*.zip" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+if ($copy) {        # from the Sunday mail: the new server then knows mom's laptop and everything the old one learned
+    Write-Host "U Preuzimanjima je kopija starog servera: $($copy.Name)."
+    if ((Read-Host "Vratiti je na ovaj server? Upiši DA, ili samo Enter ako ne").Trim() -eq "da") { & scp @o -q $copy.FullName "${target}:mama-server.zip"; Sent "Slanje kopije" }
+}
 & scp @o -q (Join-Path $PSScriptRoot "setup.sh") "${target}:mama-setup.sh"; Sent "Slanje skripte"
 & scp @o -q $envFile "${target}:mama.env"; Sent "Slanje postavki"      # last: setup.sh starts with it only when the rest is there
 
@@ -89,3 +95,5 @@ if ($learned.Count) {
 if ($LASTEXITCODE -eq 0) { Write-Host "Pokrećem postavljanje na serveru. Smiješ zatvoriti ovaj prozor, posao ide dalje; dvoklik te vraća na njega." -ForegroundColor Green }
 else { Write-Host "Pokrećem postavljanje na serveru. Ne zatvaraj ovaj prozor dok ne piše Gotovo, oko sat vremena. Ako se prekine, dvoklik nastavlja." -ForegroundColor Green }
 & ssh @o -t $target "sed -i 's/\r$//' mama-setup.sh; if command -v tmux >/dev/null; then tmux kill-session -t postavljanje 2>/dev/null; tmux new-session -s postavljanje 'bash mama-setup.sh; echo; echo Enter zatvara prozor; read x'; else bash mama-setup.sh; fi"
+# over Tailscale it has the name video-server: met once here, so that `ssh jure@video-server` asks nothing later
+& ssh @o -n -o BatchMode=yes "$(($target -split '@')[0])@video-server" true 2>&1 | Out-Null

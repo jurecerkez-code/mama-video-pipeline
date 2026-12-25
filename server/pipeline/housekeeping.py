@@ -203,7 +203,7 @@ def guard(data: Path, con, env: dict, apply: bool = False) -> dict:
 def night(data: Path, con, env: dict, apply: bool = False, now: dt.datetime | None = None, days: float | None = None) -> list[str]:
     """Everything the server does at night, line by line. Each part stands alone: GitHub that does not answer or a file that
     cannot be deleted never keeps the rest from happening. Without apply nothing changes and nobody is told."""
-    from . import clients, notify, retention
+    from . import clients, db, notify, retention
     out: list[str] = []
 
     def tell(text: str) -> bool:
@@ -218,7 +218,7 @@ def night(data: Path, con, env: dict, apply: bool = False, now: dt.datetime | No
 
     def laptops():
         for d in clients.silent(con, now=now):
-            tell(f"mama-pipeline: laptop {d['name']} se nije javio {d['days']} dana ({'zadnje ' + d['reported_at'][:16] if d['reported_at'] else 'nikad'})")
+            tell(f"mama-pipeline: laptop {d['name']} se nije javio {d['days']} dana ({'zadnje ' + db.local(d['reported_at']) if d['reported_at'] else 'nikad'})")
 
     def program():
         if apply:
@@ -357,13 +357,14 @@ def backup(data: Path, dest: Path) -> Path:
 
 
 def restore(data: Path, src: Path) -> list[str]:
-    """On a new, empty server. Refuses when this one already has videos of its own."""
+    """On a new, empty server. Refuses when this one already has videos of its own. The queue goes into the file that is there, not over
+    it: the inbox and the worker keep the one they opened, and the first video after a restore waited for ever (25 Dec 2026)."""
+    import sqlite3
     import zipfile
     from . import db
     con = db.connect(data)
     if con.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]:
         raise RuntimeError("ovaj server već ima svoje videe; kopija se vraća samo na prazan server")
-    con.close()
     with zipfile.ZipFile(src) as z:
         names = [n for n in z.namelist() if n in ("queue.sqlite", *SMALL)]
         if "queue.sqlite" not in names:
@@ -371,7 +372,13 @@ def restore(data: Path, src: Path) -> list[str]:
         for n in names:
             tmp = data / f".{n}.new"
             tmp.write_bytes(z.read(n))
-            os.replace(tmp, data / n)
+            if n != "queue.sqlite":
+                os.replace(tmp, data / n)
+                continue
+            old = sqlite3.connect(tmp)
+            old.backup(con)
+            old.close(), tmp.unlink()
+    con.close()
     con = db.connect(data)              # the videos themselves stayed on the old disk: their lines would lead nowhere
     con.execute("DELETE FROM jobs"), con.execute("DELETE FROM packages"), con.execute("DELETE FROM stage_runs")
     con.commit()
@@ -396,19 +403,20 @@ def key_expiry() -> str:
 def health_text(data: Path, con, root: Path) -> str:
     d = disk(data)
     states = {r["state"]: r["n"] for r in con.execute("SELECT state, COUNT(*) AS n FROM jobs GROUP BY state")}
-    from . import clients
+    from . import clients, db
+    from .notify import WORDS
     pub = clients.latest(data)
     version = _run(["git", "-C", str(root), "describe", "--tags", "--always"]) or "?"
     lines = [
         f"mama-pipeline tjedni izvještaj ({platform.node()})",
         f"disk: {d['free_gb']} GB slobodno od {d['total_gb']} GB ({d['free_pct']} %)",
-        f"poslovi: " + (", ".join(f"{k} {v}" for k, v in sorted(states.items())) or "nijedan"),
+        f"poslovi: " + (", ".join(f"{WORDS.get(k, k)} {v}" for k, v in sorted(states.items())) or "nijedan"),
         f"server: {version}; aplikacija objavljena: {pub['version'] if pub else 'nijedna'}",
     ]
     for dev in clients.devices(con):
         if dev.get("reported_at"):
             lines.append(f"{dev['name']}: verzija {dev.get('client_version')}, čeka {dev.get('pending')}, slobodno {dev.get('free_gb')} GB, "
-                         f"njezine snimke {dev.get('raw_gb') or 0} GB, javio se {dev['reported_at'][:16]}")
+                         f"njezine snimke {dev.get('raw_gb') or 0} GB, javio se {db.local(dev['reported_at'])}")
             lines += [f"  ne može poslati: {x}" for x in dev.get("problems") or []]
     if s := skill_state(root.parent if root.name == "server" else root):
         lines.append(f"Hermesov skill: {s}")

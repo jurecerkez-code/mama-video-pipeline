@@ -88,6 +88,7 @@ def hermes(env: dict) -> tuple[str, str]:
     exe = os.environ.get("MAMA_HERMES") or shutil.which("hermes") or (str(local) if local.exists() else "")
     if not exe:
         return BAD, f"Hermes nije instaliran, video se ne može montirati; {housekeeping.REPAIR}"
+    stages.hermes_key()
     with tempfile.TemporaryDirectory() as tmp:
         q = Path(tmp) / "pitanje.md"
         q.write_text("Answer with the single word RADI. Use no tools.\n", encoding="utf-8")
@@ -141,11 +142,11 @@ def battery() -> tuple[str, str] | None:
 
 
 def laptops(con) -> list[tuple[str, str]]:
-    from . import clients
+    from . import clients, db
     known = [d for d in clients.devices(con) if d["name"] != "selftest"]
     if not known:
         return [(NOTE, "Mamin laptop još nije spojen. Sljedeći korak: mamactl device add mama-laptop")]
-    return [(OK, f"{d['name']}: program {d.get('client_version')}, javio se {d['reported_at'][:16].replace('T', ' ')} UTC") if d.get("reported_at")
+    return [(OK, f"{d['name']}: program {d.get('client_version')}, javio se {db.local(d['reported_at'])}") if d.get("reported_at")
             else (NOTE, f"{d['name']}: dodan, još se nije javio") for d in known]
 
 

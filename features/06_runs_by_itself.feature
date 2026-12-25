@@ -82,11 +82,10 @@ Feature: Set up once, then it runs by itself
 
   @block-3.1 @block-5.1
   Scenario: Each module can be tested without the ones after it
-    Given the fake editor is switched on
-    When a package is uploaded or enqueued
-    Then the job finishes within minutes without starting Hermes
-    And the result is mailed only to Jure and marked as a fake edit
-    And the weekly self test refuses to pass while the fake editor is on
+    Given stand ins for the camera, Tailscale, Gmail, Nebius and Hermes (tests/e2e)
+    When a package is uploaded
+    Then the job finishes within minutes without a model and without a password
+    And no mail leaves the computer it runs on
 
   @manual @block-6.2
   Scenario: The server laptop sets itself up from the USB stick
@@ -95,3 +94,10 @@ Feature: Set up once, then it runs by itself
     And he double clicks novi_server.cmd on his Windows laptop, types the address and logs in to Tailscale
     Then everything else is installed without a question
     And mamactl check says the server is ready, and says it again after a reboot with the lid closed
+
+  @block-6.2 @ops
+  Scenario: A new server takes the place of a broken one
+    Given the newest "kopija servera" from the Sunday mail lies in Jure's Downloads folder
+    When he sets up a new computer with novi_server.cmd and answers DA to bringing the copy back
+    Then the new server knows mom's laptop and everything the old one learned
+    And nothing has to be done on mom's laptop

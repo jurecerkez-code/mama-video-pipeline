@@ -766,7 +766,7 @@ def e2e(data: Path, con, folder: Path, *, kind: str = "single", scripts: list[st
 def open_job(data: Path, job_id: str) -> Path:
     job = data / "jobs" / job_id
     if not (job / "package" / "manifest.json").exists():
-        raise SystemExit(f"no package in {job}")
+        raise SystemExit(f"nema posla {job_id}. Popis: mamactl jobs")
     (job / "work").mkdir(exist_ok=True)
     return job
 
@@ -1126,6 +1126,15 @@ def work_on(job: Path, con) -> None:
 NOTICES_EVERY_S = 300
 
 
+def hermes_key() -> None:
+    """Hermes has its own copy of the Nebius key: a new one from the settings reaches it here."""
+    if os.environ.get("MAMA_HERMES"):       # a stand-in of a test has none, and the real one next to it keeps its own
+        return
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "profile.py"), "--key"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    if r.returncode or r.stdout.strip():
+        print((r.stdout + r.stderr).strip()[-500:], flush=True)
+
+
 def worker(data: Path, con, once: bool = False, every: float = 5) -> None:
     """Advance every job that is not finished yet, one at a time. --once is one pass, used by tests and by hand."""
     import threading
@@ -1140,6 +1149,7 @@ def worker(data: Path, con, once: bool = False, every: float = 5) -> None:
         raise SystemExit(1)   # systemd tries again in 10 s; the lock is free as soon as the other one ends
     BEAT[0] = time.monotonic()
     if not once:
+        hermes_key()
         threading.Thread(target=_pinger, name="healthcheck", daemon=True).start()
     seen, notices = set(), 0.0
     while True:

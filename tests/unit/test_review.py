@@ -222,6 +222,62 @@ def test_comment_seek_and_revise_through_the_page(client):
     assert c.get("/review/..%2Fsecret/data").status_code in (400, 404)
 
 
+@pytest.fixture()
+def held(job: Path, tmp_path: Path, monkeypatch):
+    """The first video of the first day: the gate stopped it."""
+    from fastapi.testclient import TestClient
+    from inbox.app import create_app
+    con = db.connect(tmp_path)
+    con.execute("INSERT INTO packages(id, device, manifest_json, received_at) VALUES('01REV', 'mama-laptop', '{}', '2026-12-05')")
+    con.execute("INSERT INTO jobs(id, package_id, state, mode, created_at) VALUES('01REV', '01REV', 'received', 'auto', '2026-12-05')")
+    con.commit()
+    db.set_state(con, job.name, "held", title="ULJE", hold_reason="riječ koju nijedan rječnik ne zna")
+    c = TestClient(create_app(tmp_path, "auto"))
+    c.get(f"/review/login?code={review.new_code(con)}")
+    c.headers["Authorization"] = f"Bearer {db.add_device(con, 'mama-laptop')}"
+    return c, con
+
+
+def test_jure_watches_a_stopped_video_and_mom_does_not(held, job: Path):
+    c, _con = held
+    d = c.get("/review/01REV/data").json()
+    assert [v["n"] for v in d["versions"]] == [0] and d["versions"][0]["words"][0]["w"] == "Kokosovo" and "rječnik" in d["hold_reason"]
+    assert c.get("/review/01REV/v/0/video").content == b"video one"
+    assert not versions.numbers(job), "looking at it keeps nothing"
+    mine = c.get("/v1/videos").json()["videos"][0]
+    assert mine["version"] == 0 and mine["status"] == "zadrzan"
+
+
+def test_he_sends_a_stopped_video_with_one_click(held, job: Path, monkeypatch):
+    from pipeline import gate
+    c, con = held
+    sent = []
+    monkeypatch.setattr(gate, "mail", lambda j, cfg, env, con=None, to="": sent.append(to) or "mama@example.com")
+    monkeypatch.setenv("MAIL_MOM", "mama@example.com")
+    assert c.post("/review/01REV/approve", json={}).json() == {"ok": True, "to": "mama@example.com"} and sent == ["mama@example.com"]
+    assert db.get_job(con, "01REV")["state"] == "done" and versions.good(job) == 1
+    assert c.get("/v1/videos").json()["videos"][0]["version"] == 1
+    assert c.post("/review/01REV/approve", json={}).status_code == 409
+    assert c.get("/review/01REV/v/0/video").status_code == 404
+
+
+def test_his_correction_on_a_stopped_video_makes_the_next_one(held, job: Path):
+    c, con = held
+    assert c.post("/review/01REV/comments", json={"version": 0, "t": 3, "text": " "}).status_code == 400 and not versions.numbers(job)
+    assert c.post("/review/01REV/comments", json={"version": 0, "t": 10.5, "text": "piše se ulje"}).json()["version"] == 1
+    assert [v["n"] for v in c.get("/review/01REV/data").json()["versions"]] == [1], "the same video is not shown twice"
+    assert versions.good(job) == 0 and c.get("/v1/videos").json()["videos"][0]["version"] == 0, "it still is no video for mom"
+    from pipeline import retention
+    import datetime as dt
+    assert retention.stuck_to_warn(job.parents[1], con, dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=25)) == ["01REV"], "nor one that stays for ever"
+    assert c.post("/review/01REV/revise", json={}).json()["next_version"] == 2
+    stages.write_task(job)
+    assert "piše se ulje" in (job / "task.md").read_text(encoding="utf-8") and "version v2" in (job / "task.md").read_text(encoding="utf-8")
+    db.set_state(con, "01REV", "held")
+    assert versions.save(job, "Jure je odobrio zadržan video", by="jure") == 1 and versions.good(job) == 1, "he may change his mind"
+    assert versions.meta(job, 1)["note"].startswith("Jure je odobrio")
+
+
 def test_the_mailed_link_lasts_a_month_and_opens_more_than_once(tmp_path: Path):
     """Mom reads the mail hours later and often on her phone: a ten minute one time code is a dead link."""
     con = db.connect(tmp_path)

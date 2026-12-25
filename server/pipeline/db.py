@@ -29,6 +29,14 @@ def now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
+def local(when: str | None) -> str:
+    """A moment from the queue, which keeps UTC, the way Jure reads it: by the clock of the server, 25.12. 09:12."""
+    if not when:
+        return "?"
+    t = dt.datetime.fromisoformat(when)
+    return (t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)).astimezone().strftime("%d.%m. %H:%M")
+
+
 # Columns added after the first queue.sqlite files existed; connect() adds them to an older file.
 LATER_COLUMNS = {"jobs": [("attempts", "INTEGER DEFAULT 0"), ("next_try_at", "TEXT")],
                  "review_codes": [("one_time", "INTEGER DEFAULT 1")]}
@@ -92,8 +100,8 @@ def jobs(con: sqlite3.Connection, last: int = 20) -> list[dict]:
     out = []
     for r in rows:
         m = json.loads(r["manifest_json"] or "{}")
-        out.append({"id": r["id"], "state": r["state"], "device": r["device"], "kind": m.get("kind"),
-                    "clips": len(m.get("clips", [])), "created_at": r["created_at"]})
+        out.append({"id": r["id"], "state": r["state"], "title": r["title"], "hold_reason": r["hold_reason"], "device": r["device"],
+                    "kind": m.get("kind"), "clips": len(m.get("clips", [])), "created_at": r["created_at"]})
     return out
 
 

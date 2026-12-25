@@ -131,3 +131,54 @@ def once(ctx):
     c = ctx["client"]
     assert c.get(f"/review/login?code={code}", follow_redirects=False).status_code == 200
     assert type(c)(c.app).get(f"/review/login?code={code}").status_code == 401
+
+
+@given("a job that is held with a finished video")
+def held(ctx, monkeypatch):
+    from pipeline import gate, notify
+    ctx["told"], ctx["mailed"] = [], []
+    monkeypatch.setattr(notify, "telegram", lambda env, text: ctx["told"].append(text) or True)
+    monkeypatch.setattr(gate, "mail", lambda j, cfg, env, con=None, to="": ctx["mailed"].append(to) or to)
+    for k, v in {"REVIEW_BASE_URL": "http://video-server:8787", "MAIL_MOM": "mama@example.com", "MAIL_JURE": "jure@example.com"}.items():
+        monkeypatch.setenv(k, v)
+    ctx["con"].execute("INSERT INTO packages(id, device, manifest_json) VALUES('01ACC', 'mama-laptop', '{}')")
+    ctx["con"].execute("UPDATE jobs SET package_id='01ACC', mode='shadow' WHERE id='01ACC'")
+    ctx["con"].commit()
+    notify.transition(ctx["con"], "01ACC", "held", hold_reason="titl preko lica")
+
+
+@when("Jure opens the link in the message about it")
+def opens(ctx):
+    page(ctx)
+    link = ctx["told"][-1].split("http://video-server:8787")[1]
+    assert ctx["client"].get(link).status_code == 200 and link.endswith("job=01ACC")
+
+
+@then("he reads the reason and watches the video, and mom sees none of it")
+def watches(ctx):
+    c = ctx["client"]
+    d = c.get("/review/01ACC/data").json()
+    assert d["hold_reason"] == "titl preko lica" and c.get(f"/review/01ACC/v/{d['versions'][-1]['n']}/video").content == b"first render"
+    ctx["hers"] = {"Authorization": f"Bearer {db.add_device(ctx['con'], 'mama-laptop')}"}
+    assert c.get("/v1/videos", headers=ctx["hers"]).json()["videos"][0]["version"] == 0
+
+
+@then('"Dobar je, pošalji mami" gives it to mom, in her program and by mail')
+def approves(ctx):
+    assert "Dobar je, pošalji mami" in (ROOT / "server/inbox/review.html").read_text(encoding="utf-8")
+    c = ctx["client"]
+    assert c.post("/review/01ACC/approve", json={}).status_code == 200 and ctx["mailed"] == ["mama@example.com"]
+    v = c.get("/v1/videos", headers=ctx["hers"]).json()["videos"][0]
+    assert v["version"] == 1 and v["status"] == "gotov"
+
+
+@then('a comment with "Napravi novu verziju" sends it back to Hermes with that comment')
+def corrects(ctx):
+    c = ctx["client"]
+    (ctx["job"] / "out.mp4").write_bytes(b"second render")          # the next one is stopped as well
+    db.set_state(ctx["con"], "01ACC", "held")
+    assert c.post("/review/01ACC/comments", json={"version": 0, "t": 10.5, "text": "titl spusti"}).status_code == 200
+    assert c.post("/review/01ACC/revise", json={}).status_code == 200 and db.get_job(ctx["con"], "01ACC")["state"] == "revise"
+    stages.write_task(ctx["job"])
+    assert "titl spusti" in (ctx["job"] / "task.md").read_text(encoding="utf-8")
+    assert c.get("/v1/videos", headers=ctx["hers"]).json()["videos"][0]["version"] == 1, "she still has the good one"

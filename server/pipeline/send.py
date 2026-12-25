@@ -92,6 +92,24 @@ def submit(job: Path, con, env: dict | None = None) -> tuple[int, list[str]]:
     return _post(job, con, cfg, env)
 
 
+def approve(job: Path, con, env: dict) -> str:
+    """Jure watched a video the gate had stopped, and it is good: it becomes a version, mom sees it in her program and gets the mail.
+    Returns who the mail went to, empty when it did not go (then the job waits in `checked`, like any other)."""
+    state = (db.get_job(con, job.name) or {}).get("state")
+    if state != "held" or not (job / "out.mp4").exists():
+        raise ValueError(f"odobriti se može samo zadržan video (stanje: {state})")
+    n = versions.save(job, "Jure je odobrio zadržan video", by="jure")
+    versions.release(job)
+    cfg = json.loads((versions.root(job) / f"v{n}" / "config.json").read_text(encoding="utf-8"))
+    try:
+        to = gate.mail(job, cfg, env, con, to=env.get("MAIL_MOM") or env.get("MAIL_JURE", ""))
+    except (RuntimeError, OSError) as exc:
+        transition(con, job.name, "checked", title=cfg.get("title"), hold_reason=f"mail nije poslan: {exc}"[:500], attempts=0, next_try_at=_next_mail(job))
+        return ""
+    transition(con, job.name, "done", title=cfg.get("title"), hold_reason=None, attempts=0, next_try_at=None)
+    return to
+
+
 MAIL_AGAIN_H = 48       # a mailbox that is full or a password that was changed: Jure has two days
 
 

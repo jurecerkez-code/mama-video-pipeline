@@ -101,10 +101,9 @@ async function load(keep) {
   if (r.status === 401) { document.body.innerHTML = "<p style='padding:24px'>Prijava: na serveru pokreni <code>mamactl review-link</code> i otvori link.</p>"; return; }
   data = await r.json();
   $("title").textContent = data.title || data.job;
-  const busy = ["revise", "hermes", "needs_fix", "received", "prepare", "analyze", "candidates"].includes(data.state);
-  const names = { done: "poslan", checked: "provjeren, mail nije poslan", held: "zadržan", failed: "pao" };
-  $("state").textContent = busy ? "Hermes radi novu verziju…" : (names[data.state] || data.state || "");
-  if (data.state === "held" && data.hold_reason) $("state").textContent += ": " + data.hold_reason;
+  const busy = !["done", "checked", "held", "failed", "parts"].includes(data.state);
+  $("state").textContent = data.state_text + (busy ? "…" : "");
+  if (["held", "failed", "checked"].includes(data.state) && data.hold_reason) $("state").textContent += ": " + data.hold_reason;
   if (!keep || !data.versions.some(v => v.n === cur)) cur = data.versions.length ? data.versions[data.versions.length - 1].n : 0;
   tabs(); show(keep); list();
   clearInterval(poll);
@@ -112,10 +111,10 @@ async function load(keep) {
 }
 
 function tabs() {
-  $("tabs").innerHTML = data.versions.length ? "" : "<span class='note'>Još nema verzije koja je prošla provjere.</span>";
+  $("tabs").innerHTML = data.versions.length ? "" : "<span class='note'>Još nema videa za ovaj posao.</span>";
   for (const v of data.versions) {
     const b = document.createElement("button");
-    b.textContent = "v" + v.n; b.className = v.n === cur ? "on" : "";
+    b.textContent = v.n ? "v" + v.n : "zadržan"; b.className = v.n === cur ? "on" : "";
     b.onclick = () => { cur = v.n; tabs(); show(); list(); };
     $("tabs").appendChild(b);
   }
@@ -126,8 +125,8 @@ function show(keep) {
   if (!v) return;
   const src = `/review/${job}/v/${v.n}/video`;
   if (!keep || !video.src.endsWith(src)) video.src = src;
-  const when = (v.created || "").replace("T", " ").slice(0, 16);
-  $("vnote").textContent = `v${v.n} · ${when} · ${v.note || ""}`;
+  const when = v.created ? new Date(v.created).toLocaleString("hr", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  $("vnote").textContent = [v.n ? "v" + v.n : "", when, v.note].filter(Boolean).join(" · ");
   $("dur").textContent = clock(duration());
   bar(); words();
 }
@@ -168,9 +167,14 @@ function list() {
     if (x) x.onclick = async () => { await fetch(`/review/${job}/comments/${c.id}`, { method: "DELETE" }); load(true); };
     ol.appendChild(li);
   }
-  const open = data.comments.filter(c => c.status === "open").length;
-  const next = (data.versions.length ? data.versions[data.versions.length - 1].n : 0) + 1;
-  $("release").hidden = data.for_mom || !data.versions.length;
+  buttons();
+}
+
+function buttons() {       // what stands in the box counts as one more, also when he does not press Spremi komentar
+  const open = data.comments.filter(c => c.status === "open").length + ($("text").value.trim() && ver() ? 1 : 0);
+  const next = Math.max(0, ...data.versions.map(v => v.n)) + 1, held = data.state === "held" && data.versions.length;
+  $("release").hidden = !held && (data.for_mom || !data.versions.length);
+  $("release").textContent = held ? "Dobar je, pošalji mami" : "Pusti mami";
   $("revise").disabled = !open || !data.can_revise;
   $("revise").textContent = open ? `Napravi v${next} (${open} ${open === 1 ? "ispravak" : open < 5 ? "ispravka" : "ispravaka"})` : "Napravi novu verziju";
 }
@@ -194,27 +198,36 @@ function seekFrom(ev) {
 }
 $("bar").addEventListener("pointerdown", seekFrom);
 $("text").addEventListener("focus", () => { video.pause(); at(); });
+$("text").addEventListener("input", buttons);
 
-$("save").onclick = async () => {
+const save = $("save").onclick = async () => {
   const text = $("text").value.trim();
-  if (!text || !ver()) return;
+  if (!text || !ver()) return true;
+  const first = cur === 0;
   const r = await fetch(`/review/${job}/comments`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ version: cur, t: mark, text }) });
   $("msg").textContent = r.ok ? "Spremljeno." : "Nije spremljeno: " + (await r.json()).detail;
-  if (r.ok) { $("text").value = ""; load(true); }
+  if (r.ok) { $("text").value = ""; await load(!first); }
+  return r.ok;
 };
 
 $("release").onclick = async () => {
-  $("release").disabled = true;
-  const r = await fetch(`/review/${job}/release`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-  if (r.ok) $("release").hidden = true; else $("release").disabled = false;
+  const b = $("release"), held = data.state === "held";
+  b.disabled = true;
+  $("msg").textContent = held ? "Šaljem…" : "";
+  const r = await fetch(`/review/${job}/${held ? "approve" : "release"}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  const j = await r.json();
+  $("msg").textContent = !r.ok ? "Nije uspjelo: " + j.detail : "Gotovo. Mama ga vidi u programu, prozor joj se otvori za minutu.";
+  b.disabled = false;
+  if (r.ok) await load(true);
 };
 
 $("revise").onclick = async () => {
   $("revise").disabled = true;
+  if (!await save()) return;
   const r = await fetch(`/review/${job}/revise`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   const j = await r.json();
-  $("msg").textContent = r.ok ? `Hermes radi v${j.next_version}. Javit ću na Telegramu kad je gotova.` : "Nije krenulo: " + j.detail;
+  $("msg").textContent = r.ok ? `Hermes radi v${j.next_version}. Dobit ćeš mail kad je gotova.` : "Nije krenulo: " + j.detail;
   load(true);
 };
 

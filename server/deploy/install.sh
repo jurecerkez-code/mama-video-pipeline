@@ -25,7 +25,9 @@ run_as() {
         sudo -u "$user" "$@"
     fi
 }
+now() { echo "   $(date +%H:%M)  $*"; }          # half an hour without a word looks like a computer that stands still
 export DEBIAN_FRONTEND=noninteractive
+now "programi iz Ubuntua"
 # Ubuntu's own updater may hold the lock (on the first day it does): wait up to 15 minutes for it
 for _ in $(seq 90); do apt-get update -qq && break; sleep 10; done
 apt-get install -y -qq -o DPkg::Lock::Timeout=900 python3 python3-venv ffmpeg git curl rsync smartmontools hunspell hunspell-hr
@@ -35,6 +37,7 @@ apt-get install -y -qq -o DPkg::Lock::Timeout=900 --no-install-recommends libnss
     echo "WARNING: browser libraries for the graphics are missing"
 "$PYTHON" --version
 ffmpeg -version | sed -n '1p'
+now "Python i montaža"
 if [[ ! -x "$VENV/bin/python" ]]; then
     run_as "$OWNER" "$PYTHON" -m venv "$VENV"
 fi
@@ -43,6 +46,7 @@ run_as "$OWNER" "$VENV/bin/python" -m pip install -q -r "$ROOT/server/requiremen
 run_as "$OWNER" "$VENV/bin/python" -m pip install -q --no-deps -r "$ROOT/server/editor/requirements-nodeps.txt" ||
     echo "WARNING: no text reader; a mirrored recording is not noticed by itself (E21)"
 OWNER_HOME="$(getent passwd "$OWNER" | cut -d: -f6)"
+now "grafike"
 run_as "$OWNER" env HOME="$OWNER_HOME" PYTHONPATH= "$VENV/bin/python" "$ROOT/server/graphics/gfx.py" install ||
     echo "WARNING: no graphics on this machine; videos go out without them (E22)"
 
@@ -189,6 +193,7 @@ systemctl enable mama-inbox mama-worker
 # restart, not only start: after an update the running processes still hold the old code. A job in work continues.
 systemctl restart mama-inbox mama-worker
 systemctl enable --now mama-maintenance.timer mama-health.timer mama-update.timer mama-selftest.timer
+now "testovi, oko 2 minute"
 # Without the real settings: with them the tests wrote 17 Telegrams to Jure and asked the live model (24 Dec 2026)
 if ! env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 MAMA_ENV=/nonexistent "$VENV/bin/python" -m pytest -q -p no:cacheprovider "$ROOT/tests"; then
     # At night this sends the server back to the version before. In setup.sh there is no version before, and `mamactl check`, which

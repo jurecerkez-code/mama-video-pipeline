@@ -55,7 +55,7 @@ jobs:
       - name: Inbox health and queue
         run: |
           PYTHONPATH= python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8787/v1/health').read().decode())"
-          mamactl status
+          mamactl jobs
           mamactl test-mail --to test@example.com || test $? -eq 2
           test "$(systemctl is-active mama-inbox)" = active
           test "$(systemctl is-active mama-worker)" = active
@@ -183,6 +183,15 @@ jobs:
             MAIL_MOM=mama@example.com NEBIUS_BASE_URL=http://127.0.0.1:9999/v1/ NEBIUS_API_KEY=test-key 'LLM_TEXT_MODEL=deepseek-ai/DeepSeek-V4.1-Flash-1017   # note' \
             LLM_VISION_MODEL=deepseek-ai/DeepSeek-V4.1-Flash-1017 'WHISPER_MODEL=C:\Users\jure\models\hr' 'MAMA_MUSIC=C:\Users\jure\leva.mp3' > ~/mama.env
           echo glazba > ~/mama-music.mp3; mkdir ~/mama-whisper ~/mama-learned; echo model > ~/mama-whisper/model.bin; echo psilijum > ~/mama-learned/known_words.txt
+          python3 - <<'PY'        # and the Sunday mail of the server that this one replaces: it knows mom's laptop
+          import sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, "server")
+          from pipeline import db, housekeeping
+          old = Path(tempfile.mkdtemp())
+          (Path.home() / "token.txt").write_text(db.add_device(db.connect(old), "mama-laptop"))
+          housekeeping.backup(old, Path.home() / "mama-server.zip")
+          PY
       - name: The internet breaks in the middle, and it says where it stands and what to do
         run: |
           mkdir broken && printf '#!/bin/sh\necho "curl: (6) Could not resolve host" >&2; exit 6\n' > broken/curl && chmod +x broken/curl
@@ -203,6 +212,8 @@ jobs:
           test ! -d ~/.cache/huggingface/hub/models--Systran--faster-whisper-large-v3       # not 3 GB that nobody asks for
           ~/.local/bin/hermes config get model.provider
           curl -fsS http://video-server.tail-test.ts.net:8787/v1/health
+          curl -fsS -H "Authorization: Bearer $(cat ~/token.txt)" http://video-server.tail-test.ts.net:8787/v1/videos       # no new line to type on her laptop
+          test ! -e ~/mama-server.zip
           mamactl device add mama-laptop
       - name: Once more, the way it repairs a server
         run: |

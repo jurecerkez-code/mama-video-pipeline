@@ -174,3 +174,65 @@ def test_health_says_when_the_installed_skill_drifted(tmp_path):
     assert housekeeping.skill_state(ROOT, [home]) == "isti kao u repou"
     p.write_text(text + "\nextra", encoding="utf-8")
     assert "RAZLIKUJE" in housekeeping.skill_state(ROOT, [home])
+
+
+def test_a_new_model_key_reaches_hermes_when_the_worker_starts(tmp_path, monkeypatch):
+    """KAD_ZAPNE says: write the new key into the settings, restart. Hermes had its own copy and went on with the old one."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mama_profile", ROOT / "tools/profile.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    settings, hermes = tmp_path / "etc" / ".env", tmp_path / "hermes"
+    monkeypatch.setattr(tool, "profile_dir", lambda: hermes / "profiles" / "mama")
+    monkeypatch.setattr(tool, "env_path", lambda: settings)
+    monkeypatch.setattr(sys, "argv", ["profile.py", "--key"])
+    (hermes / "profiles" / "mama").mkdir(parents=True), settings.parent.mkdir()
+    settings.write_text("NEBIUS_API_KEY=novi\n", encoding="utf-8")
+    assert tool.main() == 0 and not (hermes / "profiles" / "mama" / ".env").exists(), "nothing is installed by this"
+    for f in (hermes / "profiles" / "mama" / ".env", hermes / ".env"):
+        f.write_text("# moje\nNEBIUS_API_KEY=stari\nDRUGO=1\n", encoding="utf-8")
+    tool.main()
+    assert (hermes / "profiles" / "mama" / ".env").read_text(encoding="utf-8") == "# moje\nNEBIUS_API_KEY=novi\nDRUGO=1\n"
+    assert "stari" in (hermes / ".env").read_text(encoding="utf-8"), "on Jure's own laptop his Hermes is not ours"
+    settings.write_text("NEBIUS_API_KEY=\n", encoding="utf-8")
+    tool.main()
+    assert "novi" in (hermes / "profiles" / "mama" / ".env").read_text(encoding="utf-8"), "an empty line takes nothing away"
+
+
+def test_the_first_mail_for_mom_has_its_words_from_the_book(monkeypatch, capsys):
+    import mamactl
+    from pipeline import config, gate
+    ux = (ROOT / "docs/UX_COPY_HR.md").read_text(encoding="utf-8")
+    assert mamactl.FIRST_MAIL[0] in ux and mamactl.FIRST_MAIL[1].strip() in ux
+    sent = []
+    monkeypatch.setattr(gate, "send_message", lambda e, subject, body, to, attachment=None: sent.append((subject, to)) or to)
+    monkeypatch.setattr(config, "load", lambda path=None: {"MAIL_MOM": "mama@example.com", "MAIL_JURE": "jure@example.com"})
+    mamactl.main(["test-mail", "--to", "mom"]), mamactl.main(["test-mail"])
+    assert sent == [("Ovdje će ti stizati videi", "mama@example.com"), ("mama-pipeline: probni mail", "jure@example.com")]
+    monkeypatch.setattr(config, "load", lambda path=None: {"MAIL_JURE": "jure@example.com"})
+    with pytest.raises(SystemExit):
+        mamactl.main(["test-mail", "--to", "mom"])
+    assert len(sent) == 2 and "MAIL_MOM" in capsys.readouterr().out
+
+
+def test_the_list_of_jobs_is_for_a_person_and_json_for_a_program(data, capsys, monkeypatch):
+    con = db.connect(data)
+    mamactl.main(["jobs"])
+    assert capsys.readouterr().out == "još nema poslova\n"
+    monkeypatch.setenv("TZ", "Europe/Zagreb")
+    if hasattr(time, "tzset"):
+        time.tzset()
+    for jid, state, title, reason in (("01A", "done", "KOKOSOVO ULJE", None), ("01B", "held", "KRUH", "riječ koju nijedan rječnik ne zna"), ("01C", "render", None, None)):
+        con.execute("INSERT INTO packages(id, manifest_json) VALUES(?, '{}')", (jid,))
+        con.execute("INSERT INTO jobs(id, package_id, state, title, hold_reason, created_at) VALUES(?,?,?,?,?,?)",
+                    (jid, jid, state, title, reason, f"2026-12-25T08:0{'ABC'.index(jid[2])}:00+00:00"))
+    con.commit()
+    mamactl.main(["jobs"])
+    c, b, a = capsys.readouterr().out.splitlines()
+    assert c.split("  ")[0] == ("25.12. 09:02" if hasattr(time, "tzset") else c.split("  ")[0]) and "01C" in c and c.endswith("slažem video")
+    assert "zadržan" in b and b.endswith("riječ koju nijedan rječnik ne zna") and "gotov" in a and a.endswith("KOKOSOVO ULJE")
+    mamactl.main(["jobs", "--json", "--last", "1"])
+    assert json.loads(capsys.readouterr().out)["state"] == "render"
+    monkeypatch.undo()
+    if hasattr(time, "tzset"):
+        time.tzset()

@@ -122,6 +122,11 @@ python3 "$ROOT/tools/profile.py" >/dev/null && helper=1        # with its key fr
 say "6/7  Server (15 do 30 minuta, najviše traje skidanje)"
 sudo --preserve-env=MAMA_ANY_UBUNTU env MAMA_ADMIN_USER="$me" MAMA_BY_HAND=1 bash "$ROOT/server/deploy/bootstrap.sh"
 
+if [[ -f "$HOME/mama-server.zip" ]]; then       # a server that takes the place of another one: his double click found the copy
+    mamactl restore "$HOME/mama-server.zip" 9>&- && echo "   kopija starog servera je vraćena, mamin laptop ga prepoznaje"
+    rm -f "$HOME/mama-server.zip"
+fi
+
 say "7/7  Provjera: svaki dio stvarno upotrijebljen jednom"
 if mamactl check 9>&-; then
     mamactl client sync 9>&- || true

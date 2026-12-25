@@ -90,7 +90,7 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
             row = db.get_job(con, prev["id"]) if con.execute("SELECT 1 FROM jobs WHERE id=?", (prev["id"],)).fetchone() else None
             if row is None:
                 continue
-            if row["state"] in ("held", "failed") and not versions.latest(jobs_dir / prev["id"]):
+            if row["state"] in ("held", "failed") and not versions.good(jobs_dir / prev["id"]):
                 retention.remove(data, con, prev["id"])
                 continue
             return row

@@ -62,7 +62,7 @@ def test_a_decision_nobody_can_read_goes_back_to_hermes_and_then_stops_only_its_
     stages.worker(data, con, once=True)
     assert [a[0] for a in asked] == ["A", "B"] and "nije ispravan" in asked[0][1], "Hermes hears what is wrong, once"
     assert state(con, "A") == "held" and state(con, "B") == "done"
-    assert any("A" in t and "parkiran" in t for t in TOLD)
+    assert any("mamactl show A" in t and "zadržan" in t for t in TOLD)
 
 
 def test_an_error_nobody_thought_of_ends_one_job_and_the_next_one_goes_on(data, monkeypatch):
@@ -76,7 +76,7 @@ def test_an_error_nobody_thought_of_ends_one_job_and_the_next_one_goes_on(data, 
     monkeypatch.setattr(stages, "advance", advance)
     stages.worker(data, con, once=True)
     assert state(con, "A") == "failed" and "nobody thought" in db.get_job(con, "A")["hold_reason"]
-    assert state(con, "B") == "done" and any("posao A je pao" in t for t in TOLD)
+    assert state(con, "B") == "done" and any("mamactl show A" in t and "nije uspio" in t for t in TOLD)
 
 
 def test_a_sleeping_model_costs_nothing_and_the_video_waits(data, monkeypatch):
