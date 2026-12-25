@@ -42,7 +42,8 @@ Python 3.12, `pywebview`, one `MamaUploader.exe` built by GitHub Actions on Wind
 | File | Does |
 |---|---|
 | `detect.py` | looks for the camera every second: a drive with the Pocket 3's folders and names, on its cable or as a card in a reader. The camera on the cable without a drive for 20 s: screen E1 says what to tap |
-| `ui.py` | the window, one instance, every ending of a send with its own screen (E4, E5, E5a, E6) |
+| `ui.py` | the window, every ending of a send with its own screen (E4, E5, E5a, E6). Whatever touches the window itself is said to its own thread ([FACTS W11](FACTS.md#moms-app-window)) |
+| `single.py` | only one copy runs. A click on the icon that it does not take within 90 s means that it stands still: the new one ends it and takes over |
 | `package.py` | copies each clip and reads the copy back (SHA 256). All of it or nothing: what a pulled cable leaves half done is deleted |
 | `upload.py`, `pending.py` | chunks of 1 MB that go on after a drop; packages that wait are sent at start and every 15 minutes, one that the server refuses does not hold up the next |
 | `wipe.py` | empties the camera after the server's receipt, only files whose hash is in it (D2) |
