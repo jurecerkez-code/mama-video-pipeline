@@ -88,7 +88,7 @@ say "2/7  Repozitorij"
 for _ in $(seq 90); do sudo apt-get update -qq && break; echo "   Ubuntu još sam sebe ažurira, čekam"; sleep 10; done
 # tmux: the next double click goes on when its window is closed. openssh-server: how he gets here at all.
 sudo apt-get install -y -qq -o DPkg::Lock::Timeout=900 git curl ca-certificates xz-utils tmux openssh-server >/dev/null
-[[ "$(timedatectl show -p Timezone --value 2>/dev/null)" != *UTC ]] || sudo timedatectl set-timezone Europe/Zagreb      # night is when mom sleeps
+[[ "$(timedatectl show -p Timezone --value 2>/dev/null)" != *UTC ]] || sudo timedatectl set-timezone Europe/Zagreb      # night is when mom sleeps (FACTS U4)
 [[ -d "$ROOT/.git" ]] || git clone --quiet "$REPO" "$ROOT"
 cd "$ROOT"
 if [[ ! -x /usr/local/bin/mamactl && -z "${MAMA_KEEP_CODE:-}" ]]; then        # later the nightly update decides

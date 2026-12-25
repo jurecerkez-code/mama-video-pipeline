@@ -15,7 +15,6 @@ autoinstall:
   locale: en_US.UTF-8
   keyboard:
     layout: hr
-  timezone: Europe/Zagreb
   storage:
     layout:
       name: direct

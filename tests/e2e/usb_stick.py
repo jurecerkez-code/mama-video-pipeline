@@ -1,14 +1,17 @@
-"""POSTAVLJANJE.md, part 1 a) and b), on a virtual computer: the stick Rufus makes, with autoinstall.yaml copied onto it, turns an empty
-computer into the Ubuntu that setup.sh wants. Nobody helps but the keys Jure presses, on the keyboard he has, and the screen is read
-the way he reads it.
+"""POSTAVLJANJE.md, part 1, on one virtual computer: the stick Rufus makes, with autoinstall.yaml copied onto it, turns an empty computer
+into Ubuntu; the double click on Jure's laptop turns that into the server; then the power goes, and it has to work again by itself.
+Nobody helps but the keys he presses, on the keyboard he has, and the screen is read the way he reads it.
 
-    python tests/e2e/usb_stick.py <folder>       Linux with KVM (GitHub's machines have it), qemu, OVMF, tesseract and sshpass; 15 minutes
+    python tests/e2e/usb_stick.py <folder>       Linux with KVM (GitHub's machines have it), qemu, OVMF, tesseract, sshpass, pwsh and
+                                                 pexpect; 20 minutes
 
-What a virtual computer cannot show: the key that opens the choice of the drive on that laptop, and its Wi-Fi.
+What a virtual computer cannot show: the key that opens the choice of the drive on that laptop, its Wi-Fi and its battery. Stand ins, as in
+the whole path: the login to Tailscale, Gmail and Nebius.
 """
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import shutil
 import socket
@@ -75,7 +78,7 @@ class Laptop:
         shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd", work / "vars.fd")
         self.sock = work / "monitor"
         self.proc = subprocess.Popen([
-            "qemu-system-x86_64", "-machine", "q35,accel=kvm:tcg", "-cpu", "max", "-smp", "4", "-m", "6000", "-display", "none", "-vga", "std",
+            "qemu-system-x86_64", "-machine", "q35,accel=kvm:tcg", "-cpu", "max", "-smp", "4", "-m", "8192", "-display", "none", "-vga", "std",
             "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd", "-drive", f"if=pflash,format=raw,file={work / 'vars.fd'}",
             "-drive", f"if=none,id=disk,format=qcow2,file={work / 'disk.qcow2'}", "-device", "nvme,drive=disk,serial=laptop",
             "-drive", f"if=none,id=old,format=raw,file={work / 'old.img'}", "-device", "ide-hd,drive=old,rotation_rate=7200",
@@ -132,9 +135,71 @@ class Laptop:
         self.press(*(SHIFT.get(c) or swap.get(c.lower(), c.lower()) if not c.isupper() else "shift-" + swap.get(c.lower(), c.lower()) for c in text))
 
 
-def ssh(line: str) -> str:
-    return subprocess.run(["sshpass", "-p", PASSWORD, "ssh", "-p", "2222", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o",
-                           "ConnectTimeout=10", "-o", "LogLevel=ERROR", "jure@127.0.0.1", line], capture_output=True, text=True).stdout
+HOST = ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=10", "-o", "LogLevel=ERROR"]
+
+
+def ssh(line: str, seconds: int = 300, **kw) -> str:
+    try:
+        return subprocess.run(["sshpass", "-p", PASSWORD, "ssh", "-p", "2222", *HOST, "jure@127.0.0.1", line], capture_output=True, text=not kw, timeout=seconds, **kw).stdout
+    except subprocess.TimeoutExpired:
+        return ""
+
+
+def wait(what: str, ask, seconds: float):
+    end = time.monotonic() + seconds
+    while not (got := ask()):
+        if time.monotonic() > end:
+            raise SystemExit(f"waited {seconds:.0f} s for: {what}")
+        time.sleep(5)
+    print(what, flush=True)
+    return got
+
+
+COMPANIES = """setsid nohup python3 ~/mama-video-pipeline/tests/e2e/world.py ~/companies > ~/companies.log 2>&1 < /dev/null &
+for _ in $(seq 20); do grep -q ready ~/companies.log && break; sleep 1; done"""
+SETTINGS = {"SMTP_HOST": "localhost", "SMTP_PORT": "2525", "SMTP_USER": "jure@example.com", "SMTP_APP_PASSWORD": "abcd efgh ijkl mnop", "MAIL_JURE": "jure@example.com",
+            "MAIL_MOM": "mama@example.com", "NEBIUS_BASE_URL": "http://127.0.0.1:9999/v1/", "NEBIUS_API_KEY": "test-key",
+            "LLM_TEXT_MODEL": "deepseek-ai/DeepSeek-V4.1-Flash-1017", "LLM_VISION_MODEL": "deepseek-ai/DeepSeek-V4.1-Flash-1017"}
+
+
+def double_click(work: Path) -> None:
+    """tools/novi_server.cmd as it is, with his settings and his answers. Its server gets this code as the newest version on "GitHub"."""
+    import pexpect
+    run("git", "-C", ROOT, "bundle", "create", "-q", work / "code.bundle", "HEAD")
+    ssh("cat > code.bundle", input=(work / "code.bundle").read_bytes())
+    print(ssh(f"""git init -q --bare origin.git && git -C origin.git fetch -q ~/code.bundle HEAD:refs/heads/main && git -C origin.git tag server-v99.0.0 main
+        git -C origin.git symbolic-ref HEAD refs/heads/main && git clone -q origin.git mama-video-pipeline && rm code.bundle
+        echo '{PASSWORD}' | sudo -S install -m 0755 mama-video-pipeline/tests/e2e/stand_ins/tailscale /usr/bin/tailscale 2>/dev/null
+        {COMPANIES}
+        sudo cp companies/mail.crt /usr/local/share/ca-certificates/mama-mail.crt && sudo update-ca-certificates 2>&1 | tail -1; sudo -k; git -C mama-video-pipeline log --oneline -1"""))
+    his = work / "laptop"
+    (his / "mama-pipeline" / "data").mkdir(parents=True), (his / ".ssh").mkdir()
+    (his / "leva.mp3").write_bytes(b"glazba")
+    (his / "model").mkdir(), (his / "model" / "model.bin").write_bytes(b"model")
+    (his / "mama-pipeline" / "data" / "known_words.txt").write_text("psilijum\n", encoding="utf-8")
+    (his / "mama-pipeline" / ".env").write_text("".join(f"{k}={v}\n" for k, v in {**SETTINGS, "MAMA_MUSIC": his / "leva.mp3", "WHISPER_MODEL": his / "model"}.items()), encoding="utf-8")
+    run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", his / ".ssh" / "id_ed25519")
+    config = Path.home() / ".ssh" / "config"                 # his server answers on port 22, the virtual one behind 2222
+    config.parent.mkdir(mode=0o700, exist_ok=True)
+    config.write_text("Host novi-server\n  HostName 127.0.0.1\n  Port 2222\n", encoding="utf-8")
+    p = pexpect.spawn("pwsh", ["-NoProfile", "-File", str(ROOT / "server/deploy/novi_server.ps1")], encoding="utf-8", timeout=1800, dimensions=(50, 160),
+                      env={**os.environ, "LOCALAPPDATA": str(his), "USERPROFILE": str(his), "TERM": "xterm"})
+    p.logfile_read = open(work / "shots" / "double-click.txt", "w", encoding="utf-8")
+    p.expect("Korisnik i adresa servera")
+    p.sendline("jure@novi-server")
+    p.expect("password:")                                    # the server's, to get in at all
+    p.sendline(PASSWORD)
+    p.expect("Lozinka za jure:")                             # once more, to install
+    p.sendline(PASSWORD)
+    if p.expect([r"Gotovo\. Ovaj server je spreman", "nije spreman", "Stalo je", pexpect.EOF]):
+        raise SystemExit(f"the double click did not end with a server: {p.before[-3000:]}")
+    p.expect("Enter zatvara prozor")
+    p.sendline("")
+    p.expect(pexpect.EOF, timeout=30)
+    print("the double click ended with: Ovaj server je spreman", flush=True)
+
+
+ALIVE = "systemctl is-active mama-inbox mama-worker; curl -fsS -m 5 http://video-server.tail-test.ts.net:8787/v1/health"
 
 
 def main() -> int:
@@ -160,20 +225,23 @@ def main() -> int:
             pc.press("ret")
             time.sleep(20)
         print(pc.screen())
-        end = time.monotonic() + 180
-        while not (got := ssh("cloud-init status --wait >/dev/null; hostname; id -Gn; lsblk -o NAME,ROTA,SIZE,FSTYPE,PARTLABEL,MOUNTPOINT; command -v tmux git; cat /etc/default/keyboard; timedatectl show -p Timezone")):
-            if time.monotonic() > end:
-                raise SystemExit("he cannot get in over SSH with the password he typed")
-            time.sleep(10)
+        got = wait("he gets in over SSH with the password he typed", lambda: ssh("cloud-init status --wait >/dev/null; hostname; id -Gn; lsblk -o NAME,ROTA,SIZE,FSTYPE,PARTLABEL,MOUNTPOINT; command -v tmux git; grep LAYOUT /etc/default/keyboard"), 240)
         print(got)
         assert got.startswith("video-server\n") and "sudo" in got and "crypto_LUKS" not in got and "LVM" not in got
         assert re.search(r"nvme0n1p\d .*ext4.* /\n", got) and "slike" in got, "it did not take the SSD, or it touched the other disk"
-        assert "/usr/bin/tmux" in got and "/usr/bin/git" in got and 'XKBLAYOUT="hr"' in got and "Europe/Zagreb" in got
+        assert "/usr/bin/tmux" in got and "/usr/bin/git" in got and 'XKBLAYOUT="hr"' in got
         assert re.search(r"Adresa: *10\.0\.2\.15", pc.screen()), "the login screen does not show the address"
+        double_click(work)
+        pc.tell("system_reset")                                 # the power goes, and comes back
+        time.sleep(15)
+        wait("after a power cut it works again, and nobody touched it", lambda: (lambda x: x.startswith("active\nactive\n") and '"ok":true' in x)(ssh(ALIVE, 60)), 420)
+        said = ssh(COMPANIES + "\nmamactl check; systemctl list-timers 'mama-*' --no-pager; timedatectl show -p Timezone")
+        print(said)
+        assert "Server je spreman." in said and said.count("mama-") >= 8 and "Europe/Zagreb" in said
     finally:
         pc.screen()
         pc.proc.kill()
-    print("PASS: from the stick to a server he can reach")
+    print("PASS: from the stick to a server that is ready, also after a power cut")
     return 0
 
 
