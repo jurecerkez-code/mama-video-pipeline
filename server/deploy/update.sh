@@ -42,7 +42,7 @@ if [[ "$OFFLINE" -eq 0 ]]; then
     git_ fetch --tags --force --quiet origin || { notify "mama-update: git fetch nije uspio, ostajem na trenutnoj verziji"; exit 0; }
 fi
 # --offline (the CI test) has no origin/main to compare with
-newest="$(git_ tag -l 'server-v*' --sort=-v:refname $([[ "$OFFLINE" -eq 1 ]] || echo --merged origin/main) | head -1)"
+newest="$(git_ for-each-ref --count=1 --sort=-v:refname --format='%(refname:short)' $([[ "$OFFLINE" -eq 1 ]] || echo --merged=origin/main) 'refs/tags/server-v*')"
 current="$(git_ describe --tags --exact-match --match 'server-v*' 2>/dev/null || git_ rev-parse --short HEAD)"
 mkdir -p "$STATE"
 if [[ -z "$newest" ]]; then

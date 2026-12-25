@@ -18,7 +18,7 @@ Lijek je uvijek isti: popravi ono što piše i ponovi dvoklik na `tools\novi_ser
 | Piše | Što napraviti |
 |---|---|
 | "Spajanje na ... nije uspjelo" | je li server upaljen i na istom internetu kao tvoj laptop, i je li adresa ona s njegovog ekrana (na serveru: `hostname -I`) |
-| "Na toj adresi je prije bio drugi server" | ako si Ubuntu upravo ponovno instalirao, upiši DA |
+| "Na toj adresi je prije bio drugi server" | ako si Ubuntu upravo ponovno instalirao, upiši DA. Ako je stari već bio na Tailscaleu, obriši ga u [konzoli](https://login.tailscale.com/admin/machines), da novi dobije njegovo ime |
 | "Premalo mjesta" ili "Premalo memorije" | to računalo je preslabo: 16 GB memorije, najmanje 8, i 30 GB slobodno |
 | "Stalo je na koraku ..." | najčešće je pukao internet usred skidanja. Ponovi dvoklik |
 | "Google ne prima prijavu za mail" | nova lozinka za aplikacije na [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), upiši je u postavke (dvoklik ih otvori ako nedostaju, inače `%LOCALAPPDATA%\mama-pipeline\.env`) |
@@ -50,7 +50,7 @@ mamactl show POSAO           # zašto je jedan od njih stao (POSAO je onaj dugi 
 |---|---|---|
 | tog videa nema | snimke nisu stigle na server | `mamactl devices`: kad se njen laptop zadnji put javio i što kod njega čeka |
 | čeka na red, slušam što govori, slažem video i slično | radi se | obično 40 do 90 minuta po videu, jedan za drugim |
-| **zadržan** | provjera je nešto našla, razlog piše | otvori link iz maila i pogledaj ga. Ako je ipak dobar: **Dobar je, pošalji mami**. Ako nije: označi što ne valja, pa **Napravi novu verziju**. Bez maila: `mamactl approve POSAO` ili `mamactl retry POSAO` |
+| **zadržan** | provjera je nešto našla, razlog piše | otvori link iz maila i pogledaj ga. Ako je ipak dobar: **Dobar je, pošalji mami**. Ako nije: označi što ne valja, pa **Napravi novu verziju**. Ako je starija bila bolja, na njenoj kartici **Ostavi v1**. Bez maila: `mamactl approve POSAO` ili `mamactl retry POSAO` |
 | **nije uspio** | jedan korak nije prošao više puta | razlog piše u `mamactl show`. Nakon popravka `mamactl retry POSAO` |
 | gotov, mail nije otišao | video je u njenom programu, samo mail ne ide | server ga dva dana šalje sam. Popravi mail (dolje) ili `mamactl resend POSAO` |
 | gotov, a mama ga ne vidi | način je `shadow` | klikni **Pusti mami** na linku iz maila, ili `mamactl release POSAO` |
@@ -63,7 +63,7 @@ mamactl show POSAO           # zašto je jedan od njih stao (POSAO je onaj dugi 
 | serijal se ne može podijeliti | `mamactl show POSAO` ispiše što se čuje u kojoj snimci, pa na primjer `mamactl split POSAO "1,2 3 4"` |
 | dvije različite teme u jednom slanju | jedan video je jedna tema. Neka mama pošalje svaku posebno |
 
-**Promjena postavki na serveru:** `sudo nano /etc/mama-pipeline/.env`, promijeni red, spremi s Ctrl+O i Enter, izađi s Ctrl+X, pa `sudo systemctl restart mama-inbox mama-worker`. Bez druge naredbe se ništa ne promijeni.
+**Promjena postavki na serveru:** `sudo nano /etc/mama-pipeline/.env`, promijeni red, spremi s Ctrl+O i Enter, izađi s Ctrl+X, pa `sudo systemctl restart mama-inbox mama-worker`. Bez druge naredbe se ništa ne promijeni. Isto upiši i na svom laptopu, u `%LOCALAPPDATA%\mama-pipeline\.env`: odande ih uzme novi server ako se ovaj ikad pokvari.
 
 ## Video je stigao, ali nije dobar
 

@@ -205,7 +205,7 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
         n = number(b)
         if (db.get_job(con, job_id) or {}).get("state") not in review.REVISABLE:
             return {"deleted": []}
-        if n == versions.latest(job):        # her yes also covers the words Hermes confirmed in it
+        if n == versions.good(job):        # her yes also covers the words Hermes confirmed in it
             versions.take(job, n)
             try:
                 words.learn(data, json.loads((versions.root(job) / f"v{n}" / "decision.json").read_text(encoding="utf-8"))

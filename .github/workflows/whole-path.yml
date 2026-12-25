@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tests/e2e/**", ".github/workflows/whole-path.yml"]
+    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tests/e2e/**", "tests/ui/**", ".github/workflows/whole-path.yml"]
   pull_request:
-    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tests/e2e/**", ".github/workflows/whole-path.yml"]
+    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tests/e2e/**", "tests/ui/**", ".github/workflows/whole-path.yml"]
 concurrency:
   group: whole-path-${{ github.ref }}
   cancel-in-progress: true
@@ -25,6 +25,11 @@ jobs:
           pip install -q -r server/requirements.txt -r server/editor/requirements.txt -r client/requirements.txt playwright
           pip install -q --no-deps -r server/editor/requirements-nodeps.txt
       - run: python server/graphics/gfx.py install
+      - name: Her pages and Jure's, clicked in a real browser. Skipped on every other runner, so not here
+        run: |
+          pip install -q pytest
+          python -m pytest -q -rs tests/unit/test_client_ui.py tests/unit/test_review_ui.py > pages.txt || { cat pages.txt; exit 1; }
+          cat pages.txt; if grep -q skipped pages.txt; then exit 1; fi
       - run: python tests/e2e/whole_path.py --keep "$RUNNER_TEMP/put" --shots
         env:
           # the runner's Chrome plays H.264; the Chromium that comes with playwright does not

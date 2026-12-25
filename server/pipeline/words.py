@@ -19,7 +19,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import llm
+from . import db, llm
 
 OWN = Path(__file__).with_name("words_hr.txt")
 WORD = re.compile(r"[A-Za-zČĆĐŠŽčćđšž]+")
@@ -62,7 +62,7 @@ def learn(data: Path, confirmed: list[str]) -> None:
     new = {w.lower() for x in confirmed for w in WORD.findall(str(x)) if len(w) > 1}
     have = learned(data)
     if new - have:
-        (data / "known_words.txt").write_text("\n".join(sorted(have | new)) + "\n", encoding="utf-8")
+        db.put(data / "known_words.txt", "\n".join(sorted(have | new)) + "\n")
 
 
 def available() -> bool:

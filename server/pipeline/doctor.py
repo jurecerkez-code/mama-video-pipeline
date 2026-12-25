@@ -41,6 +41,12 @@ def network(env: dict) -> tuple[str, str]:
         return BAD, f"Tailscale nije u postavkama, mamin laptop ne može doći do servera; {housekeeping.REPAIR}"
     if s := housekeeping.key_expiry():
         return NOTE, s.removeprefix("UPOZORENJE: ")
+    if env["INBOX_BIND"] in review.base(env):
+        return NOTE, (f"Tailscale, ali server nema ime, samo broj ({review.base(env)}). U Tailscale konzoli pod DNS uključi MagicDNS, pa {housekeeping.REPAIR}. "
+                      "S imenom mamin laptop nađe i novi server ako se ovaj pokvari")
+    if (name := review.base(env).split("//")[1].split(".")[0]) != "video-server":
+        return NOTE, (f"Tailscale zove ovaj server {name}, jer u konzoli stoji još jedan video-server. Obriši onaj stari, ovom kroz tri točkice promijeni ime u "
+                      f"video-server, pa {housekeeping.REPAIR}")
     return OK, f"Tailscale, adresa za mamin program: {review.base(env)}"
 
 

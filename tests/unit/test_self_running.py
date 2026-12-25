@@ -236,3 +236,25 @@ def test_the_list_of_jobs_is_for_a_person_and_json_for_a_program(data, capsys, m
     monkeypatch.undo()
     if hasattr(time, "tzset"):
         time.tzset()
+
+
+def test_check_says_when_the_server_has_only_a_number(monkeypatch):
+    from pipeline import doctor
+    monkeypatch.setattr(housekeeping, "key_expiry", lambda: "")
+    env = {"INBOX_BIND": "100.101.102.103", "INBOX_PORT": "8787"}
+    assert doctor.network({**env, "REVIEW_BASE_URL": "http://video-server.tail1.ts.net:8787"})[0] == doctor.OK
+    mark, text = doctor.network({**env, "REVIEW_BASE_URL": "http://100.101.102.103:8787"})
+    assert mark == doctor.NOTE and "MagicDNS" in text and doctor.network({"INBOX_BIND": "127.0.0.1"})[0] == doctor.BAD
+    mark, text = doctor.network({**env, "REVIEW_BASE_URL": "http://video-server-1.tail1.ts.net:8787"})
+    assert mark == doctor.NOTE and "video-server-1" in text and "Obriši onaj stari" in text, "Ubuntu was installed twice"
+
+
+def test_a_step_is_done_only_when_its_files_are_on_the_disk(data, monkeypatch):
+    con, seen = db.connect(data), []
+    job = data / "jobs" / "01A"
+    (job / "work").mkdir(parents=True)
+    db.set_state(con, "01A", "prepared")
+    monkeypatch.setattr(stages, "analyze", lambda job, con: seen.append("made"))
+    monkeypatch.setattr(stages.os, "sync", lambda: seen.append(len(db.stage_history(con, "01A"))), raising=False)
+    stages.run_stage("analyze", job, con)
+    assert seen == ["made", 0] and len(db.stage_history(con, "01A")) == 1

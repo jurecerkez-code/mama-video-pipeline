@@ -654,8 +654,15 @@ def run_stage(name: str, job: Path, con=None) -> None:
         fn(job, con)
         return
     count_try(job, con, name)
-    db.time_stage(con, job.name, name, lambda _: fn(job, con))
+    db.time_stage(con, job.name, name, lambda _: (fn(job, con), on_disk()))
     db.settled(con, job.name)
+
+
+def on_disk() -> None:
+    """What this step wrote is really on the disk before the queue calls it done. Otherwise a power cut in the next half minute leaves
+    files of 0 bytes, the next step reads them, fails three times, and the video waits for Jure (db.put, 25 Dec 2026)."""
+    if hasattr(os, "sync"):
+        os.sync()
 
 
 class GaveUp(RuntimeError):

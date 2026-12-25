@@ -87,11 +87,12 @@ def sha256_file(p: Path) -> str:
 
 
 def latest(data: Path) -> dict | None:
-    p = folder(data) / "latest.json"
-    if not p.exists():
+    """What is published for her laptop. None also when a power cut left half of it: then the nightly look at GitHub brings it again."""
+    try:
+        info = json.loads((folder(data) / "latest.json").read_text(encoding="utf-8"))
+        return info if (folder(data) / info["file"]).stat().st_size == info["size"] else None
+    except (OSError, ValueError, KeyError):
         return None
-    info = json.loads(p.read_text(encoding="utf-8"))
-    return info if (folder(data) / info["file"]).exists() else None
 
 
 def exe_path(data: Path, version: str) -> Path | None:
@@ -117,8 +118,7 @@ def publish(data: Path, exe: Path, version: str, source: str = "by hand", expect
     os.replace(tmp, d / name)
     info = {"version": version, "sha256": digest, "size": (d / name).stat().st_size, "file": name,
             "published_at": db.now(), "source": source}
-    (d / "latest.tmp").write_text(json.dumps(info, indent=1), encoding="utf-8")
-    os.replace(d / "latest.tmp", d / "latest.json")
+    db.put(d / "latest.json", json.dumps(info, indent=1))
     # keep the published exe and the one before it; older ones only take space
     keep = {name, (_previous(d, version) or "")}
     for old in d.glob("MamaUploader-*.exe"):

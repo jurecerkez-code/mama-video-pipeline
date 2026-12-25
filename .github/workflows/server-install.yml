@@ -215,6 +215,17 @@ jobs:
           curl -fsS -H "Authorization: Bearer $(cat ~/token.txt)" http://video-server.tail-test.ts.net:8787/v1/videos       # no new line to type on her laptop
           test ! -e ~/mama-server.zip
           mamactl device add mama-laptop
+      - name: A key he renewed on the server stays when the next double click brings the old one, and Hermes gets it
+        run: |
+          sudo sed -i 's/^NEBIUS_API_KEY=.*/NEBIUS_API_KEY=novi-kljuc/' /etc/mama-pipeline/.env
+          echo NEBIUS_API_KEY=test-key > ~/mama.env && touch -d "3 days ago" ~/mama.env
+          sudo bash ~/mama-video-pipeline/server/deploy/secrets.sh --from ~/mama.env | grep "ostaje: NEBIUS_API_KEY"
+          sudo grep -qx NEBIUS_API_KEY=novi-kljuc /etc/mama-pipeline/.env && sudo grep -qx HEALTHCHECK_URL= /etc/mama-pipeline/.env
+          sudo systemctl restart mama-worker
+          for _ in $(seq 20); do grep -qx NEBIUS_API_KEY=novi-kljuc ~/.hermes/profiles/mama/.env ~/.hermes/.env && break; sleep 1; done
+          grep -x NEBIUS_API_KEY=novi-kljuc ~/.hermes/profiles/mama/.env && grep -x NEBIUS_API_KEY=novi-kljuc ~/.hermes/.env
+          echo NEBIUS_API_KEY=test-key > ~/mama.env && sudo bash ~/mama-video-pipeline/server/deploy/secrets.sh --from ~/mama.env
+          sudo grep -qx NEBIUS_API_KEY=test-key /etc/mama-pipeline/.env          # changed on his laptop later: now that one
       - name: Once more, the way it repairs a server
         run: |
           sudo rm -rf ~/mama-video-pipeline/server/graphics/node_modules && sudo systemctl disable --now mama-worker

@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import os
 import secrets
 import sqlite3
 import threading
@@ -27,6 +28,17 @@ CREATE TABLE IF NOT EXISTS stage_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, job
 
 def now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def put(path: Path, text: str) -> None:
+    """The whole file on the disk, or the one from before. Linux keeps what is written in memory for up to half a minute, and a power cut
+    in between leaves files of 0 bytes under their right names (tried 25 Dec 2026)."""
+    tmp = path.with_name(path.name + ".part")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 def local(when: str | None) -> str:
@@ -105,8 +117,9 @@ def jobs(con: sqlite3.Connection, last: int = 20) -> list[dict]:
     return out
 
 
-def set_state(con: sqlite3.Connection, job_id: str, state: str, **fields) -> None:
-    """Move a job to a new state; title, hold_reason, attempts and next_try_at can change with it.
+def set_state(con: sqlite3.Connection, job_id: str, state: str, only_if: str | None = None, **fields) -> bool:
+    """Move a job to a new state; title, hold_reason, attempts and next_try_at can change with it. With `only_if` only from that state,
+    in one step: of two clicks at the same moment one gets True, and a change she sent meanwhile is not written over.
 
     Jure hears about done, checked, held and failed through notify.transition, which calls this."""
     con.execute("INSERT OR IGNORE INTO jobs(id, package_id, state, mode, created_at, updated_at) VALUES(?,?,?,?,?,?)",
@@ -117,8 +130,10 @@ def set_state(con: sqlite3.Connection, job_id: str, state: str, **fields) -> Non
         if k in fields:
             sets.append(f"{k}=?")
             vals.append(fields[k])
-    con.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE id=?", (*vals, job_id))
+    where, more = ("id=?", (job_id,)) if only_if is None else ("id=? AND state=?", (job_id, only_if))
+    moved = con.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE {where}", (*vals, *more)).rowcount
     con.commit()
+    return moved == 1
 
 
 def settled(con: sqlite3.Connection, job_id: str) -> None:

@@ -46,9 +46,7 @@ def _load(p: Path) -> dict:
 
 
 def _dump(p: Path, d: dict) -> None:
-    tmp = p.with_suffix(".part")
-    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    db.put(p, json.dumps(d, ensure_ascii=False, indent=1))
 
 
 def is_code(item: dict) -> bool:
@@ -201,7 +199,7 @@ def submit(job: Path, con, version: int, items: list[dict]) -> dict:
     state = (db.get_job(con, job.name) or {}).get("state")
     if state not in review.REVISABLE:
         raise ChangeError("ovaj video se upravo radi. Promjene možeš poslati kad bude gotov")
-    latest = versions.latest(job)
+    latest = versions.good(job)         # what she sees; one the gate stopped after it waits for Jure and is no business of hers
     if version != latest:
         raise ChangeError("ovo nije zadnja verzija. Otvori zadnju pa pošalji promjene")
     if rounds_today(job) >= MAX_ROUNDS_PER_DAY:
@@ -221,20 +219,23 @@ def submit(job: Path, con, version: int, items: list[dict]) -> dict:
         raise ChangeError("snimka ovog videa više nije na serveru, pa ga ne mogu ponovno složiti. Javi Juri")
     vdir = versions.root(job) / f"v{latest}"
     cfg, dec = _load(vdir / "config.json"), _load(vdir / "decision.json")
-    for c in todo:
+    # Asked for on the version she still sees, and the gate stopped what came of it: she waits for all of it, not only for today's
+    items_all, target = review.comments(job), versions.latest(job) + 1
+    before = [c for c in items_all if c["status"] == "sent" and c["version"] == latest and c.get("into", 0) > latest]
+    for c in sorted(before + todo, key=lambda c: -int(c.get("n") or 0)):      # the last graphic first, or the numbers of the others move
         if is_code(c):
             _apply(job, latest, cfg, dec, c)
-    hermes = [c for c in todo if not is_code(c)]
+    hermes = [c for c in before + todo if not is_code(c)]
     layers = all((job / "work" / f).exists() for f in ("voice.wav", "zoomed.mkv"))
-    if not hermes and layers and not any(c["kind"] == "cut" or (c["kind"] == "sound" and c["choice"] == "noise") for c in todo):
+    if not hermes and layers and not any(c["kind"] == "cut" or (c["kind"] == "sound" and c["choice"] == "noise") for c in before + todo):
         cfg["mix_only"] = True   # titles, captions, graphics and music live in the final mix (editor `mix`)
     else:
         cfg.pop("mix_only", None)
     _dump(job / "config.json", cfg)
     _dump(job / "decision.json", dec)
-    target = latest + 1
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    items_all = review.comments(job)
+    for c in before:
+        c["into"] = target
     base = max([int(x["id"][1:]) for x in items_all] or [0])
     for i, c in enumerate(todo, 1):
         items_all.append({**c, "id": f"c{base + i}", "version": latest, "t": c.get("t", 0.0), "created": now,
@@ -260,15 +261,31 @@ def mail_restored(job: Path, con, env: dict | None = None) -> None:
 
 
 def restore(job: Path, con, n: int) -> int:
-    """"Vrati ovu verziju": version n becomes the newest version again."""
+    """"Vrati ovu verziju": version n becomes the newest version again. That is also an answer to one the gate has stopped."""
     state = (db.get_job(con, job.name) or {}).get("state")
     if state not in review.REVISABLE:
         raise ChangeError("ovaj video se upravo radi. Pričekaj da bude gotov")
-    src = versions.root(job) / f"v{n}"
-    if not (src / "out.mp4").exists():
+    if not (versions.root(job) / f"v{n}" / "out.mp4").exists() or versions.meta(job, n).get("held"):
         raise ChangeError(f"verzija {n} ne postoji")
-    if n == versions.latest(job):
+    if n == versions.good(job):
         raise ChangeError("to je već zadnja verzija")
+    stay(job, state)
+    put_back(job, n)
+    v = versions.save(job, f"vraćena verzija {n}", by="mama")
+    db.set_state(con, job.name, "done", only_if="held", hold_reason=None, attempts=0, next_try_at=None)
+    return v
+
+
+def stay(job: Path, state: str | None) -> None:
+    """The last good version stands: what the gate stopped after it is forgotten, and with it what was asked for it."""
+    n = versions.good(job)
+    versions.forget_stopped(job, state)
+    review.drop(job, after=n)
+
+
+def put_back(job: Path, n: int) -> None:
+    """The files of version n are the job's own again."""
+    src = versions.root(job) / f"v{n}"
     (job / "out_hd.mp4").unlink(missing_ok=True)   # an old version may have no full quality file (E28)
     for name in ("out.mp4", "out_hd.mp4", "config.json", "decision.json"):
         if (src / name).exists():
@@ -286,4 +303,3 @@ def restore(job: Path, con, n: int) -> int:
     for name in ("plan.json", "captions.json", "graphics.json", "audio.json", "first_frame.png"):
         if (src / name).exists():
             shutil.copy2(src / name, job / "work" / name)
-    return versions.save(job, f"vraćena verzija {n}", by="mama")

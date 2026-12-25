@@ -300,12 +300,13 @@ def main(argv: list[str] | None = None) -> None:
         print("poslano" if tell(cfg, args.text) else "nije poslano")
         return
     if args.cmd == "release":
-        from pipeline import stages, versions
+        from pipeline import send, stages
         job = stages.open_job(data, args.job)
-        if not versions.good(job):
-            raise SystemExit(f"{job.name}: još nema gotove verzije")
-        versions.release(job)
-        print(f"{job.name}: mama ga sad vidi u svom programu")
+        try:
+            n = send.release(job, con)
+        except ValueError as exc:
+            raise SystemExit(f"{job.name}: {exc}")
+        print(f"{job.name}: mama sad u svom programu vidi verziju {n}")
         return
     if args.cmd == "mode":
         if args.to:
@@ -451,7 +452,7 @@ def main(argv: list[str] | None = None) -> None:
         job = stages.open_job(data, args.job)
         row = db.get_job(con, job.name) or {}
         from pipeline.notify import WORDS
-        tries = f", pokušaj {row['attempts'] + 1}" if row.get("attempts") else ""
+        tries = f", pokušaj {row['attempts']}" if (row.get("attempts") or 0) > 1 else ""
         print(f"posao {job.name}, stigao {db.local(row.get('created_at'))}\n  stanje: {WORDS.get(row.get('state'), row.get('state'))}{tries}")
         if row.get("title"):
             print(f"  naslov: {row['title']}")
