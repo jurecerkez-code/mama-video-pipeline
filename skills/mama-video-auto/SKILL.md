@@ -69,7 +69,7 @@ The video must look like the ones she already publishes: her first frame is the 
 - Whisper writes sounds, not words: "crjeva" is crijeva, "crvjena" crijevna, "obseg" opseg, "od jezika" can be "pod jezik". Check č and ć, đ, ije and je, prepositions and case endings in every sentence. A word that is not Croatian is always wrong.
 - `task.md` may list words mom corrected before: fix them here too.
 - Add a missing full stop or comma; captions split on it.
-- Lines she never says ("Hvala što pratite kanal", "ću ću ću", "Mmmmm" after the end): delete with `"to": []`.
+- Lines she never says ("Hvala što pratite kanal", "ću ću ću"): delete with `"to": []`. `task.md` shows what a second model hears in doubtful sentences; "(nothing)" means nobody says it.
 
 **checked_words**: every token with `p` below 0.5 and every word a dictionary may not know (names, trade words) that you keep because it is right. The worker reads all text against the Croatian dictionary before it renders and sends an unknown word back to you.
 

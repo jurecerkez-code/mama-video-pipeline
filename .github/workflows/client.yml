@@ -52,6 +52,15 @@ jobs:
       - name: Build
         working-directory: client
         run: pyinstaller --noconfirm --onefile --windowed --name MamaUploader --icon ui/nutricentar.ico --add-data "ui;ui" --paths . run_uploader.py
+      - name: The antivirus that comes with Windows finds nothing in it (FACTS W14)
+        shell: pwsh
+        run: |
+          $mp = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe", "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
+          if (-not $mp) { "::warning::no Defender on this machine, nobody looked"; exit 0 }
+          & $mp.FullName -SignatureUpdate
+          & $mp.FullName -Scan -ScanType 3 -File "$PWD\client\dist\MamaUploader.exe" -DisableRemediation      # looks also into folders that are left out
+          if ($LASTEXITCODE -eq 2) { throw "Defender would take it away on her laptop. Report it: microsoft.com/wdsi/filesubmission" }
+          exit 0
       - name: The exe starts and finds no camera (--check)
         working-directory: client
         shell: pwsh
@@ -74,6 +83,15 @@ jobs:
           Get-Content "$dir\mama_uploader.log"
           Get-Process MamaUploader | Stop-Process -Force
           Remove-Item client/MamaUploader.exe
+          # ended by force it leaves what it had unpacked, 22 MB each time; the next copy takes that away
+          Start-Sleep 3
+          $mine = { @(Get-ChildItem $env:TEMP -Directory -Filter "_MEI*" | Where-Object { Test-Path "$($_.FullName)\ui\nutricentar.ico" }) }
+          "left behind: $((& $mine).Count)"
+          & $mine | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-2) }
+          Start-Process "$dir\MamaUploader.exe" -ArgumentList "--background"
+          Start-Sleep 90
+          if ((& $mine).Count -ne 1) { throw "$((& $mine).Count) unpacked copies in the temporary folder, one is right" }
+          Get-Process MamaUploader | Stop-Process -Force
       - name: One typed line installs the app, and it updates itself from the server while nobody touches the laptop
         shell: pwsh
         run: python tools/prove_update.py client/dist/MamaUploader.exe

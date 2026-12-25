@@ -300,8 +300,13 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     return reasons
 
 
+CAPTIONS_OFF_MS = 100      # E44: the captions against her voice in the finished video, half of the words
+CAPTIONS_FAR = 0.10        # and how many words may be more than 250 ms off
+
+
 def sync_reasons(job: Path) -> list[str]:
-    """E15 in the pipeline: the render stage measures the lip sync and the gate refuses a drifting video.
+    """E15, E44 in the pipeline: the render stage measures her voice against her lips and the captions against her voice, and the
+    gate refuses a video where one runs away from the other.
 
     A missing work/sync.json means the job was rendered by an editor without `sync`: no reason, because the
     frames and the sound of an older render are not worse than before E15 measured them.
@@ -311,16 +316,17 @@ def sync_reasons(job: Path) -> list[str]:
         return []
     try:
         measured = json.loads(sync_path.read_text(encoding="utf-8"))
-        med = float(measured.get("median_ms") or 0)
-    except (ValueError, TypeError):
+        med, caps = float(measured.get("median_ms") or 0), measured.get("captions") or {}
+        off, far, n = float(caps.get("median_ms") or 0), int(caps.get("far") or 0), int(caps.get("words") or 0)
+    except (ValueError, TypeError, AttributeError):
         return ["work/sync.json se ne može pročitati, sinkronizacija usana nije izmjerena"]
-    if abs(med) <= 15:
-        return []
-    where = measured.get("offsets_ms") or []
-    if len(where) < 3 and abs(med) <= 25:  # one or two intervals is a sample, not a median worth refusing
-        return []
-    return [f"usne i glas se razilaze {med:.0f} ms (po intervalima {where}); postavi voice_advance "
-            f"i pusti render s mix_only"]
+    where, out = measured.get("offsets_ms") or [], []
+    if abs(med) > 15 and not (len(where) < 3 and abs(med) <= 25):  # one or two intervals is a sample, not a median worth refusing
+        out.append(f"usne i glas se razilaze {med:.0f} ms (po intervalima {where}); postavi voice_advance i pusti render s mix_only")
+    if abs(off) > CAPTIONS_OFF_MS or far > CAPTIONS_FAR * n:       # E44
+        out.append(f"titlovi ne prate njen glas: {abs(off):.0f} ms {'prije' if off < 0 else 'poslije'} nje, a {far} od {n} riječi više od "
+                   f"četvrt sekunde ({', '.join(map(str, caps.get('worst') or []))})")
+    return out
 
 
 PAUSE_GAP_MIN = 28.0       # the editor's E25 target: pauses at least this far (dB) under her voice

@@ -58,8 +58,11 @@ def last_json(text):
 
 
 def pcm(src, ss=None, t=None, af=None):
+    """16 kHz, one channel, and sample n is second n / 16000 of the recording. E41: that is not a matter of course. A phone loses
+    a bit of sound now and then and only moves its time stamps, 64 times and 0.45 s in one clip of four minutes (22 Dec 2026). Read
+    without them, every word, pause and cut after such a place lies too early, and the captions run ahead of her voice."""
     cmd = ["ffmpeg", "-v", "error"] + (["-ss", str(ss)] if ss is not None else []) + (["-t", str(t)] if t else []) + ["-i", src]
-    cmd += (["-af", af] if af else []) + ["-ar", "16000", "-ac", "1", "-f", "f32le", "-"]
+    cmd += ["-af", "aresample=async=1:min_hard_comp=0.01:first_pts=0" + (f",{af}" if af else ""), "-ar", "16000", "-ac", "1", "-f", "f32le", "-"]
     return np.frombuffer(subprocess.run(cmd, capture_output=True).stdout, np.float32)
 
 
@@ -177,6 +180,65 @@ def regions(db, th):
         if m and s[0] - m[-1][1] < 0.2: m[-1][1] = s[1]
         else: m.append(s)
     return [s for s in m if s[1] - s[0] > 0.1]
+
+
+# ---------------------------------------------------------------- when she says it
+def heard(src):
+    """E43: the letters the second model hears in src, one row every 20 ms, kept in work/ so that the next step does not listen
+    again. None without the model: then Whisper's own times stay."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import word_times, zlib
+        if not word_times.ready(): return None
+        st = os.stat(src); key = f"{st.st_size} {st.st_mtime_ns}"; keep = "work/letters_%08x.npz" % zlib.crc32(os.path.abspath(src).encode())
+        if os.path.exists(keep):
+            try:
+                with np.load(keep) as z:
+                    if str(z["key"]) == key: return z["heard"].astype(np.float32)
+            except Exception: pass    # noqa: BLE001 - half a file after a power cut: listen again
+        L = word_times.listen(pcm(src)); np.savez_compressed(keep, key=key, heard=L.astype(np.float16))
+        return L
+    except Exception as exc:  # noqa: BLE001 - exact times are worth a lot, a video is worth more
+        print(f"točno vrijeme riječi nije izmjereno: {exc}", flush=True); return None
+
+
+def on_her_voice(src, words):
+    """E43: [[word, start, end], ...] with the times at which she says them, and how sure the second model is of each. (words, None)
+    when that could not be measured."""
+    L = heard(src) if words else None
+    if L is None: return words, None
+    import word_times
+    placed, score = word_times.exact(L, words, word_times.model()[1])
+    if placed is None: print("točno vrijeme riječi: drugi model prepoznaje premalo riječi, ostaju Whisperova vremena", flush=True)
+    return (placed, score) if placed else (words, None)
+
+
+def timed(src, out):
+    """E43: the whole transcript on her voice. Words that a second hearing brought once more go, and a word the second model does not
+    hear at all gets a low `p`: Whisper misheard it, or nobody said it, and Hermes and the gate look at it."""
+    import math
+    words = [w for seg in out for w in seg["words"]]; placed, score = on_her_voice(src, [[w["w"], w["s"], w["e"]] for w in words])
+    if score is None: return out
+    import word_times
+    twice = word_times.doubled([w["w"] for w in words], score)
+    if twice:
+        print("dvaput zapisano, ostaje jednom:", " ".join(words[k]["w"] for k in sorted(twice)))
+        gone = {id(words[k]) for k in twice}
+        return timed(src, [seg for seg in ({**seg, "words": [w for w in seg["words"] if id(w) not in gone]} for seg in out) if seg["words"]])
+    print(f"vrijeme riječi: Whisper ih je stavio {np.median([b[1] - w['s'] for w, b in zip(words, placed)]) * 1000:.0f} ms prerano, sada su na njenom glasu")
+    doubt = set()
+    for k, (w, (_, a, b), x) in enumerate(zip(words, placed, score)):
+        w["s"], w["e"] = a, b
+        if x is not None and x < word_times.UNHEARD and len(re.sub(r"[^A-Za-zČĆĐŠŽčćđšž]", "", w["w"])) >= 4:
+            w["p"] = min(w.get("p", 1.0), round(math.exp(x), 2)); doubt.add(k)
+    L, second = heard(src), []
+    for u in word_times.sentences(placed):
+        if doubt & set(u):
+            a, b = placed[u[0]][1], placed[u[-1]][2]
+            second.append({"s": a, "e": b, "whisper": " ".join(placed[k][0] for k in u), "second": word_times.written(L, a - 0.3, b + 0.3)})
+    json.dump(second, open("work/second.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    for x in second: print(f"nesigurno {x['s']:.1f}-{x['e']:.1f}: Whisper \"{x['whisper']}\", drugi model \"{x['second']}\"")
+    return out
 
 
 # ---------------------------------------------------------------- analyze
@@ -300,7 +362,9 @@ def analyze(src):
         {"w": w.word.strip(), "s": w.start + a, "e": w.end + a, "p": w.probability}
         for seg in m.transcribe(pcm(src, ss=a, t=b - a), language="hr", word_timestamps=True, beam_size=5,
                                 condition_on_previous_text=False, initial_prompt=hint)[0] for w in seg.words]
-    out = fill_holes(reg, unlist(out, lambda a, b: hear(a, b, None)), hear)
+    # On her voice before the holes are looked for: by Whisper's times a word she did say lay outside its own second, so the place was
+    # heard again and the word stood there twice. And once more after it, for the words that came.
+    out = timed(src, fill_holes(reg, timed(src, unlist(out, lambda a, b: hear(a, b, None))), hear))
     out.sort(key=lambda seg: seg["words"][0]["s"] if seg["words"] else 0.0)
     json.dump(out, open("work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
@@ -368,6 +432,48 @@ def from_source(cfg, t):
     return None
 
 
+def corrected(said, to):
+    """E42: the words of a correction with the times of the words they stand for. said: [[word, start, end], ...] as heard, to: the
+    words as they shall be written. A word that is the same, or nearly, keeps its own time; only what is really new shares the
+    time of what it replaces. Hermes corrects by whole sentences: one correction of 43 words once spread them evenly by their
+    letters over 24 s, and the captions of that part ran up to a second and a half away from her voice."""
+    import difflib
+    if not to: return []
+    bare = lambda w: re.sub(r"[^\wčćđšž]", "", w.lower())
+    a, b = [bare(x[0]) for x in said], [bare(x) for x in to]; n, m = len(a), len(b)
+    alike = [[1.0 if x == y else difflib.SequenceMatcher(None, x, y).ratio() for y in b] for x in a]
+    best = [[0.0] * (m + 1) for _ in range(n + 1)]              # the pairs, in order, that are most alike together
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            pair = best[i + 1][j + 1] + alike[i][j] if alike[i][j] >= 0.5 else -1.0
+            best[i][j] = max(pair, best[i + 1][j], best[i][j + 1])
+    twin, i, j = {}, 0, 0
+    while i < n and j < m:
+        if alike[i][j] >= 0.5 and best[i][j] == best[i + 1][j + 1] + alike[i][j]: twin[j] = i; i += 1; j += 1
+        elif best[i][j] == best[i + 1][j]: i += 1
+        else: j += 1
+    out, j = [None] * m, 0
+    for j, i in twin.items(): out[j] = [to[j], said[i][1], said[i][2]]
+    j = 0
+    while j < m:
+        if out[j]: j += 1; continue
+        k = j
+        while k < m and not out[k]: k += 1                       # to[j:k] are new
+        before, after = twin.get(j - 1, -1), twin.get(k, n)
+        if after - before > 1: s, e = said[before + 1][1], said[after - 1][2]                # in place of these words
+        elif before >= 0 and after < n and said[after][1] - said[before][2] > 0.15 * (k - j): s, e = said[before][2], said[after][1]   # in the pause
+        elif before >= 0:                                        # nothing there: they share the word before
+            j0 = j - 1; s, e = said[before][1], said[before][2]
+            L = np.cumsum([0] + [len(w) + 1.0 for w in to[j0:k]]); L = L / L[-1]
+            for q in range(j0, k): out[q] = [to[q], s + L[q - j0] * (e - s), s + L[q - j0 + 1] * (e - s)]
+            j = k; continue
+        else: s, e = max(0.0, said[0][1] - 0.2 * k), said[0][1]
+        L = np.cumsum([0] + [len(w) + 1.0 for w in to[j:k]]); L = L / L[-1]
+        for q in range(j, k): out[q] = [to[q], s + L[q - j] * (e - s), s + L[q - j + 1] * (e - s)]
+        j = k
+    return out
+
+
 class Edit:
     def __init__(self, cfg):
         self.c = cfg
@@ -378,6 +484,7 @@ class Edit:
         bad = broken_letters(" ".join([str(cfg.get("title", "")), str(cfg.get("subtitle", ""))] + [w[0] for w in self.words]))
         if bad:
             sys.exit(f"broken letters: {bad}. tr.json and config.json must be UTF-8")
+        self.words, sure = on_her_voice(cfg["src"], self.words); self.exact = sure is not None
         if cfg.get("clean_regions", True): self.clean_regions()
         self.timed = self.snap()
         natural = cfg.get("pace", "natural") == "natural"
@@ -481,10 +588,7 @@ class Edit:
             i = 0
             while i <= len(raw) - len(src):
                 if [x[0] for x in raw[i:i + len(src)]] == src and raw[i][1] >= after:
-                    s, e = raw[i][1], raw[i + len(src) - 1][2]
-                    L = np.array([len(t) + 1.0 for t in dst]); cum = np.concatenate([[0], np.cumsum(L)]) / L.sum()
-                    raw[i:i + len(src)] = [[t, s + cum[k] * (e - s), s + cum[k + 1] * (e - s)] for k, t in enumerate(dst)]
-                    i += len(dst)
+                    raw[i:i + len(src)] = corrected(raw[i:i + len(src)], dst); i += len(dst)
                 else: i += 1
         return raw
 
@@ -510,13 +614,15 @@ class Edit:
         self.REG = out
 
     def snap(self):
-        """Whisper word starts run early; assign each word to an energy region and keep relative timing inside it."""
+        """Assign each word to an energy region. Measured times (E43) stay as they are. Whisper's own start early, so without the
+        second model the words of a region are stretched over it and keep their relative timing inside."""
         R, W_ = self.REG, self.words; groups = {}
         for k, (w, s, e) in enumerate(W_):
-            mid = (s + e) / 2 + 0.15
+            mid = (s + e) / 2 + (0 if self.exact else 0.15)
             best = min(range(len(R)), key=lambda r: 0 if R[r][0] <= mid <= R[r][1] else min(abs(mid - R[r][0]), abs(mid - R[r][1])))
             groups.setdefault(best, []).append(k)
         self.groups = groups; out = [None] * len(W_)
+        if self.exact: return [(w, s, e) for w, s, e in W_]
         for r, idx in groups.items():
             rs, re_ = R[r]; ws, we = W_[idx[0]][1], W_[idx[-1]][2]
             for k in idx:
@@ -1313,13 +1419,31 @@ def sync_offsets(cfg):
     return res
 
 
+def captions_off(cfg):
+    """E44: the finished video as the viewer hears it. For every word on screen how many ms it comes after her voice, minus: before
+    it. {} without the second model, or when it recognises hardly anything. Nothing measured this before, and the first two videos
+    Hermes made alone went out with captions half a second away from her voice."""
+    try:
+        said = json.load(open("work/captions.json", encoding="utf-8")); L = heard(cfg.get("out", "out.mp4"))
+        if L is None or len(said) < 10: return {}
+        import word_times
+        got = word_times.place(L, [w["w"] for w in said], word_times.model()[1], [w["s"] for w in said])
+        off = [(round((w["s"] - g[0] + word_times.LATE) * 1000), w["w"]) for w, g in zip(said, got) if g and g[2] > word_times.SURE]
+        if len(off) < max(10, len(said) / 2): return {}
+        far = sorted((x for x in off if abs(x[0]) > 250), key=lambda x: -abs(x[0]))
+        return {"median_ms": float(np.median([x for x, _ in off])), "words": len(off), "far": len(far), "worst": [f"{w} {x}" for x, w in far[:5]]}
+    except Exception as exc:  # noqa: BLE001 - a measurement must never cost her the video
+        print(f"titlovi i glas nisu izmjereni: {exc}"); return {}
+
+
 def sync(cfg):
     """Prints the per interval offsets and the median; within 15 ms is OK, otherwise the voice_advance to set
-    before re-running render with mix_only. Also writes work/sync.json, which the gate reads (E15)."""
+    before re-running render with mix_only. Also writes work/sync.json, which the gate reads (E15, E44)."""
     res = sync_offsets(cfg); med = float(np.median(res)) if res else 0.0
-    os.makedirs("work", exist_ok=True)
-    json.dump({"offsets_ms": res, "median_ms": med, "intervals": len(res),
+    os.makedirs("work", exist_ok=True); caps = captions_off(cfg)
+    json.dump({"offsets_ms": res, "median_ms": med, "intervals": len(res), "captions": caps,
                "voice_advance": round(advance_of(cfg) - med / 1000, 3)}, open("work/sync.json", "w", encoding="utf-8"))
+    if caps: print(f"captions vs voice (ms, negative = caption early): median {caps['median_ms']:.0f}, {caps['far']} of {caps['words']} words more than 250 off {caps['worst']}")
     print(f"voice vs lips per interval (ms, negative = voice late): {res}\nmedian {med:.0f} ms" + ("  OK" if abs(med) <= 15 else
           f"  -> set voice_advance {advance_of(cfg) - med / 1000:.3f} and re-run render with mix_only"))
 
@@ -1495,8 +1619,8 @@ def assemble(base, out, segs):
 
 
 def join(out, clips, hflip=()):
-    """Phone clips in play order -> one 1080x1920 30 fps source. Each clip's video is trimmed to whole frames and its audio
-    delayed by its start_time, then trimmed or padded to exactly that length, so audio never drifts ahead of the lips. A clip
+    """Phone clips in play order -> one 1080x1920 30 fps source. Each clip's video is trimmed to whole frames and its audio put on
+    the clip's own clock, then trimmed or padded to exactly that length, so audio never drifts ahead of the lips. A clip
     without sound gets silence.
     E14, E32: hflip holds the places (from 1) of the clips to mirror back: her phone records mirrored with the front camera
     and right with the back one, so one video can have both. True means every clip."""
@@ -1507,11 +1631,12 @@ def join(out, clips, hflip=()):
         st = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time", "-of", "csv=p=0", f],
                             capture_output=True, text=True).stdout.strip().split(",")[0]
         d = n / FPS; ins += ["-i", f]
-        try: sound, ms = f"[{i}:a]", max(0, round(float(st) * 1000))
-        except ValueError: sound, ms = "anullsrc=r=48000:cl=stereo,", 0        # no sound track, or one without a start
+        sound = f"[{i}:a]" if re.fullmatch(r"-?[\d.]+", st) else "anullsrc=r=48000:cl=stereo,"        # no sound track, or one without a start
+        # E41: where the phone lost some sound the rest is stretched (at most 400 samples a second, nobody hears it) until every
+        # sample is at its own time again; the start of the sound is part of that. After this, samples and seconds are one thing.
         fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,{'hflip,' if hflip is True or i + 1 in (hflip or ()) else ''}fps={FPS},"
-                  f"trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];{sound}aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,"
-                  f"adelay={ms}:all=1,atrim=end={d:.6f},apad=whole_dur={d:.6f},asetpts=PTS-STARTPTS[a{i}]")
+                  f"trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];{sound}aresample=48000:async=400:first_pts=0,aformat=channel_layouts=stereo,"
+                  f"asetpts=N/SR/TB,atrim=end={d:.6f},apad=whole_dur={d:.6f},asetpts=N/SR/TB[a{i}]")
         print(f"{t:8.2f}  {os.path.basename(f)}  ({d:.2f}s)"); t += d
     fc.append("".join(f"[v{i}][a{i}]" for i in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=1[v][a]")
     run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "16",

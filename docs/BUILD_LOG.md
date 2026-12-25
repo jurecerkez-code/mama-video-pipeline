@@ -673,3 +673,41 @@ Then a reviewer who had not seen how any of it was made got the whole change, an
 | The next double click brought a key back that he had renewed on the server | the file changed last wins, and it says which names stayed (`secrets.sh`) |
 | Ubuntu installed twice is `video-server-1`, and `mamactl check` said [OK] | said before the login, and by the check |
 | `sudo mamactl check` said that Hermes is not installed, and `sudo mamactl` left files among the videos that the worker may not delete | the command always runs as the server's own user (`install.sh`) |
+
+## 2026-12-25 · The captions ran ahead of her voice (E41 to E44)
+
+Jure watched a video Hermes had made alone and wrote: the captions do not follow mom's sound, they go a little ahead of what she says; the
+rest he likes. Nothing we had could measure that: `sync` compares her voice with her lips, and nobody compared the captions with her voice.
+So first a measure, a model that hears Croatian letter by letter and tells to 0.02 s when a word is said, laid over the finished videos:
+
+| Video of 24 December | in the middle | words more than a quarter of a second off |
+|---|---|---|
+| fruit cake, as it was | 436 ms early | 125 of 172, up to 3.9 s |
+| the same decisions, corrected program | 7 ms early | 2 of 177 |
+| series, part 1, as it was | 110 ms late | 65 of 215, up to 1.5 s |
+
+Three things were wrong, each hidden by the other two:
+
+| What | How far | Now |
+|---|---|---|
+| Her phone loses a bit of sound now and then and only moves its time stamps. We read the samples one after another | grows through a clip: 0.45 s after four minutes | `join` closes the holes, `pcm` goes by the time stamps (E41) |
+| Hermes corrects by whole sentences, and a corrected sentence spread its words evenly by their letters, also those he had not touched | up to 1.5 s, in the series the whole first 20 s | every word keeps its own time (E42) |
+| Whisper's word times are a guess, and `snap` stretched them over whatever was loud, a mixer too | 0.2 s in quiet, 3 s over the mixer | the same model that measures now places every word (E43) |
+
+And the finished video is measured every time; the gate holds one whose captions run away (E44). The recording of the whole path test now
+loses sound like her phone, and the test listens to the finished video itself.
+
+The second model turned out to be worth more than that. Where Whisper had written "Kolač se izbjegao" it hears "kolač se ispekao", where it had
+written "Pogledajte na naš kanal" it hears "pirova krupica, pirov griz", and where nobody says anything it hears nothing. `task.md` shows
+that to Hermes for every doubtful sentence.
+
+Found while looking at what else the first day could bring:
+
+| What | Now |
+|---|---|
+| "Naming Management" in the camera's settings adds words to its folder and file names; with one tap there the program would have seen no clip at all | only what DJI itself writes is asked for (FACTS D5) |
+| "Built-in Mic Audio Backup" puts a .WAV beside every clip, 11 MB a minute, that nobody ever cleared | it goes with its clip |
+| Antivirus programs often take away programs like hers | Windows' own looks at every release before it is published; the installer names the antivirus of that laptop and what to do (FACTS W14) |
+| A forced end leaves 22 MB in the temporary folder each time | the next copy takes it away after a day |
+| A Dell whose disk is behind "RAID" in the BIOS, a laptop without a network socket | KAD_ZAPNE, POSTAVLJANJE |
+

@@ -319,7 +319,7 @@ REPAIR = "dvoklik na tools\\update_laptop.cmd" if os.name == "nt" else f"pokreni
 
 
 def extras_state(env: dict) -> str:
-    """The two helpers that switch themselves off quietly when something is missing (E21, E22): say so once a week."""
+    """The helpers that switch themselves off quietly when something is missing (E21, E22, E43): say so once a week."""
     from . import stages
     off = []
     if (env.get("MAMA_GRAPHICS") or "1") != "0":
@@ -329,7 +329,9 @@ def extras_state(env: dict) -> str:
     if (env.get("MAMA_MIRROR") or "1") != "0":
         if "ok" not in _run([stages.editor_python(), "-c", "from rapidocr_onnxruntime import RapidOCR; print('ok')"], timeout=60):
             off.append("provjera zrcalne slike")
-    return f"NE RADE {' i '.join(off)}, videi dotad idu bez toga; {REPAIR}" if off else "grafike i provjera zrcalne slike rade"
+    if "ok" not in _run([stages.editor_python(), str(ROOT / "server" / "editor" / "word_times.py"), "check"], timeout=120):
+        off.append("titlovi točno na glasu")
+    return f"NE RADE: {', '.join(off)}. Videi dotad idu bez toga; {REPAIR}" if off else "grafike, provjera zrcalne slike i titlovi točno na glasu rade"
 
 
 SMALL = ("corrections.jsonl", "known_words.txt", "cameras.json", "mode")       # what the server learned; everything else can be made again

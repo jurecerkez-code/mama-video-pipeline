@@ -3,6 +3,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import os
 import re
 import socket
 import subprocess
@@ -275,3 +276,17 @@ def test_guessing_the_code_ends_it(tmp_path):
     for i in range(clients.INVITE_TRIES):
         assert "ne vrijedi" in clients.installer(con, "nope", "http://x")
     assert "ne vrijedi" in clients.installer(con, code, "http://x") and not clients.devices(con)
+
+
+def test_what_a_forced_end_left_in_the_temporary_folder_goes(tmp_path):
+    """40 MB every time her program was ended by force. Only its own folders, and none that a running copy may be using."""
+    def unpacked(name, days, ours=True):
+        d = tmp_path / name
+        (d / "ui").mkdir(parents=True)
+        (d / "ui" / ("nutricentar.ico" if ours else "other.ico")).write_bytes(b"x")
+        os.utime(d, (time.time() - days * 86400,) * 2)
+        return d
+    mine, old, young, other = unpacked("_MEI1", 30), unpacked("_MEI2", 2), unpacked("_MEI3", 0), unpacked("_MEI4", 9, ours=False)
+    update.clean_unpacked(str(mine))
+    assert mine.exists() and young.exists() and other.exists() and not old.exists()
+    update.clean_unpacked()                                        # run from source: nothing to look at

@@ -108,10 +108,10 @@ One job at a time, because listening and rendering at once would need twice the 
 |---|---|---|
 | `prepare` | reads attached Word and text files, leaves out clips that cannot be read, turns a mirrored recording back (E21), joins the clips in recording order | 1 to 5 min |
 | `split` | a series package: which clips belong to which part (D26); every part becomes a job of its own | 2 min |
-| `analyze` | Whisper on the machine, with her words and Jure's known words as a glossary; places for graphics | 2 to 6 times the length |
+| `analyze` | Whisper on the machine, with her words and Jure's known words as a glossary; a second, small model puts every word where she says it and doubts what it does not hear (E43); places for graphics | 2 to 6 times the length |
 | `candidates` | frames where she smiles, for the cover | 1 min |
 | `hermes` | the session, section 6 | 5 to 45 min |
-| `render` | cuts, zoom, captions, name tag, graphics, booking card, music, in two qualities; then measures the lips and corrects them once | 10 to 60 min |
+| `render` | cuts, zoom, captions, name tag, graphics, booking card, music, in two qualities; then measures her voice against her lips, corrects it once, and the captions against her voice (E44) | 10 to 60 min |
 | gate, mail | sections 7 and 8 | 2 min |
 
 | State | Meaning | Who moves it on |

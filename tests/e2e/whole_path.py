@@ -67,6 +67,20 @@ def finished(s: Server, job: str, n: int = 1, seconds: float = 900) -> None:
     wait(f"version {n} of {job}", there, seconds * s.slow, every=1)
 
 
+def on_her_voice(work: Path, s: Server, job: str) -> None:
+    """Every caption of the finished video comes with the word she says. Jure saw what no check had measured (25 Dec 2026)."""
+    said = json.loads(s.read(f"jobs/{job}/work/captions.json"))
+    c = json.loads(s.read(f"jobs/{job}/work/sync.json")).get("captions")
+    if c:                                            # a real recording: the second model listened to the finished video
+        off, far, n, worst = c["median_ms"] / 1000, c["far"], c["words"], c["worst"]
+    else:
+        (f := work / "look.mp4").write_bytes(s.read(f"jobs/{job}/out.mp4"))
+        got = clips.captions_off(f, said); far = sum(abs(x) > 0.15 for x, _ in got); n = len(got)
+        off, worst = sorted(x for x, _ in got)[n // 2] if got else 9.9, sorted(got, key=lambda x: -abs(x[0]))[:5]
+    print(f"  captions against her voice: {off * 1000:+.0f} ms, {far} of {n} words far off")
+    check(n >= 5 and abs(off) <= 0.08 and far <= n * 0.05, f"the captions do not follow her voice: {off:.3f} s, {far} of {n} words, {worst}")
+
+
 def shelf_of(work: Path, name: str, when: dt.datetime | None = None, tint: int = 0, real: Path | None = None, says=clips.SENTENCES) -> Path:
     """A camera that lies on the shelf: the folder that will be its drive, with one clip. The same name again: one more clip on it."""
     root = work / name / "E"
@@ -287,6 +301,7 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     got.write_bytes(world.video_of(letter))
     p = probe(got)
     check(p["size"] == (1080, 1920) and p["sound"] and p["s"] > 10, f"the video in the mail is not right: {p}")
+    on_her_voice(work, s, job)
     if isinstance(s, Machine):
         check(len(nebius.sessions) >= 2 and "terminal" in nebius.sessions[0]["tools"], f"no real Hermes session: {len(nebius.sessions)}")
     time.sleep(3)
