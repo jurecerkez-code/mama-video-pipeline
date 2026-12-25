@@ -146,6 +146,16 @@ Starije verzije: Možeš ih pogledati ili vratiti. Brišu se kad preuzmeš zadnj
 Vraćeno (naslov ekrana): Vraćeno / Verzija {n} je opet zadnja. Možeš je pogledati i preuzeti.
 Tamni način (gumb s mjesecom ili suncem): Tamni način / Svijetli način
 
+## Kad nešto ne ide (E7, E8)
+Sve što joj program ili server kaže umjesto da napravi. Ništa drugo ne smije doći na njen ekran, pa ni naziv greške iz koda (`tests/test_docs_consistency.py` to provjerava).
+Veza: Server se ne javlja. Provjeri internet pa probaj ponovno. / Server se ne javlja. Promjene nisu poslane, probaj ponovno. / Veza je prekinuta dok sam preuzimao video. Probaj ponovno. / Video se ne može preuzeti sa servera. Probaj ponovno.
+Server: Na serveru nešto nije u redu ({broj}). Javi Juri. / Tog videa više nema na serveru. / Ne mogu poslati te promjene.
+Spremanje: Taj video je otvoren u drugom programu. Zatvori ga pa probaj ponovno. / Video se ne može spremiti. Možda je disk pun. Javi Juri. / Ne mogu otvoriti mapu {mapa}. Javi Juri.
+Promjene, polje je prazno: Upiši novi naslov. / Upiši kako titl treba pisati. / Odaberi što ne valja sa zvukom. / Napiši što treba pisati na grafici. / Napiši što želiš promijeniti. / Nema promjena za poslati.
+Promjene, ne može tako: Naslov može imati najviše {n} slova, a ovaj ima {m}. / Ne znam koje riječi misliš. Zaustavi video dok govoriš tu rečenicu. / Ne mogu naći tu rečenicu u snimci. Napiši pod Općenito o videu što da izrežem. / To bi izrezalo gotovo cijeli video. Označi manje rečenica. / Nepoznata vrsta izmjene: {vrsta}.
+Promjene, ne može sada: Ovaj video se upravo radi. Promjene možeš poslati kad bude gotov. / Ovo nije zadnja verzija. Otvori zadnju pa pošalji promjene. / Danas su već poslane {n} runde promjena za ovaj video. Pošalji sutra. / Snimka ovog videa više nije na serveru, pa ga ne mogu ponovno složiti. Javi Juri.
+Vrati ovu: Ovaj video se upravo radi. Pričekaj da bude gotov. / Verzija {n} ne postoji. / To je već zadnja verzija.
+
 ## Mailovi mami
 
 Gotov video (jedan video ili recept)

@@ -48,7 +48,7 @@ class Videos:
         if r.status_code == 404:
             raise VideosError("Tog videa više nema na serveru.")
         if not r.ok:
-            raise VideosError(f"Server je odgovorio greškom ({r.status_code}). Javi Juri.")
+            raise VideosError(f"Na serveru nešto nije u redu ({r.status_code}). Javi Juri.")
         return r
 
     def _post(self, path: str, body: dict) -> dict:
@@ -56,10 +56,11 @@ class Videos:
             r = self.s.post(self.base + path, json=body, timeout=TIMEOUT)
         except requests.RequestException as e:
             raise VideosError("Server se ne javlja. Promjene nisu poslane, probaj ponovno.") from e
-        if r.status_code in (400, 409):
-            raise VideosError(str((r.json() or {}).get("detail") or "Ne mogu poslati te promjene."))
+        if r.status_code in (400, 409):         # 409: a sentence for her. 400: this program asked wrongly, and she gets no English for it
+            said = (r.json() or {}).get("detail") if r.status_code == 409 else ""
+            raise VideosError(str(said or "Ne mogu poslati te promjene."))
         if not r.ok:
-            raise VideosError(f"Server je odgovorio greškom ({r.status_code}). Javi Juri.")
+            raise VideosError(f"Na serveru nešto nije u redu ({r.status_code}). Javi Juri.")
         return r.json()
 
     def list(self) -> list[dict]:

@@ -161,3 +161,15 @@ def test_autoinstall_is_valid_and_holds_no_password():
     code = [l for l in text.splitlines() if not l.strip().startswith("#")]
     assert "identity" not in data and not any("password" in l for l in code)
     assert data["storage"]["layout"]["name"] == "direct"
+
+
+def test_every_no_she_can_get_is_written_in_her_list_of_texts():
+    """A sentence from the code reaches her screen as it is, so it is one from docs/UX_COPY_HR.md (AGENTS.md)."""
+    ux = (ROOT / "docs/UX_COPY_HR.md").read_text(encoding="utf-8")
+    for name, what in (("client/mama_uploader/videos.py", "VideosError"), ("client/mama_uploader/ui.py", "VideosError"), ("server/pipeline/changes.py", "ChangeError")):
+        said = re.findall(rf'raise [\w.]*{what}\(f?"([^"]+)"', (ROOT / name).read_text(encoding="utf-8"))
+        assert said, name
+        for text in said:
+            text = text[:1].upper() + text[1:]           # videos_routes.sentence
+            for piece in re.split(r"\{[^}]*\}", text):
+                assert piece.strip() in ux, f"{name}: {text}"

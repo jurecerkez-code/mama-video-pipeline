@@ -45,6 +45,12 @@ def status(state: str | None) -> str:
     return "gotov"
 
 
+def sentence(exc: Exception) -> str:
+    """As she reads it on her screen: a capital letter and a full stop."""
+    t = str(exc).strip()
+    return t[:1].upper() + t[1:] + ("" if t.endswith((".", "!", "?")) else ".")
+
+
 def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) -> None:
     jobs = data / "jobs"
 
@@ -171,17 +177,23 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
             raise HTTPException(400, "JSON object only")
         return b
 
+    def number(b: dict) -> int:
+        try:
+            return int(b.get("version", 0))
+        except (ValueError, TypeError):
+            raise HTTPException(400, "version must be a number")
+
     @app.post("/v1/videos/{job_id}/changes")
     async def post_changes(job_id: str, request: Request, authorization: str | None = Header(None)):
         job = seen(job_id, authorization)
         b = await body(request)
-        items = b.get("items")
+        items, n = b.get("items"), number(b)
         if not isinstance(items, list):
             raise HTTPException(400, "items must be a list")
         try:
-            return changes.submit(job, con, int(b.get("version", 0)), items)
-        except (changes.ChangeError, ValueError, TypeError) as exc:
-            raise HTTPException(409, str(exc))
+            return changes.submit(job, con, n, items)
+        except changes.ChangeError as exc:      # its text is for her. Anything else is a fault of ours: a 500 and the whole story in the journal
+            raise HTTPException(409, sentence(exc))
 
     @app.post("/v1/videos/{job_id}/keep")
     async def post_keep(job_id: str, request: Request, authorization: str | None = Header(None)):
@@ -189,10 +201,7 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
         that version is built from the one before it."""
         job = seen(job_id, authorization)
         b = await body(request)
-        try:
-            n = int(b.get("version", 0))
-        except (ValueError, TypeError):
-            raise HTTPException(400, "version must be a number")
+        n = number(b)
         if (db.get_job(con, job_id) or {}).get("state") not in review.REVISABLE:
             return {"deleted": []}
         if n == versions.latest(job):        # her yes also covers the words Hermes confirmed in it
@@ -211,8 +220,8 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
         job = seen(job_id, authorization)
         b = await body(request)
         try:
-            n = await run_in_threadpool(changes.restore, job, con, int(b.get("version", 0)))
-        except (changes.ChangeError, ValueError, TypeError) as exc:
-            raise HTTPException(409, str(exc))
+            n = await run_in_threadpool(changes.restore, job, con, number(b))
+        except changes.ChangeError as exc:
+            raise HTTPException(409, sentence(exc))
         later.add_task(changes.mail_restored, job, con)
         return {"version": n}

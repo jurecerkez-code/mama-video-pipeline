@@ -606,4 +606,5 @@ Not proven: a real mail (needs the Gmail app password), Pocket 3, the real serve
 | A video deleted while the worker made it came back as an empty row, and that night's update waited for it | `mamactl delete` says that it is being worked on, and a row without a folder leaves the queue |
 | After `mamactl mode` was used once, its word in `/data/mode` was read by two tests, so the server took back every update, that night and every night after | the tests have a data folder of their own, and GitHub updates a server that has been used |
 | A video waited until ten times the size of her clips was free: 100 GB for ten minutes of 4K from her camera, which a small disk never has | the room is counted in minutes: 1.6 GB measured for 52 s (`stages.room_for`) |
+| One odd line in the notebook of corrections stopped every change she asked for, and under her new title stood 'can only concatenate str (not "int") to str' | the notebook never blocks a change, and only sentences written for her reach her screen |
 | Her program had the grey icon of the tool that packs it, on the desktop and in the taskbar | the green apple of her logo |

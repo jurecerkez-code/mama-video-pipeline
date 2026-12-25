@@ -34,7 +34,7 @@ def load(data: Path, status: str | None = None) -> list[dict]:
             c = json.loads(line)
         except ValueError:
             continue  # a line cut off by a crash loses that line, not the notebook
-        if status is None or c.get("status") == status:
+        if isinstance(c, dict) and (status is None or c.get("status") == status):
             out.append(c)
     return out
 
@@ -51,7 +51,7 @@ def add(data: Path, text: str, source: str = "jure", job: str = "", version: int
     if not text:
         raise ValueError("prazan ispravak")
     items = load(data)
-    c = {"id": max((i["id"] for i in items), default=0) + 1,
+    c = {"id": max((i["id"] for i in items if isinstance(i.get("id"), int)), default=0) + 1,
          "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "from": source, "job": job,
          "version": version, "t": t, "text": text, "status": "open", "note": ""}
     if heard and right:

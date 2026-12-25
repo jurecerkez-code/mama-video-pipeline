@@ -271,6 +271,28 @@ def test_one_video_carries_its_map_files_and_the_changes_round_trip(client):
     assert after["status"] == "radim" and not after["can_change"] and after["changes"][0]["text"] == "B"
 
 
+def test_a_fault_of_ours_never_blocks_her_change_and_never_speaks_python_to_her(client, env, monkeypatch):
+    """25 Dec 2026, on the virtual server: one odd line in the notebook, and under her new title she read
+    'can only concatenate str (not "int") to str'. The change was not made."""
+    from pipeline import corrections
+    c, mine, _ = client
+    (env["data"] / "corrections.jsonl").write_text('{"id": "K1", "text": "proba"}\n[1]\nnot json\n', encoding="utf-8")
+    ask = {"version": 1, "items": [{"kind": "title", "text": "B"}]}
+    assert c.post("/v1/videos/01MOJ/changes", headers=mine, json={**ask, "version": "prva"}).status_code == 400
+    assert c.post("/v1/videos/01MOJ/changes", headers=mine, json=ask).json()["how"] == "code"
+    assert [x["id"] for x in corrections.load(env["data"])] == ["K1", 1]
+    con = db.connect(env["data"])
+    db.set_state(con, "01MOJ", "done")
+    monkeypatch.setattr(changes, "learn", lambda *a: 1 / 0)
+    assert c.post("/v1/videos/01MOJ/changes", headers=mine, json=ask).status_code == 200 and db.get_job(con, "01MOJ")["state"] == "rerender"
+    db.set_state(con, "01MOJ", "done")
+    monkeypatch.setattr(changes, "submit", lambda *a: "" + 1)
+    from fastapi.testclient import TestClient
+    quiet = TestClient(c.app, raise_server_exceptions=False)
+    r = quiet.post("/v1/videos/01MOJ/changes", headers=mine, json=ask)
+    assert r.status_code == 500 and "concatenate" not in r.text, "her program says: Server je odgovorio greškom. Javi Juri."
+
+
 def test_older_versions_are_named_by_her_own_changes(client, env):
     c, mine, _ = client
     c.post("/v1/videos/01MOJ/changes", headers=mine, json={"version": 1, "items": [
