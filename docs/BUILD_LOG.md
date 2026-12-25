@@ -727,6 +727,10 @@ and nobody had seen them:
 
 The whole path test now corrects a caption the way she would, with one word more and without the full stop.
 
+On the machine that runs everything at once (server, laptop, two renders on two cores) her click on the icon did nothing for thirty seconds:
+the same thread that looks for the click was waiting for the server's answer, up to twenty seconds each time. With the server asleep it
+would have been like that at home too. The icon has a thread of its own now, and a copy that stands still is replaced after 45 seconds, not 90.
+
 Found while looking at what else the first day could bring:
 
 | What | Now |

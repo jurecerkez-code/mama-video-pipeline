@@ -40,7 +40,7 @@ def main() -> None:
         by_her = not (args.background or args.after_update)
         first = wait_first_instance() if args.after_update else first_instance()
         if by_her:
-            videos.leave_signal(config.app_dir())   # ui.VideosWatcher looks every second
+            videos.leave_signal(config.app_dir())   # ui.IconWatcher looks twice a second
         if not first and by_her and videos.nobody_takes_it(config.app_dir()):
             end_the_others()        # her click is the moment to put it right: nobody else is there to restart it
             first = wait_first_instance()

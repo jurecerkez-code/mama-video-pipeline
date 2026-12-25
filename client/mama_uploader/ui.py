@@ -627,8 +627,9 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
             watcher.start()
             api._cameras = watcher
             log.info("waiting for the camera (dev_mode=%s)", cfg.dev_mode)
+            IconWatcher(api).start()   # her icon
             api._watcher = VideosWatcher(api)
-            api._watcher.start()   # her icon and every new video open the window
+            api._watcher.start()       # and every new video open the window
             if cfg.device_token:
                 api._pending = pending.PendingSender(
                     package.videos_dir(),
@@ -678,10 +679,32 @@ def theme_set(mode: str) -> None:
     p.write_text(json.dumps(d), encoding="utf-8")
 
 
+class IconWatcher(threading.Thread):
+    """Opens the window when she clicks the icon while the program already runs: a signal file, looked at twice a second. On its own,
+    because the other watcher may be waiting twenty seconds for a server that is asleep or far too busy, and an icon that does nothing
+    is clicked again and again (the whole path on a machine at its limit, 25 Dec 2026)."""
+
+    def __init__(self, api: "Api"):
+        super().__init__(daemon=True)
+        self.api = api
+
+    def step(self) -> None:
+        if videos.take_signal(config.app_dir()):
+            self.api.open_by_her()
+
+    def run(self) -> None:
+        import time
+        while True:
+            try:
+                self.step()
+            except Exception:  # noqa: BLE001 - the next click must work again
+                log.exception("the icon")
+            time.sleep(0.5)
+
+
 class VideosWatcher(threading.Thread):
-    """Opens the window when she clicks the icon (a signal file, checked every second) and when a new version is
-    finished on the server. It asks the server every minute while a video is being made or waits for Jure's "Pusti mami", and every
-    ten minutes otherwise; a laptop without a device token only has the icon."""
+    """Opens the window when a new version is finished on the server. It asks the server every minute while a video is being made or
+    waits for Jure's "Pusti mami", and every ten minutes otherwise; a laptop without a device token has nothing to ask."""
 
     POLL_S = 600
     BUSY_S = 60
@@ -699,8 +722,6 @@ class VideosWatcher(threading.Thread):
         self.poked = True
 
     def step(self, now: float) -> None:
-        if videos.take_signal(config.app_dir()):
-            self.api.open_by_her()
         if (self.poked or now >= self.next) and self.api._videos is not None:
             self.poked = False
             self.next = now + self.BUSY_S      # also after an error: the server may be back in a minute

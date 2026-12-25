@@ -184,7 +184,7 @@ def take_signal(app_dir: Path) -> bool:
     return True
 
 
-FROZEN_AFTER_S = 90      # a healthy one looks every second, and after the longest wait for a server that is not there well within this
+FROZEN_AFTER_S = 45      # a healthy one looks twice a second, whatever the server does; a laptop that just woke up needs a while
 
 
 def nobody_takes_it(app_dir: Path, seconds: float = FROZEN_AFTER_S) -> bool:
