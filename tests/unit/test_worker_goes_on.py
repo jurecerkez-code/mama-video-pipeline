@@ -269,3 +269,16 @@ def test_a_video_deleted_in_the_middle_of_its_render_does_not_come_back(data, mo
     stages.work_on(job, con)
     assert db.get_job(con, "A")
     assert stages.next_job(data, con) is None and db.get_job(con, "A") is None
+
+
+def test_the_room_a_video_needs_is_counted_in_minutes_not_in_the_size_of_her_clips(tmp_path, monkeypatch):
+    """Fourteen minutes of 4K from her camera are about 10 GB. Ten times that would have waited for ever on a small disk."""
+    free = {}
+    monkeypatch.setattr("pipeline.housekeeping.disk", lambda p: {"free_gb": free["gb"], "free_pct": 50.0})
+    free["gb"] = 30.0
+    stages.room_for(tmp_path, 14, {})
+    free["gb"] = 25.0
+    with pytest.raises(stages.NoRoom, match="oko 29 GB"):
+        stages.room_for(tmp_path, 14, {})
+    free["gb"] = 9.0
+    stages.room_for(tmp_path, 1, {})

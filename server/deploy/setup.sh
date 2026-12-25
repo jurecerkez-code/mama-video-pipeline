@@ -48,7 +48,8 @@ trap 'kill %1 2>/dev/null || true' EXIT
 ram=$(awk '/^MemTotal/ {print int($2 / 1000000 + 0.5)}' /proc/meminfo); free=$(df --output=avail -BG "$HOME" | tail -1 | tr -dc 0-9)
 echo "   $PRETTY_NAME, $ram GB memorije, $free GB slobodno"
 [[ "$ram" -ge 7 || -n "${MAMA_ANY_UBUNTU:-}" ]] || stop "Premalo memorije: treba 16 GB, najmanje 8."
-[[ "$free" -ge 30 ]] || stop "Premalo mjesta: treba barem 30 GB slobodno."
+need=30; [[ -x /usr/local/bin/mamactl ]] && need=5          # the big downloads are here already
+[[ "$free" -ge $need ]] || stop "Premalo mjesta: treba barem $need GB slobodno."
 
 say "2/7  Repozitorij"
 for _ in $(seq 90); do sudo apt-get update -qq && break; echo "   Ubuntu još sam sebe ažurira, čekam"; sleep 10; done

@@ -375,7 +375,10 @@ def mirrored_clips(job: Path, clips: list[Path]) -> list[int]:
 
 
 MAX_RAW_MIN = 75        # minutes of recordings in one package; her longest recipe so far had 14
-ROOM_GB, ROOM_TIMES = 5.0, 10     # a render needs about ten times the size of her clips for its layers (3.8 GB for 3 minutes)
+# GB on the disk before a video is begun: what stays free whatever happens, src.mp4 for every minute she recorded, and the lossless layers
+# for every minute of the video. Measured: 1.6 GB for 52 s, 3.8 GB for 3 minutes; a recipe keeps its pieces too. Not from the size of her
+# clips: everything is made 1080x1920 first, and ten minutes of 4K from her camera asked for 100 GB that nobody needed.
+ROOM_GB, ROOM_RAW, ROOM_OUT = 5.0, 0.3, 2.5
 
 
 def clip_seconds(clip: Path) -> float:
@@ -393,10 +396,10 @@ class NoRoom(RuntimeError):
     """The disk has no room for the layers of this video: it waits, and Jure hears it once (work_on)."""
 
 
-def room_for(job: Path, clips: list[Path], env: dict) -> None:
-    from . import housekeeping
-    need = max(housekeeping.min_free_gb(env), ROOM_GB if not env.get("MAMA_MIN_FREE_GB") else 0) + ROOM_TIMES * sum(c.stat().st_size for c in clips) / 1e9
-    free = housekeeping.disk(job)["free_gb"]
+def room_for(job: Path, minutes: float, env: dict) -> None:
+    from . import gate, housekeeping
+    stays = max(housekeeping.min_free_gb(env), ROOM_GB if not env.get("MAMA_MIN_FREE_GB") else 0)
+    need, free = stays + ROOM_RAW * minutes + ROOM_OUT * min(minutes, gate.MAX_OUT_MIN), housekeeping.disk(job)["free_gb"]
     if free < need:
         raise NoRoom(f"na disku je {free:.0f} GB slobodno, a za ovaj video treba oko {need:.0f} GB")
 
@@ -425,7 +428,7 @@ def prepare(job: Path, con=None) -> None:
         transition(con, job.name, "held", hold_reason=f"snimke traju {minutes:.0f} minuta, više od {MAX_RAW_MIN}: podijeli ih u više videa")
         return
     if con is not None:
-        room_for(job, clips, config.load())
+        room_for(job, minutes, config.load())
     (job / "work" / "left_out.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
     attachments_text(pkg)
     # Written under a temporary name and renamed when complete: a join cut off by a crash must never

@@ -24,10 +24,12 @@ def machine(data: Path) -> tuple[str, str]:
         pass
     free = d.free / 1e9
     text = f"{name or os.name}, {gb:.0f} GB memorije, {os.cpu_count()} jezgri, {free:.0f} GB slobodno"
-    if free < 30:
-        return BAD, text + ": premalo mjesta, treba barem 30 GB"
     if 0 < gb < 7:
         return BAD, text + ": premalo memorije, treba 16 GB (najmanje 8)"
+    if free < 10:
+        return BAD, text + ": premalo mjesta, sada odmah oslobodi: mamactl maintenance --apply"
+    if free < 30:           # stages.room_for: the longest recipe
+        return NOTE, text + ": za kratke videe dosta, za dug recept treba oko 30 GB"
     return OK, text
 
 
