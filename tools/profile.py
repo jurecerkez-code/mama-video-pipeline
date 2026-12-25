@@ -97,6 +97,8 @@ def sync_files(env: dict[str, str]) -> tuple[str, str]:
 def install() -> None:
     cmd = ["hermes", "profile", "install", str(DIST), "--force", "-y"] + (["--name", PROFILE] if PROFILE != "mama" else [])
     print("$", " ".join(cmd))
+    if not shutil.which("hermes"):
+        raise SystemExit("Hermes nije instaliran na ovom računalu.")
     res = subprocess.run(cmd, capture_output=True, text=True)
     out = (res.stdout + res.stderr).strip()
     if out:

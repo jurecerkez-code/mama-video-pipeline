@@ -76,11 +76,13 @@ jobs:
       - name: After a merge. The newest code, the editor's packages, the graphics and the model that hears her words (E43); Hermes is not here
         shell: cmd
         run: |
+          choco install ffmpeg -y --no-progress >nul
           git checkout -q -B main
           git clone -q . "%RUNNER_TEMP%\laptop"
           echo.| "%RUNNER_TEMP%\laptop\tools\update_laptop.cmd" > laptop.txt 2>&1
           type laptop.txt
           findstr /C:"NIJE USPJELO: Hermesov skill." laptop.txt >nul || exit /b 1
+          findstr /C:"Hermes nije instaliran" laptop.txt >nul || exit /b 1
           python "%RUNNER_TEMP%\laptop\server\editor\word_times.py" check
       - name: The trial server on his laptop ends, and only what is ours goes
         shell: powershell
