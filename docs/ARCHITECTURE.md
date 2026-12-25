@@ -119,8 +119,8 @@ One job at a time, because listening and rendering at once would need twice the 
 | `received` to `render` | being made, or waiting its turn | worker |
 | `parts` | a series package that was divided; its parts are the videos | nobody |
 | `gate` | rendered; the model does not answer, asked again every 10 minutes for 12 hours | worker |
-| `needs_fix` | the gate refused once, one new Hermes session has the reasons | worker |
-| `rerender` | her changes that code makes exactly: title, captions, sound, removing a graphic or a picture | worker, no Hermes |
+| `needs_fix` | the gate refused once, one new Hermes session has the reasons. Not when only the captions run beside her voice: he cannot move them, so that is `held` at once | worker |
+| `rerender` | her changes that code makes exactly: title, captions, sound, removing a graphic or a picture. The voice and the picture that are there stay, with their cuts, and only the last mix is made again (E45) | worker, no Hermes |
 | `revise` | a change that needs judgement, from her or from the review page | worker, one Hermes session |
 | `checked` | passed, but the mail does not go: tried every 30 minutes for 48 hours | worker, then `mamactl resend` |
 | `held` | needs Jure, the reason is written | the link in his mail: he sends it to mom or writes what is wrong; or `mamactl retry`, `approve` |

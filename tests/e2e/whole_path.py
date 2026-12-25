@@ -343,6 +343,9 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.page.locator(".kind", has_text="Naslov").click()
     m.page.locator("#f-text").fill("POVRĆE PRIJE KRUHA")
     m.page.locator("#f-save").click()
+    m.page.locator("#play").click()                              # and at the next place she stops it again
+    time.sleep(0.5)
+    m.page.locator("#play").click()
     m.page.locator(".kind", has_text="Titlovi").click()
     first, *rest = m.page.locator("#f-text").input_value().rstrip(".?!").split()
     hers = " ".join([first, "baš", *rest])                       # one word more, and she leaves out the full stop
