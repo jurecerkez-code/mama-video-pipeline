@@ -116,6 +116,7 @@ def main() -> int:
     ap.add_argument("--url", help="with --machine: the address of its inbox")
     ap.add_argument("--exe", type=Path, help="on Windows: this MamaUploader.exe, installed and used for real, instead of the program from source")
     ap.add_argument("--clip", type=Path, help="with --machine: a real recording, because there Whisper listens for real")
+    ap.add_argument("--series", action="store_true", help="only the day of the installation and the series: a whole machine needs an hour for that alone")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
     work = a.keep.resolve() if a.keep else Path(tempfile.mkdtemp(prefix="mama_e2e_"))
@@ -129,7 +130,7 @@ def main() -> int:
         browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"],
                                      executable_path=os.environ.get("MAMA_E2E_CHROME") or None)
         try:
-            walk(work, s, gmail, nebius, browser, shots, a.clip, a.exe and a.exe.resolve(), pw)
+            walk(work, s, gmail, nebius, browser, shots, a.clip, a.exe and a.exe.resolve(), pw, a.series)
         except (Broken, Exception) as exc:  # noqa: BLE001 - the report below is what somebody needs
             print(f"\nBROKEN: {type(exc).__name__}: {exc}\n", flush=True)
             for name in ("inbox", "worker"):
@@ -154,7 +155,60 @@ def main() -> int:
 LAPTOPS: list[Laptop] = []
 
 
-def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browser, shots, real: Path | None = None, exe: Path | None = None, pw=None) -> None:
+def a_series(work: Path, s: Server, gmail: world.Gmail, m: Laptop, real: Path | None) -> tuple[str, list[str]]:
+    """Her second button. Returns the job she sent and the videos it became."""
+    step("Mom: a series of two parts, recorded in the wrong order, all her texts in one go")
+    n, have = len(gmail.letters), set(s.jobs())
+    late = dt.datetime.now() + dt.timedelta(seconds=120)
+    shelf_of(work, "shelf4", late, 3, real, clips.SECOND)
+    m.plug_in(shelf_of(work, "shelf4", late + dt.timedelta(seconds=60), 4, real))
+    m.on("start")
+    check("2 snimke" in m.page.locator("#start [data-chip]").inner_text(), "the chip does not say 2 snimke")
+    m.page.get_by_role("button", name="Serijal").click()
+    m.page.locator("#series-name").fill("Umor")
+    while m.page.locator("#parts").inner_text() != "2":
+        m.page.locator("#minus").click()
+    m.page.locator("#t-series").fill("" if real else f"Dio 1\n{' '.join(clips.SENTENCES)}\n\nDio 2\n{' '.join(clips.SECOND)}")
+    m.shot("serijal")
+    m.page.locator("#series").get_by_role("button", name="Pošalji").click()
+    m.on("done", seconds=120)
+    m.page.locator("#ok").click()
+    wait("the camera is empty", lambda: not m.camera_clips(), 90, every=1)
+    m.unplug()
+    whole = wait("the series is on the server", lambda: next((j for j in s.jobs() if j not in have), None), 30)
+    parts = [f"{whole}-1", f"{whole}-2"]
+
+    def divided():
+        state = s.jobs().get(whole)
+        check(state not in ("held", "failed"), f"the series stopped: {state}")
+        return state == "parts"
+    wait("every clip goes to its part", divided, 600 * s.slow, every=1)
+    for k, part in enumerate(parts, 1):                # she is not there: the window waits with the first one until the second comes
+        finished(s, part)
+        cfg = json.loads(s.read(f"jobs/{part}/config.json"))
+        check(cfg["series"] == f"UMOR {k}/2" and (real or cfg["title"] == ("ZAŠTO SMO UMORNI POSLIJE RUČKA", "KOLIKO VODE TREBAŠ POPITI")[k - 1]),
+              f"part {k} is {cfg['series']}: {cfg['title']}")
+    sent = [(x[0], x[1]["Subject"]) for x in gmail.letters[n:] if "mama-pipeline" not in x[1]["Subject"]]
+    check(sent == [(["mama@example.com"], f"Serijal Umor: dio {k} od 2 je gotov") for k in (1, 2)], f"mails for the series: {sent}")
+    wait("the window counts both", lambda: "Broj gotovih videa: 2" in m.page.locator("#ready-lead").inner_text() and m.on("ready"), 90, every=1)
+    m.shot("serijal-gotov")
+    m.page.locator("#ready-open").click()
+    m.on("videos")
+    for k in (1, 2):
+        m.page.locator(".vitem", has_text=f"Umor {k} od 2").click()
+        m.on("video")
+        m.page.locator("#download").click()
+        wait("the part is saved", lambda: "Video je spremljen" in m.page.locator("#saved").inner_text(), 60)
+        m.page.locator("#video-back").click()
+        m.on("videos")
+    m.page.locator("#videos-back").click()
+    got = sorted(p.relative_to(m.finished).as_posix() for p in m.finished.rglob("*.mp4") if "Umor" in p.parent.name)
+    check(len(got) == 2 and len({x.split("/")[0] for x in got}) == 1 and "/1 od 2 " in got[0] and "/2 od 2 " in got[1], f"the folder of the series: {got}")
+    return whole, parts
+
+
+def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browser, shots, real: Path | None = None, exe: Path | None = None, pw=None,
+         only_series: bool = False) -> None:
     # ---------------------------------------------------------------- the day of the installation
     step("Jure: the server starts, mom's laptop gets its token, the program is installed and waits")
     s.start("inbox")
@@ -168,6 +222,14 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     s.ctl("test-mail")
     check(len(gmail.letters) == before + 1 and gmail.letters[-1][0] == ["jure@example.com"], "the test mail did not come")
     before += 1
+    if only_series:
+        s.ctl("mode", "auto")
+        a_series(work, s, gmail, m, real)
+        print(f"  the server's data now: {s.mb():.0f} MB")
+        for days in (1, 8, 31, 62, 121):
+            s.night(days)
+        print(f"  after four months: {s.mb():.0f} MB, {s.mb('selftest'):.0f} MB of it the clip of the Sunday trial")
+        return
 
     # ---------------------------------------------------------------- the first video
     step("Mom: the camera on the cable only charges, the window says what to tap; then the clips are there")
@@ -384,54 +446,7 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.page.locator("#videos-back").click()
     check(s.ctl("idle").strip() == "slobodan", "the server still works on something")
 
-    # ---------------------------------------------------------------- her second button
-    step("Mom: a series of two parts, recorded in the wrong order, all her texts in one go")
-    n, have = len(gmail.letters), set(s.jobs())
-    late = dt.datetime.now() + dt.timedelta(seconds=120)
-    shelf_of(work, "shelf4", late, 3, real, clips.SECOND)
-    m.plug_in(shelf_of(work, "shelf4", late + dt.timedelta(seconds=60), 4, real))
-    m.on("start")
-    check("2 snimke" in m.page.locator("#start [data-chip]").inner_text(), "the chip does not say 2 snimke")
-    m.page.get_by_role("button", name="Serijal").click()
-    m.page.locator("#series-name").fill("Umor")
-    while m.page.locator("#parts").inner_text() != "2":
-        m.page.locator("#minus").click()
-    m.page.locator("#t-series").fill("" if real else f"Dio 1\n{' '.join(clips.SENTENCES)}\n\nDio 2\n{' '.join(clips.SECOND)}")
-    m.shot("serijal")
-    m.page.locator("#series").get_by_role("button", name="Pošalji").click()
-    m.on("done", seconds=120)
-    m.page.locator("#ok").click()
-    wait("the camera is empty", lambda: not m.camera_clips(), 90, every=1)
-    m.unplug()
-    whole = wait("the series is on the server", lambda: next((j for j in s.jobs() if j not in have), None), 30)
-    parts = [f"{whole}-1", f"{whole}-2"]
-
-    def divided():
-        state = s.jobs().get(whole)
-        check(state not in ("held", "failed"), f"the series stopped: {state}")
-        return state == "parts"
-    wait("every clip goes to its part", divided, 600 * s.slow, every=1)
-    for k, part in enumerate(parts, 1):                # she is not there: the window waits with the first one until the second comes
-        finished(s, part)
-        cfg = json.loads(s.read(f"jobs/{part}/config.json"))
-        check(cfg["series"] == f"UMOR {k}/2" and (real or cfg["title"] == ("ZAŠTO SMO UMORNI POSLIJE RUČKA", "KOLIKO VODE TREBAŠ POPITI")[k - 1]),
-              f"part {k} is {cfg['series']}: {cfg['title']}")
-    sent = [(x[0], x[1]["Subject"]) for x in gmail.letters[n:] if "mama-pipeline" not in x[1]["Subject"]]
-    check(sent == [(["mama@example.com"], f"Serijal Umor: dio {k} od 2 je gotov") for k in (1, 2)], f"mails for the series: {sent}")
-    wait("the window counts both", lambda: "Broj gotovih videa: 2" in m.page.locator("#ready-lead").inner_text() and m.on("ready"), 90, every=1)
-    m.shot("serijal-gotov")
-    m.page.locator("#ready-open").click()
-    m.on("videos")
-    for k in (1, 2):
-        m.page.locator(".vitem", has_text=f"Umor {k} od 2").click()
-        m.on("video")
-        m.page.locator("#download").click()
-        wait("the part is saved", lambda: "Video je spremljen" in m.page.locator("#saved").inner_text(), 60)
-        m.page.locator("#video-back").click()
-        m.on("videos")
-    m.page.locator("#videos-back").click()
-    got = sorted(p.relative_to(m.finished).as_posix() for p in m.finished.rglob("*.mp4") if "Umor" in p.parent.name)
-    check(len(got) == 2 and len({x.split("/")[0] for x in got}) == 1 and "/1 od 2 " in got[0] and "/2 od 2 " in got[1], f"the folder of the series: {got}")
+    whole, parts = a_series(work, s, gmail, m, real)
 
     if exe:
         step("Her program stands still for good. She clicks the icon, and it is there again")

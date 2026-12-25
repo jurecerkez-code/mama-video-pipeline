@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import socket
@@ -184,7 +185,6 @@ class Machine(Server):
         return subprocess.run(["docker", "exec", self.name, "su", "-", user or self.user, "-c", line], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
     def run(self, *args: str) -> subprocess.CompletedProcess:
-        import shlex
         return self.sh("mamactl " + " ".join(shlex.quote(a) for a in args))
 
     def start(self, name: str) -> None:
@@ -206,7 +206,7 @@ class Machine(Server):
         return r.stdout
 
     def names(self, rel: str) -> list[str]:
-        return sorted(self.sh(f"ls -1 /data/{rel} 2>/dev/null").stdout.split())
+        return sorted(self.sh(f"ls -1 /data/{shlex.quote(rel)} 2>/dev/null").stdout.splitlines())
 
     def read(self, rel: str) -> bytes:
         return subprocess.run(["docker", "exec", self.name, "cat", f"/data/{rel}"], capture_output=True).stdout
