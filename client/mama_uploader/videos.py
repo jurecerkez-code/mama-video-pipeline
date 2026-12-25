@@ -33,6 +33,12 @@ class VideosError(Exception):
     """The server said no or could not be reached; the text is for her screen."""
 
 
+def refused(r: requests.Response) -> VideosError:
+    """What the server does not explain itself. 401: a new server that never met this laptop, or a token that was taken away."""
+    return VideosError("Ovaj laptop nije spojen na server. Javi Juri." if r.status_code == 401
+                       else f"Na serveru nešto nije u redu ({r.status_code}). Javi Juri.")
+
+
 class Videos:
     def __init__(self, server_url: str, token: str, cache: Path):
         self.base = server_url.rstrip("/")
@@ -48,7 +54,7 @@ class Videos:
         if r.status_code == 404:
             raise VideosError("Tog videa više nema na serveru.")
         if not r.ok:
-            raise VideosError(f"Na serveru nešto nije u redu ({r.status_code}). Javi Juri.")
+            raise refused(r)
         return r
 
     def _post(self, path: str, body: dict) -> dict:
@@ -60,7 +66,7 @@ class Videos:
             said = (r.json() or {}).get("detail") if r.status_code == 409 else ""
             raise VideosError(str(said or "Ne mogu poslati te promjene."))
         if not r.ok:
-            raise VideosError(f"Na serveru nešto nije u redu ({r.status_code}). Javi Juri.")
+            raise refused(r)
         return r.json()
 
     def list(self) -> list[dict]:

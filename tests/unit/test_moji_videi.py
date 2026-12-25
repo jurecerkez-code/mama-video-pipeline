@@ -73,14 +73,6 @@ def test_the_map_knows_where_title_graphic_image_card_and_each_sentence_are(env)
     assert sents[1]["words"] == [2, 5]
 
 
-def test_at_a_second_the_most_specific_thing_comes_first_and_the_end_does_not_offer_the_title(env):
-    m = timeline.zones(env["job"])
-    assert [z["kind"] for z in timeline.here(m, 1.0)] == ["title", "sentence"]
-    assert [z["kind"] for z in timeline.here(m, 11.0)] == ["graphic", "sentence"]
-    at_end = [z["kind"] for z in timeline.here(m, 27.0)]
-    assert at_end == ["card", "sentence"] and "title" not in at_end
-
-
 def test_a_version_from_before_graphics_were_logged_simply_offers_no_graphic(env):
     (versions.root(env["job"]) / "v1" / "graphics.json").unlink()
     assert not [z for z in timeline.zones(env["job"])["zones"] if z["kind"] == "graphic"]

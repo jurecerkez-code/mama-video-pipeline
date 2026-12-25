@@ -3,12 +3,13 @@
 Pravila: kratko, bez tehničkih riječi, obraćanje s "ti", mamu zovemo "mama". Svaki ekran ima najviše jedan gumb koji mora pritisnuti. Izgled: [client/ui/DESIGN.md](../client/ui/DESIGN.md) (odluka D13).
 
 ## E1 Kamera je na kabelu, ali samo se puni (nakon 20 s)
-Izbornik na kameri je na engleskom (File Transfer), zato tu riječ i mama vidi na ekranu.
+Izbornik na kameri je na engleskom i ne zove se uvijek isto ("File Transfer", "Transfer File/OTG Connection", FACTS D1). Zajednička im je riječ Transfer, zato nju mama vidi na ekranu.
 Crtež kamere s malim ekranom, na njemu gumb koji lagano diše.
-Naslov: **Na kameri dodirni File Transfer**
-Tekst: Na malom ekranu kamere pojavio se izbor. File Transfer znači prijenos snimaka. Čim ga dodirneš, snimke su ovdje.
+Naslov: **Na kameri dodirni Transfer**
+Tekst: Na malom ekranu kamere pojavio se izbor. Dodirni red u kojem piše Transfer, to je prijenos. Snimke su onda ovdje.
 Gumb: Samo punim kameru
-Jednom po spajanju. Nestane sam kad snimke stignu ili kad izvadi kabel.
+Jednom po spajanju, i kad je prozor već otvoren ili spušten na traku. Nestane sam kad snimke stignu ili kad izvadi kabel, i vrati je tamo gdje je bila.
+Ako upravo gleda ili mijenja video, samo poruka na dnu: Na kameri dodirni Transfer. Snimke onda dođu ovdje.
 
 ## E2 Što šalješ?
 Gore lijevo njen logo, gore desno: {broj} snimaka · {min} min.
@@ -128,8 +129,8 @@ Iznad videa: {naslov videa} · Verzija {n} (ili: Starija verzija {n} od {zadnja}
 Dok gleda: Sviđa ti se? Preuzmi ga. / Ako želiš nešto promijeniti, zaustavi video na tom mjestu. / uz starije verzije još: Kad ga preuzmeš, starije verzije se brišu. / nakon preuzimanja: Želiš još nešto promijeniti? Zaustavi video na tom mjestu.
 Općenito o videu: [polje: npr. Sve je super, samo malo brže] [Dodaj]
 Zaustavljeno: Što želiš promijeniti na {m:ss}? [polje: npr. Ovdje prikaži sliku povrća] [Dodaj]
-Gumbi (samo oni koji su na ekranu u toj sekundi): Naslov / Grafika / Slika proizvoda / Kraj videa / Titlovi / Izreži ovu rečenicu / Zvuk
-Naslov: Novi naslov [polje, najviše 40 slova] / ispod: Još {n} slova / greška: Upiši novi naslov.
+Gumbi (samo oni koji su na ekranu u toj sekundi; naslov je na slici cijelo vrijeme, na kraju pita samo za kraj): Naslov / Grafika / Slika proizvoda / Kraj videa / Titlovi / Izreži ovu rečenicu / Zvuk
+Naslov: Novi naslov [polje, najviše 40 slova] / ispod: Još {n} slova / greške: Upiši novi naslov. / Naslov je isti kao prije.
 Titlovi: Napiši rečenicu točno kako treba pisati. / greške: Upiši kako rečenica treba pisati. / Rečenica je ista kao prije.
 Izreži: {rečenica} / Ova rečenica izlazi iz videa. [polje: Zašto, ako želiš]
 Zvuk: Glazba je preglasna / Glazba je pretiha / Čuje se šum [polje: Još nešto o zvuku, ako želiš]
@@ -138,6 +139,7 @@ Slika proizvoda: Makni sliku / Nešto drugo
 Kraj videa: [polje: Što treba promijeniti na kraju]
 Gumbi obrasca: Odustani / Spremi (nastavlja gledati gumbom na videu)
 Popis: Tvoje promjene; uz svaku × (Ukloni promjenu)
+Upisano se računa i kad ne pritisne Dodaj ili Spremi: čim nešto napiše, glavni gumb je Pošalji promjene, a kad krene dalje, to stoji na popisu.
 Dno: Natrag / Starije verzije / jedan glavni gumb: Preuzmi video dok nema promjena, Pošalji promjene kad ih ima
 Preuzimanje: Preuzimam… {posto} % / Video je spremljen. Mapa: {datum naslov} · Starije verzije su obrisane. (samo ako ih je bilo) [Pokaži u mapi] / ako ga je u međuvremenu maknula: Video više nije u toj mapi. Preuzmi ga ponovno.
 Ne može se mijenjati: Ovo je starija verzija. Promjene se šalju na zadnju verziju. / Upravo radim novu verziju. Promjene možeš poslati kad bude gotova. / Danas su poslane već tri runde promjena. Sutra možeš poslati nove. / nakon 30 dana: Stariji je od mjesec dana, pa ga više ne mogu mijenjati. Ako ti treba promjena, javi Juri.
@@ -158,6 +160,10 @@ Promjene, ne može sada: Ovaj video se upravo radi. Promjene možeš poslati kad
 Vrati ovu: Ovaj video se upravo radi. Pričekaj da bude gotov. / Verzija {n} ne postoji. / To je već zadnja verzija.
 
 ## Mailovi mami
+
+Proba, jednom, na dan postavljanja (`mamactl test-mail --to mom`), da ga s njom označiš kao "nije neželjena pošta"
+Naslov maila: Ovdje će ti stizati videi
+Tekst: Bok mama, ovo je samo proba. S ove adrese će ti stizati gotovi videi.
 
 Gotov video (jedan video ili recept)
 Naslov maila: Tvoj video je gotov: {naslov videa}

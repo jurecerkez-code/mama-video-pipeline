@@ -1,13 +1,13 @@
 // "Moji videi" (Block 7.2, decision D23): her finished videos and changes, inside the same window.
 // Texts: docs/UX_COPY_HR.md (E7, E8). Python side: mama_uploader/ui.py (videos_list, video_open, video_send,
 // video_restore). The map of what is where comes from the server (pipeline/timeline.py), so the panel offers
-// only what is on screen at the second she paused: the title while the title shows, a graphic while it shows.
+// only what is on screen at the second she paused: a graphic while it shows, the title everywhere but on the card at the end.
 (function () {
   const $ = (s, el = document) => el.querySelector(s);
   const X = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   const ZONE = { title: 'Naslov', graphic: 'Grafika', image: 'Slika proizvoda', card: 'Kraj videa' };
   const ORDER = ['title', 'graphic', 'image', 'card', 'name', 'sentence'];
-  const st = { list: [], d: null, items: [], t: 0, busy: false, camera: true, fresh: [], saved: null, timer: 0 };
+  const st = { list: [], d: null, items: [], draft: null, t: 0, busy: false, camera: true, fresh: [], saved: null, timer: 0 };
   const api = () => (window.app && window.app.api && window.app.api()) || null;
   const player = () => $('#player');
   const play = () => { const r = player().play(); if (r && r.catch) r.catch(() => {}); };  // a pause right after play is fine
@@ -30,7 +30,7 @@
     const fresh = (p && p.fresh) || [];
     if (!fresh.length) return list();
     if (p.was_open && SEES.includes(current())) {      // she is in the middle of another video: tell her, move nothing
-      if (current() === 'video' && st.d && fresh.some(v => v.id === st.d.id) && !st.items.length) return ready(fresh);
+      if (current() === 'video' && st.d && fresh.some(v => v.id === st.d.id) && !st.items.length && !(st.draft && st.draft())) return ready(fresh);
       toast(fresh.length > 1 ? 'Gotovi su novi videi. Čekaju te u Mojim videima.' : 'Gotov je video: ' + fresh[0].title + '. Čeka te u Mojim videima.');
       return;
     }
@@ -118,8 +118,9 @@
     const r = await api().video_open(id, n || 0);
     if (!r.ok) { note.textContent = r.error; $('#videos-retry').hidden = false; return; }
     note.textContent = ''; clearTimeout(st.timer);
-    st.d = r; st.saved = null; if (!n) st.items = [];
-    const latest = r.versions[r.versions.length - 1].n;
+    const latest = r.versions[r.versions.length - 1].n, was = st.d;
+    if (!n && !(was && was.id === r.id && latestN() === latest)) st.items = [];      // back to the same video: her changes are still there
+    st.d = r; st.saved = null; st.draft = null;
     $('#video-h').textContent = r.title || 'Video';
     $('#video-ver').textContent = r.shown === latest ? 'Verzija ' + r.shown : 'Starija verzija ' + r.shown + ' od ' + latest;
     $('#older').hidden = r.versions.length < 2;
@@ -158,14 +159,23 @@
     st.items.filter(i => i.t != null).forEach(i => {
       const el = document.createElement('i'); el.style.left = (100 * i.t / D) + '%'; host.append(el);
     });
-    // One main button at a time: with nothing changed she downloads, with changes she sends them.
-    const change = !!st.items.length && editable();
-    $('#send-changes').hidden = !change; $('#download').hidden = change;
-    drawZones();
+    mainButton(); drawZones();
   }
 
+  // One main button at a time: with nothing changed she downloads, with changes she sends them. What she has only typed counts already.
+  function mainButton() {
+    const change = editable() && !!(st.items.length || (st.draft && st.draft()));
+    $('#send-changes').hidden = !change; $('#download').hidden = change;
+  }
+
+  // Every way out of the panel takes along what stands in it. A change she did not mean she sees in her list and removes with one
+  // click; a sentence that vanished because she did not press Dodaj she would not even notice (25 Dec 2026).
+  function add(i) { st.draft = null; if (i.kind === 'title') st.items = st.items.filter(x => x.kind !== 'title'); st.items.push(i); drawMarks(); }
+  function take() { const i = st.draft && st.draft(); st.draft = null; if (i) add(i); }
+
   function here(t) {
-    const at = st.d.map.zones.filter(z => z.from <= t && t <= z.to);
+    const at = st.d.map.zones.filter(z => z.from <= t && t <= z.to), title = st.d.map.zones.find(z => z.kind === 'title');
+    if (title && !at.some(z => z.kind === 'title' || z.kind === 'card')) at.push(title);      // after the cover it stands in the green box at the top
     if (!at.some(z => z.kind === 'sentence')) {   // a pause between two sentences: the nearest one, if close
       const near = st.d.map.zones.filter(z => z.kind === 'sentence')
         .map(z => [Math.min(Math.abs(z.from - t), Math.abs(z.to - t)), z]).sort((a, b) => a[0] - b[0])[0];
@@ -201,7 +211,7 @@
   }
 
   function idle() {
-    const panel = $('#panel');
+    const panel = $('#panel'); st.draft = null;
     if (!editable()) {
       const why = st.d.shown !== latestN() ? 'Ovo je starija verzija. Promjene se šalju na zadnju verziju.'
         : st.d.status === 'radim' ? 'Upravo radim novu verziju. Promjene možeš poslati kad bude gotova.'
@@ -218,14 +228,14 @@
       '<textarea id="general" rows="3" placeholder="npr. Sve je super, samo malo brže"></textarea>' +
       '<div class="row-btns"><button class="btn ghost" type="button" id="general-add">Dodaj</button></div>' + minePanel();
     savedPanel();
-    $('#general-add').addEventListener('click', () => {
-      const t = $('#general').value.trim(); if (!t) { $('#general').focus(); return; }
-      st.items.push({ kind: 'general', text: t }); drawMarks(); idle();
-    });
+    const general = $('#general');
+    st.draft = () => general.value.trim() && { kind: 'general', text: general.value.trim() };
+    $('#general-add').addEventListener('click', () => { if (!st.draft()) { general.focus(); return; } take(); idle(); });
     bindMine(panel);
   }
 
   function paused(t) {
+    take();
     if (!editable()) { idle(); return; }
     st.t = t;
     const panel = $('#panel'), zs = here(t), opts = [];
@@ -246,12 +256,11 @@
         esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>').join('') +
       '</div>' + minePanel();
     panel.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => form(...opts[+b.dataset.o])));
-    $('#here-add').addEventListener('click', () => {
-      const text = $('#here-text').value.trim(); if (!text) { $('#here-text').focus(); return; }
-      st.items.push({ kind: 'comment', t, text }); drawMarks(); paused(t);
-    });
+    const said = $('#here-text');
+    st.draft = () => said.value.trim() && { kind: 'comment', t, text: said.value.trim() };
+    $('#here-add').addEventListener('click', () => { st.draft() ? paused(t) : said.focus(); });
     bindMine(panel);
-    $('#here-text').focus({ preventScroll: true });
+    said.focus({ preventScroll: true });
   }
 
   function choicesHtml(list) {
@@ -260,6 +269,7 @@
   }
 
   function form(kind, label, sub, z) {
+    take();
     const panel = $('#panel'), t = st.t;
     let body = '';
     if (kind === 'title') body = '<label class="l" for="f-text">Novi naslov</label><input class="input" id="f-text" maxlength="40" aria-describedby="f-count"><p id="f-count" aria-live="polite"></p>';
@@ -288,22 +298,19 @@
       if (txt && (kind === 'graphic' || kind === 'image')) { txt.hidden = choice !== 'text'; if (!txt.hidden) txt.focus(); }
     }));
     const err = m => { const e = $('#f-err', panel); e.textContent = m; e.hidden = false; };
-    $('#f-cancel').addEventListener('click', () => paused(t));
-    $('#f-save').addEventListener('click', () => {
+    $('#f-cancel').addEventListener('click', () => { st.draft = null; paused(t); mainButton(); });
+    const made = () => {           // the change this form stands for, or the sentence that says what is missing
       const text = txt ? txt.value.trim() : '', note = $('#f-note', panel) ? $('#f-note', panel).value.trim() : '';
-      let item = null;
-      if (kind === 'title') { if (!text) return err('Upiši novi naslov.'); item = { kind, text, t }; st.items = st.items.filter(i => i.kind !== 'title'); }
-      if (kind === 'captions') { if (!text) return err('Upiši kako rečenica treba pisati.'); if (text === z.text) return err('Rečenica je ista kao prije.'); item = { kind, t, words: z.words, text, said: z.text }; }
-      if (kind === 'cut') item = { kind, t, words: z.words, said: z.text, text: note };
-      if (kind === 'sound') { if (!choice) return err('Odaberi što ne valja.'); item = { kind, t, choice, text: note }; }
-      if (kind === 'graphic' || kind === 'image') {
-        if (!choice) return err('Odaberi jednu mogućnost.');
-        if (choice === 'text' && !text) return err('Napiši što želiš.');
-        item = { kind, t, n: z.n, choice, text };
-      }
-      if (kind === 'card') { if (!text) return err('Napiši što želiš promijeniti.'); item = { kind, t, text }; }
-      st.items.push(item); drawMarks(); idle();
-    });
+      if (kind === 'title') return !text ? 'Upiši novi naslov.' : text === z.text ? 'Naslov je isti kao prije.' : { kind, text, t };
+      if (kind === 'captions') return !text ? 'Upiši kako rečenica treba pisati.' : text === z.text ? 'Rečenica je ista kao prije.' : { kind, t, words: z.words, text, said: z.text };
+      if (kind === 'cut') return { kind, t, words: z.words, said: z.text, text: note };
+      if (kind === 'sound') return !choice ? 'Odaberi što ne valja.' : { kind, t, choice, text: note };
+      if (kind === 'card') return !text ? 'Napiši što želiš promijeniti.' : { kind, t, text };
+      return !choice ? 'Odaberi jednu mogućnost.' : choice === 'text' && !text ? 'Napiši što želiš.' : { kind, t, n: z.n, choice, text };
+    };
+    st.draft = () => { const m = made(); return typeof m === 'string' ? null : m; };
+    $('#f-save').addEventListener('click', () => { const m = made(); if (typeof m === 'string') return err(m); take(); idle(); });
+    mainButton();
     const f = panel.querySelector('input, textarea:not([hidden]), .choice'); if (f) f.focus();
   }
 
@@ -336,6 +343,7 @@
 
   // ---------------------------------------------------------------- send, restore
   function confirmScreen() {
+    take(); idle();
     const list = $('#confirm-list'); list.innerHTML = '';
     st.items.forEach(i => { const li = document.createElement('li'); li.innerHTML = '<span></span>'; li.firstChild.textContent = (i.t != null ? mmss(i.t) + ' · ' : '') + describe(i); list.append(li); });
     $('#confirm-err').hidden = true;
@@ -393,9 +401,10 @@
   function wire() {
     const v = player(), playV = play, btn = $('#play'), scrub = $('#scrub');
     btn.addEventListener('click', () => v.paused ? playV() : v.pause());
-    v.addEventListener('play', () => { btn.classList.add('on'); btn.setAttribute('aria-label', 'Zaustavi video'); idle(); });
+    v.addEventListener('play', () => { btn.classList.add('on'); btn.setAttribute('aria-label', 'Zaustavi video'); take(); idle(); });
     v.addEventListener('pause', () => { btn.classList.remove('on'); btn.setAttribute('aria-label', 'Pokreni video'); if (!v.ended) paused(v.currentTime); });
-    v.addEventListener('ended', () => { btn.classList.remove('on'); idle(); });
+    v.addEventListener('ended', () => { btn.classList.remove('on'); take(); idle(); });
+    ['input', 'click'].forEach(e => $('#panel').addEventListener(e, () => { if (st.d) mainButton(); }));
     v.addEventListener('timeupdate', () => { scrub.value = String(v.currentTime); scrub.setAttribute('aria-valuetext', mmss(v.currentTime)); });
     scrub.addEventListener('input', () => { v.pause(); v.currentTime = +scrub.value; paused(+scrub.value); });
     document.addEventListener('keydown', e => {
@@ -405,7 +414,7 @@
         e.preventDefault(); v.pause(); v.currentTime = Math.max(0, Math.min(duration(), v.currentTime + (e.key === 'ArrowLeft' ? -5 : 5))); paused(v.currentTime);
       }
     });
-    $('#video-back').addEventListener('click', () => { v.pause(); open({}); });
+    $('#video-back').addEventListener('click', () => { v.pause(); take(); idle(); open({}); });
     $('#send-changes').addEventListener('click', confirmScreen);
     $('#download').addEventListener('click', download);
     $('#videos-back').addEventListener('click', () => { clearTimeout(st.timer); st.camera ? window.app.show('start') : api().close(); });

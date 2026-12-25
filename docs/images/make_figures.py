@@ -30,10 +30,10 @@ def mama_card():
     w, h = 794, 1123  # A4 at 96 dpi, prints well
     steps = [
         ("Snimi video", ["Kao i uvijek, s kamerom."]),
-        ("Spoji kameru u laptop", ["Kabel u kameru i u laptop.", "Na kameri dodirni File Transfer."]),
+        ("Upali kameru i spoji je", ["Kabel ide u kameru i u laptop.", "Na ekranu kamere dodirni Transfer."]),
         ("Pošalji", ["Jedan video, Serijal ili Recept.", "Dodaj tekst ako ga imaš, pa Pošalji.", "Kad piše „Hvala ti, mama!”, izvadi kameru."]),
-        ("Kad čuješ zvuk, video je gotov", ["Pogledaj ga, pa pritisni Preuzmi video.", "Nešto ne valja? Zaustavi video na tom",
-                                            "mjestu i napiši što treba promijeniti."]),
+        ("Kad čuješ zvuk, video je gotov", ["Pogledaj ga, pa pritisni Preuzmi video.", "Nešto ne valja? Zaustavi video na tom mjestu,",
+                                            "napiši što treba, pa Pošalji promjene."]),
     ]
     b = [f'<rect x="0" y="0" width="{w}" height="150" rx="18" fill="{GREEN}"/>',
          text(w / 2, 82, "Novi video u 4 koraka", 46, 800, "#ffffff"),

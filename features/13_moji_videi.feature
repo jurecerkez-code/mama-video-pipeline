@@ -16,6 +16,12 @@ Feature: Mom changes a finished video in "Moji videi" in her app
     When she pauses on the booking card at the end
     Then she is offered "Kraj videa" and not "Naslov"
 
+  @block-7.2 @client
+  Scenario: What she typed counts without another button
+    Given mom paused the video and wrote what she wants there
+    When she plays on, moves to another second, goes back to the list or presses "Pošalji promjene"
+    Then what she wrote is on her list of changes and she can take it away again
+
   @block-7.2 @server
   Scenario: A title and a music change come back in minutes without Hermes
     Given mom changed the title and pressed "Glazba je preglasna"

@@ -270,8 +270,12 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.on("videos")
     wait("a step she can read", lambda: re.search(r"od 4", m.page.locator("#vlist").inner_text()), 60 * s.slow)
     m.shot("radim")
-    m.page.locator("#videos-back").click()
-    wait("the window hides", lambda: not m.visible(), 5)
+    m.put_away()
+    wait("the window goes away", lambda: not m.visible(), 5)
+    m.click_icon()
+    m.on("videos")
+    m.put_away()                    # until the finished video calls her
+    wait("the window goes away", lambda: not m.visible(), 5)
 
     step("Server: joins, listens, decides, renders, checks, mails it to Jure")
     finished(s, job)

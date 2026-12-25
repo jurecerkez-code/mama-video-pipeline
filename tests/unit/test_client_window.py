@@ -63,7 +63,7 @@ def test_the_page_answers_every_call_from_python_and_every_ending_has_its_words(
     for name in called:
         assert re.search(rf"\b{name}\b", exposed), f"app.{name} is not in the page"
     html = (ROOT / "client/ui/index.html").read_text(encoding="utf-8")
-    for text in ("Na kameri dodirni File Transfer", "Čim ga dodirneš, snimke su ovdje.", "Samo punim kameru",
+    for text in ("Na kameri dodirni Transfer", "Dodirni red u kojem piše Transfer, to je prijenos. Snimke su onda ovdje.", "Samo punim kameru",
                  "Snimke nisu kopirane do kraja", "Izvadi kabel, spoji kameru ponovno i pošalji još jednom.",
                  "Čim se veza vrati, šaljem ih, ne moraš ništa raditi."):
         assert text in html and text in UX, text

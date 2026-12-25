@@ -27,10 +27,14 @@ def test_moji_videi_clicked_through_in_light_and_dark():
         assert t["theme"] == theme and t["card"], "the fourth card shows when the laptop has a token"
         assert len(t["list"]) == 4
         assert t["at2"][0] == "Naslov" and "Zvuk" in t["at2"]
-        assert t["at73"][0] == "Grafika" and "Naslov" not in t["at73"]
+        assert t["at73"][:2] == ["Naslov", "Grafika"] and t["at40"][0] == "Naslov", "the title stands in the green box at the top all the time"
         assert t["at115"][0] == "Kraj videa" and "Naslov" not in t["at115"], "the end does not ask about the title"
         assert t["legend"][:4] == ["Naslov", "Grafika", "Slika proizvoda", "Kraj videa"]
         assert t["marks"] == 1 and t["chips"] == 2, "a timed change marks the timeline, the general note does not"
+        assert t["typed"] == ["Pošalji promjene"] and t["moved"] == ["0:40 · samo upisano"], "what she typed counts without Dodaj"
+        assert t["kept"] == 2 and t["shown"] == ["0:40 · samo upisano", "0:50 · Titl: \"Drugačije.\"", "još i ovo"], "also when she goes back to the list and in again"
+        assert t["cancel"] == ["Pošalji promjene"] and t["none"] == ["Preuzmi video"], "Odustani and × take it away"
+        assert t["charging"] == ["charging", "videos", "video"] and "Transfer" in t["told"], "the camera only charges: she reads it wherever she is"
         assert "sat vremena" in t["sent"], "a general note goes to Hermes"
         assert t["scroll"] <= 0, "she never scrolls to reach a button"
         assert t["add"] == "Dodaj snimke s laptopa"

@@ -44,7 +44,6 @@ class Api:
         self._cameras = None   # detect.Watcher: is the camera plugged in when she opens the window herself
         self._media = None     # media.Media, started with the first cover or video
         self._saved = None     # the last downloaded file, for "Pokaži u mapi"
-        self._asking = False   # screen E1 is up
         self._next: list = []  # clips of a camera that came while an earlier send was running: shown when that is done
         self._touched = 0.0    # when she last clicked or typed (time.monotonic)
         self._videos = videos.Videos(self._cfg.server_url, self._cfg.device_token, config.app_dir() / "cache") \
@@ -112,7 +111,8 @@ class Api:
             log.error("page did not load within 20 s")
 
     def _to_front(self) -> None:
-        """Windows keeps a background app's window behind the active one; a moment on top brings it forward."""
+        """Windows keeps a background app's window behind the active one; a moment on top brings it forward, and out of the taskbar when
+        she minimised it: pywebview's show() leaves it there, so neither the camera nor her own icon opened anything (FACTS W12)."""
         self._on_top(True)
         threading.Timer(1.5, self._on_top, args=(False,)).start()
 
@@ -125,8 +125,15 @@ class Api:
             if not hasattr(form, "BeginInvoke"):      # not Windows: the window of a test
                 self._window.on_top = on
                 return
+            import ctypes
             from System import Action  # pythonnet, part of pywebview on Windows
-            form.BeginInvoke(Action(lambda: setattr(form, "TopMost", on)))
+
+            def front() -> None:
+                hwnd, user = ctypes.c_void_p(form.Handle.ToInt64()), ctypes.windll.user32
+                if on and user.IsIconic(hwnd):
+                    user.ShowWindow(hwnd, 9)          # SW_RESTORE: a maximised one comes back maximised
+                form.TopMost = on
+            form.BeginInvoke(Action(front))
         except Exception:
             log.exception("could not bring the window to the front")
 
@@ -361,14 +368,13 @@ class Api:
             threading.Thread(target=self._js, args=("hidden", {}), daemon=True).start()
 
     def charging(self, on: bool) -> None:
-        """The camera is on the cable but was not told to give its clips (detect.Watcher): one screen that says what to tap. It
-        goes away by itself with the camera; when the clips come, camera_found shows them instead."""
-        if on and not (self._window is None or self._sending or self._clips or self._visible):
-            self._asking = True
-            self._show(lambda: self._js("charging", {}))
-        elif not on and self._asking and not self._clips:
-            self.close()
-        self._asking = on and self._asking
+        """The camera is on the cable but was not told to give its clips (detect.Watcher): one screen that says what to tap. The page
+        takes it away again with the camera; when the clips come, camera_found shows them instead."""
+        if on and not (self._window is None or self._sending or self._clips):
+            was_open = self._visible
+            self._show(lambda: self._js("charging", {"on": True, "was_open": was_open}))
+        elif not on and self._visible:
+            self._js("charging", {"on": False})
 
     # internal
     def _send(self, choice: dict) -> None:

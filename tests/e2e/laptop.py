@@ -62,6 +62,9 @@ class Laptop:
         check(r.returncode == 0, r.stderr[-800:])
         return r.stdout.strip()
 
+    def put_away(self) -> None:
+        self.page.locator("#videos-back").click()
+
     def click_icon(self) -> None:
         subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, '.'); from mama_uploader import config, videos; "
                                               "videos.leave_signal(config.app_dir())"], cwd=self.app, env=self.env, check=True)
@@ -148,10 +151,16 @@ class Installed(Laptop):
                 p.suspend()
         self.page = None            # its window is gone with it: the next one is found again
 
+    def put_away(self) -> None:
+        """Down to the taskbar, as many people do it instead of closing: the icon and a finished video have to bring it back."""
+        import ctypes
+        ctypes.windll.user32.ShowWindow(ctypes.windll.user32.FindWindowW(None, "Nutricentar"), 6)       # SW_MINIMIZE
+
     def visible(self) -> bool:
         import ctypes
-        w = ctypes.windll.user32.FindWindowW(None, "Nutricentar")
-        return bool(w and ctypes.windll.user32.IsWindowVisible(w))
+        user = ctypes.windll.user32
+        w = user.FindWindowW(None, "Nutricentar")
+        return bool(w and user.IsWindowVisible(w) and not user.IsIconic(w))
 
     def screen(self) -> str:
         if self.page is None:
