@@ -113,17 +113,22 @@ class Api:
 
     def _to_front(self) -> None:
         """Windows keeps a background app's window behind the active one; a moment on top brings it forward."""
+        self._on_top(True)
+        threading.Timer(1.5, self._on_top, args=(False,)).start()
+
+    def _on_top(self, on: bool) -> None:
+        """Said to the window's own thread, never done from this one. pywebview's `on_top` does it from here and keeps Python's lock
+        while Windows waits for the window, and the window may be waiting for that lock: then her whole program stands still, the
+        camera watcher too, until the laptop is restarted (25 Dec 2026, FACTS W11, tests/e2e/window_stress.py)."""
         try:
-            self._window.on_top = True
-            threading.Timer(1.5, self._release_top).start()
+            form = getattr(self._window, "native", None)
+            if not hasattr(form, "BeginInvoke"):      # not Windows: the window of a test
+                self._window.on_top = on
+                return
+            from System import Action  # pythonnet, part of pywebview on Windows
+            form.BeginInvoke(Action(lambda: setattr(form, "TopMost", on)))
         except Exception:
             log.exception("could not bring the window to the front")
-
-    def _release_top(self) -> None:
-        try:
-            self._window.on_top = False
-        except Exception:
-            pass
 
     def camera_gone(self) -> None:
         """Camera unplugged before she sent: hide and forget. Nothing else on screen may vanish with it: after a send she is
