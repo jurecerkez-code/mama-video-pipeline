@@ -100,6 +100,8 @@ jobs:
           mamactl health
       - name: A broken server tag is rolled back by itself, a good one is taken (D20)
         run: |
+          # a server that has been used: "mamactl mode" leaves its word in the data folder, and the update runs the tests next to it
+          sudo mkdir -p /data; echo shadow | sudo tee /data/mode
           git config user.email ci@example.com && git config user.name ci
           good="$(git rev-parse HEAD)"
           git checkout -q -b broken-on-purpose

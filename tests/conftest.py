@@ -1,7 +1,9 @@
 """Tests run next to the Hermes runtime, which puts its own site-packages first on PYTHONPATH and
 shadows the server venv (broken rpds, PIL). Drop those entries before any test imports the server.
 """
+import atexit
 import os
+import shutil
 import socket
 import sys
 import tempfile
@@ -17,6 +19,11 @@ from pipeline import config as _config  # noqa: E402
 
 for _key in (*_config.KEYS, "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
     os.environ.pop(_key, None)
+
+# Nor the real data folder: without this, /data. On 25 Dec 2026 `mamactl mode shadow` had left its one word in /data/mode, two tests
+# read it, and the update that was right was taken back, that night and every night after.
+os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="mama-tests-")
+atexit.register(shutil.rmtree, os.environ["DATA_DIR"], ignore_errors=True)
 
 # And none of them talks to the world: one of these tests used to ask the real model whether a made up title is good Croatian,
 # and its opinion could have stopped an update.
