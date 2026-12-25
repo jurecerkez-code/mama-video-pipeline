@@ -18,8 +18,10 @@ def checked(words: list[dict]) -> list[str]:
 
 
 def her_words(words: list[dict]) -> list[dict]:
-    """A real recording (the test with a whole machine): two long words of hers from the middle, one after the other."""
-    mid = [w for w in words if len(re.sub(r"\W", "", w["w"])) >= 6 and words[0]["s"] + 12 < w["s"] < words[-1]["e"] - 12]
+    """A real recording (the test with a whole machine): two long words of hers from the middle, one after the other. After the first
+    sentence her name stands there for five seconds, and the editor draws nothing over it."""
+    free = next(w["e"] for w in words if w["w"][-1] in ".?!") + 6.5
+    mid = [w for w in words if len(re.sub(r"\W", "", w["w"])) >= 6 and free < w["s"] < words[-1]["e"] - 12]
     two = mid[:1] + [w for w in mid if mid and w["s"] > mid[0]["s"] + 0.8][:1]
     return [{"kind": "list", "items": [{"t": w["s"], "text": re.sub(r"\W", "", w["w"]).lower()} for w in two]}] if len(two) == 2 else []
 

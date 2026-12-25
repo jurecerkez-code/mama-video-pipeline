@@ -190,15 +190,18 @@ def mark_seen(app_dir: Path, job: str, version: int) -> None:
 
 def new_versions(app_dir: Path, videos: list[dict]) -> list[dict]:
     """Finished versions she has not been shown yet; remembers them so each opens the window once.
-    The first run only remembers what is there, so installing the app does not pop up old videos."""
+    The first run only remembers what is there, so installing the app does not pop up old videos.
+    Only a finished version is remembered: the server saves a new one while its mail is still going out, and a look in those
+    seconds (25 Dec 2026, on Windows) wrote it down as shown. She was never called for that video."""
     p = Path(app_dir) / SEEN
     try:
         seen = json.loads(p.read_text(encoding="utf-8"))
         first = False
     except (OSError, ValueError):
         seen, first = {}, True
-    fresh = [v for v in videos if v.get("status") == "gotov" and int(v.get("version", 0)) > int(seen.get(v["id"], 0))]
-    for v in videos:
+    done = [v for v in videos if v.get("status") == "gotov"]
+    fresh = [v for v in done if int(v.get("version", 0)) > int(seen.get(v["id"], 0))]
+    for v in done:
         seen[v["id"]] = max(int(seen.get(v["id"], 0)), int(v.get("version", 0)))
     try:
         p.write_text(json.dumps(seen), encoding="utf-8")

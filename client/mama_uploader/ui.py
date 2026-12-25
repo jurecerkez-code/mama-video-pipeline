@@ -680,15 +680,18 @@ class VideosWatcher(threading.Thread):
         self.api = api
         self.waiting: list = []   # finished, not shown yet: she was sending or had clips on screen
         self.next = 0.0           # when to ask the server again (time.monotonic)
+        self.poked = False
 
     def poke(self) -> None:
-        """She sent clips or changes: a video is on its way, ask soon."""
-        self.next = 0.0
+        """She sent clips or changes: a video is on its way, ask soon. A mark of its own, because an answer that was already
+        on its way back ("nothing is being made") would write over the time."""
+        self.poked = True
 
     def step(self, now: float) -> None:
         if videos.take_signal(config.app_dir()):
             self.api.open_by_her()
-        if now >= self.next and self.api._videos is not None:
+        if (self.poked or now >= self.next) and self.api._videos is not None:
+            self.poked = False
             self.next = now + self.BUSY_S      # also after an error: the server may be back in a minute
             items = self.api._videos.list()
             if not any(v.get("status") == "radim" for v in items):

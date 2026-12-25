@@ -126,6 +126,17 @@ def test_she_is_called_once_and_only_when_she_is_free(tmp_path, monkeypatch):
     assert w.next > w.BUSY_S * 3, "nothing in the making: every ten minutes"
 
 
+def test_a_change_she_sends_while_the_server_answers_is_not_forgotten(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    api = FakeApi([{"id": "A", "version": 2, "status": "gotov"}])
+    w = ui.VideosWatcher(api)
+    monkeypatch.setattr(api, "list", lambda: (w.poke(), setattr(api, "asked", api.asked + 1), api.items)[2])
+    w.step(0)
+    asked = api.asked
+    w.step(1)
+    assert api.asked == asked + 1, "it asks again at once, not in ten minutes"
+
+
 def test_a_version_she_brought_back_herself_does_not_call_her(tmp_path):
     videos.new_versions(tmp_path, [{"id": "A", "version": 2, "status": "gotov"}])
     videos.mark_seen(tmp_path, "A", 3)

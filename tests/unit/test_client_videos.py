@@ -127,8 +127,10 @@ def test_a_new_version_opens_the_window_once_and_installing_does_not_pop_up_old_
     assert videos.new_versions(tmp_path, old) == []
     working = [{"id": "A", "version": 2, "status": "radim"}, {"id": "B", "version": 1, "status": "zadrzan"}]
     assert videos.new_versions(tmp_path, working) == [], "a held or unfinished video is not announced"
+    mailing = [{"id": "A", "version": 3, "status": "radim"}, {"id": "B", "version": 1, "status": "zadrzan"}]
+    assert videos.new_versions(tmp_path, mailing) == [], "saved on the server, its mail still going out"
     done = [{"id": "A", "version": 3, "status": "gotov"}, {"id": "B", "version": 1, "status": "gotov"}]
-    assert [v["id"] for v in videos.new_versions(tmp_path, done)] == ["A"], "B v1 was already seen while held"
+    assert [v["id"] for v in videos.new_versions(tmp_path, done)] == ["A", "B"], "looked at too early, or while Jure had it: she still has to hear it"
     assert videos.new_versions(tmp_path, done) == []
 
 
