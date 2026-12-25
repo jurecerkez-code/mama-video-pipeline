@@ -101,8 +101,9 @@ class Laptop:
         time.sleep(0.3)
         run("convert", ppm, "-resize", "200%", "-colorspace", "Gray", self.work / "now.png")
         text = subprocess.run(["tesseract", str(self.work / "now.png"), "-", "--psm", "6"], capture_output=True, text=True).stdout
-        if re.sub(r"\W", "", text)[:1500] != re.sub(r"\W", "", self.said)[:1500]:
-            self.said, self.n = text, self.n + 1
+        words = re.sub(r"[^A-Za-z0-9]", "", text)              # a cursor that blinks is not a new screen
+        if words != self.said:
+            self.said, self.n = words, self.n + 1
             (self.work / "shots").mkdir(exist_ok=True)
             run("convert", ppm, self.work / "shots" / f"{self.n:03d}-{time.monotonic() - self.t0:05.0f}s.png")
         return text
@@ -140,19 +141,18 @@ def main() -> int:
     try:
         pc.until("Try or Install Ubuntu Server", 180)
         pc.press("ret")
-        pc.until(r"Continue with autoinstall", 600)
-        pc.type("yes")
-        pc.press("ret")
-        pc.until(r"(Your name|server.{0,2}s name)", 600)
+        pc.until("Pick a username", 600)
         time.sleep(3)
         for word in ("Jure", "video-server", "jure", PASSWORD, PASSWORD):
             pc.type(word)
             pc.press("tab")
-        form = pc.screen()
-        print(form)
+        print(pc.screen())
         pc.press("ret")
-        while pc.until(r"Mamin server", 3000, "remove the installation medium") != "Mamin server":
-            pc.tell("device_del stick")
+        while (seen := pc.until("Mamin server", 3000, "remove the installation medium", "Continue with autoinstall")) != "Mamin server":
+            if "autoinstall" in seen:
+                pc.type("yes")
+            else:
+                pc.tell("device_del stick")
             pc.press("ret")
             time.sleep(20)
         print(pc.screen())

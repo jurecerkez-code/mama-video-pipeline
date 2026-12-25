@@ -18,7 +18,7 @@ ENV_FILE=/etc/mama-pipeline/.env
 LOG="$HOME/mama-setup.log"
 HERMES="$HOME/.local/bin/hermes"
 
-step="početak" told=0 awake=""
+step="početak" told=0 awake="" helper=""
 say() { step="$*"; printf '\n== %s\n' "$*"; }
 stop() { told=1; printf '\n!! %s\n' "$*" >&2; exit 1; }
 address() { tailscale ip -4 2>/dev/null | head -n1 || true; }
@@ -59,7 +59,9 @@ ended() {
     local code=$?
     [[ -z "$awake" ]] || kill "$awake" 2>/dev/null || true
     if [[ $code -ne 0 && $told -eq 0 ]]; then
-        printf '\n!! Stalo je na koraku "%s".\n   Pokreni isto još jednom, nastavlja gdje je stalo. Ako opet stane na istom mjestu, pokaži agentu kraj datoteke %s\n' "$step" "$LOG"
+        printf '\n!! Stalo je na koraku "%s".\n   Pokreni isto još jednom, nastavlja gdje je stalo. Ako opet stane na istom mjestu:\n' "$step"
+        if [[ -n "$helper" ]]; then printf '   cd %s && hermes, pa mu reci: "Postavljanje je stalo, pogledaj %s i objasni mi."\n' "$ROOT" "$LOG"
+        else printf '   pokaži agentu kraj datoteke %s\n' "$LOG"; fi
     fi
     exec >&- 2>&-
     wait "$writer" 2>/dev/null || true         # the last lines reach the screen before the window goes
@@ -114,6 +116,7 @@ if [[ ! -x "$HERMES" ]] && ! command -v hermes >/dev/null; then
 fi
 export PATH="$HOME/.local/bin:$PATH"
 echo "   $(hermes --version | head -1)"
+python3 "$ROOT/tools/profile.py" >/dev/null && helper=1        # with its key from the first minute: when a later step stops, it can help
 
 say "6/7  Server (15 do 30 minuta, najviše traje skidanje)"
 sudo --preserve-env=MAMA_ANY_UBUNTU env MAMA_ADMIN_USER="$me" MAMA_BY_HAND=1 bash "$ROOT/server/deploy/bootstrap.sh"

@@ -23,7 +23,7 @@ if (Test-Path $data) {
     Write-Host ""
     Write-Host "U mapi $data su probni videi i kopije maminih snimaka: $gb GB."
     Write-Host "Pravi server ih ne treba. Snimke koje želiš zadržati prvo kopiraj negdje drugdje."
-    if ((Read-Host "Obrisati ih zauvijek? Upiši DA") -ceq "DA") { Remove-Item $data -Recurse -Force; Write-Host "Obrisano." } else { Write-Host "Ostaju." }
+    if ((Read-Host "Obrisati ih zauvijek? Upiši DA").Trim() -ceq "DA") { Remove-Item $data -Recurse -Force; Write-Host "Obrisano." } else { Write-Host "Ostaju." }
 }
 Write-Host ""
 Write-Host "Gotovo. Ovaj laptop više nije server. Postavke su ostale u $(Join-Path $env:LOCALAPPDATA 'mama-pipeline\.env')."

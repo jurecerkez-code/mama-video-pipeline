@@ -42,16 +42,20 @@
 
   async function ready(fresh) {
     st.fresh = fresh;
-    const one = fresh.length === 1 ? fresh[0] : null, cover = $('#ready-cover');
+    const one = fresh.length === 1 ? fresh[0] : null, host = $('#ready-covers');
     $('#ready-h').textContent = !one ? 'Videi su gotovi!' : one.version > 1 ? 'Nova verzija je gotova!' : 'Video je gotov!';
     $('#ready-lead').textContent = one ? one.title : 'Broj gotovih videa: ' + fresh.length;
-    cover.style.backgroundImage = ''; cover.hidden = true;
+    host.innerHTML = '';
     player().pause();
     window.app.show('ready');
     $('#ready-open').focus({ preventScroll: true });
-    const r = await api().videos_list();                // the cover is a copy on disk, made by the list
-    const v = one && r.ok && (r.videos || []).find(x => x.id === one.id);
-    if (v && v.cover) { cover.style.backgroundImage = 'url("' + v.cover.replace(/"/g, '%22') + '")'; cover.hidden = false; }
+    const r = await api().videos_list();                // a cover is a copy on disk, made by the list
+    if (st.fresh !== fresh) return;                     // one more part came while it was asked
+    fresh.map(f => ((r.ok && r.videos) || []).find(v => v.id === f.id)).filter(v => v && v.cover).slice(0, 5).forEach(v => {
+      const c = document.createElement('i');
+      c.style.backgroundImage = 'url("' + v.cover.replace(/"/g, '%22') + '")';
+      host.append(c);
+    });
   }
 
   const toast = text => window.app.note(text);

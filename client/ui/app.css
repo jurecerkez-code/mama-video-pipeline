@@ -170,9 +170,10 @@ label.l { display: block; margin: 0 0 8px 4px; color: var(--ink-2); }
 .card:disabled:active { transform: none; }
 
 /* E9 a video is ready */
-.cover { width: 148px; height: 263px; margin-top: 8px; border-radius: 18px; background: var(--paper-2) center / cover no-repeat; box-shadow: 0 0 0 1px var(--rule); }
+.covers { display: flex; justify-content: center; gap: 16px; min-height: 263px; margin-top: auto; }
+.covers i { width: 148px; border-radius: 18px; background: var(--paper-2) center / cover no-repeat; box-shadow: 0 0 0 1px var(--rule); }
 #ready .mid { margin-top: 24px; }
-#ready .bar.both { width: 100%; }
+#ready .bar.both { width: 100%; margin-top: auto; }
 .toast { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); max-width: 80%; padding: 14px 22px; border-radius: 18px; background: var(--ink); color: var(--paper); font-size: 18px; z-index: 5; }
 .toast[hidden] { display: none; }
 

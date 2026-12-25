@@ -56,9 +56,11 @@ Tvoj laptop mora biti na istom internetu kao server. Dvoklik na **`tools\novi_se
 
 Poklopac smije biti zatvoren i server ne ide u san. Baterija se sama puni samo do 80 %. Ako na popisu piše "bez ograničenja punjenja", izvadi je ako se može vaditi.
 
-### Radije bi da te kroz to vodi Hermes?
+### A Hermes?
 
-Dvoklik iz dijela c) instalira i Hermesa, pa je to najkraći put. Ako ga želiš od prve minute, na novom računalu upiši redom:
+Njega instalira isti dvoklik, u petom od sedam koraka, i od tada zna sve o ovom serveru. Otvori drugi prozor, upiši `ssh jure@ADRESA`, pa `cd ~/mama-video-pipeline && hermes`, i pitaj ga što se događa.
+
+Ako želiš krenuti od njega, prije dvoklika, na novom računalu upiši redom:
 
 ```bash
 curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
@@ -66,13 +68,13 @@ git clone https://github.com/jurecerkez-code/mama-video-pipeline.git ~/mama-vide
 cd ~/mama-video-pipeline && ~/.local/bin/hermes
 ```
 
-i reci mu:
+Prvi red traži lozinku tog računala, pa pita odakle mu model: odaberi *Use my own API key*, zatim *Nebius Token Factory*, i zalijepi isti ključ koji je u postavkama (`NEBIUS_API_KEY`). Na ostala pitanja samo Enter. Onda mu reci:
 
 ```
 Ti si novi laptop i trebaš postati mamin server. Pročitaj AGENTS.md i postavi se.
 ```
 
-On pogleda što nedostaje, kaže ti koja dva dvoklika napraviš na svom laptopu i što upišeš, prati zapis i objasni ako nešto stane. Lozinku i prijavu na Tailscale upisuješ ti, nikad u razgovor s njim.
+On pogleda što nedostaje, vodi te kroz ona dva dvoklika na tvom laptopu, prati zapis i objasni ako nešto stane. Lozinku i prijavu na Tailscale upisuješ ti, nikad u razgovor s njim.
 
 ## 2. Mamin laptop
 

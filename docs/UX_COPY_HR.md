@@ -103,7 +103,7 @@ Gumb: U redu
 ## E9 Video je gotov
 Prozor se sam otvori uz tri tona koji rastu (drugačije od dva tona za kameru). Nikad preko slanja ni preko snimki s kamere: tada čeka dok ne završi.
 Naslov: **Video je gotov!** / za promjene: Nova verzija je gotova! / za više njih: Videi su gotovi!
-Slika: prvi kadar. Tekst: {naslov videa} / za više njih: Broj gotovih videa: {n}
+Slika: prvi kadar, za više njih jedan pokraj drugoga. Tekst: {naslov videa} / za više njih: Broj gotovih videa: {n}
 Dok ona nije tu, a dijelovi serijala stižu jedan po jedan, isti prozor ih samo pribraja.
 Gumbi: **Pogledaj** / Kasnije
 Ako upravo gleda ili mijenja drugi video, samo poruka na dnu: Gotov je video: {naslov}. Čeka te u Mojim videima.

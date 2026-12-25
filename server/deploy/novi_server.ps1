@@ -47,7 +47,7 @@ $o = @("-i", $key, "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeo
 $said = & ssh @o -n -o BatchMode=yes $target true 2>&1 | Out-String
 if ($said -match "IDENTIFICATION HAS CHANGED") {      # ssh refuses a computer that is not the one it met at this address before
     Write-Host "Na toj adresi je prije bio drugi server. To je u redu samo ako si Ubuntu na njemu upravo ponovno instalirao."
-    if ((Read-Host "Je li tako? Upiši DA") -ne "da") { Stop-Here "Ništa nije poslano." }
+    if ((Read-Host "Je li tako? Upiši DA").Trim() -ne "da") { Stop-Here "Ništa nije poslano." }
     $at = ($target -split "@")[1]
     & ssh-keygen -q -R $at 2>&1 | Out-Null
     & ssh @o -n -o BatchMode=yes $target true 2>$null
