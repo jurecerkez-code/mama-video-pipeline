@@ -1,0 +1,18 @@
+name: proba
+on:
+  push:
+    branches: [proba/prozor]
+jobs:
+  prozor:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: pip install -r client/requirements.txt
+      - name: the way it was
+        shell: bash
+        run: python tests/e2e/window_stress.py 1 --old || echo "ended with $?"
+      - name: the way it is now
+        run: python tests/e2e/window_stress.py 5
