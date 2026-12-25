@@ -60,7 +60,7 @@ Nijedna snimka se ne briše dok ne postoje barem dvije provjerene kopije ili got
 Gotovo je sve što se može napraviti bez pravog servera i maminog laptopa.
 
 - ✅ **Mamin program** na pravim Windowsima: instalira se jednim redom, sam se otvori, pošalje, primi video, promijeni ga i spremi. Preživi i kad ga se namjerno zamrzne.
-- ✅ **Server** iz praznog Ubuntua: jedan dvoklik, pa sve ostalo sam. Na njemu je prava mamina snimka prošla cijeli put, s pravim slušanjem i pravim Hermesom. Samo je odgovore modela glumio test.
+- ✅ **Server** od USB sticka do "Server je spreman": Ubuntu, pa jedan dvoklik, pa sve ostalo sam. Na njemu je prava mamina snimka prošla cijeli put, s pravim slušanjem i pravim Hermesom. Samo je odgovore modela glumio test.
 - ✅ **Loši dani**: server ugašen dok ona šalje, nestanak struje usred montaže i usred ažuriranja, ista snimka dvaput, oštećena snimka, četiri mjeseca brisanja.
 - ✅ **Hermes s pravim modelom** je na Jurinom laptopu od pravih maminih snimaka napravio jedan video, dio serijala i recept ([zapisi](docs/BUILD_LOG.md)).
 - ⬜ **Naći računalo za server** (16 GB memorije) i postaviti ga: [POSTAVLJANJE.md](POSTAVLJANJE.md).

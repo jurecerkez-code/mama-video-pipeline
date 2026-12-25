@@ -2,11 +2,12 @@
 # Copy this file, unchanged, to the root of the USB stick made with Rufus
 # (the folder that contains "casper"). See POSTAVLJANJE.md, part 1.
 #
-# WARNING: wipes the laptop's largest disk. Unplug every other USB drive.
-# The installer still asks "Continue with autoinstall? (yes|no)" before it
-# touches the disk; type yes only on the right laptop.
+# WARNING: wipes one whole disk: the largest SSD, and only when there is none, the largest disk. Unplug every other USB drive.
 # No password lives in this file: the installer asks for name, user and
-# password on screen (interactive-sections: identity).
+# password on screen (interactive-sections: identity). Then it asks
+# "Confirm destructive action", and nothing is written before "Continue" is
+# chosen there. At the end "Reboot Now" waits for a key too.
+# tests/e2e/usb_stick.py goes through all of it on a virtual computer.
 autoinstall:
   version: 1
   interactive-sections:
@@ -18,6 +19,10 @@ autoinstall:
   storage:
     layout:
       name: direct
+      match:
+        - ssd: true
+          size: largest
+        - size: largest
   ssh:
     install-server: true
     allow-pw: true

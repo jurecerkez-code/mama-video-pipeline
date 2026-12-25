@@ -65,17 +65,20 @@ def stick(work: Path, iso: Path) -> Path:
 
 
 class Laptop:
-    """An empty laptop: UEFI, an NVMe disk, a network cable. `keys` are the keys on a Croatian keyboard."""
+    """A used computer: UEFI, an SSD, a larger old hard disk with somebody's files, a network cable, a Croatian keyboard."""
 
     def __init__(self, work: Path, usb: Path):
         self.work, self.n, self.t0, self.said = work, 0, time.monotonic(), ""
         run("qemu-img", "create", "-q", "-f", "qcow2", work / "disk.qcow2", "120G")
+        run("truncate", "-s", "500G", work / "old.img")
+        run("sfdisk", work / "old.img", input="label: gpt\nsize=400G, name=slike\n")
         shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd", work / "vars.fd")
         self.sock = work / "monitor"
         self.proc = subprocess.Popen([
             "qemu-system-x86_64", "-machine", "q35,accel=kvm:tcg", "-cpu", "max", "-smp", "4", "-m", "6000", "-display", "none", "-vga", "std",
             "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd", "-drive", f"if=pflash,format=raw,file={work / 'vars.fd'}",
             "-drive", f"if=none,id=disk,format=qcow2,file={work / 'disk.qcow2'}", "-device", "nvme,drive=disk,serial=laptop",
+            "-drive", f"if=none,id=old,format=raw,file={work / 'old.img'}", "-device", "ide-hd,drive=old,rotation_rate=7200",
             "-device", "qemu-xhci", "-drive", f"if=none,id=usb,format=raw,file={usb}", "-device", "usb-storage,drive=usb,id=stick,removable=on",
             "-device", "usb-kbd", "-nic", "user,model=e1000e,hostfwd=tcp:127.0.0.1:2222-:22", "-monitor", f"unix:{self.sock},server,nowait"])
         while not self.sock.exists():
@@ -146,23 +149,25 @@ def main() -> int:
         for word in ("Jure", "video-server", "jure", PASSWORD, PASSWORD):
             pc.type(word)
             pc.press("tab")
-        print(pc.screen())
+        pc.screen()
         pc.press("ret")
-        while (seen := pc.until("Mamin server", 3000, "remove the installation medium", "Continue with autoinstall")) != "Mamin server":
-            if "autoinstall" in seen:
-                pc.type("yes")
-            else:
-                pc.tell("device_del stick")
+        pc.until("Confirm destructive action", 300)             # nothing was written so far, and No is chosen
+        pc.press("down", "ret")
+        pc.until("Reboot Now", 2400)                            # "Installation complete!" stands above it, white on orange
+        pc.press("down", "ret")                                 # after a question on the way it does not restart by itself
+        while pc.until("server login", 600, "remove the installation medium") != "server login":
+            pc.tell("device_del stick")
             pc.press("ret")
             time.sleep(20)
         print(pc.screen())
         end = time.monotonic() + 180
-        while not (got := ssh("hostname; id -Gn; lsblk -no FSTYPE,MOUNTPOINT /dev/nvme0n1; command -v tmux git; cat /etc/default/keyboard; timedatectl show -p Timezone")):
+        while not (got := ssh("cloud-init status --wait >/dev/null; hostname; id -Gn; lsblk -o NAME,ROTA,SIZE,FSTYPE,PARTLABEL,MOUNTPOINT; command -v tmux git; cat /etc/default/keyboard; timedatectl show -p Timezone")):
             if time.monotonic() > end:
                 raise SystemExit("he cannot get in over SSH with the password he typed")
             time.sleep(10)
         print(got)
         assert got.startswith("video-server\n") and "sudo" in got and "crypto_LUKS" not in got and "LVM" not in got
+        assert re.search(r"nvme0n1p\d .*ext4.* /\n", got) and "slike" in got, "it did not take the SSD, or it touched the other disk"
         assert "/usr/bin/tmux" in got and "/usr/bin/git" in got and 'XKBLAYOUT="hr"' in got and "Europe/Zagreb" in got
         assert re.search(r"Adresa: *10\.0\.2\.15", pc.screen()), "the login screen does not show the address"
     finally:

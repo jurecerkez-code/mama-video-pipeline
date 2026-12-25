@@ -629,3 +629,12 @@ Then somebody who knew nothing was put in front of an empty computer with only t
 | `mamactl check` named four different repairs with paths that work from one folder only | one remedy: `setup.sh`, which also repairs |
 | The Croatian speech model came along, and 3 GB of another one were downloaded that nobody would have asked | not downloaded (`prefetch.py`) |
 | "Novi server iz ničega" on GitHub never ran `setup.sh` itself | it does now, with the real installers, on every change and every Monday (`server-install.yml`, from-nothing) |
+
+And the hour before that, which was only read about until then: the real Ubuntu image on a stick, an empty virtual computer, and the keys Jure presses (`tests/e2e/usb_stick.py`, 7 minutes on GitHub, every month):
+
+| POSTAVLJANJE said | What stands on the screen |
+|---|---|
+| answer "Continue with autoinstall?" with `yes`, from then on the disk is wiped | that question never comes. After the name and the password: "Confirm destructive action", with "No" chosen |
+| wait until it restarts by itself | it never does: "Installation complete!" waits for "Reboot Now", and then for the stick to be taken out |
+| the largest disk is taken | on a used computer that is often the old hard disk and not the SSD. Now the largest SSD, and the other disk stays as it is |
+| mind the Croatian keyboard | true: a password with z, y and a dash, typed there, opens the server from Windows |

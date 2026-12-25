@@ -12,7 +12,7 @@ Koliko traje: server oko 2 sata (tvog posla je 20 minuta, ostalo je čekanje), m
 
 ## Prije puta
 
-- [ ] **Računalo za server:** 16 GB memorije (RAM), SSD od barem 256 GB, Intel ili AMD procesor iz 2016. ili noviji. Ekran, tipkovnica i baterija ne moraju biti dobri. S 8 GB radi, ali sporije, i duga snimka može zapeti. Windows na njemu se briše, zato s njega prije spremi što ti treba.
+- [ ] **Računalo za server:** 16 GB memorije (RAM), SSD od barem 256 GB, Intel ili AMD procesor iz 2016. ili noviji. Ekran, tipkovnica i baterija ne moraju biti dobri. S 8 GB radi, ali sporije, i duga snimka može zapeti. Windows na njemu se briše, zato s njega prije spremi što ti treba. Ako ima dva diska, server ide na SSD, a drugi se ne dira.
 - [ ] **USB stick** od 8 GB ili više (i on se briše) i **mrežni kabel** do routera.
 - [ ] **Gmail lozinka za aplikacije**, za slanje mailova. Na [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) napravi novu i nazovi je `mama-pipeline`. Radi samo ako je na računu uključena potvrda u dva koraka. Najbolje je napraviti novi Gmail samo za slanje: ta lozinka stoji na serveru i otvara cijeli račun.
 - [ ] **Mamina mail adresa.**
@@ -25,19 +25,20 @@ GitHub račun ti ne treba ni na serveru ni na maminom laptopu, repozitorij je ja
 
 **a) USB stick (na tvom laptopu, 20 minuta)**
 
-1. Skini **Ubuntu Server 24.04 LTS** s [releases.ubuntu.com/24.04](https://releases.ubuntu.com/24.04/) (datoteka koja završava na `live-server-amd64.iso`). Stranica ubuntu.com prvo nudi noviji 26.04, njega nemoj.
+1. Skini **Ubuntu Server 24.04 LTS** s [releases.ubuntu.com/24.04](https://releases.ubuntu.com/24.04/) (datoteka koja završava na `live-server-amd64.iso`, a ako ih je više, ona s najvećim brojem). Stranica ubuntu.com prvo nudi noviji 26.04, njega nemoj.
 2. Skini [Rufus](https://rufus.ie) i njime napravi stick od te datoteke. Ako pita ISO ili DD, odaberi **ISO**.
-3. Na stick kopiraj datoteku [`server/deploy/autoinstall.yaml`](server/deploy/autoinstall.yaml), pokraj mape `casper`. Ništa u njoj ne mijenjaj. U njoj nema lozinke.
+3. Na stick kopiraj jednu datoteku s tvog laptopa: `autoinstall.yaml` iz mape `%USERPROFILE%\mama-video-pipeline\server\deploy`. Mora stajati pokraj mape `casper`. Ništa u njoj ne mijenjaj. U njoj nema lozinke.
 
 **b) Ubuntu (na budućem serveru, 30 minuta)**
 
 1. Punjač, mrežni kabel i stick u računalo. Druge USB diskove izvadi.
 2. Upali ga i odmah pritišći tipku za izbor pokretanja (Lenovo i Dell F12, HP F9). Odaberi stick, pa "Try or Install Ubuntu Server".
-3. Na pitanje **"Continue with autoinstall? (yes|no)"** upiši `yes`. Od tog trenutka se cijeli disk briše.
-4. Na jedinom ekranu koji ima pitanja upiši: svoje ime, ime servera **`video-server`**, korisnika `jure` i **dugačku** lozinku. Lozinku odmah spremi. Ako pišeš znakove, pazi: tipkovnica je hrvatska.
-5. Čekaj. Kad se sam ponovno upali, izvadi stick. Na ekranu za prijavu piše **adresa servera**, na primjer `192.168.1.50`.
+3. Nakon minute ili dvije otvori se crni ekran s naslovom **"Profile configuration"**. Upiši svoje ime, ime servera **`video-server`**, korisnika `jure`, i dva puta istu, **dugačku** lozinku. Lozinku odmah spremi negdje sa strane. Tipkovnica je hrvatska, sa z i y na našim mjestima. Tipkom Tab dođi do **Done**, pa Enter.
+4. Pita **"Confirm destructive action"**. Dotad na disku još ništa nije promijenjeno. Strelicom dolje odaberi **Continue**, pa Enter. Od tog trenutka se cijeli disk briše.
+5. Čekaj 10 do 20 minuta, dok gore ne piše **"Installation complete!"**. Strelicom dolje odaberi **Reboot Now**, pa Enter. Kad ti kaže da izvadiš stick ("remove the installation medium"), izvadi ga i pritisni Enter.
+6. Na kraju piše "Mamin server. Adresa:" i **adresa servera**, na primjer `192.168.1.50`. Tu se ne moraš prijaviti, sve ostalo ide s tvog laptopa.
 
-> Ako ne pita za autoinstall, otvori se obična instalacija. Odaberi: English, tipkovnica Croatian, Ubuntu Server, mreža preko kabela, cijeli disk **bez kvačice na LVM**, ime servera `video-server`, i stavi kvačicu na **Install OpenSSH server**. Sve ostalo samo potvrdi. Adresa tada ne piše na ekranu: prijavi se i upiši `hostname -I`, prva je ona koju trebaš.
+> Ako prvo pita za jezik, instalacija nije našla `autoinstall.yaml` na sticku. Možeš i tako: odaberi English, tipkovnica Croatian, Ubuntu Server, mreža preko kabela, cijeli disk **bez kvačice na LVM**, ime servera `video-server`, i stavi kvačicu na **Install OpenSSH server**. Sve ostalo samo potvrdi. Adresa tada ne piše na ekranu: prijavi se i upiši `hostname -I`, prva je ona koju trebaš.
 
 **c) Sve ostalo (s tvog laptopa, 5 minuta posla i oko sat čekanja)**
 
