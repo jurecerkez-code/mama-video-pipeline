@@ -109,7 +109,7 @@ Ako upravo gleda ili mijenja drugi video, samo poruka na dnu: Gotov je video: {n
 
 ## E7 Moji videi
 Kartica na prvom ekranu: Moji videi / Pogledaj i promijeni gotove.
-Ikona na radnoj površini: Nutricentar. Klik otvara prozor u svako doba: sa snimkama ako je kamera spojena, inače na ovom ekranu.
+Ikona na radnoj površini: Nutricentar (zelena jabuka iz njenog loga, `client/ui/nutricentar.ico`). Klik otvara prozor u svako doba: sa snimkama ako je kamera spojena, inače na ovom ekranu.
 Naslov: Moji videi
 Učitavanje: Učitavam tvoje videe…
 Prazno: Još nema videa. Spoji kameru ili pritisni Novi video i odaberi snimke.

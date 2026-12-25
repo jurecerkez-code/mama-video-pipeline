@@ -78,7 +78,7 @@ mamactl device add mama-laptop
 
 Ispiše jedan kratki red s brojem od šest znamenki.
 
-**c) Na maminom laptopu** desni klik na Start, pa **Terminal** (ili Windows PowerShell). Prepiši taj red i pritisni Enter. Skine program, provjeri ga, stavi ikonu **Nutricentar** na radnu površinu i otvori ga. Na kraju moraju pisati tri puta `[OK]`.
+**c) Na maminom laptopu** desni klik na Start, pa **Terminal** (ili Windows PowerShell). Prepiši taj red i pritisni Enter. Skine program, provjeri ga, stavi ikonu **Nutricentar** (zelena jabuka) na radnu površinu i otvori ga. Na kraju moraju pisati tri puta `[OK]`.
 
 **d) Neka njen laptop vidi samo server.** U Tailscale konzoli otvori Access controls, kopiju starog pravila spremi sa strane, i umjesto pravila koje svima dopušta sve stavi ovo:
 

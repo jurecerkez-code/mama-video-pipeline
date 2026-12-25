@@ -16,7 +16,7 @@ Svaki dio servera se stvarno upotrijebi jednom: model, Hermes, mail, grafike, se
 | Mama kaže | Što je | Što napraviti |
 |---|---|---|
 | "Spojila sam kameru i ništa" | na kameri nije dodirnula File Transfer | za 20 sekundi se otvori prozor koji joj to kaže. Ako se ne otvori: kabel van, kabel unutra |
-| i dalje ništa | Windows ne vidi kameru, ili program ne radi | neka klikne ikonu **Nutricentar**. Ako se program otvori, a kamera se ne vidi u File Exploreru: drugi kabel ili USB ulaz, pa čitač microSD kartica. Program karticu prepozna isto kao kameru |
+| i dalje ništa | Windows ne vidi kameru, ili program ne radi | neka klikne zelenu jabuku **Nutricentar** na radnoj površini. Ako se program otvori, a kamera se ne vidi u File Exploreru: drugi kabel ili USB ulaz, pa čitač microSD kartica. Program karticu prepozna isto kao kameru |
 | "Snimke su sigurno spremljene na laptopu" | server ili internet trenutno ne odgovara | ništa, program ih pošalje sam čim se veza vrati. Ako traje danima: je li server upaljen (dolje) |
 | "Ovaj laptop nije spojen na server" | server više ne poznaje taj laptop | na serveru `mamactl device add mama-laptop`, pa red koji ispiše upiši na njenom laptopu |
 | "Jure ga gleda" | video je zadržan ili čeka da ga pustiš | `mamactl jobs`, pa dolje |
