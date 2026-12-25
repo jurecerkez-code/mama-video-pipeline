@@ -67,7 +67,7 @@ def settings(out: Path) -> None:
                        # here, and they would read the true address from the .env
                        "MAIL_MOM": "nobody@example.invalid", "MAIL_JURE": "nobody@example.invalid",
                        "SMTP_HOST": "mail.invalid", "SMTP_USER": "off", "SMTP_APP_PASSWORD": "off",
-                       "TELEGRAM_BOT_TOKEN": "off", "TELEGRAM_CHAT_ID": "off", "MAMA_FAKE_EDITOR": "0"})
+                       "TELEGRAM_BOT_TOKEN": "off", "TELEGRAM_CHAT_ID": "off"})
     os.environ.setdefault("MAMA_EDITOR_PY", python_of(HOME_REPO))
     os.environ.pop("PYTHONPATH", None)
 

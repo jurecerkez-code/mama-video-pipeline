@@ -205,9 +205,6 @@ def test_the_worker_renders_a_code_change_once_then_gates_saves_and_mails(env, m
 
 
 def test_an_old_version_comes_back_as_the_newest_and_stale_layers_go(env, monkeypatch):
-    import pipeline.gate as gate
-    mails = []
-    monkeypatch.setattr(gate, "mail", lambda job, cfg, e, con=None: mails.append(cfg["title"]) or "jure")
     j = env["job"]
     (j / "out.mp4").write_bytes(b"video two")
     plan2 = dict(PLAN, segments=PLAN["segments"][:1], duration=15.0)
@@ -215,12 +212,12 @@ def test_an_old_version_comes_back_as_the_newest_and_stale_layers_go(env, monkey
     cfg2 = dict(CFG, title="DRUGI")
     (j / "config.json").write_text(json.dumps(cfg2), encoding="utf-8")
     versions.save(j, "druga")
-    assert changes.restore(j, env["con"], 1, env={}) == 3
+    assert changes.restore(j, env["con"], 1) == 3
     assert (versions.root(j) / "v3" / "out.mp4").read_bytes() == b"video one"
-    assert versions.meta(j, 3)["note"] == "vraćena verzija 1" and mails == ["ZAMISLITE BEBU"]
+    assert versions.meta(j, 3)["note"] == "vraćena verzija 1"
     assert not (j / "work" / "zoomed.mkv").exists(), "layers cut for v2 must not be mixed under v1's captions"
     with pytest.raises(changes.ChangeError, match="zadnja"):
-        changes.restore(j, env["con"], 3, env={})
+        changes.restore(j, env["con"], 3)
 
 
 # ---------------------------------------------------------------- the inbox routes
@@ -233,6 +230,20 @@ def client(env, monkeypatch):
     c = TestClient(create_app(env["data"], "shadow"))
     other = db.add_device(db.connect(env["data"]), "drugi-laptop")
     return c, {"Authorization": f"Bearer {env['token']}"}, {"Authorization": f"Bearer {other}"}
+
+
+def test_the_version_she_takes_back_is_there_before_its_mail_goes(client, env, monkeypatch):
+    """A mail of 25 MB takes longer than her program waits: she read "Server se ne javlja" although it had worked."""
+    import pipeline.gate as gate
+    c, mine, _ = client
+    j, order = env["job"], []
+    (j / "out.mp4").write_bytes(b"video two")
+    (j / "config.json").write_text(json.dumps(dict(CFG, title="DRUGI")), encoding="utf-8")
+    versions.save(j, "druga")
+    versions.release(j)
+    monkeypatch.setattr(gate, "mail", lambda job, cfg, e, con=None: order.append((cfg["title"], versions.latest(job))) or "jure")
+    r = c.post("/v1/videos/01MOJ/restore", json={"version": 1}, headers=mine)
+    assert r.status_code == 200 and r.json() == {"version": 3} and order == [("ZAMISLITE BEBU", 3)]
 
 
 def test_her_app_sees_only_her_videos_and_never_without_a_token(client):
@@ -258,6 +269,28 @@ def test_one_video_carries_its_map_files_and_the_changes_round_trip(client):
     assert ok.json()["how"] == "code"
     after = c.get("/v1/videos/01MOJ", headers=mine).json()
     assert after["status"] == "radim" and not after["can_change"] and after["changes"][0]["text"] == "B"
+
+
+def test_a_fault_of_ours_never_blocks_her_change_and_never_speaks_python_to_her(client, env, monkeypatch):
+    """25 Dec 2026, on the virtual server: one odd line in the notebook, and under her new title she read
+    'can only concatenate str (not "int") to str'. The change was not made."""
+    from pipeline import corrections
+    c, mine, _ = client
+    (env["data"] / "corrections.jsonl").write_text('{"id": "K1", "text": "proba"}\n[1]\nnot json\n', encoding="utf-8")
+    ask = {"version": 1, "items": [{"kind": "title", "text": "B"}]}
+    assert c.post("/v1/videos/01MOJ/changes", headers=mine, json={**ask, "version": "prva"}).status_code == 400
+    assert c.post("/v1/videos/01MOJ/changes", headers=mine, json=ask).json()["how"] == "code"
+    assert [x["id"] for x in corrections.load(env["data"])] == ["K1", 1]
+    con = db.connect(env["data"])
+    db.set_state(con, "01MOJ", "done")
+    monkeypatch.setattr(changes, "learn", lambda *a: 1 / 0)
+    assert c.post("/v1/videos/01MOJ/changes", headers=mine, json=ask).status_code == 200 and db.get_job(con, "01MOJ")["state"] == "rerender"
+    db.set_state(con, "01MOJ", "done")
+    monkeypatch.setattr(changes, "submit", lambda *a: "" + 1)
+    from fastapi.testclient import TestClient
+    quiet = TestClient(c.app, raise_server_exceptions=False)
+    r = quiet.post("/v1/videos/01MOJ/changes", headers=mine, json=ask)
+    assert r.status_code == 500 and "concatenate" not in r.text, "her program says: Server je odgovorio greškom. Javi Juri."
 
 
 def test_older_versions_are_named_by_her_own_changes(client, env):

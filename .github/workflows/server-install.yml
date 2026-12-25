@@ -2,9 +2,10 @@ name: Server install
 on:
   workflow_dispatch:
   push:
-    paths: ["server/**", "client/**", "contracts/**", "tools/**", ".github/**"]
+    branches: [main]
+    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tools/**", ".github/**"]
   pull_request:
-    paths: ["server/**", "client/**", "contracts/**", "tools/**", ".github/**"]
+    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tools/**", ".github/**"]
 jobs:
   ubuntu-server:
     runs-on: ubuntu-24.04   # the server host's version; ubuntu-latest moved to 26.04
@@ -99,6 +100,8 @@ jobs:
           mamactl health
       - name: A broken server tag is rolled back by itself, a good one is taken (D20)
         run: |
+          # a server that has been used: "mamactl mode" leaves its word in the data folder, and the update runs the tests next to it
+          sudo mkdir -p /data; echo shadow | sudo tee /data/mode
           git config user.email ci@example.com && git config user.name ci
           good="$(git rev-parse HEAD)"
           git checkout -q -b broken-on-purpose
@@ -114,9 +117,20 @@ jobs:
           sudo bash server/deploy/update.sh --offline
           test "$(git describe --tags --exact-match)" = server-v1.0.0
           sudo bash server/deploy/update.sh --offline | grep -q "up to date"
+      - name: The same bad tag is tried twice and then left alone
+        run: |
+          good="$(git rev-parse HEAD)"
+          git tag server-v99.0.0 broken-on-purpose
+          printf 'server-v99.0.0\nserver-v99.0.0\n' | sudo tee /var/lib/mama-update/failed
+          sudo bash server/deploy/update.sh --offline | grep "failed twice"
+          test "$(git rev-parse HEAD)" = "$good" && git tag -d server-v99.0.0 && sudo rm /var/lib/mama-update/failed
+      - name: What setup.sh says about this machine (it changes nothing with --check)
+        run: MAMA_ROOT="$PWD" bash server/deploy/setup.sh --check
       - name: Settings copied from the Windows laptop keep the picture checks and the music
         run: |
-          d="$RUNNER_TEMP/from-windows"; mkdir -p "$d"; echo music > "$d/mama-music.mp3"
+          d="$RUNNER_TEMP/from-windows"; mkdir -p "$d/mama-whisper" "$d/mama-learned"; echo music > "$d/mama-music.mp3"
+          echo model > "$d/mama-whisper/model.bin"; echo probiotik > "$d/mama-learned/known_words.txt"
+          echo 'MAMA_MIN_FREE_GB=7' | sudo tee -a /etc/mama-pipeline/.env >/dev/null
           printf '%s\n' 'SMTP_USER=a@b.c' 'SMTP_APP_PASSWORD=x' 'MAIL_JURE=a@b.c' 'NEBIUS_API_KEY=x' 'LLM_TEXT_MODEL=m   # note' \
             'LLM_VISION_MODEL=m' 'WHISPER_MODEL=C:\models\hr' 'MAMA_MUSIC=C:\Users\x\leva.mp3' 'WHISPER_GLOSSARY=   # optional' > "$d/mama.env"
           sudo bash server/deploy/secrets.sh --from "$d/mama.env"
@@ -124,7 +138,11 @@ jobs:
           sudo grep -qx MAMA_VLM_GATE=1 /etc/mama-pipeline/.env
           sudo grep -qx LLM_TEXT_MODEL=m /etc/mama-pipeline/.env
           if sudo grep -E 'C:|#' /etc/mama-pipeline/.env; then exit 1; fi
-          test ! -e "$d/mama.env"
+          sudo grep -qx WHISPER_MODEL=/opt/mama-pipeline/whisper-hr /etc/mama-pipeline/.env
+          sudo grep -qx MAMA_MIN_FREE_GB=7 /etc/mama-pipeline/.env     # what was set on the server before is still there
+          test "$(cat "$RUNNER_TEMP/mama-data/known_words.txt")" = probiotik
+          test "$(stat -c %a:%G /etc/mama-pipeline/.env)" = "640:$USER"
+          test ! -e "$d/mama.env" && test ! -e "$d/mama-whisper" && test ! -e "$d/mama-learned"
       - name: Service logs when something failed
         if: failure()
         run: sudo journalctl -u mama-inbox -u mama-worker -n 80 --no-pager || true
@@ -139,6 +157,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # one more than the highest there is: a tag somebody made by hand (server-v1.1.0) must not end all later updates
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/${{ github.repository }}/git/refs" -f ref="refs/tags/server-v1.0.${{ github.run_number }}" -f sha="${{ github.sha }}"
+        run: |
+          last="$(gh api --paginate "repos/${{ github.repository }}/git/matching-refs/tags/server-v" --jq '.[].ref' | sed 's#refs/tags/##' | sort -V | tail -1)"
+          next="$(echo "${last:-server-v1.0.0}" | awk -F. '{ $NF = $NF + 1; print }' OFS=.)"
+          echo "$last -> $next"
+          gh api "repos/${{ github.repository }}/git/refs" -f ref="refs/tags/$next" -f sha="${{ github.sha }}"

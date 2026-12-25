@@ -6,6 +6,7 @@ import hashlib
 import json
 import secrets
 import sqlite3
+import threading
 from pathlib import Path
 
 SCHEMA = """
@@ -15,6 +16,7 @@ CREATE TABLE IF NOT EXISTS packages (id TEXT PRIMARY KEY, device TEXT, manifest_
                                      finalized_at TEXT, receipt_json TEXT);
 CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, package_id TEXT, video_index INTEGER DEFAULT 0, state TEXT,
                                  mode TEXT, title TEXT, hold_reason TEXT, created_at TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS invites (code_hash TEXT PRIMARY KEY, name TEXT, expires_at TEXT, tries INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS review_codes (code_hash TEXT PRIMARY KEY, expires_at TEXT);
 CREATE TABLE IF NOT EXISTS review_sessions (token_hash TEXT PRIMARY KEY, created_at TEXT, expires_at TEXT);
 CREATE TABLE IF NOT EXISTS stage_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT, stage TEXT,
@@ -44,6 +46,20 @@ def connect(data_dir: Path) -> sqlite3.Connection:
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
     con.commit()
     return con
+
+
+class PerThread:
+    """A connection of its own for every thread that asks. The inbox answers several requests at the same moment, each in a thread, and
+    two of them on one connection got each other's answers: one in ten a 500 or, worse, a 401, and then her program says that this
+    laptop is not connected to the server (25 Dec 2026). One could also save half of what the other was still writing."""
+
+    def __init__(self, data_dir: Path):
+        self._data, self._mine = data_dir, threading.local()
+
+    def __getattr__(self, name: str):
+        if not hasattr(self._mine, "con"):
+            self._mine.con = connect(self._data)
+        return getattr(self._mine.con, name)
 
 
 def hash_token(token: str) -> str:
@@ -94,6 +110,12 @@ def set_state(con: sqlite3.Connection, job_id: str, state: str, **fields) -> Non
             sets.append(f"{k}=?")
             vals.append(fields[k])
     con.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE id=?", (*vals, job_id))
+    con.commit()
+
+
+def settled(con: sqlite3.Connection, job_id: str) -> None:
+    """The step ended well: its tries are forgotten, the state stays."""
+    con.execute("UPDATE jobs SET attempts=0, next_try_at=NULL WHERE id=?", (job_id,))
     con.commit()
 
 

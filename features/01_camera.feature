@@ -32,8 +32,10 @@ Feature: The app notices the camera by itself
   @block-5.2
   Scenario: Camera connected but the wrong option chosen on the camera
     When she connects the camera and chooses Webcam or Cancel on the camera screen
-    Then after 20 seconds she sees screen E1 with a photo of the right option
+    Then after 20 seconds she sees screen E1 with a drawing of what to tap
     And nothing is copied or deleted
+    And the screen goes away by itself when the clips appear or she pulls the cable
+    And it does not come back until the camera is connected again
 
   @block-5.1
   Scenario: Camera holds only clips the server already confirmed

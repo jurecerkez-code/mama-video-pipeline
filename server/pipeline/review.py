@@ -43,7 +43,8 @@ def new_code(con, minutes: int | None = None, one_time: bool = True) -> str:
     and survives being used: a ten minute one time code in a mail is a link that mostly does not work.
     """
     code = secrets.token_urlsafe(16)
-    con.execute("DELETE FROM review_codes WHERE expires_at < ?", (_iso(_now()),))
+    for table in ("review_codes", "review_sessions"):
+        con.execute(f"DELETE FROM {table} WHERE expires_at < ?", (_iso(_now()),))
     ttl = CODE_MINUTES if minutes is None else minutes
     con.execute("INSERT INTO review_codes(code_hash, expires_at, one_time) VALUES(?,?,?)",
                 (db.hash_token(code), _iso(_now() + dt.timedelta(minutes=ttl)), 1 if one_time else 0))
@@ -81,9 +82,9 @@ def base(env: dict) -> str:
             or f"http://{env.get('INBOX_BIND', '127.0.0.1')}:{env.get('INBOX_PORT', '8787')}").rstrip("/")
 
 
-def link(con, env: dict, minutes: int | None = None, one_time: bool = True) -> str:
-    """Link into the review page (D16): no password to remember, one browser."""
-    return f"{base(env)}/review/login?code={new_code(con, minutes, one_time)}"
+def link(con, env: dict, minutes: int | None = None, one_time: bool = True, job: str = "") -> str:
+    """Link into the review page (D16): no password to remember, one browser, straight to that video."""
+    return f"{base(env)}/review/login?code={new_code(con, minutes, one_time)}" + (f"&job={job}" if job else "")
 
 
 MAIL_LINK_DAYS = 30  # the one that goes by mail: she reads it later, and often on her phone

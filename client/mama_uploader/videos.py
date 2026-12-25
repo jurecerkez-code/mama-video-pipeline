@@ -23,6 +23,7 @@ import requests
 from .log import log
 
 CACHE_KEEP = 8           # copies of videos kept on her laptop (about 25 MB each)
+COVERS_KEEP = 40         # and of their covers, for the list (about 0.6 MB each)
 SIGNAL = "show-videos.flag"
 SEEN = "seen-videos.json"
 TIMEOUT = 20
@@ -47,7 +48,7 @@ class Videos:
         if r.status_code == 404:
             raise VideosError("Tog videa više nema na serveru.")
         if not r.ok:
-            raise VideosError(f"Server je odgovorio greškom ({r.status_code}). Javi Juri.")
+            raise VideosError(f"Na serveru nešto nije u redu ({r.status_code}). Javi Juri.")
         return r
 
     def _post(self, path: str, body: dict) -> dict:
@@ -55,10 +56,11 @@ class Videos:
             r = self.s.post(self.base + path, json=body, timeout=TIMEOUT)
         except requests.RequestException as e:
             raise VideosError("Server se ne javlja. Promjene nisu poslane, probaj ponovno.") from e
-        if r.status_code in (400, 409):
-            raise VideosError(str((r.json() or {}).get("detail") or "Ne mogu poslati te promjene."))
+        if r.status_code in (400, 409):         # 409: a sentence for her. 400: this program asked wrongly, and she gets no English for it
+            said = (r.json() or {}).get("detail") if r.status_code == 409 else ""
+            raise VideosError(str(said or "Ne mogu poslati te promjene."))
         if not r.ok:
-            raise VideosError(f"Server je odgovorio greškom ({r.status_code}). Javi Juri.")
+            raise VideosError(f"Na serveru nešto nije u redu ({r.status_code}). Javi Juri.")
         return r.json()
 
     def list(self) -> list[dict]:
@@ -124,11 +126,10 @@ class Videos:
 
     def clean(self) -> None:
         """Keep the CACHE_KEEP videos used last, and their covers; the server keeps every version anyway."""
-        vids = sorted(self.cache.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for p in vids[CACHE_KEEP:]:
-            for q in (p, p.with_suffix(".png")):
+        for kind, keep in (("*.mp4", CACHE_KEEP), ("*.png", COVERS_KEEP)):
+            for p in sorted(self.cache.glob(kind), key=lambda p: p.stat().st_mtime, reverse=True)[keep:]:
                 try:
-                    q.unlink()
+                    p.unlink()
                 except OSError:
                     pass
         for p in self.cache.glob("*.part"):
@@ -177,6 +178,20 @@ def take_signal(app_dir: Path) -> bool:
     return True
 
 
+FROZEN_AFTER_S = 90      # a healthy one looks every second, and after the longest wait for a server that is not there well within this
+
+
+def nobody_takes_it(app_dir: Path, seconds: float = FROZEN_AFTER_S) -> bool:
+    """She clicked, and the copy that runs did not take the signal: it stands still."""
+    import time
+    end = time.monotonic() + seconds
+    while (Path(app_dir) / SIGNAL).exists():
+        if time.monotonic() > end:
+            return True
+        time.sleep(0.5)
+    return False
+
+
 def mark_seen(app_dir: Path, job: str, version: int) -> None:
     """A version she made herself by "Vrati ovu": no sound and no "video je gotov" for it."""
     p = Path(app_dir) / SEEN
@@ -190,15 +205,18 @@ def mark_seen(app_dir: Path, job: str, version: int) -> None:
 
 def new_versions(app_dir: Path, videos: list[dict]) -> list[dict]:
     """Finished versions she has not been shown yet; remembers them so each opens the window once.
-    The first run only remembers what is there, so installing the app does not pop up old videos."""
+    The first run only remembers what is there, so installing the app does not pop up old videos.
+    Only a finished version is remembered: the server saves a new one while its mail is still going out, and a look in those
+    seconds (25 Dec 2026, on Windows) wrote it down as shown. She was never called for that video."""
     p = Path(app_dir) / SEEN
     try:
         seen = json.loads(p.read_text(encoding="utf-8"))
         first = False
     except (OSError, ValueError):
         seen, first = {}, True
-    fresh = [v for v in videos if v.get("status") == "gotov" and int(v.get("version", 0)) > int(seen.get(v["id"], 0))]
-    for v in videos:
+    done = [v for v in videos if v.get("status") == "gotov"]
+    fresh = [v for v in done if int(v.get("version", 0)) > int(seen.get(v["id"], 0))]
+    for v in done:
         seen[v["id"]] = max(int(seen.get(v["id"], 0)), int(v.get("version", 0)))
     try:
         p.write_text(json.dumps(seen), encoding="utf-8")

@@ -301,8 +301,20 @@ def environment() -> dict:
     return e
 
 
+def private_cache(home: Path | None = None) -> None:
+    """HyperFrames takes no browser from a cache folder that others may write to, and a fresh Ubuntu makes ~/.cache exactly like
+    that (umask 002): a new server had no graphics at all, with one warning in a long log (tried in a VM, 25 Dec 2026)."""
+    if os.name == "nt":
+        return
+    for d in ((home or Path.home()) / ".cache", (home or Path.home()) / ".cache" / "hyperframes"):
+        d.mkdir(mode=0o755, exist_ok=True)
+        if (mode := d.stat().st_mode) & 0o022:
+            d.chmod(mode & ~0o022)
+
+
 def install() -> None:
     """The exact versions of package-lock.json, then HyperFrames' own browser when no path to one is set."""
+    private_cache()
     node = Path(node_bin() or sys.exit("graphics: Node nije instaliran"))
     npm = next((p for p in (node.parent / "node_modules/npm/bin/npm-cli.js", node.parent.parent / "lib/node_modules/npm/bin/npm-cli.js")
                 if p.exists()), None)

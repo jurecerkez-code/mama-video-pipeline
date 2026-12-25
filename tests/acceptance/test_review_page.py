@@ -122,12 +122,12 @@ def mail_link(ctx):
     code = link.split("code=")[1]
     for attempt in (1, 2):
         r = ctx["client"].get(f"/review/login?code={code}", follow_redirects=False)
-        assert r.status_code == 303, f"open {attempt} of the mailed link was refused"
+        assert r.status_code == 200 and "set-cookie" in r.headers, f"open {attempt} of the mailed link was refused"
 
 
 @then("a one time link from mamactl review-link works once")
 def once(ctx):
     code = review.new_code(ctx["con"])
     c = ctx["client"]
-    assert c.get(f"/review/login?code={code}", follow_redirects=False).status_code == 303
+    assert c.get(f"/review/login?code={code}", follow_redirects=False).status_code == 200
     assert type(c)(c.app).get(f"/review/login?code={code}").status_code == 401

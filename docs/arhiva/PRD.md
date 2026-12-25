@@ -1,7 +1,7 @@
 # PRD: Mama Video Pipeline
 
 Owner: Jure Čerkez
-Status: ready to build (open decisions in [DECISIONS.md](DECISIONS.md))
+Status: ready to build (open decisions in [DECISIONS.md](../DECISIONS.md))
 Last update: 2026-11-30
 
 ## 1. Problem
@@ -43,7 +43,7 @@ Mom now has a DJI Osmo Pocket 3 Creator Combo. The goal is that she records, plu
 
 If the internet or the server is down: after retries the app tells her the clips are safe on her laptop, that she can unplug the camera, and that sending will finish by itself next time the laptop is on. The camera is not wiped in that case.
 
-Exact screen texts: [UX_COPY_HR.md](UX_COPY_HR.md).
+Exact screen texts: [UX_COPY_HR.md](../UX_COPY_HR.md).
 
 ## 6. Functional requirements
 
@@ -86,7 +86,7 @@ Exact screen texts: [UX_COPY_HR.md](UX_COPY_HR.md).
 
 ## 8. Success metrics
 
-The success criterion as an executable scenario: [features/00_success.feature](../features/00_success.feature). All acceptance criteria: [features/](../features/README.md).
+The success criterion as an executable scenario: [features/00_success.feature](../../features/00_success.feature). All acceptance criteria: [features/](../../features/README.md).
 
 - 5 shadow mode videos in a row that Jure would have sent to mom unchanged, then switch to `auto`.
 - After that: at least 9 of 10 videos reach mom without Jure touching them.
@@ -94,4 +94,4 @@ The success criterion as an executable scenario: [features/00_success.feature](.
 
 ## 9. Open questions
 
-See [DECISIONS.md](DECISIONS.md). The ones that need Jure: D1 (several videos in one connection). D6 (mom's name tag and the booking card) was decided on 7 Dec 2026.
+See [DECISIONS.md](../DECISIONS.md). The ones that need Jure: D1 (several videos in one connection). D6 (mom's name tag and the booking card) was decided on 7 Dec 2026.

@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import smtplib
+import ssl
 import subprocess
 from email.message import EmailMessage
 from pathlib import Path
@@ -234,7 +235,17 @@ def check_decision(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     late = [t["w"] for t in shown if t["s"] > last_speech + 0.05]
     if late:
         reasons.append("riječi poslije zadnjeg govora: " + " ".join(late[:8]))
+    reasons += too_long(job, cfg)
     return reasons
+
+
+MAX_OUT_MIN = 8        # 25 MB for eight minutes is already soft; at 20 minutes nothing would be left for the picture
+
+
+def too_long(job: Path, cfg: dict) -> list[str]:
+    """Said before the render: until 25 Dec 2026 a very long cut ended after hours in a video nobody could look at."""
+    s, _ = planned_duration(job, cfg)
+    return [f"video bi trajao {s / 60:.0f} min, najviše je {MAX_OUT_MIN}: skrati ga, ili napiši hold i predloži kako ga podijeliti"] if s > MAX_OUT_MIN * 60 else []
 
 
 def planned_duration(job: Path, cfg: dict) -> tuple[float, float]:
@@ -493,12 +504,13 @@ def send_message(env: dict, subject: str, body: str, to: str, attachment: Path |
     msg["To"] = to
     msg.set_content(body)
     if attachment is not None:
-        msg.add_attachment(attachment.read_bytes(), maintype="video", subtype="mp4", filename="video.mp4")
+        kind = ("video", "mp4") if attachment.suffix == ".mp4" else ("application", "zip")
+        msg.add_attachment(attachment.read_bytes(), maintype=kind[0], subtype=kind[1], filename="video.mp4" if kind[0] == "video" else attachment.name)
     size = len(msg.as_bytes())
     # Python counts the socket timeout over the whole upload: allow at least 1 Mbit/s for a 25 MB video (about 34 MB encoded).
     timeout = max(60, size // 125_000)
     with smtplib.SMTP(env.get("SMTP_HOST", "smtp.gmail.com"), int(env.get("SMTP_PORT") or 587), timeout=timeout) as s:
-        s.starttls()
+        s.starttls(context=ssl.create_default_context())       # without a context Python does not look at the certificate
         s.login(env["SMTP_USER"], env["SMTP_APP_PASSWORD"])
         limit = int(s.esmtp_features.get("size") or 0)  # the server's own limit (RFC 1870 SIZE), FACTS M2
         if limit and size > limit:
@@ -508,9 +520,14 @@ def send_message(env: dict, subject: str, body: str, to: str, attachment: Path |
 
 
 def for_jure(job: Path) -> str:
-    """What only Jure reads under a video: which graphics were drawn, which were left out and why (E22), and Hermes'
-    own notes. A graphic that the editor left out never stops a video, so this is the one place where it shows."""
+    """What only Jure reads under a video: clips that could not be read, which graphics were drawn, which were left out and why
+    (E22), and Hermes' own notes. None of it stops a video, so this is the one place where it shows."""
     out = []
+    try:
+        if bad := json.loads((job / "work" / "left_out.json").read_text(encoding="utf-8")):
+            out.append("PAZI, oštećene snimke nisu u videu: " + ", ".join(map(str, bad)))
+    except (OSError, ValueError):
+        pass
     try:
         g = json.loads((job / "work" / "graphics.json").read_text(encoding="utf-8"))
         drawn, left = g.get("drawn", []), g.get("left_out", [])
@@ -533,23 +550,36 @@ def for_jure(job: Path) -> str:
     return "\n" + "\n".join(out) + "\n"
 
 
+def manifest(job: Path) -> dict:
+    try:
+        return json.loads((job / "package" / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def for_mom_text(job: Path, cfg: dict) -> str:
+    """The words of docs/UX_COPY_HR.md. No link: the review page answers only inside Tailscale, and she reads mail on her phone."""
+    m = manifest(job)
+    if m.get("kind") == "series" and m.get("part"):
+        first = f"Bok mama, u privitku je dio {m['part']} od {m['parts']} serijala \"{m.get('name') or 'bez imena'}\". Objavljuj ih redom."
+    else:
+        first = (f"Bok mama, u privitku je gotov video \"{cfg['title']}\". Samo ga objavi. Prvi kadar je već naslovnica, ne moraš "
+                 "ništa birati.")
+    return first + "\n\nAko želiš nešto promijeniti, otvori Nutricentar na laptopu, pa Moji videi.\n"
+
+
 def subject(job: Path, cfg: dict) -> str:
     """One part of a series says which one it is (UX_COPY_HR, features/02_script.feature)."""
-    try:
-        m = json.loads((job / "package" / "manifest.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        m = {}
+    m = manifest(job)
     if m.get("kind") == "series" and m.get("part"):
         return f"Serijal {m.get('name') or 'bez imena'}: dio {m['part']} od {m['parts']} je gotov"
     return f"Tvoj video je gotov: {cfg['title']}"
 
 
 def mail(job: Path, cfg: dict, env: dict, con=None, to: str = "") -> str:
-    """One mail with the video attached; returns the recipient.
-
-    With a connection it also carries a one-time link to the review page, so she can watch the video and pin
-    a correction on the timeline without an app and without a password (decision D16).
-    """
+    """One mail with the video attached; returns the recipient. Jure's also says what was left out and why, and carries a link
+    to the review page (decision D16). A self test mails one line without the video: every Sunday 25 MB of the same recording
+    would fill his mailbox."""
     # To mom only when the pipeline is on auto AND this job came in on auto. A self test, a folder Jure enqueued
     # and a job from the shadow weeks carry mode "shadow": they go to Jure, whatever the .env says now (D22).
     from . import db
@@ -559,17 +589,19 @@ def mail(job: Path, cfg: dict, env: dict, con=None, to: str = "") -> str:
         for_mom = to != env.get("MAIL_JURE")
     else:
         to = (env.get("MAIL_MOM") or env.get("MAIL_JURE")) if for_mom else env.get("MAIL_JURE")
-    body = f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n"
+    if manifest(job).get("device") == "selftest":
+        return send_message(env, "mama-pipeline: samotest je napravio video", f"{cfg['title']}\n\nServer: mamactl show {job.name}\n", to)
+    body = for_mom_text(job, cfg) if for_mom else f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n"
     if not for_mom:
         body += for_jure(job)
         from . import versions
         if row is not None and not versions.for_mom(job, row.get("mode")):   # D24
             body += ("Mama ovaj video još ne vidi u aplikaciji. Pusti joj ga gumbom \"Pusti mami\" na stranici za "
                      f"pregled, ili na serveru: mamactl release {job.name}\n")
-    if con is not None:
+    if con is not None and not for_mom:
         try:
             from . import review
-            link = review.link(con, env, minutes=review.MAIL_LINK_DAYS * 24 * 60, one_time=False)
+            link = review.link(con, env, minutes=review.MAIL_LINK_DAYS * 24 * 60, one_time=False, job=job.name)
             body += ("\nAko želiš nešto promijeniti, otvori video na stranici za pregled i označi točno taj "
                      f"dio koji smeta.\nLink vrijedi {review.MAIL_LINK_DAYS} dana: {link}\n")
         except Exception:  # a mail without the link is still a good mail

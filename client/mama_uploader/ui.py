@@ -16,7 +16,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__, config, demo, detect, files, finished, greeting, media, package, pending, raw, sound, update, upload, videos, wipe
+from . import __version__, awake, config, demo, detect, files, finished, greeting, media, package, pending, raw, sound, update, upload, videos, wipe
 from .log import log
 from .log import setup as setup_log
 
@@ -44,12 +44,27 @@ class Api:
         self._cameras = None   # detect.Watcher: is the camera plugged in when she opens the window herself
         self._media = None     # media.Media, started with the first cover or video
         self._saved = None     # the last downloaded file, for "Pokaži u mapi"
+        self._asking = False   # screen E1 is up
+        self._next: list = []  # clips of a camera that came while an earlier send was running: shown when that is done
+        self._touched = 0.0    # when she last clicked or typed (time.monotonic)
         self._videos = videos.Videos(self._cfg.server_url, self._cfg.device_token, config.app_dir() / "cache") \
             if self._cfg.device_token else None
 
+    IDLE_AFTER_S = 60 * 60
+
     def idle(self) -> bool:
-        """Nothing on screen and nothing being sent: the only time the app may switch to a new version."""
-        return not self._sending and not self._visible and not self._clips and not self._cam_clips
+        """Nothing being sent and nobody at the window: the only time the app may switch to a new version. A window left open,
+        or only minimised, counts as nobody after an hour; before 25 Dec such a laptop never got an update."""
+        import time
+        if self._sending or self._clips or self._cam_clips:
+            return False
+        return not self._visible or time.monotonic() - self._touched > self.IDLE_AFTER_S
+
+    def touched(self) -> dict:
+        """She clicked or typed (the page says so at most once a minute)."""
+        import time
+        self._touched = time.monotonic()
+        return {"ok": True}
 
     def _use_camera(self, cam_clips: list) -> None:
         """Remember the camera's clips twice: as objects for the wipe and as dicts for the page."""
@@ -60,6 +75,9 @@ class Api:
         """The watcher found the camera. Clips the server already confirmed are deleted first (decision D2,
         a package that waited on the laptop was sent later); only new clips reach the window."""
         clips = list(cam_clips)
+        if self._sending:      # another camera, or the same one pulled out and put back: nothing on screen changes under her
+            self._next = clips
+            return
         if self._cfg.wipe_camera:
             old = wipe.already_sent(clips, wipe.confirmed(package.videos_dir()))
             if old:
@@ -68,7 +86,7 @@ class Api:
                 clips = [c for c in clips if c not in old]
                 if not clips:
                     self._cam_clips, self._clips = [], []
-                    self._show(lambda: self._js("done", {"package": "", "unplug": True}))
+                    self._show(lambda: self._js("done", {"package": "", "there": "sent"}))
                     return
         self._use_camera(clips)
         self._show(lambda: self._js("reset", self.get_start()))
@@ -85,6 +103,7 @@ class Api:
         # get_start() itself when it loads; reset() covers a page that was already loaded.
         self._window.show()
         self._visible = True
+        self.touched()
         self._to_front()
         log.info("window shown with %d clips", len(self._clips))
         if self._window.events.loaded.wait(20):
@@ -94,21 +113,28 @@ class Api:
 
     def _to_front(self) -> None:
         """Windows keeps a background app's window behind the active one; a moment on top brings it forward."""
+        self._on_top(True)
+        threading.Timer(1.5, self._on_top, args=(False,)).start()
+
+    def _on_top(self, on: bool) -> None:
+        """Said to the window's own thread, never done from this one. pywebview's `on_top` does it from here and keeps Python's lock
+        while Windows waits for the window, and the window may be waiting for that lock: then her whole program stands still, the
+        camera watcher too, until the laptop is restarted (25 Dec 2026, FACTS W11, tests/e2e/window_stress.py)."""
         try:
-            self._window.on_top = True
-            threading.Timer(1.5, self._release_top).start()
+            form = getattr(self._window, "native", None)
+            if not hasattr(form, "BeginInvoke"):      # not Windows: the window of a test
+                self._window.on_top = on
+                return
+            from System import Action  # pythonnet, part of pywebview on Windows
+            form.BeginInvoke(Action(lambda: setattr(form, "TopMost", on)))
         except Exception:
             log.exception("could not bring the window to the front")
 
-    def _release_top(self) -> None:
-        try:
-            self._window.on_top = False
-        except Exception:
-            pass
-
     def camera_gone(self) -> None:
-        """Camera unplugged before she sent: hide and forget. While sending, Block 5.1 handles it (R4)."""
-        if self._sending:
+        """Camera unplugged before she sent: hide and forget. Nothing else on screen may vanish with it: after a send she is
+        told to unplug, and by then she may be watching a video. While sending, Block 5.1 handles it (R4)."""
+        self._next = []
+        if self._sending or not self._cam_clips:
             return
         self._clips, self._cam_clips = [], []
         if self._window is not None:
@@ -227,6 +253,13 @@ class Api:
             subprocess.Popen(f'explorer /select,"{self._saved}"')
         return {"ok": True}
 
+    def has_video(self, job: str) -> bool:
+        """The server has a finished video of this job (raw.py asks before old clips go)."""
+        try:
+            return bool(self._videos and self._videos.get(job).get("versions"))
+        except videos.VideosError:
+            return False
+
     def _poke(self) -> None:
         if self._watcher is not None:
             self._watcher.poke()
@@ -243,6 +276,7 @@ class Api:
         if self._visible or self._sending or self._clips:
             self._window.show()
             self._visible = True
+            self.touched()
             self._to_front()
             return
         for root in list(getattr(self._cameras, "cameras", {}) or {}):
@@ -302,7 +336,7 @@ class Api:
 
     def send(self, choice: dict) -> dict:
         if self._sending:
-            return {"ok": False}
+            return {"ok": False, "error": "Još šaljem prethodne snimke. Pričekaj da završim pa pošalji ove."}
         self._sending = True
         threading.Thread(target=self._send, args=(choice,), daemon=True).start()
         return {"ok": True}
@@ -314,6 +348,11 @@ class Api:
         if self._demo:
             self._window.destroy()
         else:
+            if self._next and not self._sending:      # the camera that came while she was sending: its turn
+                clips, self._next = self._next, []
+                self._clips, self._cam_clips = [], []
+                threading.Thread(target=self.camera_found, args=(clips,), daemon=True).start()
+                return
             log.info("window hidden: closed by her (X or U redu)")
             self._clips, self._cam_clips = [], []
             self._visible = False
@@ -321,27 +360,50 @@ class Api:
             # Off this thread: X calls close() on the window's own thread, where evaluate_js would wait for itself.
             threading.Thread(target=self._js, args=("hidden", {}), daemon=True).start()
 
+    def charging(self, on: bool) -> None:
+        """The camera is on the cable but was not told to give its clips (detect.Watcher): one screen that says what to tap. It
+        goes away by itself with the camera; when the clips come, camera_found shows them instead."""
+        if on and not (self._window is None or self._sending or self._clips or self._visible):
+            self._asking = True
+            self._show(lambda: self._js("charging", {}))
+        elif not on and self._asking and not self._clips:
+            self.close()
+        self._asking = on and self._asking
+
     # internal
     def _send(self, choice: dict) -> None:
+        box = None        # the package on this laptop, once every clip in it is copied and checked
         try:
-            if self._demo or not self._cfg.device_token:
-                if not self._demo:
-                    log.info("no device_token in client.toml: sending is simulated")
+            if self._demo:
                 self._send_simulated(choice)
-            else:
-                with self._lock:
-                    self._send_real(choice)
-                if self._pending:
-                    self._pending.poke()  # the server answers: send anything that waited
-        except Exception as e:
+                return
+            with awake.while_sending():
+                box = self._copy(choice)
+                if box is not None:
+                    self._deliver(box)
+        except Exception as e:  # noqa: BLE001 - every end of a send has its own screen, and none of them says more than is true
             log.exception("sending failed")
-            # A full disk during the copy is E6, never E5: E5 would tell her the clips are safe on the laptop.
-            self._js("lowDisk" if package.is_disk_full(e) else "offline", {})
+            if package.is_disk_full(e):
+                screen, what = "lowDisk", {}
+            elif box is None:       # E5 would say "spremljene na laptopu", and they are not
+                screen, what = "notCopied", {}
+            else:
+                screen, what = "offline", {"access": not isinstance(e, upload.NoAccess)}
+            self._say(screen, what)
         finally:
             self._sending = False
+        if self._pending:
+            self._pending.poke()  # the server answers: send anything that waited
+
+    def _say(self, screen: str, what: dict) -> None:
+        """A screen she must see even when she closed the window while the clips were on their way."""
+        if self._visible or self._window is None:
+            self._js(screen, what)
+        else:
+            self._show(lambda: self._js(screen, what))
 
     def _send_simulated(self, choice: dict) -> None:
-        """Demo, or no token yet: the package goes to Temp and sending is played back."""
+        """Demo: the package goes to Temp and sending is played back."""
         clips = [{"name": c["name"], "size": c["size"], "recorded_at": c["recorded_at"],
                   "sha256": c.get("sha256") or package.sha256_file(c["path"])} for c in self._clips]
         manifest = package.build_manifest(choice, clips, package.device_name(), __version__)
@@ -353,47 +415,51 @@ class Api:
         demo.simulate_send(self._clips, lambda p: self._js("progress", p))
         self._js("done", {"package": str(out)})
 
-    def _send_real(self, choice: dict) -> None:
-        """Copy to Videos\\Nutricentar and verify, then upload with resume, then check the server's receipt."""
-        import time
-
-        n = len(self._clips)
-        need = sum(c["size"] for c in self._clips)
-        need += sum(Path(a["path"]).stat().st_size for a in choice.get("attachments") or [])
+    def _copy(self, choice: dict) -> dict | None:
+        """Everything into Videos\\Nutricentar and checked, or nothing: what a pulled cable leaves half done is deleted, because
+        only a whole package is ever sent. None: there is no room, and nothing was copied."""
+        clips, cam = list(self._clips), list(self._cam_clips)
+        need = sum(c["size"] for c in clips) + sum(Path(a["path"]).stat().st_size for a in choice.get("attachments") or [])
         if not package.has_room(package.videos_dir(), need):
             # Screen E6 before anything is copied: the clips stay on the camera, nothing is deleted.
             log.warning("not enough free space for %d bytes in %s: nothing copied", need, package.videos_dir())
-            self._js("lowDisk", {})
-            return
+            self._say("lowDisk", {})
+            return None
         progress = _Progress(self._js)
-        stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
-        dest = package.videos_dir() / stamp
-        copy_total = sum(c["size"] for c in self._clips) or 1
-        copied, done_bytes = [], 0
-        for c in self._clips:
-            def on_copy(k, _c=c):
-                nonlocal done_bytes
-                done_bytes += k
-                progress.set(round(15 * done_bytes / copy_total), "Kopiram snimke na laptop", 0)
-            digest = package.copy_verified(Path(c["path"]), dest / c["name"], on_copy)
-            copied.append({"name": c["name"], "size": c["size"], "recorded_at": c["recorded_at"], "sha256": digest})
-        log.info("copied and verified %d clips to %s", n, dest)
+        dest = package.videos_dir() / dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+        total, done = sum(c["size"] for c in clips) or 1, 0
 
-        local_choice = dict(choice)
-        local_choice["attachments"] = []
-        for a in choice.get("attachments") or []:
-            target = dest / "prilozi" / Path(a["path"]).name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(a["path"], target)
-            local_choice["attachments"].append({**a, "path": str(target)})
-        manifest = package.build_manifest(local_choice, copied, package.device_name(), __version__)
-        (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-        (dest / "skripta.txt").write_text("\n\n".join(s for s in manifest["scripts"] if s), encoding="utf-8")
-        state = dest / "state.json"
-        state.write_text(json.dumps({"state": "local_ok", "package_id": manifest["package_id"]}), encoding="utf-8")
+        def on_copy(k):
+            nonlocal done
+            done += k
+            progress.set(round(15 * done / total), "Kopiram snimke na laptop", 0)
+        try:
+            copied = [{"name": c["name"], "size": c["size"], "recorded_at": c["recorded_at"],
+                       "sha256": package.copy_verified(Path(c["path"]), dest / c["name"], on_copy)} for c in clips]
+            local = {**choice, "attachments": []}
+            for a in choice.get("attachments") or []:
+                target = package.free_name(dest / "prilozi" / Path(a["path"]).name)      # two parts may both have a "tekst.docx"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(a["path"], target)
+                local["attachments"].append({**a, "path": str(target)})
+            manifest = package.build_manifest(local, copied, package.device_name(), __version__)
+            (dest / "skripta.txt").write_text("\n\n".join(t for t in manifest["scripts"] if t), encoding="utf-8")
+            (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            package.write_state(dest, {"state": "local_ok", "package_id": manifest["package_id"]})
+        except BaseException:
+            shutil.rmtree(dest, ignore_errors=True)
+            raise
+        log.info("copied and verified %d clips to %s", len(copied), dest)
+        return {"dest": dest, "manifest": manifest, "progress": progress, "cam": [c for c in cam if c.name in {x["name"] for x in copied}]}
 
-        files = {c["name"]: dest / c["name"] for c in copied}
-        files.update({Path(a["path"]).name: Path(a["path"]) for a in local_choice["attachments"]})
+    def _deliver(self, box: dict) -> None:
+        """Upload with resume, check the server's receipt, empty the camera. The receipt names every file with the hash this laptop
+        computed, and a verified copy stays in Videos\\Nutricentar, so the camera is no longer the last copy (decision D2)."""
+        import time
+
+        dest, manifest, progress = box["dest"], box["manifest"], box["progress"]
+        files = pending.files_of(dest, manifest)
+        n = len(manifest["clips"])
         total = sum(p.stat().st_size for p in files.values()) or 1
         cum, acc = [], 0  # where each clip ends in the byte stream, to say which clip is on its way
         for nm in list(files)[:n]:
@@ -407,59 +473,38 @@ class Api:
             idx = next((i + 1 for i, end in enumerate(cum) if sent < end), n)
             rate = sent / max(0.5, time.monotonic() - start)
             eta = max(1, round((total - sent) / rate / 60)) if 0 < sent < total else 0
-            progress.set(15 + round(80 * sent / total), f"Šaljem {idx}. {greeting.of_clips(n)}", eta)
+            progress.set(15 + round(83 * sent / total), f"Šaljem {idx}. {greeting.of_clips(n)}", eta)
 
+        if not self._cfg.device_token:      # never a thank you for clips that went nowhere; they go once Jure has set it up
+            raise upload.NoAccess("client.toml has no device_token")
         up = upload.Uploader(self._cfg.server_url, self._cfg.device_token,
-                             on_wait=lambda s: progress.set(progress.percent, "Veza je prekinuta. Čekam i nastavljam sama.", 0, force=True))
+                             on_wait=lambda s: progress.set(progress.percent, "Veza je prekinuta. Čekam i nastavljam.", 0, force=True))
         if not up.health():  # no server at all: tell her now that the clips are safe, not after minutes of retries
             log.warning("server %s does not answer: package kept in %s", self._cfg.server_url, dest)
-            self._js("offline", {})
+            self._say("offline", {"access": True})
             return
-        progress.set(15, f"Šaljem 1. {greeting.of_clips(n)}", 0, force=True)
-        receipt = up.send(manifest, files, on_bytes)
-        progress.set(98, "Provjeravam da je sve stiglo", 0, force=True)
-        state.write_text(json.dumps({"state": "confirmed", "package_id": manifest["package_id"],
-                                     "receipt": receipt}), encoding="utf-8")
-        # Decision D2: the receipt names every file with the hash this laptop computed, and a verified copy
-        # stays in Videos\Nutricentar, so the camera is no longer the last copy. Only the clips of this
-        # package are deleted, and only where wipe_camera is on (mom's laptop, set by install.ps1).
-        if self._cfg.wipe_camera:
-            # The card stays until the server has actually begun: a confirmed package that nobody started
-            # would still leave her with an empty camera and no work in progress.
-            started = self._wait_started(up, manifest["package_id"], receipt)
-            if started:
-                sent_names = {c["name"] for c in copied}
-                wiped, problems = wipe.wipe([c for c in self._cam_clips if c.name in sent_names])
-                log.info("package %s is being processed; camera wiped, %d files, %d problems",
-                         manifest["package_id"], wiped, len(problems))
-            else:
-                log.warning("package %s is confirmed but the server has not started; camera left alone",
-                            manifest["package_id"])
+        if not self._lock.acquire(blocking=False):
+            progress.set(15, "Prvo šaljem prethodne snimke", 0, force=True)      # a package that waited since yesterday
+            self._lock.acquire()
+        try:
+            progress.set(15, f"Šaljem 1. {greeting.of_clips(n)}", 0, force=True)
+            start = time.monotonic()
+            receipt = up.send(manifest, files, on_bytes)
+        finally:
+            self._lock.release()
+        progress.set(99, "Provjeravam da je sve stiglo", 0, force=True)
+        package.write_state(dest, {"state": "confirmed", "package_id": manifest["package_id"], "receipt": receipt})
+        if self._cfg.wipe_camera:      # only on mom's laptop (install.ps1), and only the clips of this package
+            wiped, problems = wipe.wipe(box["cam"])
+            log.info("package %s confirmed; camera wiped, %d files, %d problems", manifest["package_id"], wiped, len(problems))
         else:
-            started = True
             log.info("wipe_camera is off in client.toml: the camera keeps its clips")
-        self._js("done", {"package": str(dest), "unplug": started})
+        same = receipt.get("duplicate_of")
+        self._js("done", {"package": str(dest), "there": receipt.get("state", "") if same else ""})
         # The clips are on the server: a finished video may open the window from now on, also when she walks away
         # from this screen without pressing "U redu".
         self._clips, self._cam_clips = [], []
         self._poke()   # from now on the watcher looks for the finished video every minute
-
-    def _wait_started(self, up, pid: str, receipt: dict, seconds: int = 240) -> bool:
-        """True once the server is working on it: a job past 'received', or a duplicate of one already there."""
-        if receipt.get("duplicate_of"):
-            return True
-        import time
-        t0 = time.monotonic()
-        while time.monotonic() - t0 < seconds:
-            try:
-                st = up.job_state(pid).get("state") or ""
-            except Exception as e:  # a flaky tailnet must not cost her the wipe
-                log.warning("job state: %s", e)
-                st = ""
-            if st and st != "received":
-                return True
-            time.sleep(5)
-        return False
 
     def on_drop(self, event: dict) -> None:
         """Dropped files: full paths come from pywebview (FACTS W2); the page knows which field."""
@@ -571,6 +616,7 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
                 on_found=lambda cam: api.camera_found(cam.clips),
                 on_gone=lambda root: api.camera_gone(),
                 dev_mode=cfg.dev_mode,
+                on_charging=api.charging,
             )
             watcher.start()
             api._cameras = watcher
@@ -582,7 +628,8 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
                     package.videos_dir(),
                     lambda: upload.Uploader(cfg.server_url, cfg.device_token, waits=(10, 30)),
                     api._lock,
-                    lambda: raw.clean(package.videos_dir(), config.app_dir(), cfg.keep_raw_days),
+                    lambda: raw.clean(package.videos_dir(), config.app_dir(), cfg.keep_raw_days, api.has_video),
+                    api._poke,      # a video is being made from now on: look for it every minute
                 )
                 api._pending.start()
                 log.info("packages that wait on this laptop are sent at start and every 15 min")
@@ -598,7 +645,8 @@ def run(demo_mode: bool = True, debug: bool = False, after_update: str = "") -> 
         win.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True, debounce=500)
         win.dom.document.events.drop += DOMEventHandler(api.on_drop, True, True)
 
-    webview.start(bind, window, debug=debug)
+    # One folder for WebView2's own files: in its private mode every start leaves a new one in Temp, for ever.
+    webview.start(bind, window, debug=debug, private_mode=False, storage_path=str(config.app_dir() / "webview"))
 
 
 # ------------------------------------------------------------------ light or dark (Block 7.2)
@@ -626,8 +674,8 @@ def theme_set(mode: str) -> None:
 
 class VideosWatcher(threading.Thread):
     """Opens the window when she clicks the icon (a signal file, checked every second) and when a new version is
-    finished on the server. It asks the server every minute while a video is being made and every ten minutes
-    otherwise; a laptop without a device token only has the icon."""
+    finished on the server. It asks the server every minute while a video is being made or waits for Jure's "Pusti mami", and every
+    ten minutes otherwise; a laptop without a device token only has the icon."""
 
     POLL_S = 600
     BUSY_S = 60
@@ -637,18 +685,21 @@ class VideosWatcher(threading.Thread):
         self.api = api
         self.waiting: list = []   # finished, not shown yet: she was sending or had clips on screen
         self.next = 0.0           # when to ask the server again (time.monotonic)
+        self.poked = False
 
     def poke(self) -> None:
-        """She sent clips or changes: a video is on its way, ask soon."""
-        self.next = 0.0
+        """She sent clips or changes: a video is on its way, ask soon. A mark of its own, because an answer that was already
+        on its way back ("nothing is being made") would write over the time."""
+        self.poked = True
 
     def step(self, now: float) -> None:
         if videos.take_signal(config.app_dir()):
             self.api.open_by_her()
-        if now >= self.next and self.api._videos is not None:
+        if (self.poked or now >= self.next) and self.api._videos is not None:
+            self.poked = False
             self.next = now + self.BUSY_S      # also after an error: the server may be back in a minute
             items = self.api._videos.list()
-            if not any(v.get("status") == "radim" for v in items):
+            if all(v.get("status") == "gotov" for v in items):
                 self.next = now + self.POLL_S
             fresh = videos.new_versions(config.app_dir(), items)
             if fresh:

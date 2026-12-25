@@ -7,6 +7,14 @@
 </head>
 <body>
 
+<!-- E1: Kamera je na kabelu, ali samo se puni -->
+<section class="screen center" id="charging" aria-live="polite">
+  <svg class="pocket" viewBox="0 0 200 230" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="76" y="8" width="48" height="40" rx="12"/><circle cx="100" cy="28" r="10"/><path d="M92 48v12M108 48v12"/><rect x="58" y="60" width="84" height="160" rx="18"/><rect x="68" y="74" width="64" height="84" rx="8"/><rect class="tap" x="75" y="84" width="50" height="28" rx="7"/><path d="M80 126h40M80 142h40" stroke-width="3" opacity=".35"/><circle cx="100" cy="188" r="12"/></svg>
+  <h1 class="mid" style="margin-top:22px">Na kameri dodirni File Transfer</h1>
+  <p class="lead">Na malom ekranu kamere pojavio se izbor. File Transfer znači prijenos snimaka. Čim ga dodirneš, snimke su ovdje.</p>
+  <button class="btn ghost" data-close style="margin-top:auto">Samo punim kameru</button>
+</section>
+
 <!-- E2: Što šalješ -->
 <section class="screen on" id="start" aria-labelledby="hello">
   <div class="top">
@@ -106,7 +114,15 @@
 <section class="screen center" id="offline" aria-live="polite">
   <div class="chip" data-chip></div>
   <h1 class="mid" style="margin-top:48px">Snimke su sigurno spremljene na laptopu</h1>
-  <p class="lead">Slanje trenutno ne ide. Možeš izvaditi kameru. Poslat ću sve sam kad sljedeći put upališ laptop. Snimke ostaju i na kameri dok ne stignu.</p>
+  <p class="lead" id="offline-lead">Slanje trenutno ne ide. Možeš izvaditi kameru. Čim se veza vrati, šaljem ih, ne moraš ništa raditi.</p>
+  <button class="btn" data-close style="margin-top:auto">U redu</button>
+</section>
+
+<!-- E5a: Kabel je izvađen dok su se snimke kopirale -->
+<section class="screen center" id="notcopied" aria-live="polite">
+  <div class="chip" data-chip></div>
+  <h1 class="mid" style="margin-top:48px">Snimke nisu kopirane do kraja</h1>
+  <p class="lead">Sve su i dalje na kameri, ništa se nije izgubilo. Izvadi kabel, spoji kameru ponovno i pošalji još jednom.</p>
   <button class="btn" data-close style="margin-top:auto">U redu</button>
 </section>
 
@@ -115,6 +131,7 @@
   <div class="chip" data-chip></div>
   <h1 class="mid" style="margin-top:48px">Laptop ima malo slobodnog mjesta</h1>
   <p class="lead">Javi Juri. Snimke su i dalje na kameri.</p>
+  <button class="btn" data-close style="margin-top:auto">U redu</button>
 </section>
 
 <!-- E9: Video je gotov -->

@@ -1,6 +1,7 @@
 """Client logic behind the window (decision D13): greeting, files, manifest. No pywebview needed."""
 import datetime as dt
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -49,6 +50,27 @@ def test_every_text_in_the_window_is_in_the_ux_copy():
                  "Možeš izvaditi kameru. Video stiže ovdje, čut ćeš zvuk kad bude gotov.", "U redu",
                  "Zalijepi ili napiši tekst", "Povuci Word datoteku ovdje ili", "Odaberi datoteku", "Pošalji", "Natrag"):
         assert text in html, text
+        assert text in UX, text
+
+
+def test_the_page_answers_every_call_from_python_and_every_ending_has_its_words():
+    """Python calls app.<name>() blind (evaluate_js): a name the page does not have would leave her on the old screen."""
+    py = (ROOT / "client/mama_uploader/ui.py").read_text(encoding="utf-8")
+    js = (ROOT / "client/ui/app.js").read_text(encoding="utf-8")
+    exposed = re.search(r"window\.app = \{(.*?)\};", js, re.S)[1]
+    called = set(re.findall(r'(?:_js\(|_say\(|screen, what = )"(\w+)"', py))
+    assert {"progress", "done", "offline", "lowDisk", "notCopied", "charging", "reset"} <= called
+    for name in called:
+        assert re.search(rf"\b{name}\b", exposed), f"app.{name} is not in the page"
+    html = (ROOT / "client/ui/index.html").read_text(encoding="utf-8")
+    for text in ("Na kameri dodirni File Transfer", "Čim ga dodirneš, snimke su ovdje.", "Samo punim kameru",
+                 "Snimke nisu kopirane do kraja", "Izvadi kabel, spoji kameru ponovno i pošalji još jednom.",
+                 "Čim se veza vrati, šaljem ih, ne moraš ništa raditi."):
+        assert text in html and text in UX, text
+    for text in ("Ovaj laptop nije spojen na server, zato javi Juri.", "Od ovih snimaka je video već napravljen, čeka te u Mojim videima.",
+                 "Ove snimke su već stigle prije, na tom videu se već radi."):
+        assert text in js and text in UX, text
+    for text in re.findall(r'"error": "([^"]+)"', py):
         assert text in UX, text
 
 

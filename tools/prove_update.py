@@ -1,11 +1,13 @@
-"""Windows proof of the remote update (Block 5.4): an installed app replaces itself with a newer one, by itself.
+"""Windows proof of the installation (Block 6.3) and of the remote update (Block 5.4): the line that `mamactl device add` prints
+installs the app, and the app then replaces itself with a newer one, by itself.
 
     python tools/prove_update.py client/dist/MamaUploader.exe
 
 Runs in the client workflow with the exe just built. A second exe is built from the same code with a higher number, a real
-inbox is started, the higher one is published the way `mamactl client publish` does it, the first one is installed in a
-folder of its own and started hidden, as Windows starts it. The proof is what a person would look at: the exe in the folder
-is the new one, the server got a report from the new number, and exactly one app runs."""
+inbox is started, and Windows PowerShell gets the same short line Jure types on mom's laptop; only the download from GitHub is
+replaced by the exe just built (it lies where the installer looks first). Then the higher one is published the way `mamactl client
+publish` does it. The proof is what a person would look at: three times [OK] from the installer, then the exe in the folder is
+the new one, the server got a report from the new number, and exactly one app runs with its page."""
 from __future__ import annotations
 
 import json
@@ -47,18 +49,29 @@ def main(exe: Path) -> int:
     newer_exe, newer = build_newer(work)
     data = work / "data"
     con = db.connect(data)
-    token = db.add_device(con, "mama-laptop")
+    os.environ["REVIEW_BASE_URL"] = f"http://127.0.0.1:{PORT}"
     server = uvicorn.Server(uvicorn.Config(create_app(data), host="127.0.0.1", port=PORT, log_level="warning"))
     threading.Thread(target=server.run, daemon=True).start()
-    clients.publish(data, newer_exe, newer, source="prove_update")
 
     home = Path(os.environ["LOCALAPPDATA"]) / "MamaUploader"
-    home.mkdir(parents=True, exist_ok=True)
-    for old in ("update_state.json", "mama_uploader.log"):
+    for old in ("update_state.json", "mama_uploader.log", "client.toml", "MamaUploader.exe"):
         (home / old).unlink(missing_ok=True)
-    shutil.copyfile(exe, home / "MamaUploader.exe")
-    (home / "client.toml").write_text(f'server_url = "http://127.0.0.1:{PORT}"\ndevice_token = "{token}"\n', encoding="utf-8")
-    subprocess.Popen([str(home / "MamaUploader.exe"), "--background"], cwd=home)
+    time.sleep(3)
+    ps = lambda line: subprocess.run(["powershell", "-NoProfile", "-Command", line], capture_output=True).stdout.decode("utf-8", "replace")
+    print(wrong := ps(f"irm http://127.0.0.1:{PORT}/novi/000000 | iex"))
+    code = clients.invite(con, "mama-laptop")
+    beside = Path(tempfile.gettempdir()) / "MamaUploader.exe"       # install.ps1 runs from the same folder
+    shutil.copyfile(exe, beside)
+    print(said := ps(f"irm http://127.0.0.1:{PORT}/novi/{code} | iex"))
+    beside.unlink(missing_ok=True)
+    if "mamactl device add" not in wrong or said.count("[OK]") != 3 or "[!!]" in said:
+        print("FAIL: the line did not install the app")
+        return 1
+    subprocess.run(["taskkill", "/F", "/IM", "MamaUploader.exe"], capture_output=True)
+    time.sleep(3)
+    clients.publish(data, newer_exe, newer, source="prove_update")
+    before = set(Path(tempfile.gettempdir()).glob("_MEI*"))
+    subprocess.Popen([str(home / "MamaUploader.exe"), "--background"], cwd=home)       # as Windows starts it
 
     want, seen, t0 = clients.sha256_file(newer_exe), [], time.monotonic()
     while time.monotonic() - t0 < LIMIT_S:
@@ -73,11 +86,14 @@ def main(exe: Path) -> int:
     running = subprocess.run(["tasklist", "/FI", "IMAGENAME eq MamaUploader.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True).stdout
     # a one file exe is two processes: the unpacker and the app
     count = running.count("MamaUploader.exe")
-    ok = seen[-1:] == [newer] and clients.sha256_file(home / "MamaUploader.exe") == want and 1 <= count <= 2
+    # the new version needs its own unpacked folder with the window's page in it: until 24 Dec it ran on the old one, which
+    # goes away with the old version, and mom would have looked at an empty window
+    page = any((p / "ui" / "index.html").is_file() for p in set(Path(tempfile.gettempdir()).glob("_MEI*")) - before)
+    ok = seen[-1:] == [newer] and clients.sha256_file(home / "MamaUploader.exe") == want and count == 2 and page
     print((home / "mama_uploader.log").read_text(encoding="utf-8", errors="replace")[-3000:])
-    print(json.dumps({"heard": seen, "newer": newer, "exe_is_new": clients.sha256_file(home / "MamaUploader.exe") == want, "processes": count}))
+    print(json.dumps({"heard": seen, "newer": newer, "exe_is_new": clients.sha256_file(home / "MamaUploader.exe") == want, "processes": count, "page": page}))
     subprocess.run(["taskkill", "/F", "/IM", "MamaUploader.exe"], capture_output=True)
-    print("PASS: the app updated itself" if ok else "FAIL")
+    print("PASS: installed with one line, and it updated itself" if ok else "FAIL")
     return 0 if ok else 1
 
 

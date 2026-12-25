@@ -26,10 +26,11 @@ run_as() {
     fi
 }
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq python3 python3-venv ffmpeg git curl rsync smartmontools hunspell hunspell-hr
+# Ubuntu's own updater may hold the lock (on the first day it does): wait up to 15 minutes for it
+for _ in $(seq 90); do apt-get update -qq && break; sleep 10; done
+apt-get install -y -qq -o DPkg::Lock::Timeout=900 python3 python3-venv ffmpeg git curl rsync smartmontools hunspell hunspell-hr
 # What the browser behind the graphics needs (E22). Never fatal: without it videos go out without graphics.
-apt-get install -y -qq --no-install-recommends libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 \
+apt-get install -y -qq -o DPkg::Lock::Timeout=900 --no-install-recommends libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 \
     libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 ||
     echo "WARNING: browser libraries for the graphics are missing"
 "$PYTHON" --version
@@ -72,7 +73,7 @@ else
 fi
 
 write_service() {
-    local name="$1" command="$2"
+    local name="$1" command="$2" more="${3:-}"
     cat > "/etc/systemd/system/$name.service" <<EOF
 [Unit]
 Description=Mama video pipeline $name
@@ -92,30 +93,49 @@ ExecStart=/usr/local/bin/mamactl $command
 Restart=always
 RestartSec=10
 TimeoutStopSec=30
-
+$more
 [Install]
 WantedBy=multi-user.target
 EOF
 }
 write_service mama-inbox dev
-write_service mama-worker worker
+# When a video needs more memory than there is, only that step ends and is counted (stages.count_try), not the whole worker.
+# Hermes works inside this service with a terminal: the code that root runs at night is out of its reach.
+write_service mama-worker worker "OOMPolicy=continue
+ReadOnlyPaths=$ROOT
+"
 
 # Decision D20: the server heals and cleans itself.
 # A job that runs once a day or week: a oneshot service plus its timer. Persistent: a run missed while the
-# laptop was off happens at the next boot.
+# laptop was off happens at the next boot. One that ends with an error tells Jure (mama-failed@).
+cat > /etc/systemd/system/mama-failed@.service <<EOF
+[Unit]
+Description=Mama video pipeline: tell Jure that %i failed
+
+[Service]
+Type=oneshot
+User=$OWNER
+WorkingDirectory=$ROOT
+EnvironmentFile=/etc/mama-pipeline/.env
+ExecStart=/usr/local/bin/mamactl notify "mama-pipeline: noćni posao %i nije prošao. Zapis na serveru: journalctl -u %i -n 50"
+EOF
 write_timer() {
-    local name="$1" when="$2" user="$3" command="$4"
+    local name="$1" when="$2" user="$3" command="$4" first="${5:-}"
     cat > "/etc/systemd/system/$name.service" <<EOF
 [Unit]
 Description=Mama video pipeline $name
 After=network-online.target
 Wants=network-online.target
+OnFailure=mama-failed@%n.service
 
 [Service]
 Type=oneshot
 User=$user
 WorkingDirectory=$ROOT
+Environment="PATH=$RUN_PATH"
+Environment="HOME=$(getent passwd "$user" | cut -d: -f6)"
 EnvironmentFile=/etc/mama-pipeline/.env
+$first
 ExecStart=$command
 EOF
     cat > "/etc/systemd/system/$name.timer" <<EOF
@@ -132,7 +152,15 @@ WantedBy=timers.target
 EOF
 }
 write_timer mama-maintenance "*-*-* 03:30:00" "$OWNER" "/usr/local/bin/mamactl maintenance --apply"
-write_timer mama-health "Sun *-*-* 09:00:00" "$OWNER" "/usr/local/bin/mamactl health --send"
+# Only root may ask a disk about its health; the report itself runs as the admin user and reads the answer from a file.
+cat > /usr/local/sbin/mama-disk <<EOF
+#!/bin/sh
+for d in /dev/sd? /dev/nvme?n?; do [ -b "\$d" ] && echo "\$d" && smartctl -H -A "\$d"; done > "$DATA_DIR/disk.txt" 2>&1
+chown $OWNER "$DATA_DIR/disk.txt"
+exit 0
+EOF
+chmod 0755 /usr/local/sbin/mama-disk
+write_timer mama-health "Sun *-*-* 09:00:00" "$OWNER" "/usr/local/bin/mamactl health --send" "ExecStartPre=+/usr/local/sbin/mama-disk"
 write_timer mama-selftest "Sun *-*-* 06:00:00" "$OWNER" "/usr/local/bin/mamactl selftest --send"
 write_timer mama-update "*-*-* 04:30:00" root "/bin/bash $ROOT/server/deploy/update.sh"
 
@@ -140,9 +168,15 @@ write_timer mama-update "*-*-* 04:30:00" root "/bin/bash $ROOT/server/deploy/upd
 install -d -m 0755 /etc/systemd/journald.conf.d
 printf '[Journal]\nSystemMaxUse=500M\n' > /etc/systemd/journald.conf.d/mama.conf
 systemctl restart systemd-journald || true
-# A frozen machine restarts by itself when it has a hardware watchdog (most laptops do).
+# A frozen machine restarts by itself when it has a hardware watchdog (most laptops do). Ubuntu does not load its driver by
+# itself (/etc/modprobe.d/blacklist-watchdog.conf), so it is loaded by name at every start: Intel first, then AMD.
 install -d -m 0755 /etc/systemd/system.conf.d
 printf '[Manager]\nRuntimeWatchdogSec=60\nRebootWatchdogSec=5min\n' > /etc/systemd/system.conf.d/mama-watchdog.conf
+printf '%s\n' '[Unit]' 'Description=Mama video pipeline: hardware watchdog' '[Service]' 'Type=oneshot' \
+    "ExecStart=/bin/sh -c 'modprobe iTCO_wdt || modprobe sp5100_tco || true'" '[Install]' 'WantedBy=multi-user.target' \
+    > /etc/systemd/system/mama-watchdog.service
+systemctl daemon-reload
+systemctl enable --now mama-watchdog.service >/dev/null 2>&1 || true
 if [[ -e /dev/watchdog || -e /dev/watchdog0 ]]; then
     systemctl daemon-reexec
     echo "watchdog: on (/dev/watchdog)"
@@ -155,7 +189,8 @@ systemctl enable mama-inbox mama-worker
 # restart, not only start: after an update the running processes still hold the old code. A job in work continues.
 systemctl restart mama-inbox mama-worker
 systemctl enable --now mama-maintenance.timer mama-health.timer mama-update.timer mama-selftest.timer
-PYTHONPATH= "$VENV/bin/python" -m pytest -q "$ROOT/tests"
+# Without the real settings: with them the tests wrote 17 Telegrams to Jure and asked the live model (24 Dec 2026)
+env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 MAMA_ENV=/nonexistent "$VENV/bin/python" -m pytest -q -p no:cacheprovider "$ROOT/tests"
 # A service is "activating" for a moment after start; wait for it, and show why when it does not come up.
 for svc in mama-inbox mama-worker; do
     for _ in $(seq 1 20); do

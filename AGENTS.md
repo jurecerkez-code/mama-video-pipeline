@@ -1,40 +1,63 @@
-# Instructions for coding agents (Claude Code, Hermes, Codex)
+# Instructions for agents (Hermes, Claude Code, Codex)
 
-You are building the mama video pipeline for Jure. Jure builds with AI agents and cares about structure, setup and security; he does not write code by hand. Explain what you did in plain words.
+This repository is the pipeline that turns mom's recordings into finished videos. Jure owns it. He builds with agents, does not write code by hand, and cares about structure, setup and security. Talk to him in Croatian, in everyday words, conclusion first. No em or en dashes, no filler.
 
-## Read before any work
-On Jure's Windows laptop in Berlin (the build machine), start with `docs/HERMES_START.md`: the state of the machine, what was built ahead of the plan, and the route to the first milestone.
+## 1. First: which computer is this?
 
-1. `docs/PRD.md`: what and why
-2. `docs/ARCHITECTURE.md`: how; contracts are binding
-3. `docs/IMPLEMENTATION_PLAN.md`: do only the current block (`python tools/next.py` prints it)
-4. `docs/BUILD_GUIDE.md`: the section for that block says where you run, what Jure does himself and the check
-5. `features/*.feature`: the scenarios tagged `@block-X.Y` for your block are its acceptance criteria
-6. `docs/DECISIONS.md`: do not reopen ✅ decisions; ask Jure about ❓ ones when your block depends on them
+| You see | This is | Do |
+|---|---|---|
+| Linux, and `/etc/mama-pipeline` exists | **the running server** | section 2 |
+| Linux, no `/etc/mama-pipeline`, and Jure says it is the new laptop, computer or server | **the future server** | section 3 |
+| anything else (Jure's Windows laptop, a cloud sandbox) | a place to work on the code | section 4 |
 
-## Working rules
-- Facts about outside tools (Hermes, Nebius, DJI, Gmail, Tailscale, GitHub, Ubuntu) come only from `docs/FACTS.md`. If you need one that is not there, check the official docs first and add a row with the source and the date in the same commit. Never write a command or a flag from memory.
-- One block per session. Finish its "Done when" test, tick the boxes, commit. Do not start the next block.
-- Closing a block: tick its boxes in `docs/IMPLEMENTATION_PLAN.md`, add an entry to `docs/BUILD_LOG.md`, update the phase status in `README.md` (⬜ not started, 🔨 in progress, ✅ done), run `pytest -q tests`, commit and push.
-- If reality differs from `docs/BUILD_GUIDE.md` (a command, a path, a file name), fix the guide in the same commit. The guide must always be what actually works.
-- Tests you cannot run yourself (real camera, mom's laptop): write the exact steps for Jure and stop.
-- BDD: write `pytest-bdd` step definitions in `tests/acceptance/` for every non `@manual` scenario tagged with your block, and make them pass. Never edit a scenario to make it pass; if behaviour should change, ask Jure to change the scenario first.
-- Contracts in `contracts/` are the interface between client, server and editor. Change them only with Jure's yes, and update every side in the same commit.
-- `server/editor/mama_video.py` is the approved editor. Change it only for the listed editor changes (E1, E2, ...) in `server/editor/README.md`; keep its output identical otherwise. Render golden video 1 before and after to prove it.
-- `skills/mama-video-auto/SKILL.md` is Hermes' editing skill (profile `mama`). `tools/profile.py` installs `SKILL.md` into the profile, and `task.md` gives the session `skill_dir` so it reads `references/` (golden-set, style-akne, style-srce, style-jetrica) and `scripts/` from the repo; never copy its judgement rules into code. Decision D3: Hermes decides (`decision.json`, `config.json`, `plan`, looking at frames) and ends; the worker renders, runs the gate (`mamactl submit`) and sends, for a first edit, a gate repair (`needs_fix`) and a new version from the review page (`revise`) alike. Every video mail carries a link to the review page (valid 30 days, `review.MAIL_LINK_DAYS`). Never give the `mama` profile mail, messaging or web tools. When the skill works around an editor bug, fix the bug as a listed editor change and delete the workaround from the skill in the same commit.
-- The `mama` profile itself is a distribution in `server/hermes/profile/`, installed and updated by `python tools/profile.py` (it syncs the skill there, writes the model names from the `.env`, installs, and writes the profile `.env`). Edit the skill, never the copy. Do not list the composites `debugging`, `coding` or `safe` in `agent.disabled_toolsets`: that subtracts at tool granularity and strips the editor's own terminal. Keep `platform_toolsets` for both `cli` and `local`.
-- Python 3.12. Server: FastAPI, SQLite (stdlib `sqlite3`), `jsonschema`, `openai` client for Nebius. Client: `pywebview` (decision D13), `psutil`, `requests`, PyInstaller. Server also uses `python-docx` for scripts mom attaches as Word files. Tests: `pytest`, `pytest-bdd` (acceptance), unit tests in `tests/unit/`. Keep dependencies minimal; ask before adding a new one.
-- Every stage and every client step must be idempotent and safe to repeat.
-- Never delete footage except: the client wiping camera files whose hashes are in a server receipt, the client deleting its copies 30 days after she took the video (D27, `raw.py`), and the server retention job for raw packages.
+## 2. On the server: operate, never change the code
 
-## Security
-- No secrets in git. Read config from the `.env` (`MAMA_ENV` if set, else `/etc/mama-pipeline/.env` on Linux, `%LOCALAPPDATA%\mama-pipeline\.env` on Windows) or `client.toml` (client).
-- Server code runs on Windows (build machine) and Linux (server host): `pathlib`, no shell specific commands, no hard coded `/` paths. Linux only parts live in `server/deploy/` and are proven by the GitHub Actions jobs `server-install` and `bootstrap`.
-- Inbox binds to the Tailscale IP only; every request needs a device token.
-- Only transcript text, script text and still images of the job may leave the server (to Nebius), never video or audio: at most 20 images per Hermes session and 6 per gate attempt (decision D15).
+- Everything goes through `mamactl`. `mamactl check` first, then the skill [mama-pipeline-ops](skills/mama-pipeline-ops/SKILL.md) and [KAD_ZAPNE.md](KAD_ZAPNE.md).
+- **Never edit, commit or push in this folder, never `git pull`.** The nightly update brings what Jure merged and refuses when it finds local changes. A fix is a pull request made on another computer.
+- **Never read, print, copy or change `/etc/mama-pipeline/.env`.** It holds passwords. When a setting is missing or wrong, tell Jure the name of the setting and the two commands from KAD_ZAPNE.md.
+- Never touch `/data` by hand and never send, release or approve anything to mom without Jure's yes in this conversation.
 
-## Writing style for anything Jure reads
-Croatian when talking to Jure, English in code and docs. Short, conclusion first, no em or en dashes, no filler. Mom facing text: only from `docs/UX_COPY_HR.md`.
+## 3. A new computer that should become the server
 
-## Commits
-Small commits, message in English, imperative ("Add inbox finalize receipt"). Mention the block id ("Block 4.1").
+Everything is in one script, `server/deploy/setup.sh`. It installs what is missing, skips what is there, and ends with a list of `[OK]` and `[!!]`.
+
+1. Run `bash server/deploy/setup.sh --check`. It changes nothing and needs no password. Tell Jure in a few lines what is missing.
+2. **You cannot run the installation yourself:** it asks for his sudo password and for a Tailscale login in a browser. Never ask for the password in the chat. Give him this one line to type in a second terminal, and say that it takes about an hour, most of it downloads:
+   `bash ~/mama-video-pipeline/server/deploy/setup.sh`
+   If the settings are not here yet, he first double clicks `tools\novi_server.cmd` on his Windows laptop; that also starts the script.
+3. Follow `~/mama-setup.log` and tell him where it is. When it stops, read the last 30 lines, explain the cause in one sentence, and propose one fix. The fix is always followed by the same line again.
+4. It is done when `mamactl check` ends with "Server je spreman". Then he goes on with [POSTAVLJANJE.md](POSTAVLJANJE.md), part 1 d) and part 2.
+
+Facts for this part: Ubuntu Server **24.04** only; x86-64; 16 GB of memory (8 works, slower); a network cable; the repository is public, so no GitHub login.
+
+## 4. Changing the code
+
+**Read first:** [ARCHITECTURE](docs/ARCHITECTURE.md) (contracts are binding), the part of [DECISIONS](docs/DECISIONS.md) your change touches (do not reopen ✅ ones), and the matching file in [features/](features/README.md).
+
+- One change, one branch, one pull request, tests green. Jure merges. What is merged to `main` installs itself on the server the next night, and a new number in `client/mama_uploader/__init__.py` goes to mom's laptop: raise it whenever `client/` changes. Both only go forward. A bad version of her program is taken back with a revert and a still higher number.
+- Facts about outside tools (Hermes, Nebius, DJI, Gmail, Tailscale, GitHub, Ubuntu, Windows) come from [FACTS](docs/FACTS.md). One that is missing: check the official docs, add a row with source and date in the same commit. Never write a command or a flag from memory.
+- A scenario in `features/` never changes to make a test pass. If the behaviour should change, Jure says so first.
+- `contracts/` is the interface between client, server and editor. Change it only with Jure's yes, every side in the same commit.
+- `server/editor/mama_video.py` is the approved look. Change it only as a numbered editor change (E1, E2, ...) in its [README](server/editor/README.md).
+- Hermes decides, code renders and guards (D3). Its rules live in `skills/mama-video-auto/`; edit them there and run `python tools/profile.py --no-install`, which refreshes the copy in `server/hermes/profile/`. Never copy its judgement into code, never give the profile `mama` mail, messaging or web tools, never list the composites `debugging`, `coding` or `safe` in `agent.disabled_toolsets` (it takes the terminal away). When the skill works around an editor bug, fix the bug and delete the workaround.
+- Every step on both sides can be repeated and can be cut off by a power cut. Whatever you add that writes files says who deletes them and when: the table at the top of `server/pipeline/retention.py` is the one place for the server, `client/mama_uploader/raw.py` for her laptop.
+- Never delete footage except in the three places that exist: the camera after the server's receipt (`wipe.py`), her copies (`raw.py`), the server (`retention.py`).
+- Words mom reads come only from [UX_COPY_HR](docs/UX_COPY_HR.md). `README.md`, `POSTAVLJANJE.md` and `KAD_ZAPNE.md` are in Croatian, for Jure; code and `docs/` are in English.
+- Server code runs on Linux and Windows: `pathlib`, no shell specific commands. Linux only parts live in `server/deploy/`. Python 3.12, few dependencies; ask before adding one.
+- After a change: [BUILD_LOG](docs/BUILD_LOG.md) gets one entry (what, why, what proved it, what surprised you), DECISIONS a new one when you decided something.
+
+**Checks before a pull request**
+
+```bash
+python -m pytest -q                         # 2 minutes
+python tests/e2e/whole_path.py              # the whole path with stand ins, 15 minutes; needs ffmpeg, node and playwright
+```
+
+On his Windows laptop, after a merge: `tools\update_laptop.cmd`. To see what Hermes does with new rules before they go live: `tools\try_hermes.cmd`.
+
+## 5. Security, everywhere
+
+- No secret in git, in a chat, in a log or on a screen. Settings are read from the `.env` (`MAMA_ENV`, else `/etc/mama-pipeline/.env` on Linux, `%LOCALAPPDATA%\mama-pipeline\.env` on Windows) and `client.toml` on mom's laptop.
+- No picture, voice or footage of mom in this public repository.
+- The inbox listens only on the Tailscale address, and every request needs a device token.
+- Only transcript text, script text and still images may leave the server, and only to Nebius: at most 20 images per Hermes session and 6 per check (D15). Never video, never audio.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fresh Ubuntu 24.04 -> running server. Idempotent and non-interactive.
-# In Zagreb Jure runs secrets.sh first. CI deliberately substitutes fake Hermes and test settings.
+# Fresh Ubuntu 24.04 -> running server. Idempotent and non-interactive. Jure starts setup.sh, which does what comes before
+# (repo, Tailscale, settings, Hermes) and then this. CI substitutes a stand in for Hermes and test settings.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -9,11 +9,17 @@ CI=0
 if [[ "$(uname -s)" != Linux ]]; then echo "bootstrap.sh runs only on Ubuntu Linux." >&2; exit 1; fi
 if [[ $EUID -ne 0 ]]; then echo "Run: sudo $ROOT/server/deploy/bootstrap.sh" >&2; exit 1; fi
 . /etc/os-release
-[[ "${VERSION_ID:-}" == 24.04 ]] || echo "WARNING: tested on Ubuntu 24.04, found ${PRETTY_NAME:-unknown}"
+if [[ "${VERSION_ID:-}" != 24.04 && -z "${MAMA_ANY_UBUNTU:-}" ]]; then
+    # package names and Python differ: better now than half way through
+    echo "This server runs on Ubuntu 24.04 LTS, and this is ${PRETTY_NAME:-unknown}. Install 24.04 (POSTAVLJANJE.md, part 1)." >&2
+    exit 1
+fi
 export DEBIAN_FRONTEND=noninteractive
 OWNER="${MAMA_ADMIN_USER:-${SUDO_USER:-$(stat -c '%U' "$ROOT")}}"
-[[ -n "$OWNER" ]] || OWNER=mamaedit
-if ! id "$OWNER" >/dev/null 2>&1; then OWNER=mamaedit; fi
+if [[ -z "$OWNER" || "$OWNER" == root ]] || ! id "$OWNER" >/dev/null 2>&1; then
+    echo "No admin user found (${OWNER:-empty}). Run this with sudo as the user you log in with." >&2
+    exit 1
+fi
 
 if [[ -f /etc/mama-pipeline/.env ]]; then
     :   # install.sh sets owner and mode (root, group of the admin user, 640)
@@ -25,11 +31,8 @@ elif [[ -f "$ROOT/.env" && "$CI" -eq 0 ]]; then
 elif [[ "$CI" -eq 1 ]]; then
     bash "$ROOT/server/deploy/secrets.sh" --ci
 else
-    echo "Missing /etc/mama-pipeline/.env. Run secrets.sh --from ~/mama.env first; it must not be read by Hermes." >&2
+    echo "Missing /etc/mama-pipeline/.env. Run setup.sh, or secrets.sh first." >&2
     exit 1
-fi
-if ! id mamaedit >/dev/null 2>&1; then
-    useradd -m -s /bin/bash mamaedit
 fi
 MAMA_ADMIN_USER="$OWNER" bash "$ROOT/server/deploy/install.sh"
 
@@ -80,4 +83,4 @@ echo "  Hermes: ${HERMES_AT:-not installed}"
 echo "  Address for mom's app: $(sed -n 's/^REVIEW_BASE_URL=//p' /etc/mama-pipeline/.env 2>/dev/null || true)"
 echo "  Inbox: $(systemctl is-active mama-inbox 2>/dev/null || true)"
 echo "  Worker: $(systemctl is-active mama-worker 2>/dev/null || true)"
-echo "Next: mamactl selftest. Without SELFTEST_DIR in the .env it says so; then run mamactl status."
+echo "Next: mamactl check"

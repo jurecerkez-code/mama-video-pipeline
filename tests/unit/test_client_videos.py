@@ -108,7 +108,11 @@ def test_the_cache_keeps_only_the_last_videos(tmp_path):
         os.utime(p, (1000 + i, 1000 + i))
     v.clean()
     left = sorted(p.name for p in v.cache.glob("*.mp4"))
-    assert len(left) == videos.CACHE_KEEP and "J0_v1.mp4" not in left and not (v.cache / "J0_v1.png").exists()
+    assert len(left) == videos.CACHE_KEEP and "J0_v1.mp4" not in left and (v.cache / "J0_v1.png").exists(), "the list still shows its cover"
+    for i in range(videos.COVERS_KEEP):
+        (v.cache / f"N{i}_v1.png").write_bytes(b"x")
+    v.clean()
+    assert len(list(v.cache.glob("*.png"))) == videos.COVERS_KEEP, "covers used to stay for ever"
 
 
 def test_her_desktop_shortcut_reaches_the_running_app_once(tmp_path):
@@ -123,8 +127,10 @@ def test_a_new_version_opens_the_window_once_and_installing_does_not_pop_up_old_
     assert videos.new_versions(tmp_path, old) == []
     working = [{"id": "A", "version": 2, "status": "radim"}, {"id": "B", "version": 1, "status": "zadrzan"}]
     assert videos.new_versions(tmp_path, working) == [], "a held or unfinished video is not announced"
+    mailing = [{"id": "A", "version": 3, "status": "radim"}, {"id": "B", "version": 1, "status": "zadrzan"}]
+    assert videos.new_versions(tmp_path, mailing) == [], "saved on the server, its mail still going out"
     done = [{"id": "A", "version": 3, "status": "gotov"}, {"id": "B", "version": 1, "status": "gotov"}]
-    assert [v["id"] for v in videos.new_versions(tmp_path, done)] == ["A"], "B v1 was already seen while held"
+    assert [v["id"] for v in videos.new_versions(tmp_path, done)] == ["A", "B"], "looked at too early, or while Jure had it: she still has to hear it"
     assert videos.new_versions(tmp_path, done) == []
 
 
@@ -196,11 +202,27 @@ def test_a_click_asks_for_the_window_and_windows_own_start_does_not(tmp_path, mo
     from mama_uploader import __main__ as m, single
     monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
     monkeypatch.setattr(single, "first_instance", lambda *a: first)
+    monkeypatch.setattr(videos, "nobody_takes_it", lambda d: False)       # the copy that runs is well
     ran = []
     monkeypatch.setattr(ui, "run", lambda **k: ran.append(k))
     monkeypatch.setattr("sys.argv", ["mama_uploader", *args])
     m.main()
     assert videos.take_signal(tmp_path) is asks and bool(ran) is first
+
+
+def test_her_click_puts_right_a_program_that_stands_still(tmp_path, monkeypatch):
+    """FACTS W11: a frozen program keeps its lock, so before 25 Dec only a restart of the laptop helped, and nobody would have told her."""
+    from mama_uploader import __main__ as m, single
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    done, ran = [], []
+    monkeypatch.setattr(single, "first_instance", lambda *a: "ended" in done)
+    monkeypatch.setattr(single, "end_the_others", lambda: done.append("ended"))
+    monkeypatch.setattr(videos, "FROZEN_AFTER_S", 0.1)
+    monkeypatch.setattr(videos.nobody_takes_it, "__defaults__", (0.1,))
+    monkeypatch.setattr(ui, "run", lambda **k: ran.append(k))
+    monkeypatch.setattr("sys.argv", ["mama_uploader"])
+    m.main()
+    assert done == ["ended"] and len(ran) == 1 and videos.take_signal(tmp_path), "the new one opens the window she asked for"
 
 
 @pytest.mark.parametrize("screen, window", [((1536, 824), (1320, 800)), ((1366, 728), (1320, 704)),

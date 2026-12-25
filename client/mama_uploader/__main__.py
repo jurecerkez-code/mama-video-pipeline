@@ -33,7 +33,7 @@ def main() -> None:
         check()
         return
     if not args.demo:
-        from .single import first_instance, wait_first_instance
+        from .single import end_the_others, first_instance, wait_first_instance
         from . import config, videos
         # Her click opens the window, whether the app already runs hidden or starts only now. Windows' own start and
         # the start after an update stay hidden.
@@ -41,6 +41,12 @@ def main() -> None:
         first = wait_first_instance() if args.after_update else first_instance()
         if by_her:
             videos.leave_signal(config.app_dir())   # ui.VideosWatcher looks every second
+        if not first and by_her and videos.nobody_takes_it(config.app_dir()):
+            end_the_others()        # her click is the moment to put it right: nobody else is there to restart it
+            first = wait_first_instance()
+            from .log import log, setup
+            setup()
+            log.warning("the copy that was running stood still: %s", "ended, this one takes over" if first else "it could not be ended")
         if not first:
             return
     from .ui import run

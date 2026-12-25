@@ -21,7 +21,7 @@ When a later E2E fails, the shorter ones tell you where: if E2E 1 passes and E2E
 | H5 | Hermes → Gate | `decision.json`, `config.json`, `out.mp4`, `mamactl submit` | invalid JSON is rejected; text over face is caught; second failure holds | `tests/unit/test_gate.py` with saved good and bad examples | 10 |
 | H6 | Gate → Mail | the mail with the attachment | subject and text equal UX_COPY_HR.md; one mail per series part; attachment at most 25 MB; shadow mode never mails mom; self test never mails mom | `tests/unit/test_deliver.py` (SMTP replaced by a local fake) | 11 |
 
-The contracts that make handshakes testable live in [`contracts/`](../contracts) and [ARCHITECTURE.md](ARCHITECTURE.md). If a handshake test fails, one side broke the contract.
+The contracts that make handshakes testable live in [`contracts/`](../../contracts) and [ARCHITECTURE.md](../ARCHITECTURE.md). If a handshake test fails, one side broke the contract.
 
 ## The end to end tests
 
@@ -99,7 +99,7 @@ A system that runs alone must survive the usual accidents. Each drill is part of
 
 ## Does it fit the big picture?
 
-The success criterion in [features/00_success.feature](../features/00_success.feature), line by line, and the test that proves it:
+The success criterion in [features/00_success.feature](../../features/00_success.feature), line by line, and the test that proves it:
 
 | Line of the success criterion | Proven by |
 |---|---|

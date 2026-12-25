@@ -1,11 +1,17 @@
-"""Optional Telegram notices to Jure, centralised so a failure is never invisible.
-The missing chat is logged by the caller, never interpreted as success.
+"""How Jure hears that something needs him (decision D20, D28). Telegram when it is set, else a mail to MAIL_JURE; what neither
+takes right now waits in DATA_DIR/unsent.json and goes as soon as one of them works again. Nothing is ever lost silently: on
+24 Dec the outage that stopped a video also swallowed the only message about it.
 """
 from __future__ import annotations
 
+import json
+import textwrap
 from pathlib import Path
 
 import requests
+
+UNSENT = "unsent.json"
+KEEP_UNSENT = 40
 
 
 def telegram(env: dict, text: str) -> bool:
@@ -21,11 +27,63 @@ def telegram(env: dict, text: str) -> bool:
     return True
 
 
+def deliver(env: dict, text: str) -> str:
+    """"telegram" or "mail", the way it went; empty when nothing took it."""
+    try:
+        if telegram(env, text):
+            return "telegram"
+    except Exception as exc:  # noqa: BLE001 - the token stands in requests' error text: print only what kind it was
+        print(f"Telegram nije poslan: {type(exc).__name__}", flush=True)
+    if env.get("MAMA_NOTIFY", "1") != "1" or not env.get("MAIL_JURE"):
+        return ""
+    from . import gate
+    try:
+        gate.send_message(env, textwrap.shorten(text, 90, placeholder=" ..."), text + "\n", env["MAIL_JURE"])
+        return "mail"
+    except (RuntimeError, OSError) as exc:
+        print(f"mail Juri nije poslan: {type(exc).__name__}: {exc}", flush=True)
+        return ""
+
+
+def _waiting(data: Path) -> list[str]:
+    try:
+        return [str(t) for t in json.loads((data / UNSENT).read_text(encoding="utf-8"))]
+    except (OSError, ValueError):
+        return []
+
+
+def tell(data: Path, env: dict, text: str) -> bool:
+    """True when Jure has it now. False: it waits, and `flush` sends it later."""
+    if env.get("MAMA_NOTIFY", "1") != "1":
+        return False
+    if deliver(env, text):
+        return True
+    try:
+        (data / UNSENT).write_text(json.dumps([*_waiting(data), text][-KEEP_UNSENT:], ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError as exc:
+        print(f"obavijest nije ni zapisana: {exc}: {text}", flush=True)
+    return False
+
+
+def flush(data: Path, env: dict) -> int:
+    """What waited, in order, until the first that still does not go. The worker calls it every few minutes."""
+    texts, sent = _waiting(data), 0
+    while texts and deliver(env, texts[0]):
+        texts.pop(0)
+        sent += 1
+        if texts:
+            (data / UNSENT).write_text(json.dumps(texts, ensure_ascii=False, indent=1), encoding="utf-8")
+        else:
+            (data / UNSENT).unlink(missing_ok=True)
+    return sent
+
+
 TELLS_JURE = {"done": "gotov", "held": "parkiran", "failed": "pao", "checked": "provjeren, ali mail nije poslan"}
 
 
-def job_notice(env: dict, kind: str, job_id: str, title: str = "", reason: str = "") -> None:
-    """Short Croatian message, never the file, transcript or secret content."""
+def job_notice(env: dict, kind: str, job_id: str, title: str = "", reason: str = "", data: Path | None = None) -> None:
+    """Short Croatian message, never the file, transcript or secret content. A finished video is mailed anyway, so "gotov" is
+    only a Telegram; the other three need him and take every way there is."""
     if kind not in TELLS_JURE:
         raise ValueError(kind)
     state = TELLS_JURE[kind]
@@ -34,23 +92,50 @@ def job_notice(env: dict, kind: str, job_id: str, title: str = "", reason: str =
         text += f" {title}."
     if reason:
         text += f" {reason}"
+    if kind != "done" and data is not None:
+        tell(data, env, text)
+        return
     try:
         telegram(env, text)
-    except Exception as exc:
-        # Telegram is auxiliary: a held or sent job stays valid if the notice cannot be delivered.
-        print(f"Telegram obavijest nije poslana: {exc}")
+    except Exception as exc:  # noqa: BLE001 - a held or sent job stays valid if the notice cannot be delivered
+        print(f"Telegram obavijest nije poslana: {type(exc).__name__}", flush=True)
+
+
+LATE = ("Video malo kasni", "Bok mama, snimke su stigle, ali video treba još malo. Jure je dobio obavijest i javit će ti se.\n")
+
+
+def late(env: dict, data: Path | None, job_id: str, row: dict) -> None:
+    """Auto mode: nobody but her waits for this video, so she gets one mail (features/04_edit.feature, UX_COPY_HR). In shadow mode she
+    does not know yet that it exists, and a change she asked for already says so in her program."""
+    from . import config, gate
+    if config.mode(env) != "auto" or row.get("mode") != "auto" or not env.get("MAIL_MOM") or data is None:
+        return
+    told = data / "jobs" / job_id / "work" / "mama_zna.txt"
+    if told.exists() or (data / "jobs" / job_id / "versions").is_dir():
+        return
+    try:
+        gate.send_message(env, *LATE, env["MAIL_MOM"])
+        told.parent.mkdir(parents=True, exist_ok=True)
+        told.write_text("Video malo kasni\n", encoding="utf-8")
+    except (RuntimeError, OSError) as exc:      # Jure's notice says what is wrong; this one is only a kindness
+        print(f"mail mami nije poslan: {type(exc).__name__}", flush=True)
+
+
+def data_of(con) -> Path | None:
+    """The data folder: the jobs live next to their queue file."""
+    queue = con.execute("PRAGMA database_list").fetchone()[2]
+    return Path(queue).parent if queue else None
 
 
 def transition(con, job_id: str, state: str, **fields) -> None:
-    """Every state change that ends or stops a job goes through here, so Jure hears about it on Telegram
+    """Every state change that ends or stops a job goes through here, so Jure hears about it
     (ARCHITECTURE section 5, Job states) and never from mom first."""
     from . import config, db
-    db.set_state(con, job_id, state, **fields)
-    if state in ("held", "failed"):
+    data = data_of(con)
+    if state in ("held", "failed") and data:       # first the room: a full disk could not even write down the new state
         from . import housekeeping
-        queue = con.execute("PRAGMA database_list").fetchone()[2]      # the jobs live next to their queue file
-        if queue:
-            housekeeping.drop_layers(Path(queue).parent / "jobs" / job_id)
+        housekeeping.drop_layers(data / "jobs" / job_id)
+    db.set_state(con, job_id, state, **fields)
     if state in TELLS_JURE:
         row = db.get_job(con, job_id) or {}
         reason = fields.get("hold_reason") or ("" if state == "done" else row.get("hold_reason") or "")
@@ -58,7 +143,9 @@ def transition(con, job_id: str, state: str, **fields) -> None:
         env = config.load()
         if state == "done" and env.get("REVIEW_BASE_URL"):
             hint += f" Pregled i ispravci: {env['REVIEW_BASE_URL'].rstrip('/')}/review/{job_id}"
-        job_notice(env, state, job_id, title=row.get("title") or "", reason=(reason[:300] + hint).strip())
+        job_notice(env, state, job_id, title=row.get("title") or "", reason=(reason[:300] + hint).strip(), data=data)
+        if state in ("held", "failed"):
+            late(env, data, job_id, row)
 
 
 def healthcheck(env: dict, timeout: int = 10) -> bool:

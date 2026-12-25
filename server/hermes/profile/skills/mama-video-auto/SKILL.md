@@ -33,7 +33,7 @@ The video must look like the ones she already publishes: her first frame is the 
    | `src` | `src.mp4` (after `assemble`: `asm/src.mov`, `start` 0) |
    | `start`, `end`, `drop`, `fixes`, `keep_pauses`, `card_from_word`, `title`, `subtitle`, `graphics` | the same as in the decision |
    | `intro` | `{"title": title, "sub": subtitle, "y": intro_y, "until_word": until_word, "tags": []}` |
-   | `zoom`, `max_mb`, `out` | `"punch"`, `25`, `"out.mp4"` |
+   | `zoom`, `out` | `"punch"`, `"out.mp4"` |
 
 5. `python3 <editor> plan config.json`. Read every region line aloud in your head: each must be a sensible phrase. `graphic N` lines show when each drawing is on screen, `LEFT OUT` says why one is not.
 6. Look at `work/first_frame.png` (the cover), `work/preview.png` (card and captions clear of her face and of food) and `work/name_tag_preview.png`. Fix and plan again, at most 3 times.

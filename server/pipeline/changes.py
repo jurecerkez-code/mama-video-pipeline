@@ -73,11 +73,11 @@ def check(item: dict, words: list[dict]) -> dict:
         if not text:
             raise ChangeError("upiši novi naslov")
         if len(text) > MAX_TITLE:
-            raise ChangeError(f"naslov može imati najviše {MAX_TITLE} slova; ovaj ima {len(text)}")
+            raise ChangeError(f"naslov može imati najviše {MAX_TITLE} slova, a ovaj ima {len(text)}")
     elif k in ("captions", "cut"):
         i, j = (int(x) for x in item.get("words") or (-1, -1))
         if not (0 <= i <= j < len(words)):
-            raise ChangeError("ne znam koje riječi misliš; zaustavi video dok govori tu rečenicu")
+            raise ChangeError("ne znam koje riječi misliš. Zaustavi video dok govoriš tu rečenicu")
         out["words"] = [i, j]
         out["said"] = " ".join(words[x]["w"] for x in range(i, j + 1))
         if k == "captions" and not text:
@@ -135,7 +135,7 @@ def sentence_range(job: Path, v: int, i: int, j: int) -> list[float]:
     after = words[j + 1]["s"] - b["e"] if j + 1 < len(words) else 0.3
     s, e = versions.to_source(job, v, a["s"] + 0.01)["src"], versions.to_source(job, v, b["e"] - 0.01)["src"]
     if s is None or e is None or e <= s:
-        raise ChangeError("ne mogu naći tu rečenicu u snimci; napiši u opću poruku što da izrežem")
+        raise ChangeError("ne mogu naći tu rečenicu u snimci. Napiši pod Općenito o videu što da izrežem")
     return [round(s - 0.01 - min(0.15, max(0.0, before / 2)), 3), round(e + 0.01 + min(0.15, max(0.0, after / 2)), 3)]
 
 
@@ -200,12 +200,12 @@ def submit(job: Path, con, version: int, items: list[dict]) -> dict:
     Returns {"next": version number, "how": "code" or "hermes", "lines": what will change}."""
     state = (db.get_job(con, job.name) or {}).get("state")
     if state not in review.REVISABLE:
-        raise ChangeError("ovaj video se upravo radi; promjene možeš poslati kad bude gotov")
+        raise ChangeError("ovaj video se upravo radi. Promjene možeš poslati kad bude gotov")
     latest = versions.latest(job)
     if version != latest:
-        raise ChangeError("ovo nije zadnja verzija; otvori zadnju pa pošalji promjene")
+        raise ChangeError("ovo nije zadnja verzija. Otvori zadnju pa pošalji promjene")
     if rounds_today(job) >= MAX_ROUNDS_PER_DAY:
-        raise ChangeError(f"danas su već poslane {MAX_ROUNDS_PER_DAY} runde promjena za ovaj video; pošalji sutra")
+        raise ChangeError(f"danas su već poslane {MAX_ROUNDS_PER_DAY} runde promjena za ovaj video. Pošalji sutra")
     if not items:
         raise ChangeError("nema promjena za poslati")
     words = []
@@ -216,9 +216,9 @@ def submit(job: Path, con, version: int, items: list[dict]) -> dict:
     todo = [check(i, words) for i in items]
     gone = sum(c["words"][1] - c["words"][0] + 1 for c in todo if c["kind"] == "cut")
     if words and gone > 0.7 * len(words):
-        raise ChangeError("to bi izrezalo gotovo cijeli video; označi manje rečenica")
+        raise ChangeError("to bi izrezalo gotovo cijeli video. Označi manje rečenica")
     if not (job / "src.mp4").exists():
-        raise ChangeError("snimka ovog videa više nije na serveru, pa ga ne mogu ponovno složiti; javi Juri")
+        raise ChangeError("snimka ovog videa više nije na serveru, pa ga ne mogu ponovno složiti. Javi Juri")
     vdir = versions.root(job) / f"v{latest}"
     cfg, dec = _load(vdir / "config.json"), _load(vdir / "decision.json")
     for c in todo:
@@ -241,17 +241,29 @@ def submit(job: Path, con, version: int, items: list[dict]) -> dict:
                           "status": "sent", "into": target, "by": "mama", "done_by": "code" if is_code(c) else "hermes",
                           "line": describe(c)})   # her words as she wrote them stay in text; line says the whole change
     review._write(job, items_all)
-    learn(job, latest, todo)
     how = "hermes" if hermes else "code"
     db.set_state(con, job.name, "revise" if hermes else "rerender", hold_reason=None, attempts=0, next_try_at=None)
+    try:
+        learn(job, latest, todo)
+    except Exception as exc:  # noqa: BLE001 - the notebook is for later videos, her change is for this one (25 Dec 2026)
+        print(f"{job.name}: ispravak nije zapisan u bilježnicu: {type(exc).__name__}: {exc}", flush=True)
     return {"next": target, "how": how, "lines": [describe(c) for c in todo]}
 
 
-def restore(job: Path, con, n: int, env: dict | None = None) -> int:
-    """"Vrati ovu verziju": version n becomes the newest version again, and is mailed like any new one."""
+def mail_restored(job: Path, con, env: dict | None = None) -> None:
+    """The version she took back is mailed like any new one, but it is in her app either way: this is only the notice."""
+    from . import config as pconfig, gate
+    try:
+        gate.mail(job, _load(job / "config.json"), dict(env if env is not None else pconfig.load()), con)
+    except (RuntimeError, OSError) as exc:
+        print(f"{job.name}: vraćena verzija nije poslana mailom: {exc}", flush=True)
+
+
+def restore(job: Path, con, n: int) -> int:
+    """"Vrati ovu verziju": version n becomes the newest version again."""
     state = (db.get_job(con, job.name) or {}).get("state")
     if state not in review.REVISABLE:
-        raise ChangeError("ovaj video se upravo radi; pričekaj da bude gotov")
+        raise ChangeError("ovaj video se upravo radi. Pričekaj da bude gotov")
     src = versions.root(job) / f"v{n}"
     if not (src / "out.mp4").exists():
         raise ChangeError(f"verzija {n} ne postoji")
@@ -274,11 +286,4 @@ def restore(job: Path, con, n: int, env: dict | None = None) -> int:
     for name in ("plan.json", "captions.json", "graphics.json", "audio.json", "first_frame.png"):
         if (src / name).exists():
             shutil.copy2(src / name, job / "work" / name)
-    new = versions.save(job, f"vraćena verzija {n}", by="mama")
-    from . import config as pconfig, gate
-    cfg = _load(job / "config.json")
-    try:
-        gate.mail(job, cfg, dict(env if env is not None else pconfig.load()), con)
-    except (RuntimeError, OSError):
-        pass  # the version is back in her app either way; the mail is only the notice
-    return new
+    return versions.save(job, f"vraćena verzija {n}", by="mama")

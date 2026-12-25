@@ -1,6 +1,6 @@
 # Work log: three videos from folder 10.12 (2026-12-10)
 
-Claude in the chat with Jure, cloud workspace (2 CPUs, 8 GB). Paths like `~/mama/...` are Claude's workspace; the helper scripts are in [`tools/claude_helpers/`](../../tools/claude_helpers/README.md), the reasoning in [`claude-workflow.md`](../../skills/mama-video-auto/references/claude-workflow.md).
+Claude in the chat with Jure, cloud workspace (2 CPUs, 8 GB). Paths like `~/mama/...` are Claude's workspace; the helper scripts are in [`tools/claude_helpers/`](../../../tools/claude_helpers/README.md), the reasoning in [`claude-workflow.md`](../../../skills/mama-video-auto/references/claude-workflow.md).
 
 Every step, what was done and why. Written while working, for the Hermes agent and the pipeline repo.
 

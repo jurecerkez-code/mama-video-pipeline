@@ -1,5 +1,6 @@
 """E22: the rules of the graphics. Drawing itself needs Node and HyperFrames and runs in the server install job."""
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -123,3 +124,11 @@ def test_a_graphic_comes_with_the_caption_of_its_word(tmp_path, monkeypatch, cap
     mama_video.graphics_of({"graphics": [LIST]}, ed, draw=False)
     start = float(re.search(r"graphic 1 (\d+\.\d+)", capsys.readouterr().out).group(1))
     assert start == pytest.approx(20.2 - 0.15, abs=0.04)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="umask is a Linux matter")
+def test_a_fresh_ubuntu_home_gets_a_cache_that_hyperframes_accepts(tmp_path):
+    (tmp_path / ".cache").mkdir()
+    (tmp_path / ".cache").chmod(0o775)
+    gfx.private_cache(tmp_path)
+    assert (tmp_path / ".cache").stat().st_mode & 0o022 == 0 and (tmp_path / ".cache/hyperframes").stat().st_mode & 0o022 == 0

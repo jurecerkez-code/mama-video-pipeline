@@ -72,7 +72,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "pattern": "^[^/\\\\]+\\.(docx|txt)$"
+            "pattern": "^[^/\\\\]+\\.([dD][oO][cC][xX]|[tT][xX][tT])$"
           },
           "size": {
             "type": "integer",

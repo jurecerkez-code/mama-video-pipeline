@@ -18,7 +18,7 @@ That syncs the skill, writes the two model names from the pipeline `.env`, insta
 profile and writes its `.env` (one key: `NEBIUS_API_KEY`). On the server:
 
 ```bash
-/opt/mama-video-pipeline/server/.venv/bin/python tools/profile.py
+~/mama-video-pipeline/server/.venv/bin/python tools/profile.py       # server/deploy/install.sh does it
 ```
 
 After a `git pull` that changed the skill or the profile, the same command is the update.

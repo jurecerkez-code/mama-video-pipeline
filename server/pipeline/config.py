@@ -9,7 +9,7 @@ from pathlib import Path
 # Every setting in .env.example. A key set in the process environment wins over the file, and is
 # used even when the file is missing or unreadable (tests/unit/test_config.py keeps this list complete).
 KEYS = (
-    "PIPELINE_MODE", "MAMA_FAKE_EDITOR", "DATA_DIR", "INBOX_BIND", "INBOX_PORT",
+    "PIPELINE_MODE", "DATA_DIR", "INBOX_BIND", "INBOX_PORT",
     "WHISPER_MODEL", "WHISPER_GLOSSARY", "WHISPER_THREADS", "MAMA_BATCH_FRAMES", "MAMA_RENDER_PRESET",
     "NEBIUS_BASE_URL", "NEBIUS_API_KEY", "LLM_TEXT_MODEL", "LLM_VISION_MODEL", "LLM_FALLBACK_MODEL",
     "MAMA_VLM_GATE", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_APP_PASSWORD", "MAIL_MOM", "MAIL_JURE",

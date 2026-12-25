@@ -1,6 +1,6 @@
 # Ubuntu Server 24.04 LTS unattended install for the server host (Block 6.2).
 # Copy this file, unchanged, to the root of the USB stick made with Rufus
-# (the folder that contains "casper"). See server/deploy/HANDOVER.md, part A.
+# (the folder that contains "casper"). See POSTAVLJANJE.md, part 1.
 #
 # WARNING: wipes the laptop's largest disk. Unplug every other USB drive.
 # The installer still asks "Continue with autoinstall? (yes|no)" before it
@@ -26,5 +26,10 @@ autoinstall:
     - curl
     - xz-utils
     - ca-certificates
+    - tmux            # setup.sh goes on when the window on the Windows laptop is closed
+    - wpasupplicant   # so that Wi-Fi can be added later; the server itself hangs on the cable
   updates: security
+  late-commands:
+    # the login screen shows the address that tools/novi_server.cmd asks for
+    - printf 'Mamin server. Adresa\072 \\4\n\n' >> /target/etc/issue
   shutdown: reboot

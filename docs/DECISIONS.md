@@ -73,19 +73,8 @@ Earlier draft (1 Dec 2026, from what Jure told): a credentials line under the su
 ## D7 Custom resumable upload ✅
 Syncthing was considered. With the "wait until the server confirmed" flow, the client needs an explicit receipt per file, which a direct API gives for free. Fewer apps on mom's laptop, about 200 lines of code, fully under our control.
 
-## D8 Server host ❓
-Decide by Block 6.2. Building does not wait for it: everything is built and tested on Jure's Windows laptop directly, the Linux parts are proven in GitHub Actions on a fresh Ubuntu 24.04, and `bootstrap.sh` turns any fresh Ubuntu 24.04 into the server.
-
-| | Old laptop at mom's (Zagreb) | ProBook (Berlin) |
-|---|---|---|
-| Uploads | same home network: minutes, no dependence on her internet upload speed | over the internet from Croatia: slower |
-| Hardware state | unused, may be old and slow; battery must be limited or removed | disk or SATA cable error to fix first |
-| Speed | probably 30 to 60 min per video | faster |
-| When you move to Croatia | already there | moves with you |
-| Maintenance | over Tailscale; if it is off, mom can switch it on | over Tailscale, at your place |
-| Also runs | only this | Hermes, Honcho, Kronike pljačke |
-
-Leaning: the old laptop at mom's, because nothing has to cross the internet and the ProBook is not needed. Later option for either: a small cloud server; moving is `bootstrap.sh`, copy `/data`, move the Tailscale name.
+## D8 Server host ✅
+Jure, 24 Dec 2026: a used laptop or a small computer, bought for this, standing at mom's on the same router. Not his ProBook and not the Mac mini of 2012 (4 GB of memory and stuck at the start). 16 GB of memory, an SSD of 256 GB, an x86-64 processor from 2016 or later. Uploads stay in the house, the battery is held at 80 %, and when he moves to Croatia it is already there. Moving to another machine: POSTAVLJANJE, part 5.
 
 ## D9 Camera settings ✅
 Set once on the Pocket 3: video 1080p in 9:16 (1080x1920), 30 fps, colour mode normal (not D-Log M, not HLG). Matches the editor's 1080x1920 at 30 fps and keeps uploads small.
@@ -109,7 +98,7 @@ Captions show every word mom says, so the transcript must be right. No speech mo
 
    | `5roop/whisper-large-v3-ParlaSpeech-HR` (large-v3 fine tuned on Croatian parliament speech) | CC BY SA 4.0 | none published |
 
-   Published numbers are read speech from other people. **Measured on 4 of mom's own recordings on 2026-12-01 ([ASR_BENCHMARK.md](ASR_BENCHMARK.md)): the ParlaSpeech HR model 4.6 % WER, large-v3 6.9 %, the other three 11 to 15 %.** Default: the ParlaSpeech HR model, large-v3 as fallback. Block 1.3 confirms it with references Jure checks by ear and checks that its word timings keep the captions in sync. Cloud services were left out: they cost money or send her voice to a third party.
+   Published numbers are read speech from other people. **Measured on 4 of mom's own recordings on 2026-12-01 ([ASR_BENCHMARK.md](arhiva/ASR_BENCHMARK.md)): the ParlaSpeech HR model 4.6 % WER, large-v3 6.9 %, the other three 11 to 15 %.** Default: the ParlaSpeech HR model, large-v3 as fallback. Block 1.3 confirms it with references Jure checks by ear and checks that its word timings keep the captions in sync. Cloud services were left out: they cost money or send her voice to a third party.
 2. **Her script** fixes every sentence she wrote down (skill rule, already in place).
 3. **Hermes proofreads** every caption sentence as Croatian and must fix or explicitly confirm every word the model was unsure about.
 4. **The gate** rejects a video while any uncertain caption word is unconfirmed, or while the transcript has a repeated phrase or words after her last speech (models invent "hvala" in silence) (ARCHITECTURE section 7). Shadow mode lets Jure read the first videos before mom gets them.
@@ -123,7 +112,7 @@ Jure's decision (1 Dec 2026, design session on the canvas "Mama Uploader: ekrani
 - **Text or files:** every text field takes typed or pasted text, a dropped Word or text file, or one chosen in the normal Windows Open dialog. A series takes all texts at once by default and Hermes matches them to the parts; "Želim sama povezati" lets her link one text per part.
 - **Sending:** "Ne vadi kameru i ne zatvaraj laptop." with a bar that always moves, the clip being sent, percent and minutes left. Then "Hvala ti, mama!" with a soft sound.
 - **Technology:** `pywebview` instead of tkinter, because tkinter has no file drop without an extra package and cannot show this design; pywebview gives the full path of a dropped file and the native Open dialog, and draws with WebView2, which Windows 11 includes (FACTS W1 to W4). The server adds `python-docx` to read Word files, so the client stays small.
-- Later (not v1): publishing and a schedule, see IMPLEMENTATION_PLAN "Later".
+- Later (not v1): publishing and a schedule, see [the old plan, Later](arhiva/IMPLEMENTATION_PLAN.md).
 
 ## D14 Jure's own Gmail, Telegram bot and Nebius key while building ✅ 🔁
 Jure's decision (1 Dec 2026).
@@ -139,7 +128,7 @@ Jure's decision (4 Dec 2026). The earlier rule allowed at most 4 still images pe
 - At most 6 still images per gate attempt: cover and preview before the render, then the first frame, the card frame and the start and end sheets cut from `out.mp4`. Asking again about the same image after an empty answer does not count as a new image.
 
 ## D16 Versions and a review page with a timeline; v2 later ✅
-Jure's choice (5 Dec 2026, option C of [STATUS.md](STATUS.md#timeline-and-versions-for-the-editing-jure-chose-c-on-5-dec-decision-d16)). Correcting a video by a free text prompt meant redoing everything and losing track of what changed.
+Jure's choice (5 Dec 2026, option C of [STATUS.md](arhiva/STATUS.md#timeline-and-versions-for-the-editing-jure-chose-c-on-5-dec-decision-d16)). Correcting a video by a free text prompt meant redoing everything and losing track of what changed.
 - **Versions:** every video that passes the gate is kept as `versions/v<n>/` with what made it and a note of why it exists (first edit, or Jure's corrections).
 - **Review page:** served by the inbox over Tailscale, Croatian, works on the phone. Watch a version, click a second on the timeline or a word, write what is wrong, collect several comments, then "Napravi v<n+1>".
 - **Hermes repairs, it does not start over:** the worker translates every comment into the source second and the words there; Hermes changes only those places and keeps every other decision.
@@ -187,7 +176,7 @@ Jure (14 Dec 2026), after the audit of 14 Dec (13 Dec jobs: three of four title 
 - **Corrections become general rules, approved by Jure:** when Jure tells Hermes a small thing, Hermes proposes how an existing rule changes (not a new line), and the skill changes only after Jure says yes. A measurable rule goes into the gate as a number instead.
 - **Disk on the server:** only finished videos and their versions stay; raw clips and working files go 7 days after the mail, and the finals are copied to Jure. Changes D20's 30 days.
 - **Brand assets made once:** name tag, booking card, banner and intro style, the music, and a 2 s outro (draft now, mom approves it at Christmas).
-- Plan: IMPLEMENTATION_PLAN section Now (14 Dec).
+- Plan: the section Now of the [old plan](arhiva/IMPLEMENTATION_PLAN.md) (14 Dec).
 
 ## D22 Natural pace, graphics from templates, and a server that keeps itself right ✅
 Jure (15 and 16 Dec 2026): the videos are too fast and cut what should stay; put everything from the plan in.
@@ -197,7 +186,7 @@ Jure (15 and 16 Dec 2026): the videos are too fast and cut what should stay; put
 - **Getting better:** every correction is saved in a notebook (`mamactl correction`). Once a week at most one becomes a rule, as a pull request that Jure merges. Hermes never changes his own skill on the server; the weekly health message reports when the installed skill differs from the repo.
 - **Retention**, a change to D21: raw clips 7 days, but the joined recording 30 days, because the link in the mail promises corrections for 30 days. Without it a correction on day 8 could not be made.
 - **Updates** restart the services, run the self test on a real recording (`SELFTEST_DIR`) and go back by themselves when it fails.
-- What is proven and what is not: [FEASIBILITY.md](FEASIBILITY.md).
+- What is proven and what is not: [FEASIBILITY.md](arhiva/FEASIBILITY.md).
 
 ## D23 Mom changes a finished video in her own app ("Moji videi"); mail replies wait ✅
 Jure (22 Dec 2026): the review page did not open for her (it answers only on Tailscale, and the link lives in a mail), and he wants an editor in the app she already uses, as simple as the rest of it: a timeline where she picks the title, captions, sound, graphics or a sentence to cut, a change that carries its second, and one general box. "Ne želim da mora koristiti previše stvari."
@@ -216,7 +205,7 @@ Jure (22 Dec 2026): mom plugs the camera in and the video gets made; nobody asks
 - **Waiting:** a video in the making is in "Moji videi" from the start, with four plain steps. The app asks the server every minute while something is being made, else every ten. The server does not need her laptop: a closed one gets the sound when it opens.
 - **Download:** "Preuzmi video" gives 1080 x 1920 in full quality (E28), not the 25 MB mail version. It lands in `Videos\Gotovi videi\2026-12-22 Naslov\Naslov.mp4`; a new version takes its place (D25); every part of a series goes to one folder "2026-12-22 Serijal Ime" as "1 od 4 Naslov.mp4". The place is `finished_dir` in `client.toml` (`install.ps1 -Folder`). Raw clips stay in `Videos\Nutricentar`.
 - **Shadow mode holds in the app too** (D5): until Jure presses "Pusti mami" on the review page, or runs `mamactl release <job>`, she reads "Jure ga gleda". Her own later changes to a released video come straight back to her. In auto nothing waits.
-- **Later:** a button that schedules the video to several networks (IMPLEMENTATION_PLAN, Later).
+- **Later:** a button that schedules the video to several networks ([the old plan](arhiva/IMPLEMENTATION_PLAN.md)).
 
 ## D25 Her icon opens the app at any time; her download deletes older versions ✅
 Jure (22 Dec 2026): the app must open when the camera is plugged in and also when she clicks it; the window must be much larger; and a system that only fills up does not keep itself.
@@ -236,3 +225,14 @@ Jure (24 Dec 2026): everything that did not work, was not finished or worked par
 
 ## D27 Raw clips leave mom's laptop 30 days after she took the video ✅
 Jure (24 Dec 2026), closing the open point of D20 and D25. A clip in `Videos\Nutricentar` is deleted when the server's receipt names it with the same hash, she pressed "Preuzmi video" on the newest version (of every part, for a series), 30 days have passed since then (`keep_raw_days` in `client.toml`, 0 keeps everything) and the file is unchanged. Her texts, the finished videos and any file the app did not write stay.
+
+## D28 Nothing stops the others, nothing is kept without a reason, everything says how it ended ✅
+From the audit of 24 and 25 Dec 2026, when the whole application was broken on purpose (one computer, one virtual Ubuntu). Jure asked for one simple system that cleans up after itself and only needs a machine.
+- **One bad video is one bad video.** Whatever breaks inside a job ends in `failed` with a reason, and the worker goes on. A try is counted before it starts. A model or an internet that is away is not a failure: the job waits, up to 12 hours, and spends nothing.
+- **Every notice arrives.** Telegram, else mail, else it waits in a file until one of them works. The clock towards deleting a stopped video starts only when Jure was really told.
+- **One table says what is deleted and when** (`retention.py`). New in it: after she took the video, clips and layers go the same night; work files and `src.mp4` after 30 days; the full quality file 30 days after she took it, else 90; a stopped video without a version 30 days after it stopped; uploads that never ended after 14 days. On her laptop a clip whose video she never took goes after three months, because she may publish from the mail.
+- **Every way a send can end has its own screen, and none of them says more than is true.** Before: a pulled cable ended on "Snimke su sigurno spremljene na laptopu", and a laptop without a token played the send back and said thank you.
+- **The camera is emptied at the receipt** (D2 as written), no longer only when the server is free.
+- **The same clips twice** make no second video, and she is told where the first one is. If the first one failed, the second try counts.
+- **One script for the server** (`setup.sh`), one double click that starts it (`novi_server.cmd`), one short line for her laptop. The address is a name, so a new server takes over without touching her laptop.
+- **Fewer pages:** README, POSTAVLJANJE and KAD_ZAPNE for Jure, AGENTS for agents, the rest of the building time in `docs/arhiva`.

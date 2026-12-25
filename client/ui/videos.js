@@ -51,10 +51,7 @@
     if (v && v.cover) { cover.style.backgroundImage = 'url("' + v.cover.replace(/"/g, '%22') + '")'; cover.hidden = false; }
   }
 
-  function toast(text) {
-    const t = $('#toast'); t.textContent = text; t.hidden = false;
-    clearTimeout(st.toast); st.toast = setTimeout(() => { t.hidden = true; }, 12000);
-  }
+  const toast = text => window.app.note(text);
 
   function hidden() { player().pause(); clearTimeout(st.timer); }   // she closed the window
 
@@ -92,7 +89,7 @@
       $('b', b).textContent = title;
       $('small', b).textContent = [day(v.created), v.duration ? mmss(v.duration) : ''].filter(Boolean).join(' · ');
       const pill = $('.pill', b); pill.classList.add(v.status);
-      pill.textContent = v.status === 'radim' && v.step ? v.step_text + ' · ' + v.step + ' od 4' : STATUS[v.status] || v.status;
+      pill.textContent = v.status !== 'radim' || !v.step_text ? STATUS[v.status] || v.status : v.step ? v.step_text + ' · ' + v.step + ' od 4' : v.step_text;
       if (v.status === 'radim' && v.step) {
         const bar = document.createElement('span'); bar.className = 'steps'; bar.setAttribute('aria-hidden', 'true');
         bar.innerHTML = [1, 2, 3, 4].map(k => '<i class="' + (k < v.step ? 'ok' : k === v.step ? 'now' : '') + '"></i>').join('');
@@ -202,7 +199,7 @@
       const why = st.d.shown !== latestN() ? 'Ovo je starija verzija. Promjene se šalju na zadnju verziju.'
         : st.d.status === 'radim' ? 'Upravo radim novu verziju. Promjene možeš poslati kad bude gotova.'
         : st.d.rounds_left <= 0 ? 'Danas su poslane već tri runde promjena. Sutra možeš poslati nove.'
-        : 'Ovaj video se više ne može mijenjati. Javi Juri.';
+        : 'Stariji je od mjesec dana, pa ga više ne mogu mijenjati. Ako ti treba promjena, javi Juri.';
       panel.innerHTML = '<h2>Pogledaj video</h2><p>' + esc(why) + '</p>' + minePanel() + '<div id="saved"></div>';
       savedPanel();
       bindMine(panel); return;

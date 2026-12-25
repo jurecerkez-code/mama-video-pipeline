@@ -3,6 +3,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -236,3 +237,41 @@ def test_started_from_source_it_only_reports(inbox, tmp_path):
 def test_versions_compare_as_numbers():
     assert update.is_newer("0.10.0", "0.9.9") and not update.is_newer("0.1.0", "0.1.0")
     assert not update.is_newer("banana", "0.1.0")
+
+
+# ---------------------------------------------------------------- a new laptop (mamactl device add)
+
+def test_a_six_digit_code_becomes_an_installer_with_its_own_token(tmp_path, monkeypatch, capsys):
+    import base64
+    from fastapi.testclient import TestClient
+    from inbox.app import create_app
+    import mamactl
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("REVIEW_BASE_URL", "http://video-server.tail1.ts.net:8787")
+    monkeypatch.setenv("INBOX_BIND", "100.1.2.3")
+    mamactl.main(["device", "add", "mama-laptop"])
+    said = capsys.readouterr().out
+    code = re.search(r"irm http://video-server\.tail1\.ts\.net:8787/novi/(\d{6}) \| iex", said)[1]
+    assert "http://100.1.2.3:8787" in said, "the way out when the name is not found"
+    c = TestClient(create_app(tmp_path))
+    script = c.get(f"/novi/{code}").text
+    token = re.search(r"-Token '([\w-]+)' -Server 'http://video-server\.tail1\.ts\.net:8787'", script)[1]
+    sent = base64.b64decode(re.search(r"FromBase64String\('([^']+)'\)", script)[1])
+    assert sent == (ROOT / "client/install.ps1").read_bytes()
+    assert sent.startswith(b"\xef\xbb\xbf"), "without the mark Windows PowerShell reads č and š as garbage"
+    assert c.get("/v1/videos", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    again = re.search(r"-Token '([\w-]+)'", c.get(f"/novi/{code}").text)[1]
+    assert c.get("/v1/videos", headers={"Authorization": f"Bearer {token}"}).status_code == 401, "a second run ends the token before"
+    assert c.get("/v1/videos", headers={"Authorization": f"Bearer {again}"}).status_code == 200
+    con = db.connect(tmp_path)
+    con.execute("UPDATE invites SET expires_at='2020-01-01T00:00:00+00:00'")
+    con.commit()
+    assert "ne vrijedi" in c.get(f"/novi/{code}").text
+
+
+def test_guessing_the_code_ends_it(tmp_path):
+    con = db.connect(tmp_path)
+    code = clients.invite(con, "mama-laptop")
+    for i in range(clients.INVITE_TRIES):
+        assert "ne vrijedi" in clients.installer(con, "nope", "http://x")
+    assert "ne vrijedi" in clients.installer(con, code, "http://x") and not clients.devices(con)

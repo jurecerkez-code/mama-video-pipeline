@@ -9,15 +9,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 
-from pipeline import clients
+from pipeline import clients, config, notify, review
 
 
 def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) -> None:
     @app.post("/v1/devices/report")
-    async def report(request: Request, authorization: str | None = Header(None)):
+    async def report(request: Request, later: BackgroundTasks, authorization: str | None = Header(None)):
         name = device(authorization)
         try:
             body = await request.json()
@@ -25,8 +25,15 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
             raise HTTPException(400, "JSON only")
         if not isinstance(body, dict):
             raise HTTPException(400, "JSON object only")
-        clients.store_report(con, name, body)
+        if stuck := clients.store_report(con, name, body):      # a package that cannot go by itself: she sees nothing, so Jure hears it
+            later.add_task(notify.tell, data, config.load(), f"mama-pipeline: laptop {name} ne može poslati snimke: {'; '.join(stuck)[:400]}")
         return {"ok": True}
+
+    @app.get("/novi/{code}")
+    def new_laptop(code: str):
+        """`irm http://video-server:8787/novi/123456 | iex` on the new laptop (mamactl device add)."""
+        from fastapi.responses import PlainTextResponse
+        return PlainTextResponse(clients.installer(con, code, review.base(config.load())))
 
     @app.get("/v1/client/latest")
     def latest(authorization: str | None = Header(None)):

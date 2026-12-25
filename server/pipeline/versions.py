@@ -5,7 +5,8 @@ decisions), work/plan.json and work/captions.json (the timeline as data, editor 
 meta.json with when, who and why. Any earlier cut can be watched again and compared with the next one until mom
 downloads the newest one: that is her yes, and then the older ones go (`keep_newest`, decision D25). What made them
 (config.json, decision.json, meta.json, a few kB) stays in versions/history/vN/, so what she corrected can still be
-learned from. The big full quality copy out_hd.mp4 of older versions goes even earlier (E28).
+learned from. The big full quality copy out_hd.mp4 of older versions goes even earlier (E28). When she took it is written in
+versions/taken.json: from then on the server needs much less of this video (retention.py).
 """
 from __future__ import annotations
 
@@ -44,10 +45,13 @@ def meta(job: Path, n: int) -> dict:
 
 
 def _place(src: Path, dest: Path) -> None:
-    """Always a real copy, never a hard link: ffmpeg and Hermes rewrite out.mp4 and config.json in place,
-    which would silently change a linked version too. A version is about 25 MB."""
+    """Always a real copy, never a hard link: Hermes rewrites config.json in place, which would silently change a linked
+    version too. Only the full quality file moves: nothing reads it outside its version, and it is 100 MB and more."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, dest)
+    if src.name == "out_hd.mp4":
+        os.replace(src, dest)
+    else:
+        shutil.copy2(src, dest)
 
 
 def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = None) -> int:
@@ -61,6 +65,7 @@ def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = 
     if last:
         prev = root(job) / f"v{last}" / "out.mp4"
         if prev.exists() and prev.stat().st_size == out.stat().st_size and _same(prev, out):
+            (job / "out_hd.mp4").unlink(missing_ok=True)
             return last
     n = last + 1
     d = root(job) / f"v{n}"
@@ -88,6 +93,21 @@ def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = 
 
 
 HISTORY = ("config.json", "decision.json", "meta.json")
+
+
+def take(job: Path, n: int) -> None:
+    """She has version n on her laptop."""
+    if n == latest(job):
+        (root(job) / "taken.json").write_text(json.dumps({"n": n, "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}), encoding="utf-8")
+
+
+def taken_at(job: Path) -> dt.datetime | None:
+    """When she took the newest version; None while she has not, also when a newer one came after her download."""
+    try:
+        d = json.loads((root(job) / "taken.json").read_text(encoding="utf-8"))
+        return dt.datetime.fromisoformat(d["at"]) if d["n"] == latest(job) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def keep_newest(job: Path, n: int) -> list[int]:

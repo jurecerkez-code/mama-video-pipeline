@@ -114,6 +114,9 @@ def test_she_is_called_once_and_only_when_she_is_free(tmp_path, monkeypatch):
     w = ui.VideosWatcher(api)
     w.step(0)
     assert api.opened == [] and w.next == w.BUSY_S, "something is being made: ask every minute"
+    api.items = [{"id": "A", "version": 0, "status": "zadrzan"}]
+    w.step(w.next)
+    assert api.opened == [] and w.next == 2 * w.BUSY_S, "Jure is looking at it: a minute after his yes she must hear it"
     api.items = [{"id": "A", "version": 1, "status": "gotov"}]
     api.free = False
     w.step(w.next)
@@ -124,6 +127,17 @@ def test_she_is_called_once_and_only_when_she_is_free(tmp_path, monkeypatch):
     w.step(w.next)
     assert api.opened == [["A"]], "only once"
     assert w.next > w.BUSY_S * 3, "nothing in the making: every ten minutes"
+
+
+def test_a_change_she_sends_while_the_server_answers_is_not_forgotten(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    api = FakeApi([{"id": "A", "version": 2, "status": "gotov"}])
+    w = ui.VideosWatcher(api)
+    monkeypatch.setattr(api, "list", lambda: (w.poke(), setattr(api, "asked", api.asked + 1), api.items)[2])
+    w.step(0)
+    asked = api.asked
+    w.step(1)
+    assert api.asked == asked + 1, "it asks again at once, not in ten minutes"
 
 
 def test_a_version_she_brought_back_herself_does_not_call_her(tmp_path):
@@ -163,6 +177,12 @@ def test_a_video_in_the_making_shows_its_step(client, env):  # noqa: F811
     db.set_state(con, "01MOJ", "hermes")
     v = c.get("/v1/videos", headers=mine).json()["videos"][0]
     assert (v["status"], v["step"], v["step_text"]) == ("radim", 3, "Biram rezove i naslov")
+    con.execute("INSERT INTO packages(id, device, manifest_json) SELECT '02DRUGI', device, manifest_json FROM packages")
+    db.add_job(con, "02DRUGI", "auto")
+    two = {v["id"]: (v["step"], v["step_text"]) for v in c.get("/v1/videos", headers=mine).json()["videos"]}
+    assert two == {"01MOJ": (3, "Biram rezove i naslov"), "02DRUGI": (None, "Čeka na red")}, "one video at a time: the other says that it waits"
+    db.set_state(con, "01MOJ", "done")
+    assert [v["step_text"] for v in c.get("/v1/videos", headers=mine).json()["videos"] if v["id"] == "02DRUGI"] == ["Pripremam snimke"]
 
 
 def test_every_working_state_has_a_step():
@@ -187,7 +207,7 @@ def test_bringing_back_an_old_version_never_leaves_another_versions_full_quality
     (j / "out.mp4").write_bytes(b"two")
     (j / "out_hd.mp4").write_bytes(b"hd two")
     versions.save(j, "x")
-    n = changes.restore(j, env["con"], 1, env={})
+    n = changes.restore(j, env["con"], 1)
     assert versions.best_file(j, n).read_bytes() == b"video one"
 
 

@@ -190,12 +190,15 @@ def test_the_page_needs_a_login_and_a_code_works_once(client):
     assert c.get("/review/01REV/data", headers={"Authorization": f"Bearer {token}"}).status_code == 401, \
         "a device token is for uploads, it does not open the review page"
     code = review.new_code(con)
-    r = c.get(f"/review/login?code={code}", follow_redirects=False)
-    assert r.status_code == 303 and "httponly" in r.headers["set-cookie"].lower()
+    r = c.get(f"/review/login?code={code}&job=01REV", follow_redirects=False)
+    assert r.status_code == 200 and "url=/review/01REV" in r.text, "a page that goes on by itself: a redirect loses the cookie when he comes from Gmail"
+    assert "httponly" in r.headers["set-cookie"].lower()
     assert "samesite=strict" in r.headers["set-cookie"].lower()
     assert c.get("/review/01REV/data").status_code == 200
     other = type(c)(c.app)
     assert other.get(f"/review/login?code={code}").status_code == 401, "a code works only once"
+    r = c.get("/review/login", params={"code": review.new_code(con), "job": '"><script>x</script>'})
+    assert r.status_code == 200 and "script" not in r.text and "url=/review" in r.text
 
 
 def test_comment_seek_and_revise_through_the_page(client):

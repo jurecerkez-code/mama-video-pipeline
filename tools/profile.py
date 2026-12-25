@@ -6,10 +6,12 @@ One command, run from anywhere:
 
 What it does, in order:
   1. copies skills/mama-video-auto/SKILL.md into the distribution, so the skill has one home
-  2. rewrites the two model names in server/hermes/profile/config.yaml from the .env
+  2. rewrites the two model names and the address of Nebius in server/hermes/profile/config.yaml from the .env
   3. installs (or reinstalls) the profile `mama` from that folder
   4. writes the profile's .env with the one key it is allowed to have: NEBIUS_API_KEY
-  5. verifies what landed: model, vision model, toolsets, skill
+  5. on the server host also makes Jure's own `hermes` there usable without its wizard: the same model and key, and the
+     skill mama-pipeline-ops, so he can ask it why a video is late. A model he chose himself stays
+  6. verifies what landed: model, vision model, toolsets, skill
 
 The distribution lives in this repo on purpose. That is what makes the skill and the
 profile unable to drift apart, and `hermes profile install <folder>` works on any
@@ -38,6 +40,8 @@ PROFILE = os.environ.get("MAMA_HERMES_PROFILE") or "mama"   # another name only 
 
 DEFAULT_TEXT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
 DEFAULT_VISION_MODEL = DEFAULT_TEXT_MODEL  # 14 Dec 2026: one model edits and looks (FACTS H15)
+NEBIUS = "https://api.tokenfactory.nebius.com/v1"
+address = lambda env: (env.get("NEBIUS_BASE_URL") or NEBIUS).rstrip("/")
 
 
 def env_path() -> Path:
@@ -83,6 +87,7 @@ def sync_files(env: dict[str, str]) -> tuple[str, str]:
     cfg = cfg_path.read_text(encoding="utf-8")
     new = re.sub(r"(?m)^(  default: ).*$", lambda m: m.group(1) + text_model, cfg, count=1)
     new = re.sub(r"(?m)^(    model: ).*$", lambda m: m.group(1) + vision_model, new, count=1)
+    new = re.sub(r"(?m)^(  base_url: ).*$", lambda m: m.group(1) + address(env), new, count=1)
     if new != cfg:
         cfg_path.write_text(new, encoding="utf-8")
     return text_model, vision_model
@@ -132,6 +137,24 @@ def write_profile_env(env: dict[str, str]) -> None:
     print(f"wrote {pdir / '.env'}", "(empty key, fill the pipeline .env first)" if not key else "")
 
 
+def own(env: dict[str, str], model: str) -> None:
+    """The default Hermes of the server's user. Provider "auto" is what the installer leaves behind (tried 25 Dec 2026)."""
+    ask = lambda *a: subprocess.run(["hermes", "config", *a], capture_output=True, text=True).stdout.strip()
+    home, key = profile_dir().parents[1], env.get("NEBIUS_API_KEY", "").strip()
+    skill = home / "skills" / "mama-pipeline-ops"
+    skill.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "skills" / "mama-pipeline-ops" / "SKILL.md", skill / "SKILL.md")
+    if ask("get", "model.provider") != "auto" or not key:
+        return
+    for k, v in (("default", model), ("provider", "nebius-token-factory"), ("base_url", address(env)), ("api_mode", "chat_completions")):
+        ask("set", f"model.{k}", v)
+    target = home / ".env"
+    kept = [l for l in target.read_text(encoding="utf-8").splitlines() if not l.startswith("NEBIUS_API_KEY=")] if target.is_file() else []
+    target.touch(mode=0o600)
+    target.write_text("\n".join(kept + [f"NEBIUS_API_KEY={key}"]) + "\n", encoding="utf-8")
+    print("hermes for Jure: model and key set")
+
+
 def show() -> None:
     pdir = profile_dir()
     print("profile dir:", pdir)
@@ -176,6 +199,8 @@ def main() -> int:
         install()
         prune_skills()
         write_profile_env(env)
+        if env_path().parent == Path("/etc/mama-pipeline"):
+            own(env, text_model)
 
     print()
     show()

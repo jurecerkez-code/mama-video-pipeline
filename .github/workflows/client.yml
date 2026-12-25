@@ -1,14 +1,15 @@
 name: Client build
 # MamaUploader.exe. A new number in client/mama_uploader/__init__.py on main builds it, proves on Windows that it installs,
-# opens and updates itself to a newer version, and publishes the release client-v<number> that mamactl client sync takes to
-# the server. A client-v* tag or the Actions tab does the same by hand. Nothing runs on other pushes (FACTS B6).
+# opens and updates itself to a newer version, takes it the whole way from the camera to the finished video in its real window,
+# and publishes the release client-v<number> that mamactl client sync takes to the server. A client-v* tag or the Actions tab does
+# the same by hand. Nothing runs on other pushes (FACTS B6).
 on:
   push:
     branches: [main]
     paths: ["client/mama_uploader/__init__.py"]
     tags: ["client-v*"]
   pull_request:
-    paths: ["client/**", ".github/workflows/client.yml"]
+    paths: ["client/**", "tests/e2e/**", "tools/prove_update.py", ".github/workflows/client.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,6 +18,9 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,9 +44,13 @@ jobs:
         run: |
           pip install pytest pytest-bdd httpx pyyaml jsonschema numpy pillow scipy
           python -m pytest -q tests/unit/test_client_detect.py tests/unit/test_client_ui.py tests/unit/test_client_videos.py tests/unit/test_client_window.py tests/unit/test_raw_clips.py tests/unit/test_wipe.py tests/unit/test_remote_update.py tests/unit/test_upload_inbox.py tests/unit/test_series.py
+      - name: Her window is called, hidden and spoken to from all sides, and still answers (FACTS W11)
+        run: python tests/e2e/window_stress.py 40
+        env:
+          PYTHONUTF8: "1"
       - name: Build
         working-directory: client
-        run: pyinstaller --noconfirm --onefile --windowed --name MamaUploader --add-data "ui;ui" --paths . run_uploader.py
+        run: pyinstaller --noconfirm --onefile --windowed --name MamaUploader --icon ui/nutricentar.ico --add-data "ui;ui" --paths . run_uploader.py
       - name: The exe starts and finds no camera (--check)
         working-directory: client
         shell: pwsh
@@ -65,7 +73,7 @@ jobs:
           Get-Content "$dir\mama_uploader.log"
           Get-Process MamaUploader | Stop-Process -Force
           Remove-Item client/MamaUploader.exe
-      - name: The installed app updates itself from the server, nobody touches the laptop
+      - name: One typed line installs the app, and it updates itself from the server while nobody touches the laptop
         shell: pwsh
         run: python tools/prove_update.py client/dist/MamaUploader.exe
       - uses: actions/upload-artifact@v4
@@ -74,13 +82,55 @@ jobs:
           path: |
             client/dist/MamaUploader.exe
             client/install.ps1
-      - name: Release
-        if: github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch' && steps.v.outputs.publish == 'yes'
-        env:
-          GH_TOKEN: ${{ github.token }}
+
+  # The program mom gets, in its real WebView2 window, from the camera to the video she takes (tests/e2e/whole_path.py)
+  whole-path:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: MamaUploader
+          path: exe
+      - run: choco install ffmpeg -y --no-progress
+      - run: |
+          pip install -q -r server/requirements.txt -r server/editor/requirements.txt -r client/requirements.txt playwright
+          pip install -q --no-deps -r server/editor/requirements-nodeps.txt
+      - run: python server/graphics/gfx.py install
+      - run: python tests/e2e/whole_path.py --exe exe/dist/MamaUploader.exe --keep "$env:RUNNER_TEMP\put" --shots
         shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+          # Jure's browser for the link in his mail: Playwright's own has no H.264, and this one is on every runner
+          MAMA_E2E_CHROME: C:\Program Files\Google\Chrome\Application\chrome.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: whole-path-windows
+          path: |
+            ${{ runner.temp }}/put/shots/*.png
+            ${{ runner.temp }}/put/server/*.log
+          retention-days: 7
+
+  release:
+    needs: [build, whole-path]
+    if: github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch' && needs.build.outputs.publish == 'yes'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MamaUploader
+          path: exe
+      - env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "client-v${{ steps.v.outputs.version }}"
+          tag="client-v${{ needs.build.outputs.version }}"
+          cd exe
           # The server's mamactl client sync checks the download against this file (Block 5.4)
-          (Get-FileHash client/dist/MamaUploader.exe -Algorithm SHA256).Hash.ToLower() + "  MamaUploader.exe" | Set-Content -NoNewline client/dist/MamaUploader.exe.sha256
-          gh release create $tag client/dist/MamaUploader.exe client/dist/MamaUploader.exe.sha256 client/install.ps1 --target ${{ github.sha }} --title $tag --notes "Nutricentar $tag"
+          printf '%s  MamaUploader.exe' "$(sha256sum dist/MamaUploader.exe | cut -d' ' -f1)" > dist/MamaUploader.exe.sha256
+          gh release create "$tag" dist/MamaUploader.exe dist/MamaUploader.exe.sha256 install.ps1 -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --notes "Nutricentar $tag"

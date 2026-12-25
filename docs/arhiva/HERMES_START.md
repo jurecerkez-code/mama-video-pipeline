@@ -1,6 +1,6 @@
 # Hermes start: Jure's Windows laptop in Berlin
 
-This page is for a coding agent (Hermes, Claude Code, Codex) that Jure starts on his Windows laptop in Berlin, the **build machine**. It says what this machine already has, what was built ahead of the plan, and where the build goes next. After reading it, follow [AGENTS.md](../AGENTS.md) and do the block that `python tools/next.py` prints.
+This page is for a coding agent (Hermes, Claude Code, Codex) that Jure starts on his Windows laptop in Berlin, the **build machine**. It says what this machine already has, what was built ahead of the plan, and where the build goes next. After reading it, follow [AGENTS.md](../../AGENTS.md) and do the block that `python tools/next.py` prints.
 
 ## What Jure pastes into a new Hermes session
 
@@ -46,7 +46,7 @@ cd C:\Users\jurec\mama-video-pipeline\client; .venv\Scripts\python -m mama_uploa
 
 ## Built ahead of the plan (do not redo)
 
-Jure wanted to see mom's side first, so parts of Phases 3, 4 and 5 exist already. They have tests in `tests/` and entries in [BUILD_LOG.md](BUILD_LOG.md). On 4 December the plan was matched to them: finished tasks are ticked, and what is still open is written into the tasks of their blocks.
+Jure wanted to see mom's side first, so parts of Phases 3, 4 and 5 exist already. They have tests in `tests/` and entries in [BUILD_LOG.md](../BUILD_LOG.md). On 4 December the plan was matched to them: finished tasks are ticked, and what is still open is written into the tasks of their blocks.
 
 | Part | Files | Block it belongs to | What is still open in that block |
 |---|---|---|---|
@@ -79,7 +79,7 @@ Known thing to check on the way: the stick clips are cut from a phone recording 
 
 ## The trigger chain
 
-Each step starts the next by itself, like a workflow in n8n, but in code: the trigger is a state in SQLite or an event on the laptop, and every step is safe to repeat ([ARCHITECTURE section 5](ARCHITECTURE.md#5-job-pipeline)).
+Each step starts the next by itself, like a workflow in n8n, but in code: the trigger is a state in SQLite or an event on the laptop, and every step is safe to repeat ([ARCHITECTURE section 5](../ARCHITECTURE.md#5-job-pipeline)).
 
 | Trigger | Step | Who | Hands over by |
 |---|---|---|---|
@@ -101,5 +101,5 @@ Publishing to social networks is not part of this chain yet (IMPLEMENTATION_PLAN
 - Never delete footage: not on the stick, not in `suplementi PALO`, not in `Videos\Nutricentar`, not in `data\jobs`.
 - No camera wipe until Jure says so.
 - Profile `mama` sends only through `mamactl submit`; it never gets mail, messaging or web tools.
-- Facts about outside tools only from [FACTS.md](FACTS.md); add a row with source and date when one is missing.
+- Facts about outside tools only from [FACTS.md](../FACTS.md); add a row with source and date when one is missing.
 - Talk to Jure in Croatian, short, conclusion first, no em or en dashes.

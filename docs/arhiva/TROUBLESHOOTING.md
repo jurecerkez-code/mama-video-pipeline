@@ -37,7 +37,7 @@ The design side of every failure (why it happens, what the system does) is in [R
 | Check | Fix |
 |---|---|
 | `mamactl jobs --last 5` shows the job? | No job: the upload did not arrive, see above |
-| Job `held` or `failed`? | `mamactl show <job>` names the reason; table in [skills/mama-pipeline-ops](../skills/mama-pipeline-ops/SKILL.md) |
+| Job `held` or `failed`? | `mamactl show <job>` names the reason; table in [skills/mama-pipeline-ops](../../skills/mama-pipeline-ops/SKILL.md) |
 | Job `done` but mom has nothing? | Mode `shadow` sends to you only (`mamactl status` shows the mode). Else check her spam folder; `mamactl resend <job> --to mom` |
 | `smtp_auth` error | Make a new Gmail app password, put it in `.env`, `mamactl resend <job>` |
 
@@ -47,7 +47,7 @@ The design side of every failure (why it happens, what the system does) is in [R
 |---|---|
 | Healthchecks mailed you | Is the ProBook on, plugged in, lid ignore setting kept? Reboot it; services start by themselves (Block 3.4) |
 | Old laptop at mom's: is it on, on the charger, on the network? | Ask mom to check the plug and the router; the services start by themselves after power returns (BIOS: power on after AC loss, if the laptop has it) |
-| Disk errors (`dmesg`) | back up `/data`, run `bootstrap.sh` on another machine ([HANDOVER](../server/deploy/HANDOVER.md)), move the Tailscale name |
+| Disk errors (`dmesg`) | back up `/data`, run `bootstrap.sh` on another machine ([HANDOVER](HANDOVER.md)), move the Tailscale name |
 
 Mom's clips are safe while the server is down: they stay on her laptop and on the camera until the server confirms them.
 
@@ -56,8 +56,8 @@ Mom's clips are safe while the server is down: they stay on her laptop and on th
 | Symptom | Fix |
 |---|---|
 | Weak or wrong title, bad cut | Read `hermes.log` in the job folder to see why Hermes chose it; change only `skills/mama-video-auto/SKILL.md`, then `mamactl retry <job> --from edit` |
-| Washed out colours | Camera is in D-Log M or HLG: set normal colour ([D9](DECISIONS.md#d9-camera-settings-)) |
-| Landscape or black bars | Camera is in 16:9: set 9:16 ([D9](DECISIONS.md#d9-camera-settings-)) |
+| Washed out colours | Camera is in D-Log M or HLG: set normal colour ([D9](../DECISIONS.md#d9-camera-settings-)) |
+| Landscape or black bars | Camera is in 16:9: set 9:16 ([D9](../DECISIONS.md#d9-camera-settings-)) |
 | Voice too quiet | Mic off or flat battery; the editor normalises loudness but cannot invent a voice |
 | Lips out of sync | Postcheck should hold it; if not, report the job id, the agent adds a test |
 

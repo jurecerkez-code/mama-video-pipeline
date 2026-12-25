@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
@@ -102,7 +103,7 @@ def find_camera(root: str | Path, dev_mode: bool = False) -> Camera | None:
 def drive_roots() -> list[Path]:
     """Mounted drives other than the system drive (Windows). Elsewhere: MAMA_DRIVES, separated by os.pathsep."""
     if sys.platform != "win32":
-        return [Path(p) for p in os.environ.get("MAMA_DRIVES", "").split(os.pathsep) if p]
+        return [Path(p) for p in os.environ.get("MAMA_DRIVES", "").split(os.pathsep) if p and Path(p).is_dir()]
     import psutil
 
     system = (os.environ.get("SystemDrive", "C:") + "\\").upper()
@@ -115,15 +116,58 @@ def drive_roots() -> list[Path]:
     return roots
 
 
+DJI = "VID_2CA3"        # FACTS D6
+
+
+def dji_on_cable() -> bool:
+    """A DJI device is on a USB cable right now, whatever it was told to be (FACTS D1: a drive only after "File Transfer" was
+    tapped on its little screen; with "Webcam" or no answer Windows sees no clips and she sees nothing happen)."""
+    if sys.platform != "win32":
+        return Path(os.environ.get("MAMA_DJI_USB") or "/nonexistent").exists()
+    import ctypes
+    cfg, size = ctypes.WinDLL("cfgmgr32"), ctypes.c_ulong()
+    present_usb = 0x1 | 0x100            # CM_GETIDLIST_FILTER_ENUMERATOR | CM_GETIDLIST_FILTER_PRESENT
+    if cfg.CM_Get_Device_ID_List_SizeW(ctypes.byref(size), "USB", present_usb) != 0 or not size.value:
+        return False
+    buf = ctypes.create_unicode_buffer(size.value)
+    if cfg.CM_Get_Device_ID_ListW("USB", buf, size, present_usb) != 0:
+        return False
+    return DJI in buf[:size.value].upper()
+
+
 class Watcher:
-    """Looks at the drives every 2 s. Calls on_found(camera) once when a camera appears and on_gone(root) when it goes."""
+    """Looks at the drives every 2 s. Calls on_found(camera) once when a camera appears and on_gone(root) when it goes; and
+    on_charging(True) once when the camera has been on the cable for ASK_AFTER_S without giving its clips, and on_charging(False)
+    when that is over."""
+
+    ASK_AFTER_S = 20
 
     def __init__(self, on_found: Callable[[Camera], None], on_gone: Callable[[Path], None],
-                 dev_mode: bool = False, roots: Callable[[], Iterable[Path]] = drive_roots, interval: float = 2.0):
+                 dev_mode: bool = False, roots: Callable[[], Iterable[Path]] = drive_roots, interval: float = 2.0,
+                 on_charging: Callable[[bool], None] = lambda on: None, on_cable: Callable[[], bool] = dji_on_cable):
         self.on_found, self.on_gone, self.dev_mode, self.roots, self.interval = on_found, on_gone, dev_mode, roots, interval
+        self.on_charging, self.on_cable = on_charging, on_cable
         self.known: set[Path] = set()
         self.cameras: dict[Path, Camera] = {}
+        self._since: float | None = None      # since when the camera is on the cable without its clips
+        self._asked = False
         self._stop = threading.Event()
+
+    def charging(self, now: float) -> None:
+        """Once per plug in: she may really only want to charge it, and an empty card is no reason to ask either."""
+        if self.known_cards() or not self.on_cable():
+            if self._asked:
+                self.on_charging(False)
+            self._since, self._asked = None, False
+            return
+        self._since = self._since if self._since is not None else now
+        if not self._asked and now - self._since >= self.ASK_AFTER_S:
+            self._asked = True
+            log.info("a DJI camera is on the cable, but its card is not here: asking for File Transfer")
+            self.on_charging(True)
+
+    def known_cards(self) -> bool:
+        return any((Path(r) / "DCIM").is_dir() for r in self.known)
 
     def tick(self) -> None:
         now = set(self.roots())
@@ -145,6 +189,7 @@ class Watcher:
         while not self._stop.is_set():
             try:
                 self.tick()
+                self.charging(time.monotonic())
             except Exception:  # a drive that vanishes while being read must not stop the watcher
                 log.exception("watcher tick failed")
             self._stop.wait(self.interval)

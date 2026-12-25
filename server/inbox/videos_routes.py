@@ -18,7 +18,8 @@ import re
 from pathlib import Path
 from typing import Callable
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from pipeline import changes, db, review, timeline, versions, words
@@ -32,6 +33,7 @@ WORKING = ("received", "prepare", "prepared", "analyze", "analyzed", "candidates
 STEPS = {"received": 1, "prepare": 1, "prepared": 1, "analyze": 2, "analyzed": 2, "candidates": 2, "split": 2, "gate": 4,
          "hermes": 3, "revise": 3, "render": 4, "rerender": 4, "needs_fix": 4}
 STEP_WORDS = {1: "Pripremam snimke", 2: "Slušam što govoriš", 3: "Biram rezove i naslov", 4: "Slažem video"}
+WAITS = "Čeka na red"       # the server works on one video at a time
 
 
 def status(state: str | None) -> str:
@@ -41,6 +43,12 @@ def status(state: str | None) -> str:
     if state in ("held", "failed"):
         return "zadrzan"
     return "gotov"
+
+
+def sentence(exc: Exception) -> str:
+    """As she reads it on her screen: a capital letter and a full stop."""
+    t = str(exc).strip()
+    return t[:1].upper() + t[1:] + ("" if t.endswith((".", "!", "?")) else ".")
 
 
 def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) -> None:
@@ -106,9 +114,12 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
             c, m = (cfg_of(job, n), meta(job, n)) if n else ({}, {})
             a = about(job, c)
             step = STEPS.get(r["state"]) if st == "radim" else None
+            words_ = STEP_WORDS.get(step, "")
+            if r["state"] == "received" and any(x["state"] in WORKING[1:] for x in rows):
+                step, words_ = None, WAITS
             out.append({"id": r["id"], "title": c.get("title", ""), "version": n, "status": st,
                         "name": a["name"], "part": a["part"],
-                        "step": step, "step_text": STEP_WORDS.get(step, ""),
+                        "step": step, "step_text": words_,
                         "created": m.get("created") or r["created_at"], "duration": m.get("duration")})
         return {"videos": out}
 
@@ -166,17 +177,23 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
             raise HTTPException(400, "JSON object only")
         return b
 
+    def number(b: dict) -> int:
+        try:
+            return int(b.get("version", 0))
+        except (ValueError, TypeError):
+            raise HTTPException(400, "version must be a number")
+
     @app.post("/v1/videos/{job_id}/changes")
     async def post_changes(job_id: str, request: Request, authorization: str | None = Header(None)):
         job = seen(job_id, authorization)
         b = await body(request)
-        items = b.get("items")
+        items, n = b.get("items"), number(b)
         if not isinstance(items, list):
             raise HTTPException(400, "items must be a list")
         try:
-            return changes.submit(job, con, int(b.get("version", 0)), items)
-        except (changes.ChangeError, ValueError, TypeError) as exc:
-            raise HTTPException(409, str(exc))
+            return changes.submit(job, con, n, items)
+        except changes.ChangeError as exc:      # its text is for her. Anything else is a fault of ours: a 500 and the whole story in the journal
+            raise HTTPException(409, sentence(exc))
 
     @app.post("/v1/videos/{job_id}/keep")
     async def post_keep(job_id: str, request: Request, authorization: str | None = Header(None)):
@@ -184,13 +201,11 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
         that version is built from the one before it."""
         job = seen(job_id, authorization)
         b = await body(request)
-        try:
-            n = int(b.get("version", 0))
-        except (ValueError, TypeError):
-            raise HTTPException(400, "version must be a number")
+        n = number(b)
         if (db.get_job(con, job_id) or {}).get("state") not in review.REVISABLE:
             return {"deleted": []}
         if n == versions.latest(job):        # her yes also covers the words Hermes confirmed in it
+            versions.take(job, n)
             try:
                 words.learn(data, json.loads((versions.root(job) / f"v{n}" / "decision.json").read_text(encoding="utf-8"))
                             .get("checked_words") or [])
@@ -199,10 +214,14 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
         return {"deleted": versions.keep_newest(job, n)}
 
     @app.post("/v1/videos/{job_id}/restore")
-    async def post_restore(job_id: str, request: Request, authorization: str | None = Header(None)):
+    async def post_restore(job_id: str, request: Request, later: BackgroundTasks, authorization: str | None = Header(None)):
+        """The answer first, the mail after it: a mail of 25 MB took longer than her program waits, so she read that it did not
+        work while version 3 was already there, and pressed again."""
         job = seen(job_id, authorization)
         b = await body(request)
         try:
-            return {"version": changes.restore(job, con, int(b.get("version", 0)))}
-        except (changes.ChangeError, ValueError, TypeError) as exc:
-            raise HTTPException(409, str(exc))
+            n = await run_in_threadpool(changes.restore, job, con, number(b))
+        except changes.ChangeError as exc:
+            raise HTTPException(409, sentence(exc))
+        later.add_task(changes.mail_restored, job, con)
+        return {"version": n}

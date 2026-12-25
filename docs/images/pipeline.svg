@@ -1,76 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/>
-    </marker>
-  </defs>
-  <rect x="0" y="0" width="1200" height="420" rx="18" fill="#ffffff"/>
-  <text x="600" y="48" text-anchor="middle" font-size="26" font-weight="800" fill="#1f2328">Record. Plug in. Video arrives by mail.</text>
-
-  <!-- station 1: camera -->
-  <g transform="translate(110,150)">
-    <circle cx="0" cy="0" r="62" fill="#e9f5ea"/>
-    <rect x="-17" y="-40" width="34" height="80" rx="9" fill="#1f2328"/>
-    <circle cx="0" cy="-24" r="11" fill="#3e8e41"/>
-    <circle cx="0" cy="-24" r="5" fill="#1f2328"/>
-    <rect x="-11" y="-2" width="22" height="30" rx="3" fill="#57606a"/>
-    <text x="0" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Pocket 3</text>
-    <text x="0" y="120" text-anchor="middle" font-size="15" fill="#57606a">mom records</text>
-  </g>
-
-  <!-- station 2: laptop -->
-  <g transform="translate(345,150)">
-    <circle cx="0" cy="0" r="62" fill="#e9f5ea"/>
-    <rect x="-38" y="-30" width="76" height="48" rx="5" fill="#1f2328"/>
-    <rect x="-32" y="-24" width="64" height="36" rx="2" fill="#3e8e41"/>
-    <text x="0" y="-1" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">GOTOVO</text>
-    <path d="M-48,22 L48,22 L42,30 L-42,30 z" fill="#57606a"/>
-    <text x="0" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Mom's laptop</text>
-    <text x="0" y="120" text-anchor="middle" font-size="15" fill="#57606a">copy, verify, upload,</text>
-    <text x="0" y="140" text-anchor="middle" font-size="15" fill="#57606a">then wipe the camera</text>
-  </g>
-
-  <!-- link: tailscale -->
-  <g transform="translate(600,150)">
-    <line x1="-170" y1="0" x2="-28" y2="0" stroke="#8c959f" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#arr)"/>
-    <line x1="28" y1="0" x2="170" y2="0" stroke="#8c959f" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#arr)"/>
-    <rect x="-22" y="-8" width="44" height="34" rx="6" fill="#1f2328"/>
-    <path d="M-12,-8 L-12,-18 A12,12 0 0 1 12,-18 L12,-8" fill="none" stroke="#1f2328" stroke-width="6"/>
-    <circle cx="0" cy="9" r="5" fill="#3e8e41"/>
-    <text x="0" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Tailscale</text>
-    <text x="0" y="120" text-anchor="middle" font-size="15" fill="#57606a">private network,</text>
-    <text x="0" y="140" text-anchor="middle" font-size="15" fill="#57606a">one port only</text>
-  </g>
-
-  <!-- station 3: server -->
-  <g transform="translate(855,150)">
-    <circle cx="0" cy="0" r="62" fill="#e9f5ea"/>
-    <rect x="-34" y="-38" width="68" height="22" rx="4" fill="#1f2328"/>
-    <rect x="-34" y="-11" width="68" height="22" rx="4" fill="#1f2328"/>
-    <rect x="-34" y="16" width="68" height="22" rx="4" fill="#1f2328"/>
-    <circle cx="22" cy="-27" r="4" fill="#3e8e41"/><circle cx="22" cy="0" r="4" fill="#3e8e41"/><circle cx="22" cy="27" r="4" fill="#3e8e41"/>
-    <rect x="-26" y="-29" width="30" height="4" rx="2" fill="#57606a"/><rect x="-26" y="-2" width="30" height="4" rx="2" fill="#57606a"/><rect x="-26" y="25" width="30" height="4" rx="2" fill="#57606a"/>
-    <text x="0" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Server</text>
-    <text x="0" y="120" text-anchor="middle" font-size="15" fill="#57606a">Hermes edits and renders,</text>
-    <text x="0" y="140" text-anchor="middle" font-size="15" fill="#57606a">the gate checks it</text>
-  </g>
-
-  <line x1="925" y1="150" x2="1018" y2="150" stroke="#8c959f" stroke-width="3" marker-end="url(#arr)"/>
-  <line x1="180" y1="150" x2="275" y2="150" stroke="#8c959f" stroke-width="3" marker-end="url(#arr)"/>
-
-  <!-- station 4: mail -->
-  <g transform="translate(1090,150)">
-    <circle cx="0" cy="0" r="62" fill="#e9f5ea"/>
-    <rect x="-38" y="-26" width="76" height="52" rx="5" fill="#1f2328"/>
-    <path d="M-38,-22 L0,6 L38,-22" fill="none" stroke="#3e8e41" stroke-width="5" stroke-linejoin="round"/>
-    <text x="0" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Mail</text>
-    <text x="0" y="120" text-anchor="middle" font-size="15" fill="#57606a">finished video,</text>
-    <text x="0" y="140" text-anchor="middle" font-size="15" fill="#57606a">first frame = cover</text>
-  </g>
-
-  <!-- who does what -->
-  <path d="M60,330 L60,342 L395,342 L395,330" fill="none" stroke="#3e8e41" stroke-width="3"/>
-  <text x="227" y="372" text-anchor="middle" font-size="16" font-weight="700" fill="#3e8e41">Mom: record, plug in, wait for GOTOVO</text>
-  <path d="M455,330 L455,342 L1140,342 L1140,330" fill="none" stroke="#57606a" stroke-width="3"/>
-  <text x="797" y="372" text-anchor="middle" font-size="16" font-weight="700" fill="#57606a">Automatic: nobody in between, Jure only hears about problems</text>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker><marker id="grn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3e8e41"/></marker></defs>
+<rect width="1200" height="420" rx="18" fill="#ffffff"/>
+<circle cx="120" cy="190" r="62" fill="#e9f5ea"/>
+<circle cx="360" cy="190" r="62" fill="#e9f5ea"/>
+<circle cx="600" cy="190" r="62" fill="#e9f5ea"/>
+<circle cx="840" cy="190" r="62" fill="#e9f5ea"/>
+<circle cx="1080" cy="190" r="62" fill="#e9f5ea"/>
+<path d="M194,190 L286,190" stroke="#8c959f" stroke-width="3" fill="none" marker-end="url(#arr)"/>
+<path d="M434,190 L526,190" stroke="#8c959f" stroke-width="3" fill="none" stroke-dasharray="8 6" marker-end="url(#arr)"/>
+<path d="M674,190 L766,190" stroke="#8c959f" stroke-width="3" fill="none" stroke-dasharray="8 6" marker-end="url(#arr)"/>
+<path d="M914,190 L1006,190" stroke="#8c959f" stroke-width="3" fill="none" marker-end="url(#arr)"/>
+<rect x="103" y="150" width="34" height="80" rx="9" fill="#1f2328"/><circle cx="120" cy="166" r="11" fill="#3e8e41"/><circle cx="120" cy="166" r="5" fill="#1f2328"/><rect x="109" y="188" width="22" height="30" rx="3" fill="#57606a"/>
+<rect x="322" y="160" width="76" height="48" rx="5" fill="#1f2328"/><rect x="328" y="166" width="64" height="36" rx="2" fill="#3e8e41"/><path d="M312,212 h96 l-8,8 h-80 z" fill="#57606a"/><path d="M360,172 l10,12 h-6 v12 h-8 v-12 h-6 z" fill="#ffffff"/>
+<rect x="566" y="152" width="68" height="22" rx="4" fill="#1f2328"/><rect x="574" y="161" width="30" height="4" rx="2" fill="#57606a"/><circle cx="622" cy="163" r="4" fill="#3e8e41"/><rect x="566" y="179" width="68" height="22" rx="4" fill="#1f2328"/><rect x="574" y="188" width="30" height="4" rx="2" fill="#57606a"/><circle cx="622" cy="190" r="4" fill="#3e8e41"/><rect x="566" y="206" width="68" height="22" rx="4" fill="#1f2328"/><rect x="574" y="215" width="30" height="4" rx="2" fill="#57606a"/><circle cx="622" cy="217" r="4" fill="#3e8e41"/>
+<rect x="802" y="160" width="76" height="48" rx="5" fill="#1f2328"/><rect x="808" y="166" width="64" height="36" rx="2" fill="#3e8e41"/><path d="M792,212 h96 l-8,8 h-80 z" fill="#57606a"/><path d="M833,174 l18,10 l-18,10 z" fill="#ffffff"/>
+<path d="M1042,164 h28 l8,8 h40 v46 h-76 z" fill="#1f2328"/><path d="M1066,194 l10,10 l20,-20" stroke="#3e8e41" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M840,116 C840,62 600,62 600,116" stroke="#3e8e41" stroke-width="3" fill="none" marker-end="url(#grn)"/>
+<text x="720.0" y="64" text-anchor="middle" font-size="16" font-weight="700" fill="#3e8e41">nešto ne valja? zatraži izmjenu</text>
+<text x="120" y="286" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2328">Kamera</text>
+<text x="120" y="310" text-anchor="middle" font-size="15" font-weight="400" fill="#57606a">mama snimi video</text>
+<text x="360" y="286" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2328">Mamin laptop</text>
+<text x="360" y="310" text-anchor="middle" font-size="15" font-weight="400" fill="#57606a">program se sam otvori,</text>
+<text x="360" y="330" text-anchor="middle" font-size="15" font-weight="400" fill="#57606a">ona pritisne Pošalji</text>
+<text x="600" y="286" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2328">Server</text>
+<text x="600" y="310" text-anchor="middle" font-size="15" font-weight="400" fill="#57606a">Hermes montira,</text>
+<text x="600" y="330" text-anchor="middle" font-size="15" font-weight="400" fill="#57606a">sve se provjeri</text>
+<text x="840" y="286" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2328">Mamin laptop</text>
+<text x="840" y="310" text-anchor="middle" font-size="15" font-weight="400" fill="#57606a">zvuk: video je gotov,</text>
+<text x="840" y="330" text-anchor="middle" font-size="15" font-weight="400" fill="#57606a">mama ga pogleda</text>
+<text x="1080" y="286" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2328">Gotovi videi</text>
+<text x="1080" y="310" text-anchor="middle" font-size="15" font-weight="400" fill="#57606a">Preuzmi video,</text>
+<text x="1080" y="330" text-anchor="middle" font-size="15" font-weight="400" fill="#57606a">radne verzije se brišu</text>
+<text x="600" y="382" text-anchor="middle" font-size="16" font-weight="600" fill="#57606a">Između laptopa i servera ide samo zatvorena mreža (Tailscale). Video stigne i mailom. Jure čuje samo za ono što ne valja.</text>
 </svg>

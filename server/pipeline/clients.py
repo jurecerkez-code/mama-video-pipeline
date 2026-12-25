@@ -10,16 +10,21 @@ Where the exe comes from:
   match the download.
 - `mamactl client publish <exe> --version X`: by hand, for an immediate update.
 
+A new laptop: `mamactl device add mama-laptop` gives a six digit code, and one short line typed on that laptop swaps it for the
+program with a token of its own (`invite`, `installer`).
+
 Reports: every device posts its version, waiting packages, free disk and its last log lines; `mamactl devices`
 lists them and `mamactl maintenance` sends a Telegram when a device has been silent for 7 days.
 """
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import tempfile
 import urllib.request
@@ -33,8 +38,37 @@ SILENT_DAYS = 7
 MAX_REPORT_BYTES = 64_000
 
 
+INVITE_HOURS, INVITE_TRIES = 24, 10
+INSTALL_PS1 = Path(__file__).resolve().parents[2] / "client" / "install.ps1"
+
+
 def folder(data: Path) -> Path:
     return data / "client"
+
+
+def invite(con, name: str) -> str:
+    """A code short enough to type on the new laptop. It works for a day, only for this name, also twice (a broken download);
+    every use makes a new token and ends the one before."""
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    until = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=INVITE_HOURS)).isoformat(timespec="seconds")
+    con.execute("DELETE FROM invites WHERE name=? OR expires_at<?", (name, db.now()))
+    con.execute("INSERT INTO invites(code_hash, name, expires_at) VALUES(?,?,?)", (db.hash_token(code), name, until))
+    con.commit()
+    return code
+
+
+def installer(con, code: str, server: str) -> str:
+    """What the new laptop's PowerShell runs: client/install.ps1 of this very server with a fresh token, or one sentence."""
+    row = con.execute("SELECT name FROM invites WHERE code_hash=? AND expires_at>=?", (db.hash_token(code), db.now())).fetchone()
+    if row is None:
+        con.execute("UPDATE invites SET tries=tries+1")
+        con.execute("DELETE FROM invites WHERE tries>=?", (INVITE_TRIES,))
+        con.commit()
+        return 'Write-Host "Ovaj kod ne vrijedi. Na serveru napravi novi: mamactl device add mama-laptop"'
+    script = base64.b64encode(INSTALL_PS1.read_bytes()).decode()
+    return (f"$f = Join-Path $env:TEMP 'install-mama.ps1'\n[IO.File]::WriteAllBytes($f, [Convert]::FromBase64String('{script}'))\n"
+            f"try {{ powershell -NoProfile -ExecutionPolicy Bypass -File $f -Token '{db.add_device(con, row['name'])}' -Server '{server}' }}\n"
+            "finally { Remove-Item $f -ErrorAction SilentlyContinue }\n")
 
 
 def parse_version(v: str) -> tuple[int, ...]:
@@ -155,14 +189,18 @@ def sync(data: Path, token: str | None = None, opener=_get) -> dict | None:
 
 
 # ---------------------------------------------------------------- reports
-def store_report(con, device: str, report: dict) -> None:
-    clean = {k: report.get(k) for k in ("client_version", "pending", "free_gb", "windows", "update", "log_tail")}
+def store_report(con, device: str, report: dict) -> list[str]:
+    """Keep the laptop's report. Returns the problems it did not have the last time."""
+    before = next((d.get("problems") or [] for d in devices(con) if d["name"] == device), [])
+    clean = {k: report.get(k) for k in ("client_version", "pending", "problems", "raw_gb", "free_gb", "windows", "update", "log_tail")}
     text = json.dumps(clean, ensure_ascii=False)
     if len(text.encode("utf-8")) > MAX_REPORT_BYTES:
         clean["log_tail"] = (clean.get("log_tail") or [])[-20:]
         text = json.dumps(clean, ensure_ascii=False)[:MAX_REPORT_BYTES]
     con.execute("UPDATE devices SET last_report_at=?, last_report_json=? WHERE name=?", (db.now(), text, device))
     con.commit()
+    now = clean.get("problems")
+    return [str(x)[:200] for x in now if x not in before] if isinstance(now, list) else []
 
 
 def devices(con) -> list[dict]:
@@ -179,13 +217,15 @@ def devices(con) -> list[dict]:
 
 
 def silent(con, days: int = SILENT_DAYS, now: dt.datetime | None = None) -> list[dict]:
-    """Devices that reported once but not in the last `days` days (a device that never reported is new)."""
+    """Devices that have not reported in the last `days` days; one that never did counts from the day it was added, because a
+    laptop with a wrong token looks exactly like one that is switched off."""
     now = now or dt.datetime.now(dt.timezone.utc)
     out = []
     for d in devices(con):
-        if not d["reported_at"] or d["name"] == "selftest":
+        since = d["reported_at"] or d["created_at"]
+        if not since or d["name"] == "selftest":
             continue
-        age = now - dt.datetime.fromisoformat(d["reported_at"])
+        age = now - dt.datetime.fromisoformat(since)
         if age > dt.timedelta(days=days):
             out.append({**d, "days": age.days})
     return out
