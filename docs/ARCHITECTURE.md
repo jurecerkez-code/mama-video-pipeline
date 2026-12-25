@@ -74,7 +74,7 @@ FastAPI on the server's Tailscale address, port 8787. Every request except `/v1/
 | `GET` | `/v1/videos/{job}/v/{n}/video`, `/cover`, `/download` | version n to watch (25 MB), its first frame, the full quality file |
 | `POST` | `/v1/videos/{job}/changes` | her changes, at most three rounds a day |
 | `POST` | `/v1/videos/{job}/restore`, `/keep` | an older version becomes the newest; she took it, the older ones go |
-| `GET` | `/review...` | Jure's page: player, versions, timeline, comments pinned to a second, "Pusti mami". Opened by the link in his mail (30 days) or `mamactl review-link` (once, 10 minutes) |
+| `GET` | `/review...` | Jure's page: player, versions, timeline, comments pinned to a second, "Pusti mami". A held video plays there too, with its reason and "Dobar je, pošalji mami" (`send.approve`). Opened by the link in his mail (30 days) or `mamactl review-link` (once, 10 minutes) |
 
 Errors: `401` unknown laptop, `409` another manifest under the same id, `422` a hash that differs (that file is sent again), `507` less than 5 GB free (the client keeps the clips and tries later).
 
@@ -108,10 +108,10 @@ One job at a time, because listening and rendering at once would need twice the 
 |---|---|---|
 | `prepare` | reads attached Word and text files, leaves out clips that cannot be read, turns a mirrored recording back (E21), joins the clips in recording order | 1 to 5 min |
 | `split` | a series package: which clips belong to which part (D26); every part becomes a job of its own | 2 min |
-| `analyze` | Whisper on the machine, with her words and Jure's known words as a glossary; places for graphics | 2 to 6 times the length |
+| `analyze` | Whisper on the machine, with her words and Jure's known words as a glossary; a second, small model puts every word where she says it and doubts what it does not hear (E43); places for graphics | 2 to 6 times the length |
 | `candidates` | frames where she smiles, for the cover | 1 min |
 | `hermes` | the session, section 6 | 5 to 45 min |
-| `render` | cuts, zoom, captions, name tag, graphics, booking card, music, in two qualities; then measures the lips and corrects them once | 10 to 60 min |
+| `render` | cuts, zoom, captions, name tag, graphics, booking card, music, in two qualities; then measures her voice against her lips, corrects it once, and the captions against her voice (E44) | 10 to 60 min |
 | gate, mail | sections 7 and 8 | 2 min |
 
 | State | Meaning | Who moves it on |
@@ -119,11 +119,11 @@ One job at a time, because listening and rendering at once would need twice the 
 | `received` to `render` | being made, or waiting its turn | worker |
 | `parts` | a series package that was divided; its parts are the videos | nobody |
 | `gate` | rendered; the model does not answer, asked again every 10 minutes for 12 hours | worker |
-| `needs_fix` | the gate refused once, one new Hermes session has the reasons | worker |
-| `rerender` | her changes that code makes exactly: title, captions, sound, removing a graphic or a picture | worker, no Hermes |
+| `needs_fix` | the gate refused once, one new Hermes session has the reasons. Not when only the captions run beside her voice: he cannot move them, so that is `held` at once | worker |
+| `rerender` | her changes that code makes exactly: title, captions, sound, removing a graphic or a picture. The voice and the picture that are there stay, with their cuts, and only the last mix is made again (E45) | worker, no Hermes |
 | `revise` | a change that needs judgement, from her or from the review page | worker, one Hermes session |
 | `checked` | passed, but the mail does not go: tried every 30 minutes for 48 hours | worker, then `mamactl resend` |
-| `held` | needs Jure, the reason is written | `mamactl retry` or `approve` |
+| `held` | needs Jure, the reason is written | the link in his mail: he sends it to mom or writes what is wrong; or `mamactl retry`, `approve` |
 | `failed` | a stage failed three times | `mamactl retry` |
 | `done` | finished | a change makes a new version |
 
@@ -208,8 +208,7 @@ The worker pings Healthchecks.io while the inbox really answers, so a dead serve
 
 ```
 mamactl check                   uses every part once and says what does not work
-mamactl jobs [--last 20]        jobs with their state
-mamactl status [<job>]          every job at a glance, or one with its files
+mamactl jobs [--last 20] [--json]   the newest jobs, one line each, in Jure's words; --json has the states as the code names them
 mamactl show <job>              why it stopped: state, reason, stages, the end of Hermes' log
 mamactl report [<job>]          how long each stage took
 mamactl retry <job> [--from S]  again, from the stage where it stopped
@@ -231,7 +230,7 @@ mamactl backup <zip>, mamactl restore <zip>   what a new server needs
 mamactl correction list|add|rule|drop         the notebook of corrections (D22)
 mamactl selftest [--send]       a real recording through the whole pipeline, result to Jure
 mamactl enqueue <folder>        a folder of clips as a job of Jure's, never to mom; `mamactl e2e <folder>` also waits for the end
-mamactl test-mail | test-telegram | test-llm
+mamactl test-mail [--to mom] | test-telegram | test-llm
 mamactl worker, mamactl dev     the two services by hand (dev is the inbox)
 mamactl run <job> --stage S, mamactl submit <job>   one stage, or the gate, by hand
 mamactl idle, mamactl notify "<text>"         used by update.sh

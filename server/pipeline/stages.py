@@ -37,7 +37,7 @@ BACKOFF_S = (60, 240)  # wait before the second and the third try; after that th
 # What each stage writes; `mamactl retry --from S` moves these aside for S and every later stage.
 OUTPUTS = {
     "prepare": ["src.mp4", "src.part.mp4", "task.md"],
-    "analyze": ["work/tr.json", "work/regions.json", "work/tr_src.json", "work/regions_src.json", "work/assemble.json", "work/sheet_start.png", "work/sheet_end.png", "work/graphics_hints.json"],
+    "analyze": ["work/tr.json", "work/regions.json", "work/tr_src.json", "work/regions_src.json", "work/assemble.json", "work/sheet_start.png", "work/sheet_end.png", "work/graphics_hints.json", "work/second.json"],
     "candidates": ["work/candidates.png"],
     "hermes": ["decision.json", "config.json", "out.mp4", "task.md", "work/gate_reasons.json",
                "work/first_frame.png", "work/preview.png"],
@@ -154,6 +154,19 @@ def _noises(job: Path, limit: int = 25) -> list[tuple[float, float]]:
     return sorted(sorted(out, key=lambda r: r[0] - r[1])[:limit])
 
 
+def _second_opinion(job: Path, limit: int = 30) -> list[str]:
+    """E43: the sentences with a word the second model does not hear, and what it hears there. Whisper wrote "Pogledajte na naš kanal"
+    over her list of ingredients and "izbjegao" for "ispekao"; the other one had "pirova krupica, pirov griz" and "ispekao"."""
+    try:
+        seen = json.loads((job / "work" / "second.json").read_text(encoding="utf-8"))
+        rows = [f"- {x['s']:.1f} to {x['e']:.1f} s: transcript \"{x['whisper']}\", second model \"{x['second'] or '(nothing)'}\"" for x in seen[:limit]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return ["", "## Doubtful sentences: a second model listened too", "",
+            "It writes letters only and guesses as well, but where the transcript is wrong it is usually closer. Nothing means that nobody "
+            "says that sentence. Seconds of src.mp4. Put every one of them right in `fixes`.", ""] + rows if rows else []
+
+
 def write_task(job: Path, reasons: str | None = None) -> Path:
     """task.md: the source of truth Hermes reads. Paths are absolute so the profile never guesses, and use
     forward slashes: Hermes' shell on Windows is Git Bash, which eats backslashes, and native tools accept C:/..."""
@@ -200,6 +213,8 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         lines += hints.task_lines(json.loads((job / "work" / "graphics_hints.json").read_text(encoding="utf-8")))
     except (OSError, ValueError):
         pass
+    if not versions.latest(job):       # in a revision only what was asked for changes; these he has answered before the first version
+        lines += _second_opinion(job)
     if noises := _noises(job):
         lines += ["", "## Loud places without a word (a cough, a clatter, somebody else, work in the kitchen)", "",
                   "Seconds of src.mp4. When her text asks for one to go, or it is not part of the video, put it into `drop`.", ""]
@@ -258,13 +273,17 @@ def read_first(kind: str, corrections: bool) -> list[str]:
 
 
 def docx_text(path: Path) -> str:
-    """The text of a .docx without python-docx: it is a zip and the prose is in word/document.xml."""
+    """The text of a .docx without python-docx: it is a zip and the prose is in word/document.xml. A line break and the next cell of
+    a table keep their distance, or Hermes reads "250 g heljde100 g oraha"; what she crossed out with tracked changes is not text."""
+    import html
     import re
     import zipfile
     with zipfile.ZipFile(path) as z:
         xml = z.read("word/document.xml").decode("utf-8", "ignore")
-    xml = re.sub(r"</w:p>", "\n", xml)
-    return re.sub(r"<[^>]+>", "", xml).strip()
+    xml = re.sub(r"<(w:delText|w:instrText|mc:Fallback)\b.*?</\1>", "", xml, flags=re.S)
+    xml = re.sub(r"</w:p>\s*</w:tc>|<w:tab\s*/>", "\t", xml)
+    xml = re.sub(r"</w:p>|</w:tr>|<w:(?:br|cr)\b[^>]*>", "\n", xml)
+    return html.unescape(re.sub(r"<[^>]+>", "", xml)).strip()
 
 
 def plain_text(raw: bytes) -> str:
@@ -650,8 +669,15 @@ def run_stage(name: str, job: Path, con=None) -> None:
         fn(job, con)
         return
     count_try(job, con, name)
-    db.time_stage(con, job.name, name, lambda _: fn(job, con))
+    db.time_stage(con, job.name, name, lambda _: (fn(job, con), on_disk()))
     db.settled(con, job.name)
+
+
+def on_disk() -> None:
+    """What this step wrote is really on the disk before the queue calls it done. Otherwise a power cut in the next half minute leaves
+    files of 0 bytes, the next step reads them, fails three times, and the video waits for Jure (db.put, 25 Dec 2026)."""
+    if hasattr(os, "sync"):
+        os.sync()
 
 
 class GaveUp(RuntimeError):
@@ -762,7 +788,7 @@ def e2e(data: Path, con, folder: Path, *, kind: str = "single", scripts: list[st
 def open_job(data: Path, job_id: str) -> Path:
     job = data / "jobs" / job_id
     if not (job / "package" / "manifest.json").exists():
-        raise SystemExit(f"no package in {job}")
+        raise SystemExit(f"nema posla {job_id}. Popis: mamactl jobs")
     (job / "work").mkdir(exist_ok=True)
     return job
 
@@ -827,6 +853,7 @@ def lips_corrected(job: Path) -> bool:
 
 
 def measure(job: Path) -> None:
+    (job / "work" / "sync.json").unlink(missing_ok=True)      # the numbers of an earlier render say nothing about this one
     for extra in (("sheets", "out.mp4"), ("sync", "config.json"), ("cuts", "config.json")):
         try:
             run_editor(job, *extra, log=job / "work" / "render.log", timeout=1800)
@@ -1122,6 +1149,15 @@ def work_on(job: Path, con) -> None:
 NOTICES_EVERY_S = 300
 
 
+def hermes_key() -> None:
+    """Hermes has its own copy of the Nebius key: a new one from the settings reaches it here."""
+    if os.environ.get("MAMA_HERMES"):       # a stand-in of a test has none, and the real one next to it keeps its own
+        return
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "profile.py"), "--key"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    if r.returncode or r.stdout.strip():
+        print((r.stdout + r.stderr).strip()[-500:], flush=True)
+
+
 def worker(data: Path, con, once: bool = False, every: float = 5) -> None:
     """Advance every job that is not finished yet, one at a time. --once is one pass, used by tests and by hand."""
     import threading
@@ -1136,6 +1172,7 @@ def worker(data: Path, con, once: bool = False, every: float = 5) -> None:
         raise SystemExit(1)   # systemd tries again in 10 s; the lock is free as soon as the other one ends
     BEAT[0] = time.monotonic()
     if not once:
+        hermes_key()
         threading.Thread(target=_pinger, name="healthcheck", daemon=True).start()
     seen, notices = set(), 0.0
     while True:

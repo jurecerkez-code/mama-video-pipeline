@@ -1,6 +1,6 @@
 """mamactl (ARCHITECTURE section 12). Run: python server/mamactl.py <command>.
 
-`mamactl --help` lists everything. What Jure needs by hand: status, show, retry, release, mode, delete, health."""
+`mamactl --help` lists everything. What Jure needs by hand: check, jobs, show, retry, release, mode, delete."""
 from __future__ import annotations
 
 import argparse
@@ -21,6 +21,7 @@ sys.path[:] = [p for p in sys.path if not ("hermes" in p.lower() and "site-packa
 
 from pipeline import config, db  # noqa: E402
 
+FIRST_MAIL = ("Ovdje će ti stizati videi", "Bok mama, ovo je samo proba. S ove adrese će ti stizati gotovi videi.\n")      # docs/UX_COPY_HR.md
 
 
 def tell(cfg: dict, text: str) -> bool:
@@ -73,13 +74,12 @@ def main(argv: list[str] | None = None) -> None:
     cl.add_argument("action", choices=["publish", "sync", "status"])
     cl.add_argument("exe", nargs="?", type=Path, help="publish: the MamaUploader.exe to publish")
     cl.add_argument("--version", default="", help="publish: its version, as in client/mama_uploader/__init__.py")
-    j = sub.add_parser("jobs", help="list jobs")
+    j = sub.add_parser("jobs", help="the newest jobs, one line each: when, which, what is happening, title or reason")
     j.add_argument("--last", type=int, default=20)
+    j.add_argument("--json", action="store_true", help="one JSON object a line, with the states as the code names them")
     r = sub.add_parser("run", help="run one stage of a job (prepare, analyze, candidates, hermes)")
     r.add_argument("job")
     r.add_argument("--stage", choices=["prepare", "analyze", "candidates", "hermes", "render"])
-    s = sub.add_parser("status", help="one job: state and the files it has; without a job: every job at a glance")
-    s.add_argument("job", nargs="?")
     w = sub.add_parser("worker", help="advance every received job as far as it can go (Block 3.1)")
     w.add_argument("--once", action="store_true", help="one pass and exit instead of looping")
     sb = sub.add_parser("submit", help="run the gate on a job and mail the video (Block 3.2)")
@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> None:
     hd.add_argument("job")
     hd.add_argument("reason")
     tm = sub.add_parser("test-mail", help="send one plain mail so an app password can be checked before a real job")
-    tm.add_argument("--to", default="")
+    tm.add_argument("--to", default="", help="jure (the default), mom, or an address")
     tm.add_argument("--attach", type=Path, help="also attach this mp4, to prove the largest video goes through (FACTS M2)")
     rp = sub.add_parser("report", help="per stage timings for one job or for all jobs")
     rp.add_argument("job", nargs="?")
@@ -156,10 +156,13 @@ def main(argv: list[str] | None = None) -> None:
     data = config.data_dir(cfg)
     if args.cmd == "test-mail":
         from pipeline import gate
-        to = args.to or cfg.get("MAIL_JURE") or cfg.get("MAIL_MOM")
+        to = {"mom": cfg.get("MAIL_MOM"), "jure": cfg.get("MAIL_JURE")}.get(args.to, args.to or cfg.get("MAIL_JURE") or cfg.get("MAIL_MOM"))
+        if not to:
+            print("test-mail nije poslan: u postavkama nema te adrese (MAIL_MOM ili MAIL_JURE)")
+            raise SystemExit(2)
+        what = FIRST_MAIL if args.to == "mom" else ("mama-pipeline: probni mail", "Ovo je probni mail iz mama-pipeline.\n")
         try:
-            who = gate.send_message(cfg, "mama-pipeline: probni mail", "Ovo je probni mail iz mama-pipeline.\n", to,
-                                    attachment=args.attach)
+            who = gate.send_message(cfg, *what, to, attachment=args.attach)
         except (RuntimeError, OSError) as exc:   # OSError covers every smtplib error and a refused connection
             print(f"test-mail nije poslan: {type(exc).__name__}: {exc}")
             raise SystemExit(2)
@@ -252,7 +255,7 @@ def main(argv: list[str] | None = None) -> None:
                 with tempfile.TemporaryDirectory() as tmp:
                     z = housekeeping.backup(data, Path(tmp) / f"mama-server-{dt.date.today()}.zip")
                     gate.send_message(cfg, f"mama-pipeline: kopija servera {dt.date.today():%d.%m.%Y.}",
-                                      "Ako se server pokvari, na novom ju vrati s: mamactl restore OVA_DATOTEKA.zip\n", cfg.get("MAIL_JURE", ""), attachment=z)
+                                      "Ako se server pokvari: spremi ovaj privitak u Preuzimanja na svom laptopu i postavi novi server. Dvoklik ga sam nađe i vrati.\n", cfg.get("MAIL_JURE", ""), attachment=z)
             except (RuntimeError, OSError) as exc:
                 print(f"kopija nije poslana: {exc}")
             raise SystemExit(0 if sent else 2)
@@ -297,12 +300,13 @@ def main(argv: list[str] | None = None) -> None:
         print("poslano" if tell(cfg, args.text) else "nije poslano")
         return
     if args.cmd == "release":
-        from pipeline import stages, versions
+        from pipeline import send, stages
         job = stages.open_job(data, args.job)
-        if not versions.latest(job):
-            raise SystemExit(f"{job.name}: još nema gotove verzije")
-        versions.release(job)
-        print(f"{job.name}: mama ga sad vidi u Mojim videima")
+        try:
+            n = send.release(job, con)
+        except ValueError as exc:
+            raise SystemExit(f"{job.name}: {exc}")
+        print(f"{job.name}: mama sad u svom programu vidi verziju {n}")
         return
     if args.cmd == "mode":
         if args.to:
@@ -336,29 +340,28 @@ def main(argv: list[str] | None = None) -> None:
         except series.CannotSplit as exc:
             raise SystemExit(str(exc))
         return
-    if args.cmd in ("resend", "approve"):
+    if args.cmd == "approve":
+        from pipeline import send, stages
+        job = stages.open_job(data, args.job)
+        try:
+            to = send.approve(job, con, cfg)
+        except ValueError as exc:
+            raise SystemExit(f"{job.name}: {exc}")
+        print(f"{job.name}: " + (f"poslano na {to}" if to else "mama ga vidi u aplikaciji, ali mail još nije otišao. Server ga šalje dalje sam"))
+        return
+    if args.cmd == "resend":
         from pipeline import gate, stages, versions
         from pipeline.notify import transition
         job = stages.open_job(data, args.job)
-        state = (db.get_job(con, job.name) or {}).get("state")
-        if args.cmd == "approve":
-            if state != "held" or not (job / "out.mp4").exists():
-                raise SystemExit(f"{job.name}: odobriti se može samo zadržan posao koji ima složen video (stanje: {state})")
-            versions.save(job, "Jure je odobrio zadržan video", by="jure")
-            versions.release(job)
-        elif not versions.latest(job):
+        n = versions.good(job)
+        if not n:
             raise SystemExit(f"{job.name}: još nema gotove verzije")
-        cur = json.loads((versions.root(job) / f"v{versions.latest(job)}" / "config.json").read_text(encoding="utf-8"))
-        mom = args.cmd == "approve" or args.to == "mom"
+        cur = json.loads((versions.root(job) / f"v{n}" / "config.json").read_text(encoding="utf-8"))
         try:
-            to = gate.mail(job, cur, cfg, con, to=(cfg.get("MAIL_MOM") if mom else "") or cfg.get("MAIL_JURE", ""))
+            to = gate.mail(job, cur, cfg, con, to=(cfg.get("MAIL_MOM") if args.to == "mom" else "") or cfg.get("MAIL_JURE", ""))
         except (RuntimeError, OSError) as exc:
-            if args.cmd == "approve":
-                transition(con, job.name, "checked", title=cur.get("title"), hold_reason=f"mail nije poslan: {exc}"[:500])
-                print(f"{job.name}: mama ga vidi u aplikaciji, ali mail nije poslan: {exc}")
-                return
             raise SystemExit(f"mail nije poslan: {exc}")
-        if state in ("held", "checked"):
+        if (db.get_job(con, job.name) or {}).get("state") == "checked":
             transition(con, job.name, "done", title=cur.get("title"), hold_reason=None)
         print(f"{job.name}: poslano na {to}")
         return
@@ -367,7 +370,7 @@ def main(argv: list[str] | None = None) -> None:
         job = stages.open_job(data, args.job)
         for n in versions.numbers(job):
             m = versions.meta(job, n)
-            print(f"v{n}  {m.get('created', '')[:16]}  {m.get('duration') or '?'} s  {m.get('note', '')}")
+            print(f"v{n}  {db.local(m.get('created'))}  {m.get('duration') or '?'} s  {m.get('note', '')}" + ("  (zadržana, mama ju ne vidi)" if m.get("held") else ""))
         for c in review.open_items(job):
             print(f"  otvoreno: v{c['version']} {review.clock(c['t'])} {c['text']}")
         print(f"  stranica: {review_base(cfg)}/review/{job.name}")
@@ -399,9 +402,9 @@ def main(argv: list[str] | None = None) -> None:
         quiet = {d["name"] for d in clients.silent(con)}
         for d in clients.devices(con):
             if not d["reported_at"]:
-                print(f"{d['name']:16} nikad se nije javio (dodan {(d['created_at'] or '')[:16]})")
+                print(f"{d['name']:16} još se nije javio (dodan {db.local(d['created_at'])})")
                 continue
-            line = (f"{d['name']:16} javio se {d['reported_at'][:16]}  verzija {d.get('client_version') or '?'}"
+            line = (f"{d['name']:16} javio se {db.local(d['reported_at'])}  verzija {d.get('client_version') or '?'}"
                     f"  čeka {d.get('pending', '?')}  slobodno {d.get('free_gb', '?')} GB  njezine snimke {d.get('raw_gb', '?')} GB")
             if d.get("update"):
                 line += f"  update: {d['update']}"
@@ -434,34 +437,45 @@ def main(argv: list[str] | None = None) -> None:
             cur = clients.latest(data)
             print(json.dumps(cur, ensure_ascii=False, indent=1) if cur else "nijedna verzija nije objavljena")
     elif args.cmd == "jobs":
-        for jrow in db.jobs(con, args.last):
-            print(json.dumps(jrow, ensure_ascii=False))
+        from pipeline.notify import WORDS
+        rows = db.jobs(con, args.last)
+        for r in rows:
+            if args.json:
+                print(json.dumps(r, ensure_ascii=False))
+                continue
+            note = r["hold_reason"] if r["state"] in ("held", "failed", "checked") else r["title"]
+            print(f"{db.local(r['created_at'])}  {r['id']:28}  {WORDS.get(r['state'], r['state']):26}  {(note or '')[:90]}".rstrip())
+        if not rows and not args.json:
+            print("još nema poslova")
     elif args.cmd == "show":
         from pipeline import stages
         job = stages.open_job(data, args.job)
         row = db.get_job(con, job.name) or {}
-        print(f"posao {job.name}\n  stanje: {row.get('state')}  pokušaji: {row.get('attempts') or 0}")
+        from pipeline.notify import WORDS
+        tries = f", pokušaj {row['attempts']}" if (row.get("attempts") or 0) > 1 else ""
+        print(f"posao {job.name}, stigao {db.local(row.get('created_at'))}\n  stanje: {WORDS.get(row.get('state'), row.get('state'))}{tries}")
         if row.get("title"):
             print(f"  naslov: {row['title']}")
         if row.get("hold_reason"):
             print(f"  razlog: {row['hold_reason']}")
         for r in db.stage_history(con, job.name):
-            print(f"  {r['stage']:10} {r['duration_ms'] / 60000:6.1f} min  {'ok' if r['ok'] else 'PAO'}  {r.get('error') or ''}"[:200])
+            print(f"  {r['stage']:10} {r['duration_ms'] / 60000:6.1f} min  {'u redu' if r['ok'] else 'NIJE USPJELO'}  {r.get('error') or ''}"[:200])
         reasons = job / "work" / "gate_reasons.json"
         if reasons.exists():
-            print("  gate:", "; ".join(json.loads(reasons.read_text(encoding="utf-8"))) or "prošao")
+            print("  provjera:", "; ".join(json.loads(reasons.read_text(encoding="utf-8"))) or "prošla")
         log = job / "work" / "hermes.log"
         if log.exists():
-            print("  kraj hermes.log:")
+            print("  što je Hermes zadnje napisao:")
             for line in log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:]:
                 print("    " + line)
         from pipeline import series
         if series.is_package(job):
             for c in series.children(con, job.name):
-                print(f"  dio {c['video_index']}: {c['id']}  {c['state']}  {c.get('title') or ''}")
+                print(f"  dio {c['video_index']}: {c['id']}  {WORDS.get(c['state'], c['state'])}  {c.get('title') or ''}")
             if (job / "work" / "clips.json").exists() and (job / "work" / "tr.json").exists():
                 print("  " + series.found(series.clips_said(job)).replace("; ", "\n  "))
-        print(f"  dalje: mamactl retry {job.name} [--from prepare|analyze|candidates|hermes]")
+        if row.get("state") in ("held", "failed"):
+            print(f"  ponovno: mamactl retry {job.name}")
     elif args.cmd == "retry":
         from pipeline import stages
         job = stages.open_job(data, args.job)
@@ -478,32 +492,8 @@ def main(argv: list[str] | None = None) -> None:
         from pipeline import stages
         stages.enqueue(data, con, Path(args.folder), kind=args.kind, name=args.name,
                        scripts=args.script, move=args.move, parts=args.parts)
-    elif args.cmd in ("run", "status", "worker"):
+    elif args.cmd in ("run", "worker"):
         from pipeline import stages
-        if args.cmd == "status":
-            if not args.job:
-                rows = con.execute("SELECT id, state, mode, title, hold_reason, created_at FROM jobs "
-                                   "ORDER BY created_at DESC").fetchall()
-                if not rows:
-                    print("nema poslova")
-                    return
-                print(f"{'posao':26} {'stanje':11} {'video':3} {'cover':5} {'odluka':6} {'gotovo':6}  naslov / razlog")
-                for r in rows:
-                    job = data / "jobs" / r["id"]
-                    mark = lambda rel: "da" if (job / rel).exists() else "ne"
-                    note = r["title"] or (r["hold_reason"] or "")[:60]
-                    print(f"{r['id'][:26]:26} {r['state'] or '':11} {mark('src.mp4'):3} {mark('work/first_frame.png'):5} "
-                          f"{mark('decision.json'):6} {mark('out.mp4'):6}  {note}")
-                return
-            job = stages.open_job(data, args.job)
-            row = db.get_job(con, job.name) or {}
-            print(f"job {job.name}  state {row.get('state')}")
-            for rel in ("src.mp4", "task.md", "decision.json", "config.json", "out.mp4",
-                        "work/tr.json", "work/regions.json", "work/candidates.png",
-                        "work/first_frame.png", "work/preview.png"):
-                p = job / rel
-                print(f"  {'yes' if p.exists() else 'no ':3} {rel}" + (f"  {p.stat().st_size / 1e6:.1f} MB" if p.exists() and p.is_file() else ""))
-            return
         if args.cmd == "run":
             job = stages.open_job(data, args.job)
             stages.run_stage(args.stage or "prepare", job, con)

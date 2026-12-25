@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 OK, BAD, NOTE = "[OK]", "[!!]", "[--]"          # [--]: works without it, but Jure should know
+AGAIN = "na svom Windows laptopu ponovi dvoklik na tools\\novi_server.cmd, on to donese"
 
 
 def machine(data: Path) -> tuple[str, str]:
@@ -37,16 +38,22 @@ def machine(data: Path) -> tuple[str, str]:
 def network(env: dict) -> tuple[str, str]:
     from . import housekeeping, review
     if env.get("INBOX_BIND", "127.0.0.1") == "127.0.0.1":
-        return BAD, "Tailscale nije u postavkama, mamin laptop ne može doći do servera. Pokreni: sudo server/deploy/secrets.sh"
+        return BAD, f"Tailscale nije u postavkama, mamin laptop ne može doći do servera; {housekeeping.REPAIR}"
     if s := housekeeping.key_expiry():
         return NOTE, s.removeprefix("UPOZORENJE: ")
+    if env["INBOX_BIND"] in review.base(env):
+        return NOTE, (f"Tailscale, ali server nema ime, samo broj ({review.base(env)}). U Tailscale konzoli pod DNS uključi MagicDNS, pa {housekeeping.REPAIR}. "
+                      "S imenom mamin laptop nađe i novi server ako se ovaj pokvari")
+    if (name := review.base(env).split("//")[1].split(".")[0]) != "video-server":
+        return NOTE, (f"Tailscale zove ovaj server {name}, jer u konzoli stoji još jedan video-server. Obriši onaj stari, ovom kroz tri točkice promijeni ime u "
+                      f"video-server, pa {housekeeping.REPAIR}")
     return OK, f"Tailscale, adresa za mamin program: {review.base(env)}"
 
 
 def mail(env: dict) -> tuple[str, str]:
     from . import gate
     if not env.get("MAIL_JURE"):
-        return BAD, "MAIL_JURE nije upisan, nema kome javiti"
+        return BAD, "MAIL_JURE nije upisan, nema kome javiti: sudo nano /etc/mama-pipeline/.env"
     try:
         gate.send_message(env, "mama-pipeline: server je spojen", "Ovaj mail je poslao novi server. Ako ga čitaš, slanje videa mailom radi.\n", env["MAIL_JURE"])
     except smtplib.SMTPAuthenticationError:
@@ -67,7 +74,7 @@ def telegram(env: dict) -> tuple[str, str]:
 def alarm(env: dict) -> tuple[str, str]:
     if env.get("HEALTHCHECK_URL"):
         return OK, "Alarm za ugašen server (healthchecks.io) je upisan"
-    return NOTE, "HEALTHCHECK_URL je prazan: ako se cijeli server ugasi, nitko ti ne javi"
+    return NOTE, "HEALTHCHECK_URL je prazan: ako se cijeli server ugasi, nitko ti ne javi (POSTAVLJANJE.md, dio 1 d)"
 
 
 def model(env: dict) -> tuple[str, str]:
@@ -82,11 +89,12 @@ def model(env: dict) -> tuple[str, str]:
 
 def hermes(env: dict) -> tuple[str, str]:
     """The same way the worker starts it, with a question that costs nothing."""
-    from . import stages
+    from . import housekeeping, stages
     local = Path.home() / ".local" / "bin" / "hermes"
     exe = os.environ.get("MAMA_HERMES") or shutil.which("hermes") or (str(local) if local.exists() else "")
     if not exe:
-        return BAD, "Hermes nije instaliran, video se ne može montirati"
+        return BAD, f"Hermes nije instaliran, video se ne može montirati; {housekeeping.REPAIR}"
+    stages.hermes_key()
     with tempfile.TemporaryDirectory() as tmp:
         q = Path(tmp) / "pitanje.md"
         q.write_text("Answer with the single word RADI. Use no tools.\n", encoding="utf-8")
@@ -101,7 +109,7 @@ def hearing(env: dict) -> tuple[str, str]:
     from . import stages
     name = env.get("WHISPER_MODEL") or "large-v3"
     if Path(name).is_dir():
-        return (OK, "Hrvatski model za slušanje je na serveru") if (Path(name) / "model.bin").is_file() else (BAD, f"U mapi {name} nema modela za slušanje")
+        return (OK, "Hrvatski model za slušanje je na serveru") if (Path(name) / "model.bin").is_file() else (BAD, f"U mapi {name} nema modela za slušanje; {AGAIN}")
     code = f"from faster_whisper.utils import download_model; download_model({name!r}, local_files_only=True); print('ok')"
     r = subprocess.run([stages.editor_python(), "-c", code], capture_output=True, text=True, timeout=120)
     if "ok" not in r.stdout:
@@ -111,7 +119,7 @@ def hearing(env: dict) -> tuple[str, str]:
 
 def music(env: dict) -> tuple[str, str]:
     p = env.get("MAMA_MUSIC") or ""
-    return (OK, "Glazba je na serveru") if p and Path(p).is_file() else (BAD, "Glazbe nema, video bi dobio umjetnu koju ne želiš")
+    return (OK, "Glazba je na serveru") if p and Path(p).is_file() else (BAD, f"Glazbe nema, video bi dobio umjetnu koju ne želiš; {AGAIN}")
 
 
 def extras(env: dict) -> tuple[str, str]:
@@ -121,12 +129,13 @@ def extras(env: dict) -> tuple[str, str]:
 
 
 def services() -> tuple[str, str]:
+    from . import housekeeping
     if not shutil.which("systemctl"):
         return NOTE, "Ovo nije Linux server, servisi se ne provjeravaju"
     units = [("mama-inbox", "active"), ("mama-worker", "active")] + [(f"mama-{t}.timer", "enabled") for t in ("maintenance", "health", "update", "selftest")]
     bad = [u for u, want in units if subprocess.run(["systemctl", "is-active" if want == "active" else "is-enabled", u], capture_output=True, text=True).stdout.strip() != want]
     if bad:
-        return BAD, "Ne radi: " + ", ".join(bad) + ". Pokreni: sudo server/deploy/install.sh"
+        return BAD, "Ne radi: " + ", ".join(bad) + "; " + housekeeping.REPAIR
     return OK, "Primanje, montaža i noćni poslovi rade i pale se sami"
 
 
@@ -139,11 +148,11 @@ def battery() -> tuple[str, str] | None:
 
 
 def laptops(con) -> list[tuple[str, str]]:
-    from . import clients
+    from . import clients, db
     known = [d for d in clients.devices(con) if d["name"] != "selftest"]
     if not known:
         return [(NOTE, "Mamin laptop još nije spojen. Sljedeći korak: mamactl device add mama-laptop")]
-    return [(OK, f"{d['name']}: program {d.get('client_version')}, javio se {d['reported_at'][:16].replace('T', ' ')} UTC") if d.get("reported_at")
+    return [(OK, f"{d['name']}: program {d.get('client_version')}, javio se {db.local(d['reported_at'])}") if d.get("reported_at")
             else (NOTE, f"{d['name']}: dodan, još se nije javio") for d in known]
 
 

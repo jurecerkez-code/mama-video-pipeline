@@ -1,11 +1,18 @@
 name: Server install
+# Two jobs: every part of a server on its own, with tests that hurt it (ubuntu-server), and the whole day of the installation the way
+# Jure does it (from-nothing). Every Monday too: a change outside (Ubuntu, Hermes, a package) is then found before somebody needs a server.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
   push:
     branches: [main]
-    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tools/**", ".github/**"]
+    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tools/**", "tests/e2e/**", ".github/**"]
   pull_request:
-    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tools/**", ".github/**"]
+    paths: ["server/**", "client/**", "contracts/**", "skills/**", "tools/**", "tests/e2e/**", ".github/**"]
+concurrency:
+  group: server-install-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   ubuntu-server:
     runs-on: ubuntu-24.04   # the server host's version; ubuntu-latest moved to 26.04
@@ -48,7 +55,7 @@ jobs:
       - name: Inbox health and queue
         run: |
           PYTHONPATH= python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8787/v1/health').read().decode())"
-          mamactl status
+          mamactl jobs
           mamactl test-mail --to test@example.com || test $? -eq 2
           test "$(systemctl is-active mama-inbox)" = active
           test "$(systemctl is-active mama-worker)" = active
@@ -124,8 +131,6 @@ jobs:
           printf 'server-v99.0.0\nserver-v99.0.0\n' | sudo tee /var/lib/mama-update/failed
           sudo bash server/deploy/update.sh --offline | grep "failed twice"
           test "$(git rev-parse HEAD)" = "$good" && git tag -d server-v99.0.0 && sudo rm /var/lib/mama-update/failed
-      - name: What setup.sh says about this machine (it changes nothing with --check)
-        run: MAMA_ROOT="$PWD" bash server/deploy/setup.sh --check
       - name: Settings copied from the Windows laptop keep the picture checks and the music
         run: |
           d="$RUNNER_TEMP/from-windows"; mkdir -p "$d/mama-whisper" "$d/mama-learned"; echo music > "$d/mama-music.mp3"
@@ -148,6 +153,95 @@ jobs:
       - name: Service logs when something failed
         if: failure()
         run: sudo journalctl -u mama-inbox -u mama-worker -n 80 --no-pager || true
+
+  # What Jure's double click brings lies in the home folder, and setup.sh makes the server of it: the real installers of Hermes and of
+  # everything else, all services, the check that really uses every part. Stand ins (tests/e2e): the login to Tailscale, Gmail, Nebius.
+  from-nothing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      MAMA_KEEP_CODE: 1       # this pull request, not the newest tag
+      MAMA_NEED_GB: 8         # the machines of GitHub have a small disk; the 3 GB of the speech model stay out of this
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: An empty computer says what comes next, and does not start without the settings
+        run: |
+          cp server/deploy/setup.sh ~/mama-setup.sh
+          git clone -q . ~/mama-video-pipeline
+          bash ~/mama-video-pipeline/server/deploy/setup.sh --check | tee said.txt
+          grep -q "novi_server.cmd. Kad pita za korisnika i adresu, upiši: $USER@[0-9]" said.txt
+          if bash ~/mama-setup.sh > said.txt 2>&1; then exit 1; fi
+          cat said.txt; grep -q "Postavke još nisu na ovom računalu" said.txt
+      - name: What the double click sends, and the three companies
+        run: |
+          sudo install -m 0755 tests/e2e/stand_ins/tailscale /usr/bin/tailscale
+          nohup python3 tests/e2e/world.py "$RUNNER_TEMP/world" > world.log 2>&1 &
+          for _ in $(seq 20); do grep -q ready world.log && break; sleep 1; done
+          sudo cp "$RUNNER_TEMP/world/mail.crt" /usr/local/share/ca-certificates/mama-mail.crt && sudo update-ca-certificates > /dev/null
+          printf '%s\r\n' SMTP_HOST=localhost SMTP_PORT=2525 SMTP_USER=jure@example.com 'SMTP_APP_PASSWORD=abcd efgh ijkl mnop' MAIL_JURE=jure@example.com \
+            MAIL_MOM=mama@example.com NEBIUS_BASE_URL=http://127.0.0.1:9999/v1/ NEBIUS_API_KEY=test-key 'LLM_TEXT_MODEL=deepseek-ai/DeepSeek-V4.1-Flash-1017   # note' \
+            LLM_VISION_MODEL=deepseek-ai/DeepSeek-V4.1-Flash-1017 'WHISPER_MODEL=C:\Users\jure\models\hr' 'MAMA_MUSIC=C:\Users\jure\leva.mp3' > ~/mama.env
+          echo glazba > ~/mama-music.mp3; mkdir ~/mama-whisper ~/mama-learned; echo model > ~/mama-whisper/model.bin; echo psilijum > ~/mama-learned/known_words.txt
+          python3 - <<'PY'        # and the Sunday mail of the server that this one replaces: it knows mom's laptop
+          import sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, "server")
+          from pipeline import db, housekeeping
+          old = Path(tempfile.mkdtemp())
+          (Path.home() / "token.txt").write_text(db.add_device(db.connect(old), "mama-laptop"))
+          housekeeping.backup(old, Path.home() / "mama-server.zip")
+          PY
+      - name: The internet breaks in the middle, and it says where it stands and what to do
+        run: |
+          mkdir broken && printf '#!/bin/sh\necho "curl: (6) Could not resolve host" >&2; exit 6\n' > broken/curl && chmod +x broken/curl
+          if PATH="$PWD/broken:$PATH" bash ~/mama-setup.sh > said.txt 2>&1; then exit 1; fi
+          tail -5 said.txt; grep -q 'Stalo je na koraku "5/7' said.txt; grep -q "nastavlja gdje je stalo" said.txt
+      - name: The same again goes on, to a server that is ready
+        run: |
+          bash ~/mama-setup.sh & first=$!
+          sleep 5
+          if bash ~/mama-video-pipeline/server/deploy/setup.sh > said.txt 2>&1; then echo "two at once" >&2; exit 1; fi
+          grep -q "Postavljanje već radi" said.txt
+          wait $first
+      - name: Everything it promised is there
+        run: |
+          grep -q "Ovaj server je spreman i pali se sam" ~/mama-setup.log
+          grep "mama-pipeline: server je spojen" world.log
+          test ! -e ~/mama.env && test ! -e ~/mama-whisper && test "$(cat /data/known_words.txt)" = psilijum
+          test ! -d ~/.cache/huggingface/hub/models--Systran--faster-whisper-large-v3       # not 3 GB that nobody asks for
+          test -s ~/.cache/mama-align/model.bin && grep "titlovi točno na glasu rade" ~/mama-setup.log       # 1.3 GB from its authors, kept as 320 MB
+          ~/.local/bin/hermes config get model.provider
+          curl -fsS http://video-server.tail-test.ts.net:8787/v1/health
+          curl -fsS -H "Authorization: Bearer $(cat ~/token.txt)" http://video-server.tail-test.ts.net:8787/v1/videos       # no new line to type on her laptop
+          test ! -e ~/mama-server.zip
+          mamactl device add mama-laptop
+      - name: Typed with sudo it is still the same command, and leaves nothing the worker may not delete
+        run: |
+          sudo mamactl mode auto; sudo mamactl mode shadow
+          sudo mamactl check > said.txt || true
+          cat said.txt; grep -q "OK. Hermes" said.txt
+          test -z "$(find /data ! -user "$USER" | tee /dev/stderr)"
+      - name: A key he renewed on the server stays when the next double click brings the old one, and Hermes gets it
+        run: |
+          sudo sed -i 's/^NEBIUS_API_KEY=.*/NEBIUS_API_KEY=novi-kljuc/' /etc/mama-pipeline/.env
+          echo NEBIUS_API_KEY=test-key > ~/mama.env && touch -d "3 days ago" ~/mama.env
+          sudo bash ~/mama-video-pipeline/server/deploy/secrets.sh --from ~/mama.env | grep "ostaje: NEBIUS_API_KEY"
+          sudo grep -qx NEBIUS_API_KEY=novi-kljuc /etc/mama-pipeline/.env && sudo grep -qx HEALTHCHECK_URL= /etc/mama-pipeline/.env
+          sudo systemctl restart mama-worker
+          for _ in $(seq 20); do grep -qx NEBIUS_API_KEY=novi-kljuc ~/.hermes/profiles/mama/.env ~/.hermes/.env && break; sleep 1; done
+          grep -x NEBIUS_API_KEY=novi-kljuc ~/.hermes/profiles/mama/.env && grep -x NEBIUS_API_KEY=novi-kljuc ~/.hermes/.env
+          echo NEBIUS_API_KEY=test-key > ~/mama.env && sudo bash ~/mama-video-pipeline/server/deploy/secrets.sh --from ~/mama.env
+          sudo grep -qx NEBIUS_API_KEY=test-key /etc/mama-pipeline/.env          # changed on his laptop later: now that one
+      - name: Once more, the way it repairs a server
+        run: |
+          sudo rm -rf ~/mama-video-pipeline/server/graphics/node_modules && sudo systemctl disable --now mama-worker
+          mamactl check > said.txt || true
+          grep "NE RADE: grafike.*setup.sh" said.txt; grep "Ne radi: mama-worker.*setup.sh" said.txt
+          bash ~/mama-video-pipeline/server/deploy/setup.sh
+      - name: What happened, when it did not work
+        if: failure()
+        run: tail -80 ~/mama-setup.log; tail -40 world.log; cat said.txt; sudo journalctl -u mama-inbox -u mama-worker -n 60 --no-pager
 
   # What Jure merged and what just installed itself on a fresh Ubuntu becomes the version the server takes tonight
   # (server/deploy/update.sh: newest server-v* tag, self test, back by itself when it fails). Without this nobody ever made

@@ -91,7 +91,7 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
 
     def shown(job: Path, row: dict | None) -> int:
         """The newest version she may see: none before Jure released it in shadow mode (D24)."""
-        return versions.latest(job) if versions.for_mom(job, (row or {}).get("mode")) else 0
+        return versions.good(job) if versions.for_mom(job, (row or {}).get("mode")) else 0
 
     def meta(job: Path, n: int) -> dict:
         try:
@@ -131,7 +131,8 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
         last = shown(job, row)
         if not last:
             raise HTTPException(404, "video još nije gotov")
-        if n not in versions.numbers(job):
+        hers = [k for k in versions.numbers(job) if not meta(job, k).get("held")]
+        if n not in hers:
             n = last
         mine = [c for c in review.comments(job) if c.get("by") == "mama"]
 
@@ -140,7 +141,7 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
             made = [c.get("line") or c.get("text", "") for c in mine if c.get("into") == k]
             return "; ".join(made) if made else meta(job, k).get("note", "")
 
-        vs = [{"n": k, "note": note(k), "created": meta(job, k).get("created", "")} for k in versions.numbers(job)]
+        vs = [{"n": k, "note": note(k), "created": meta(job, k).get("created", "")} for k in hers]
         return {"id": job_id, **about(job, cfg_of(job, last)), "title": cfg_of(job, last).get("title", ""), "status": status(row.get("state")),
                 "versions": vs, "map": timeline.zones(job, n), "shown": n, "changes": mine,
                 "can_change": row.get("state") in review.REVISABLE and (job / "src.mp4").exists(),
@@ -204,7 +205,7 @@ def mount(app: FastAPI, con, data: Path, device: Callable[[str | None], str]) ->
         n = number(b)
         if (db.get_job(con, job_id) or {}).get("state") not in review.REVISABLE:
             return {"deleted": []}
-        if n == versions.latest(job):        # her yes also covers the words Hermes confirmed in it
+        if n == versions.good(job):        # her yes also covers the words Hermes confirmed in it
             versions.take(job, n)
             try:
                 words.learn(data, json.loads((versions.root(job) / f"v{n}" / "decision.json").read_text(encoding="utf-8"))

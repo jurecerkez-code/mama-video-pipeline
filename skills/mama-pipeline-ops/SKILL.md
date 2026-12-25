@@ -12,13 +12,15 @@ Reply to Jure in Croatian, short, in everyday words, no dashes, no filler.
 ## Look (run without asking)
 ```
 mamactl check                  # uses every part once: model, Hermes, mail, graphics, services. Mails Jure a test line
-mamactl jobs --last 20
+mamactl jobs --last 20         # one line a video, in his words; --json for the states as below
 mamactl show <job>             # why it stopped
 mamactl devices                # her laptop: last report, what waits there, free disk
 mamactl health                 # the weekly report, now
 mamactl maintenance            # what the night would delete; deletes nothing
 mamactl correction list        # what Jure and mom corrected, and what came of it
 ```
+
+`[!!]` in `mamactl check` names its own fix. What is missing on the server itself is repaired by one line, as often as one likes: `bash ~/mama-video-pipeline/server/deploy/setup.sh`. Jure types it in his own terminal, because it asks for his password; you read `~/mama-setup.log`.
 
 ## Change (say what will happen, wait for his yes)
 ```
@@ -35,7 +37,7 @@ Nothing goes to mom without Jure's explicit yes in this conversation.
 1. `mamactl jobs --last 5`: the newest job.
 2. No new job: the clips have not arrived. `mamactl devices` says when her laptop last reported and what waits there. The clips are safe on her laptop and go by themselves when both machines are on.
 3. Being made: say which step and that a video usually takes 40 to 90 minutes, one after the other.
-4. `held` or `failed`: `mamactl show <job>`, explain the reason in one sentence, propose one fix from `KAD_ZAPNE.md`.
+4. `held` (zadržan) or `failed` (nije uspio): `mamactl show <job>`, explain the reason in one sentence, propose one fix from `KAD_ZAPNE.md`. A held video he can watch and decide on himself: the link is in the mail he got, or `mamactl review-link`.
 5. `done`, but she does not see it: mode is `shadow` and Jure has not released it.
 
 ## The notebook of corrections: how the videos get better

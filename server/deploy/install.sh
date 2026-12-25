@@ -25,7 +25,9 @@ run_as() {
         sudo -u "$user" "$@"
     fi
 }
+now() { echo "   $(date +%H:%M)  $*"; }          # half an hour without a word looks like a computer that stands still
 export DEBIAN_FRONTEND=noninteractive
+now "programi iz Ubuntua"
 # Ubuntu's own updater may hold the lock (on the first day it does): wait up to 15 minutes for it
 for _ in $(seq 90); do apt-get update -qq && break; sleep 10; done
 apt-get install -y -qq -o DPkg::Lock::Timeout=900 python3 python3-venv ffmpeg git curl rsync smartmontools hunspell hunspell-hr
@@ -35,6 +37,7 @@ apt-get install -y -qq -o DPkg::Lock::Timeout=900 --no-install-recommends libnss
     echo "WARNING: browser libraries for the graphics are missing"
 "$PYTHON" --version
 ffmpeg -version | sed -n '1p'
+now "Python i montaža"
 if [[ ! -x "$VENV/bin/python" ]]; then
     run_as "$OWNER" "$PYTHON" -m venv "$VENV"
 fi
@@ -43,13 +46,24 @@ run_as "$OWNER" "$VENV/bin/python" -m pip install -q -r "$ROOT/server/requiremen
 run_as "$OWNER" "$VENV/bin/python" -m pip install -q --no-deps -r "$ROOT/server/editor/requirements-nodeps.txt" ||
     echo "WARNING: no text reader; a mirrored recording is not noticed by itself (E21)"
 OWNER_HOME="$(getent passwd "$OWNER" | cut -d: -f6)"
+now "grafike"
 run_as "$OWNER" env HOME="$OWNER_HOME" PYTHONPATH= "$VENV/bin/python" "$ROOT/server/graphics/gfx.py" install ||
     echo "WARNING: no graphics on this machine; videos go out without them (E22)"
 
-# One command for Jure and Hermes; no editing of shell profiles or secrets is needed.
+now "titlovi točno na glasu (prvi put skida 1,3 GB)"
+run_as "$OWNER" env HOME="$OWNER_HOME" PYTHONPATH= HF_HUB_DISABLE_PROGRESS_BARS=1 "$VENV/bin/python" "$ROOT/server/editor/word_times.py" fetch ||
+    echo "WARNING: no exact times of her words; the captions may run a little ahead of her voice (E43)"
+
+# Hermes lives in the home of the user the worker runs as; systemd does not know ~/.local/bin by itself.
+RUN_PATH="$OWNER_HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+# One command for Jure and Hermes; no editing of shell profiles or secrets is needed. Typed with sudo it still runs as $OWNER: as root
+# it did not find Hermes, and left files among the videos that the worker may not delete.
 cat > /usr/local/bin/mamactl <<EOF
 #!/usr/bin/env bash
-exec "$VENV/bin/python" "$ROOT/server/mamactl.py" "\$@"
+run=("$VENV/bin/python" "$ROOT/server/mamactl.py" "\$@")
+if [[ \$EUID -eq 0 && "$OWNER" != root ]]; then exec runuser -u "$OWNER" -- env HOME="$OWNER_HOME" PATH="$RUN_PATH" "\${run[@]}"; fi
+exec "\${run[@]}"
 EOF
 chmod 0755 /usr/local/bin/mamactl
 
@@ -63,8 +77,6 @@ if [[ -f /etc/mama-pipeline/.env ]]; then
     chmod 0640 /etc/mama-pipeline/.env
 fi
 
-# Hermes lives in the home of the user the worker runs as; systemd does not know ~/.local/bin by itself.
-RUN_PATH="$OWNER_HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 if run_as "$OWNER" env PATH="$RUN_PATH" bash -c 'command -v hermes' >/dev/null 2>&1; then
     run_as "$OWNER" env HOME="$OWNER_HOME" PATH="$RUN_PATH" PYTHONPATH= "$VENV/bin/python" "$ROOT/tools/profile.py"
     HERMES_STATE="ready, profile mama for $OWNER"
@@ -189,8 +201,14 @@ systemctl enable mama-inbox mama-worker
 # restart, not only start: after an update the running processes still hold the old code. A job in work continues.
 systemctl restart mama-inbox mama-worker
 systemctl enable --now mama-maintenance.timer mama-health.timer mama-update.timer mama-selftest.timer
+now "testovi, oko 2 minute"
 # Without the real settings: with them the tests wrote 17 Telegrams to Jure and asked the live model (24 Dec 2026)
-env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 MAMA_ENV=/nonexistent "$VENV/bin/python" -m pytest -q -p no:cacheprovider "$ROOT/tests"
+if ! env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 MAMA_ENV=/nonexistent "$VENV/bin/python" -m pytest -q -p no:cacheprovider "$ROOT/tests"; then
+    # At night this sends the server back to the version before. In setup.sh there is no version before, and `mamactl check`, which
+    # really uses every part, says what works.
+    [[ -n "${MAMA_BY_HAND:-}" ]] || exit 1
+    echo "!! Neki testovi nisu prošli. Postavljanje ide dalje, a agentu pokaži ovaj dio zapisa."
+fi
 # A service is "activating" for a moment after start; wait for it, and show why when it does not come up.
 for svc in mama-inbox mama-worker; do
     for _ in $(seq 1 20); do

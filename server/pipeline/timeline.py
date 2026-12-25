@@ -3,11 +3,11 @@
 The editor already writes every time the screen needs: plan.json (where the hook ends, where the booking card
 starts, the length), captions.json (every word with its output time), graphics.json (which graphics were drawn and
 when, E22) and config.json (title, overlays). This module only reads them from versions/vN/ and turns them into
-zones in output seconds, so the screen offers "Naslov" only while the title is on screen, "Grafika" only while a
-graphic is, and the sentence she is saying when she pauses, instead of every button everywhere.
+zones in output seconds, so the screen offers "Grafika" only while a graphic is on the picture and the sentence she is saying
+when she pauses, instead of every button everywhere (client/ui/videos.js, `here`). The zone "title" is the cover; the same
+title stands in the green box at the top until the end.
 
     zones(job, n) -> {"duration", "zones": [{"kind", "from", "to", ...}], "words": [...]}
-    here(m, t)    -> the zones at second t, most specific first
 """
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ from . import versions
 
 NAME_TAG_S = 5.0       # the editor shows her name tag for 5 s after the hook (E13)
 SENTENCE_PAD = (0.15, 0.35)  # a sentence zone starts a little before its first word and ends after its last
-ORDER = ("title", "graphic", "image", "card", "name", "sentence")  # most specific first in here()
 
 
 def _load(p: Path, default):
@@ -59,9 +58,9 @@ def _graphic_text(g: dict) -> str:
 
 
 def zones(job: Path, n: int | None = None) -> dict:
-    """The map of version n (the latest when None). Missing files give fewer zones, never an error: a version
+    """The map of version n (the newest finished one when None). Missing files give fewer zones, never an error: a version
     from before E22 has no graphics.json, so it simply offers no graphic."""
-    n = n or versions.latest(job)
+    n = n or versions.good(job)
     d = versions.root(job) / f"v{n}"
     cfg = _load(d / "config.json", {})
     plan = _load(d / "plan.json", {})
@@ -89,9 +88,3 @@ def zones(job: Path, n: int | None = None) -> dict:
         z.append({"kind": "card", "from": round(float(plan["card"]), 2), "to": round(dur, 2)})
     z += sentences(words)
     return {"version": n, "duration": dur, "zones": z, "words": words}
-
-
-def here(m: dict, t: float) -> list[dict]:
-    """The zones under second t, most specific first (a graphic before the sentence she is saying under it)."""
-    at = [z for z in m.get("zones", []) if z["from"] <= t <= z["to"]]
-    return sorted(at, key=lambda z: ORDER.index(z["kind"]) if z["kind"] in ORDER else len(ORDER))

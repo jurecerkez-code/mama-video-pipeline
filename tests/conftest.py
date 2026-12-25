@@ -25,6 +25,9 @@ for _key in (*_config.KEYS, "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_prox
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="mama-tests-")
 atexit.register(shutil.rmtree, os.environ["DATA_DIR"], ignore_errors=True)
 
+# Nor the model that listens for the exact times of her words: with it a made up transcript would be laid over a made up sound.
+os.environ["MAMA_ALIGN_MODEL"] = str(Path(tempfile.gettempdir()) / "no-model-in-tests")
+
 # And none of them talks to the world: one of these tests used to ask the real model whether a made up title is good Croatian,
 # and its opinion could have stopped an update.
 _lookup = socket.getaddrinfo

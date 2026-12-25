@@ -16,6 +16,7 @@ cleaned up", features/11_self_healing.feature; decisions D20, D21, D22, D25, D28
 | a series package | clips and work, DAYS after it was divided: its parts hold their own copies |
 | an upload that never ended | UPLOAD_DAYS (14) after its last byte; her laptop still has the clips and would start again |
 | a self test | all but the newest finished one (housekeeping.clean_selftests) |
+| `selftest/`: the clips of one short video of hers, SAMPLE_MB (600) at most | never: every Sunday and after every update a real video is made of them |
 
 Older versions go when she downloads a newer one (versions.keep_newest), the layers of a video that stops go at once
 (housekeeping.drop_layers), and below 15 % of free disk everything that may go in 7 days goes now (housekeeping.guard). A video is never
@@ -108,9 +109,8 @@ def hd_files(job: Path) -> list[Path]:
 
 
 def finals(job: Path) -> list[Path]:
-    """The finished video: the newest version, or out.mp4 of a video from before the versions."""
-    n = versions.latest(job)
-    have = [versions.root(job) / f"v{n}" / "out.mp4"] if n else sorted(job.glob("out*.mp4"))
+    """The finished video: the newest finished version, or out.mp4 of a video from before the versions."""
+    have = [versions.finished(job)] if versions.good(job) else sorted(job.glob("out*.mp4"))
     return [p for p in have if p.is_file() and p.stat().st_size > 0]
 
 
@@ -136,7 +136,7 @@ def stuck_to_warn(data: Path, con, now: dt.datetime | None = None) -> list[str]:
     """Held and failed jobs that go within WARN_DAYS and that Jure has not been told about."""
     told = warnings(data)
     return [j for j in due(con, STUCK_DAYS - WARN_DAYS, now, ("held", "failed"))
-            if j not in told and not versions.latest(data / "jobs" / j) and (data / "jobs" / j).is_dir()]
+            if j not in told and not versions.good(data / "jobs" / j) and (data / "jobs" / j).is_dir()]
 
 
 def mark_warned(data: Path, ids: list[str], now: dt.datetime | None = None) -> None:
@@ -183,7 +183,7 @@ def _plan(data: Path, con, days: float, now: dt.datetime, archive: Path | None) 
             if idle > days and con.execute("SELECT 1 FROM jobs WHERE package_id=? AND video_index>0", (r["id"],)).fetchone():
                 add("snimke", raw_files(data, r["id"]) + source_files(data, r["id"]))
                 add("ostalo", leftovers(job))
-        elif r["state"] in ("held", "failed") and not versions.latest(job):
+        elif r["state"] in ("held", "failed") and not versions.good(job):
             w = _parse(told.get(r["id"]))
             if idle > STUCK_DAYS and w is not None and now - w > dt.timedelta(days=WARN_DAYS):
                 out.append({"job": r["id"], "what": ["cijeli posao"], "files": [p for p in job.rglob("*") if p.is_file()], "wait": "", "whole": True})

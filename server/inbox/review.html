@@ -99,23 +99,24 @@ function duration() { const v = ver(); return (v && v.plan && v.plan.duration) |
 async function load(keep) {
   const r = await fetch(`/review/${job}/data`);
   if (r.status === 401) { document.body.innerHTML = "<p style='padding:24px'>Prijava: na serveru pokreni <code>mamactl review-link</code> i otvori link.</p>"; return; }
+  const working = d => !["done", "checked", "held", "failed", "parts"].includes(d.state), was = data && working(data);
   data = await r.json();
   $("title").textContent = data.title || data.job;
-  const busy = ["revise", "hermes", "needs_fix", "received", "prepare", "analyze", "candidates"].includes(data.state);
-  const names = { done: "poslan", checked: "provjeren, mail nije poslan", held: "zadržan", failed: "pao" };
-  $("state").textContent = busy ? "Hermes radi novu verziju…" : (names[data.state] || data.state || "");
-  if (data.state === "held" && data.hold_reason) $("state").textContent += ": " + data.hold_reason;
-  if (!keep || !data.versions.some(v => v.n === cur)) cur = data.versions.length ? data.versions[data.versions.length - 1].n : 0;
+  const busy = working(data);
+  $("state").textContent = data.state_text + (busy ? "…" : "");
+  if (["held", "failed", "checked"].includes(data.state) && data.hold_reason) $("state").textContent += ": " + data.hold_reason;
+  // a page that was left open goes to the new video by itself, unless he is writing about the one he sees
+  if (!keep || !data.versions.some(v => v.n === cur) || (was && !busy && !$("text").value.trim())) cur = data.versions.length ? data.versions[data.versions.length - 1].n : 0;
   tabs(); show(keep); list();
   clearInterval(poll);
   if (busy) poll = setInterval(() => load(true), 20000);
 }
 
 function tabs() {
-  $("tabs").innerHTML = data.versions.length ? "" : "<span class='note'>Još nema verzije koja je prošla provjere.</span>";
+  $("tabs").innerHTML = data.versions.length ? "" : "<span class='note'>Još nema videa za ovaj posao.</span>";
   for (const v of data.versions) {
     const b = document.createElement("button");
-    b.textContent = "v" + v.n; b.className = v.n === cur ? "on" : "";
+    b.textContent = v.n ? "v" + v.n : "zadržan"; b.className = v.n === cur ? "on" : "";
     b.onclick = () => { cur = v.n; tabs(); show(); list(); };
     $("tabs").appendChild(b);
   }
@@ -124,10 +125,10 @@ function tabs() {
 function show(keep) {
   const v = ver();
   if (!v) return;
-  const src = `/review/${job}/v/${v.n}/video`;
+  const src = `/review/${job}/v/${v.n}/video` + (v.n ? "" : "?" + data.stopped.stamp);
   if (!keep || !video.src.endsWith(src)) video.src = src;
-  const when = (v.created || "").replace("T", " ").slice(0, 16);
-  $("vnote").textContent = `v${v.n} · ${when} · ${v.note || ""}`;
+  const when = v.created ? new Date(v.created).toLocaleString("hr", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  $("vnote").textContent = [v.n ? "v" + v.n : "", when, v.note].filter(Boolean).join(" · ");
   $("dur").textContent = clock(duration());
   bar(); words();
 }
@@ -160,7 +161,7 @@ function list() {
   if (!mine.length) ol.innerHTML = "<li style='display:block' class='tag'>Nema komentara na ovu verziju.</li>";
   for (const c of mine) {
     const li = document.createElement("li");
-    const tag = c.status === "open" ? "otvoren" : (c.into === cur ? `iz v${c.version}, ušao u ovu verziju` : `ušao u v${c.into}`);
+    const tag = c.status === "open" ? "otvoren" : c.status === "dropped" ? "odbačen, ostala je starija verzija" : (c.into === cur ? `iz v${c.version}, ušao u ovu verziju` : `ušao u v${c.into}`);
     li.innerHTML = `<span class="t">${clock(c.t)}</span><span>${esc(c.text)}<br><span class="tag">${tag}</span></span>` +
       (c.status === "open" ? `<button class="x" title="Obriši">×</button>` : "<span></span>");
     li.querySelector(".t").onclick = () => { if (c.version !== cur) { cur = c.version; tabs(); show(); } video.currentTime = c.t; };
@@ -168,11 +169,18 @@ function list() {
     if (x) x.onclick = async () => { await fetch(`/review/${job}/comments/${c.id}`, { method: "DELETE" }); load(true); };
     ol.appendChild(li);
   }
-  const open = data.comments.filter(c => c.status === "open").length;
-  const next = (data.versions.length ? data.versions[data.versions.length - 1].n : 0) + 1;
-  $("release").hidden = data.for_mom || !data.versions.length;
+  buttons();
+}
+
+function buttons() {       // what stands in the box counts as one more, also when he does not press Spremi komentar
+  const open = data.comments.filter(c => c.status === "open").length + ($("text").value.trim() && ver() ? 1 : 0);
+  // Always about the video he is looking at: the one the checks stopped, or the last good one. On an older one there is nothing to press.
+  const held = data.state === "held", b = $("release"), good = cur > 0 && cur === data.good;
+  b.dataset.does = data.stopped && cur === data.stopped.n ? "approve" : good && (held || !data.for_mom) ? "release" : "";
+  b.hidden = !b.dataset.does;
+  b.textContent = b.dataset.does === "approve" ? "Dobar je, pošalji mami" : held ? (data.for_mom ? `Ostavi v${cur}` : `Pusti mami v${cur}`) : "Pusti mami";
   $("revise").disabled = !open || !data.can_revise;
-  $("revise").textContent = open ? `Napravi v${next} (${open} ${open === 1 ? "ispravak" : open < 5 ? "ispravka" : "ispravaka"})` : "Napravi novu verziju";
+  $("revise").textContent = open ? `Napravi v${data.next} (${open} ${open === 1 ? "ispravak" : open < 5 ? "ispravka" : "ispravaka"})` : "Napravi novu verziju";
 }
 
 function at() { mark = video.currentTime || 0; $("at").textContent = clock(mark); }
@@ -194,27 +202,39 @@ function seekFrom(ev) {
 }
 $("bar").addEventListener("pointerdown", seekFrom);
 $("text").addEventListener("focus", () => { video.pause(); at(); });
+$("text").addEventListener("input", buttons);
 
-$("save").onclick = async () => {
+const save = $("save").onclick = async () => {
   const text = $("text").value.trim();
-  if (!text || !ver()) return;
+  if (!text || !ver()) return true;
+  const first = cur === 0;
   const r = await fetch(`/review/${job}/comments`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ version: cur, t: mark, text }) });
   $("msg").textContent = r.ok ? "Spremljeno." : "Nije spremljeno: " + (await r.json()).detail;
-  if (r.ok) { $("text").value = ""; load(true); }
+  if (r.ok) { $("text").value = ""; await load(!first); }
+  return r.ok;
 };
 
 $("release").onclick = async () => {
-  $("release").disabled = true;
-  const r = await fetch(`/review/${job}/release`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-  if (r.ok) $("release").hidden = true; else $("release").disabled = false;
+  const b = $("release"), does = b.dataset.does, had = data.for_mom && does === "release";
+  b.disabled = true;
+  $("msg").textContent = does === "approve" ? "Šaljem…" : "";
+  const r = await fetch(`/review/${job}/${does}`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify(does === "approve" ? { stamp: data.stopped.stamp } : {}) });
+  const j = await r.json();
+  $("msg").textContent = !r.ok ? "Nije uspjelo: " + j.detail
+    : had ? `Gotovo. Mami ostaje v${j.n}.`
+    : "Gotovo. Mama ga vidi u programu, prozor joj se otvori za minutu." + (does === "approve" && !j.to ? " Mail još nije otišao, server ga šalje sam." : "");
+  b.disabled = false;
+  if (r.ok) await load(true);
 };
 
 $("revise").onclick = async () => {
   $("revise").disabled = true;
+  if (!await save()) return;
   const r = await fetch(`/review/${job}/revise`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   const j = await r.json();
-  $("msg").textContent = r.ok ? `Hermes radi v${j.next_version}. Javit ću na Telegramu kad je gotova.` : "Nije krenulo: " + j.detail;
+  $("msg").textContent = r.ok ? `Hermes radi v${j.next_version}. ` + (data.straight ? "Kad bude gotova, ide ravno mami." : "Dobit ćeš mail kad bude gotova.") : "Nije krenulo: " + j.detail;
   load(true);
 };
 

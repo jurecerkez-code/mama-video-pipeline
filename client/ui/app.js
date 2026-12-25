@@ -268,7 +268,13 @@
   }
   function lowDisk() { show('lowdisk'); }
   function notCopied() { show('notcopied'); }
-  function charging() { show('charging'); }
+  // E1 over whatever she has open, except a video she is changing; it goes when the camera does or its clips come
+  let before = '';
+  function charging(p) {
+    if (!p.on) { if (state.current === 'charging') { if (!before) api.close(); else if (before === 'videos') openVideos({}); else show(before); } return; }
+    if (p.was_open && ['video', 'confirm', 'older-s'].includes(state.current)) return note('Na kameri dodirni Transfer. Snimke onda dođu ovdje.');
+    before = p.was_open ? state.current : ''; show('charging');
+  }
 
   function openVideos(p) { if (window.videos) window.videos.open(p || {}); }
 

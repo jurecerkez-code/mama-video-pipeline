@@ -74,6 +74,18 @@ def test_pocket3_is_found_with_clips_in_recording_order_and_sidecars(tmp_path):
     assert w["time"] == "14:32" and w["duration_s"] == 130 and w["recorded_at"] == "2026-12-24T14:32:00"
 
 
+def test_names_changed_in_the_cameras_own_menu_and_its_sound_files(tmp_path):
+    """"Naming Management" adds her own words to folder and file; "Built-in Mic Audio Backup" writes a .WAV beside every clip."""
+    cam = detect.find_camera(make_drive(tmp_path, {
+        "DCIM/DJI_001_KUHINJA/DJI_20261224143200_0001_D_KUHINJA.MP4": fake_mp4(60),
+        "DCIM/DJI_001_KUHINJA/DJI_20261224143200_0001_D_KUHINJA.WAV": b"sound",
+        "DCIM/DJI_001_KUHINJA/DJI_20261224143200_0001_D_KUHINJA.LRF": b"proxy",
+        "DCIM/DJI_001_KUHINJA/DJI_20261224150000_0002_D_KUHINJA.JPG": b"her photo stays hers"}))
+    clip, = cam.clips
+    assert clip.recorded_at.strftime("%H:%M") == "14:32"
+    assert sorted(s.suffix for s in clip.sidecars) == [".LRF", ".WAV"]
+
+
 def test_a_card_reader_with_the_cameras_card_works_the_same(tmp_path):
     reader = make_drive(tmp_path / "E", POCKET3)
     assert detect.find_camera(reader).kind == "pocket3"

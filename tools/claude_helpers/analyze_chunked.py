@@ -4,7 +4,7 @@ each window in its own process (whisper_win.py) so memory is freed; finished win
 import sys, os, json, subprocess
 sys.path.insert(0, os.path.expanduser("~/mama"))
 import numpy as np
-from mama_video import pcm, envelope, regions, run
+from mama_video import pcm, envelope, regions, run, timed
 
 src = sys.argv[1]; MAXW = float(sys.argv[2]) if len(sys.argv) > 2 else 70
 os.makedirs("work", exist_ok=True)
@@ -28,6 +28,7 @@ for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
     for s in json.load(open(wf, encoding="utf-8")):
         out.append({"text": s["text"], "words": s["words"]})
         print(f"[{s['words'][0]['s'] if s['words'] else a:6.2f}]" + " ".join(w["w"] + (f"(?{w['p']:.2f})" if w["p"] < 0.8 else "") for w in s["words"]), flush=True)
+out = timed(src, [s for s in out if s["words"]])      # E43: every word where she says it (needs `word_times.py fetch` once)
 json.dump(out, open("work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
 print(f"\nwindows {[round(c, 1) for c in cuts]}\nduration {dur:.2f}s  noise floor {p10:.1f} dB  threshold {th} dB")

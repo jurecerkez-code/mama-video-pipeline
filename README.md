@@ -23,7 +23,7 @@
 1. **Program Nutricentar** na maminom laptopu sam primijeti kameru i otvori se. Kopira snimke na laptop, provjeri svaku kopiju, pošalje ih na server, i tek kad server potvrdi svaku datoteku, isprazni kameru.
 2. **Server** spoji snimke i prepiše što mama govori.
 3. **Hermes** pročita tekst i odluči naslov, rezove, naslovnu sličicu i grafike, po pravilima iz [našeg skilla](skills/mama-video-auto/SKILL.md). On samo odlučuje, video slaže program.
-4. **Provjera** pogleda gotov video prije slanja: hrvatski pravopis, titlovi preko lica, zvuk, usne, dužina. Ako nešto ne valja, Hermes dobije jednu priliku za popravak, a onda video čeka Juru.
+4. **Provjera** pogleda gotov video prije slanja: hrvatski pravopis, prate li titlovi njen glas i stoje li joj preko lica, zvuk, usne, dužina. Ako nešto ne valja, Hermes dobije jednu priliku za popravak, a onda video čeka Juru.
 5. **Video se vrati** u program uz zvuk, i na mail. Mama ga pogleda, i ako nešto ne valja, zaustavi ga i napiše što. Nova verzija stigne sama.
 6. **Preuzmi video** ga spremi u mapu, a radne verzije se obrišu.
 
@@ -39,6 +39,7 @@ U načinu `shadow` gotov video prvo vidi Jure i pusti ga mami jednim klikom. Kad
 | starije verzije videa | čim preuzme zadnju |
 | ono iz čega se radi izmjena | 30 dana nakon videa, do tada ga još može mijenjati |
 | neuspjeli pokušaji | 30 dana, a Jure dobije poruku tjedan dana prije |
+| jedna kratka mamina snimka za nedjeljnu probu | ostaje na serveru, najviše 600 MB |
 | **gotovi videi** | **nikad** |
 
 Nijedna snimka se ne briše dok ne postoje barem dvije provjerene kopije ili gotov video. Točna pravila su na jednom mjestu, na vrhu datoteke [retention.py](server/pipeline/retention.py).
@@ -59,7 +60,7 @@ Nijedna snimka se ne briše dok ne postoje barem dvije provjerene kopije ili got
 Gotovo je sve što se može napraviti bez pravog servera i maminog laptopa.
 
 - ✅ **Mamin program** na pravim Windowsima: instalira se jednim redom, sam se otvori, pošalje, primi video, promijeni ga i spremi. Preživi i kad ga se namjerno zamrzne.
-- ✅ **Server** iz praznog Ubuntua: jedan dvoklik, pa sve ostalo sam. Na njemu je prava mamina snimka prošla cijeli put, s pravim slušanjem i pravim Hermesom. Samo je odgovore modela glumio test.
+- ✅ **Server** od USB sticka do "Server je spreman": Ubuntu, pa jedan dvoklik, pa sve ostalo sam. Na njemu je prava mamina snimka prošla cijeli put, s pravim slušanjem i pravim Hermesom. Samo je odgovore modela glumio test.
 - ✅ **Loši dani**: server ugašen dok ona šalje, nestanak struje usred montaže i usred ažuriranja, ista snimka dvaput, oštećena snimka, četiri mjeseca brisanja.
 - ✅ **Hermes s pravim modelom** je na Jurinom laptopu od pravih maminih snimaka napravio jedan video, dio serijala i recept ([zapisi](docs/BUILD_LOG.md)).
 - ⬜ **Naći računalo za server** (16 GB memorije) i postaviti ga: [POSTAVLJANJE.md](POSTAVLJANJE.md).

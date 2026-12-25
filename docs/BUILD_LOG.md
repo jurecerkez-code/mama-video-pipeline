@@ -598,7 +598,7 @@ Not proven: a real mail (needs the Gmail app password), Pocket 3, the real serve
 | Found only by going the whole way | Now |
 |---|---|
 | A video from a package that went out later never opened her window | the sender wakes the window (`pending.PendingSender.on_sent`) |
-| Her whole program could freeze for good a moment after its window came to the front: no camera, no new video, no word in the log, until the laptop was restarted (one Windows run in four; made on purpose, twice out of two) | the window's own thread does it (`ui.Api._on_top`, FACTS W11), and `window_stress.py` calls it 370 times on every change of the client |
+| Her whole program could freeze for good a moment after its window came to the front: no camera, no new video, no word in the log, until the laptop was restarted (one Windows run in four; made on purpose, twice out of two) | the window's own thread does it (`ui.Api._on_top`, FACTS W11), and `window_stress.py` calls it for 40 s on every change of the client (370 times in 90 s stood the trial) |
 | Her program looked while the mail of a new version was still going out, wrote it down as shown, and never called her for it (seen on Windows; the longer a mail of 25 MB takes, the more often) | only a finished version is remembered (`videos.new_versions`) |
 | Two questions at the same moment met on one database connection of the inbox and got each other's answers: an error, or "unknown device", which her program shows as "Ovaj laptop nije spojen na server" (one Windows run; in a flood of 1500 questions 272 went wrong, now none) | a connection for every thread (`db.PerThread`) |
 | A recording nobody can open was tried three times over ten minutes | held at once, and Jure reads which file |
@@ -612,3 +612,132 @@ Not proven: a real mail (needs the Gmail app password), Pocket 3, the real serve
 | Every update left 340 MB of its tests in `/tmp`, three times over | the folders of tests that passed go at once (`pytest.ini`) |
 | The day of the installation: a password copied from Google has spaces that are not plain ones, and the mail died on them; settings saved by Notepad may begin with a mark that hides the first one; a wrong password looked like a server that is off | all three are read right or said plainly, and GitHub does Jure's two double clicks on a real Windows (`double-clicks.yml`) |
 | Her program had the grey icon of the tool that packs it, on the desktop and in the taskbar | the green apple of her logo |
+| The whole path knew only "Jedan video". With "Recept" and "Serijal" in it: she is away while the parts of a series come one by one, and the window said "Video je gotov!" with the last of them, as if the others were not there | it counts them all: "Videi su gotovi!" (`videos.js`) |
+| In a recipe from Word a line break or the next cell of a table left no space: "250 g heljde100 g oraha" is another amount | they keep their distance (`stages.docx_text`) |
+
+Then somebody who knew nothing was put in front of an empty computer with only this repository and Jure's one sentence, "Ti si novi laptop i trebaš postati mamin server. Pročitaj AGENTS.md i postavi se." (a fresh agent, 25 Dec). It read everything and said what would have stopped him or Jure:
+
+| What it ran into | Now |
+|---|---|
+| AGENTS gave Jure one line to type, and the line cannot finish: the settings and the music are only on his Windows laptop | the double click there is the one way in, and `setup.sh --check` ends with it, this computer's address included |
+| Too little memory or disk was said only after his password, and `--check` did not say it at all | both say it at once |
+| `secrets.sh` asked for six values by their English names | nothing is typed on the server: what is missing is named, and the double click opens the file |
+| After an error the closed window left its old session behind, and the next double click only came back to the old error | it starts again; to a run that still works it comes back and sends nothing |
+| Ubuntu installed twice at one address: ssh refuses it, and the script asked whether the password was right | it says so, asks once, and goes on |
+| Two runs at once, a script replaced while it runs, an error that ends in English with no next step | one lock, one block, and "Stalo je na koraku ..." with what to do |
+| One failed test would have stopped the installation itself, where there is no version to go back to | only the nightly update goes back; on the first day `mamactl check` decides |
+| `mamactl check` named four different repairs with paths that work from one folder only | one remedy: `setup.sh`, which also repairs |
+| The Croatian speech model came along, and 3 GB of another one were downloaded that nobody would have asked | not downloaded (`prefetch.py`) |
+| "Novi server iz ničega" on GitHub never ran `setup.sh` itself | it does now, with the real installers, on every change and every Monday (`server-install.yml`, from-nothing) |
+
+And the hour before that, which was only read about until then: the real Ubuntu image on a stick, an empty virtual computer, and the keys Jure presses, then his double click as it is, then the power goes in the middle of its work and comes back (`tests/e2e/usb_stick.py`, 20 minutes on GitHub, every month and on every change of the installation). It ends with "Server je spreman", twice:
+
+| POSTAVLJANJE said | What stands on the screen |
+|---|---|
+| answer "Continue with autoinstall?" with `yes`, from then on the disk is wiped | that question never comes. After the name and the password: "Confirm destructive action", with "No" chosen |
+| wait until it restarts by itself | it never does: "Installation complete!" waits for "Reboot Now", and then for the stick to be taken out |
+| the largest disk is taken | on a used computer that is often the old hard disk and not the SSD. Now the largest SSD, and the other disk stays as it is |
+| mind the Croatian keyboard | true: a password with z, y and a dash, typed there, opens the server from Windows |
+| (nothing) | the time zone in `autoinstall.yaml` changes nothing, so the "nights" of the server were UTC. `setup.sh` sets Zagreb |
+
+A second stranger got the rest of POSTAVLJANJE: mom's laptop, the first real video, the life after it, a server that died.
+
+| What it ran into | Now |
+|---|---|
+| A video the checks stop, on the first day quite likely the first one of all: the page said "još nema verzije", and only a command could send it, unseen | it plays on the review page with its reason, the link is in the mail, and he sends it to mom or writes what is wrong (`versions.held_back`, `send.approve`) |
+| The copy of an old server went over a file the new one had open: her laptop was "unknown" until a restart, and nothing said so | the queue goes into the open file; the double click finds the zip in Downloads, asks, and `setup.sh` brings it back. GitHub does it with a real token |
+| A new model key in the settings: the check of the model was green and every video failed, because Hermes had its own copy of the old one | the worker brings it to Hermes when it starts (`tools/profile.py --key`) |
+| What mom wrote without pressing "Dodaj" was gone as soon as she played on, and the button under it still said "Preuzmi video" | it counts at once, stands on her list, and one click takes it away (`videos.js`, `take`) |
+| She could change the title only in its first four seconds, while it stands at the top to the end | offered everywhere but on the last card, as features/13 says |
+| Reading on from there: she minimises the window, as many people do instead of closing it, and nothing brings it back. Not the camera, not a finished video, not her own icon | it is restored first (FACTS W12), and the whole path on Windows puts her window away twice |
+| On the camera it says "Transfer File/OTG Connection" or "File Transfer", depending on the version, and a camera that is off or hangs on its battery handle gives nothing | one word that is in both, "Transfer"; the card begins with switching it on |
+| The hint what to tap on the camera did not come while her window was open | it comes, and gives her back what she had |
+| Half of a policy for Tailscale, to be put into another file by hand, where a mistake closes the whole network | the whole file, and a test reads it |
+| `mamactl jobs` printed JSON, times were UTC, "parkiran", "pao" | one line a video in plain words, local time (`notify.WORDS`), the same words in KAD_ZAPNE |
+| A line of 60 letters had to be copied by hand from one laptop to the other | everything happens in one window on her laptop |
+
+Then a reviewer who had not seen how any of it was made got the whole change, and tried to break it. Fifteen things, twelve of them proved by running them; each one is a test now (`test_stopped_video.py`, `test_client_ui.py`):
+
+| What it broke | Now |
+|---|---|
+| "Dobar je, pošalji mami" sent the stopped video also when he was looking at the good one before it, or had left the page open while the next one was stopped | every button is about the video on the screen, and the click says which one that was (`versions.stopped`, its stamp). On the good one before it: "Ostavi v1" |
+| The power goes within half a minute after a version was saved: its folder is there, and every file in it has 0 bytes. The list of all her videos answered with an error, for good | what a step has written is on the disk before the queue calls it done (FACTS U11), and one unreadable note closes nothing |
+| The browser showed the first stopped video again beside the words of the second | not kept by the browser |
+| Six more ways to lose a sentence she wrote: × on another change, the X of the window, "Starije verzije", while the video is being saved, a note about sound, another video in between | all of them take it along, and every video keeps its own list |
+| A comment of Jure's on a stopped video made her own good one "ovo nije zadnja verzija" | hers is the newest good one (`versions.good`), everywhere |
+| What she had asked for and the gate had stopped was forgotten as soon as she asked for something else | it is made together with the new (`changes.submit`) |
+| Two graphics removed in one go: the second click took the wrong one | the last first |
+| While the mail to her was on its way, a second click sent it twice, and a change she asked for in those seconds was lost | the job leaves `held` before the mail, in one step that only one click can win (`db.set_state`, `only_if`) |
+| A stopped Sunday trial could be sent to mom | refused, and its notice has no link |
+| `mamactl resend` carried the stopped video under the title of the good one | the mail always carries the newest good one |
+| The next double click brought a key back that he had renewed on the server | the file changed last wins, and it says which names stayed (`secrets.sh`) |
+| Ubuntu installed twice is `video-server-1`, and `mamactl check` said [OK] | said before the login, and by the check |
+| `sudo mamactl check` said that Hermes is not installed, and `sudo mamactl` left files among the videos that the worker may not delete | the command always runs as the server's own user (`install.sh`) |
+
+## 2026-12-25 · The captions ran ahead of her voice (E41 to E44)
+
+Jure watched a video Hermes had made alone and wrote: the captions do not follow mom's sound, they go a little ahead of what she says; the
+rest he likes. Nothing we had could measure that: `sync` compares her voice with her lips, and nobody compared the captions with her voice.
+So first a measure, a model that hears Croatian letter by letter and tells to 0.02 s when a word is said, laid over the finished videos:
+
+| Video of 24 December | in the middle | words more than a quarter of a second off |
+|---|---|---|
+| fruit cake, as it was (this one he watched) | 436 ms early | 125 of 172, up to 3.9 s |
+| the same decisions, corrected program | 7 ms early | 2 of 177 |
+| series, part 1, as it was | 110 ms late | 65 of 215, up to 1.5 s |
+| the same decisions, corrected program | 0 ms | 0 of 216 |
+
+Three things were wrong, each hidden by the other two:
+
+| What | How far | Now |
+|---|---|---|
+| Her phone loses a bit of sound now and then and only moves its time stamps. We read the samples one after another | grows through a clip: 0.45 s after four minutes | `join` closes the holes, `pcm` goes by the time stamps (E41) |
+| Hermes corrects by whole sentences, and a corrected sentence spread its words evenly by their letters, also those he had not touched | up to 1.5 s, in the series the whole first 20 s | every word keeps its own time (E42) |
+| Whisper's word times are a guess, and `snap` stretched them over whatever was loud, a mixer too | 0.2 s in quiet, 3 s over the mixer | the same model that measures now places every word (E43) |
+
+And the finished video is measured every time; the gate holds one whose captions run away (E44). The recording of the whole path test now
+loses sound like her phone, and the test listens to the finished video itself.
+
+The second model turned out to be worth more than that. Where Whisper had written "Kolač se izbjegao" it hears "kolač se ispekao", where it had
+written "Pogledajte na naš kanal" it hears "pirova krupica, pirov griz", and where nobody says anything it hears nothing. `task.md` shows
+that to Hermes for every doubtful sentence.
+
+Nothing is listened to twice: `assemble` puts what was heard into the new order, because Hermes waits for `plan`. Five tests of `assemble` had
+been skipped everywhere but on Jure's laptop, by the name of a folder only he has; they run everywhere now. His laptop gets the model with
+the same double click as the rest, and GitHub's Windows runs that double click too. It found at once that `requests` was named nowhere but in
+`install.sh`: on a laptop without it the double click ended in a traceback. It is in `server/requirements.txt` now, and the double click
+installs that first.
+
+In the same frames: "OD ČAK 60", and then "% MASNOĆA". A sign stays with its number now (E20).
+
+### What a reviewer found in it
+
+Eleven findings on her three real recordings, all of them checked by experiment, all fixed the same day. Three were older than this work
+and nobody had seen them:
+
+| What | How bad | Now |
+|---|---|---|
+| A caption she corrects in her program does not arrive: its second in the video and the second of its word in the transcript differ a little | **44 of 65 before this work**, 2 of 65 after it, without a word to anybody | 0 of 321, and the same without the model and with an old transcript; and the gate looks whether her text is on the screen |
+| She leaves out the full stop: the captions of the fast new version stand on new cuts, voice and picture on the old ones | up to half a second; the gate would have stopped 30 of 65 such corrections | the fast mix keeps the cuts it stands on (E45) |
+| A false start before the video: the cover waited for a word that stood in it | the cover left after 0.25 s instead of 2.5 | what is outside the video is not in it |
+| A lone "u" was found in a noise seconds away | "U" on the screen five seconds before "jaja dodajemo", once in 148 small words | it counts only beside its sentence |
+| Every sentence nobody said laid the whole recording again | 20 minutes of video took 4 minutes, 40 took 17, up to four times | only what lies near: 17 s and 35 s |
+| A damaged model stayed damaged, a killed download left 1.3 GB | until somebody reads the Sunday report | `fetch` tries it out, cleans up, and the night fetches it again |
+| Captions off as the only reason went to Hermes, who cannot move them | an hour for the same video | Jure decides at once |
+
+The whole path test now corrects a caption the way she would, with one word more and without the full stop.
+
+On the machine that runs everything at once (server, laptop, two renders on two cores) her click on the icon did nothing for thirty seconds:
+the same thread that looks for the click was waiting for the server's answer, up to twenty seconds each time. With the server asleep it
+would have been like that at home too. The icon has a thread of its own now, and a copy that stands still is replaced after 45 seconds, not 90.
+
+Found while looking at what else the first day could bring:
+
+| What | Now |
+|---|---|
+| "Naming Management" in the camera's settings adds words to its folder and file names; with one tap there the program would have seen no clip at all | only what DJI itself writes is asked for (FACTS D5) |
+| "Built-in Mic Audio Backup" puts a .WAV beside every clip, 11 MB a minute, that nobody ever cleared | it goes with its clip |
+| Antivirus programs often take away programs like hers | Windows' own looks at every release before it is published; the installer names the antivirus of that laptop and what to do (FACTS W14) |
+| A forced end leaves 22 MB in the temporary folder each time | the next copy takes it away after a day |
+| A Dell whose disk is behind "RAID" in the BIOS, a laptop without a network socket | KAD_ZAPNE, POSTAVLJANJE |
+

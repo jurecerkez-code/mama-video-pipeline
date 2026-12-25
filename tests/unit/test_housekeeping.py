@@ -118,7 +118,7 @@ def test_health_report_and_maintenance_summary(store, monkeypatch, capsys):
     data, con = store
     make_job(data, con, "OLD", "done", 9)
     text = housekeeping.health_text(data, con, ROOT)
-    assert "disk:" in text and "poslovi: done 1" in text
+    assert "disk:" in text and "poslovi: gotov 1" in text
     import mamactl
     monkeypatch.setenv("DATA_DIR", str(data))
     mamactl.main(["maintenance"])
@@ -158,10 +158,12 @@ def test_a_new_server_knows_moms_laptop_from_the_backup(store, tmp_path):
     with pytest.raises(RuntimeError):
         housekeeping.restore(data, z)
     new = tmp_path / "new"
+    fresh = db.connect(new)             # the inbox and the worker of the new server run already
+    assert db.device_for_token(fresh, token) is None
     assert sorted(housekeeping.restore(new, z)) == ["corrections.jsonl", "known_words.txt", "queue.sqlite"]
-    fresh = db.connect(new)
     assert db.device_for_token(fresh, token) == "mama-laptop" and not db.jobs(fresh)
     assert (new / "known_words.txt").read_text(encoding="utf-8") == "makadamija\n"
+    assert not list(new.glob(".*.new"))
 
 
 def test_healthcheck_only_pings_an_https_url():

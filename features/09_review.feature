@@ -24,3 +24,11 @@ Feature: Jure corrects a video on its timeline and gets the next version
     And a device token from the upload app is refused
     And a one time link from mamactl review-link works once
     And the link in the mail works for thirty days and can be opened more than once, so mom can use it from her phone
+
+  @block-3.4 @server
+  Scenario: Jure decides about a video the checks stopped
+    Given a job that is held with a finished video
+    When Jure opens the link in the message about it
+    Then he reads the reason and watches the video, and mom sees none of it
+    And "Dobar je, pošalji mami" gives it to mom, in her program and by mail
+    And a comment with "Napravi novu verziju" sends it back to Hermes with that comment

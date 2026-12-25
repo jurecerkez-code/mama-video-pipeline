@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import socket
@@ -73,7 +74,7 @@ class Server:
             return False
 
     def jobs(self) -> dict[str, str]:
-        rows = [json.loads(x) for x in self.ctl("jobs", "--last", "50").splitlines() if x.startswith("{")]
+        rows = [json.loads(x) for x in self.ctl("jobs", "--json", "--last", "50").splitlines()]
         return {r["id"]: r["state"] for r in reversed(rows)}
 
     def install_line(self) -> str:
@@ -165,8 +166,8 @@ class Here(Server):
     def read(self, rel: str) -> bytes:
         return (self.data / rel).read_bytes()
 
-    def mb(self) -> float:
-        return sum(p.stat().st_size for p in self.data.rglob("*") if p.is_file()) / 1e6
+    def mb(self, rel: str = ".") -> float:
+        return sum(p.stat().st_size for p in (self.data / rel).rglob("*") if p.is_file()) / 1e6
 
     def tail(self, name: str, n: int = 40) -> str:
         p = self.work / f"{name}.log"
@@ -184,7 +185,6 @@ class Machine(Server):
         return subprocess.run(["docker", "exec", self.name, "su", "-", user or self.user, "-c", line], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
     def run(self, *args: str) -> subprocess.CompletedProcess:
-        import shlex
         return self.sh("mamactl " + " ".join(shlex.quote(a) for a in args))
 
     def start(self, name: str) -> None:
@@ -206,13 +206,13 @@ class Machine(Server):
         return r.stdout
 
     def names(self, rel: str) -> list[str]:
-        return sorted(self.sh(f"ls -1 /data/{rel} 2>/dev/null").stdout.split())
+        return sorted(self.sh(f"ls -1 /data/{shlex.quote(rel)} 2>/dev/null").stdout.splitlines())
 
     def read(self, rel: str) -> bytes:
         return subprocess.run(["docker", "exec", self.name, "cat", f"/data/{rel}"], capture_output=True).stdout
 
-    def mb(self) -> float:
-        return int(self.sh("du -sk /data").stdout.split()[0]) / 1e3
+    def mb(self, rel: str = ".") -> float:
+        return int((self.sh(f"du -sk /data/{rel} 2>/dev/null").stdout.split() or ["0"])[0]) / 1e3
 
     def tail(self, name: str, n: int = 40) -> str:
         return self.sh(f"journalctl -u mama-{name} -n {n} --no-pager", "root").stdout

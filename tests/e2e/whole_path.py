@@ -6,8 +6,9 @@
 
 She plugs in the camera, the window opens, she sends a clip with her text; the server makes the video and mails it; Jure releases
 it; her window opens by itself; she watches it, changes the title, then says something in her own words; she takes the video and the
-rest is deleted. Then the bad days: no server, a power cut in the middle of a render, the same clip twice, a camera that only
-charges, a recording that is broken. At the end the nights of four months go by, and the check is what is left on both disks.
+rest is deleted. Then the bad days: no server while she sends a recipe with its Word file, a power cut in the middle of a render,
+the same clip twice, a camera that only charges, a recording that is broken. Then a series, recorded in the wrong order. At the end
+the nights of four months go by, and the check is what is left on both disks.
 
 Real: her program (ui.run with its page), the camera watcher, upload, inbox, queue, worker, editor, HyperFrames graphics, gate,
 versions, mail, review page, clean-up; with --machine also Ubuntu, systemd, the installer, Hermes itself and Whisper. Stand ins: the
@@ -27,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -65,23 +67,57 @@ def finished(s: Server, job: str, n: int = 1, seconds: float = 900) -> None:
     wait(f"version {n} of {job}", there, seconds * s.slow, every=1)
 
 
-def shelf_of(work: Path, name: str, when: dt.datetime | None = None, tint: int = 0, real: Path | None = None) -> Path:
-    """A camera that lies on the shelf: the folder that will be its drive, with one clip."""
+def on_her_voice(work: Path, s: Server, job: str) -> None:
+    """Every caption of the finished video comes with the word she says. Jure saw what no check had measured (25 Dec 2026)."""
+    said = json.loads(s.read(f"jobs/{job}/work/captions.json"))
+    c = json.loads(s.read(f"jobs/{job}/work/sync.json")).get("captions")
+    if c:                                            # a real recording: the second model listened to the finished video
+        off, far, n, worst = c["median_ms"] / 1000, c["far"], c["words"], c["worst"]
+    else:
+        (f := work / "look.mp4").write_bytes(s.read(f"jobs/{job}/out.mp4"))
+        got = clips.captions_off(f, said); far = sum(abs(x) > 0.15 for x, _ in got); n = len(got)
+        off, worst = sorted(x for x, _ in got)[n // 2] if got else 9.9, sorted(got, key=lambda x: -abs(x[0]))[:5]
+    print(f"  captions against her voice: {off * 1000:+.0f} ms, {far} of {n} words far off")
+    check(n >= 5 and abs(off) <= 0.08 and far <= n * 0.05, f"the captions do not follow her voice: {off:.3f} s, {far} of {n} words, {worst}")
+
+
+def shelf_of(work: Path, name: str, when: dt.datetime | None = None, tint: int = 0, real: Path | None = None, says=clips.SENTENCES) -> Path:
+    """A camera that lies on the shelf: the folder that will be its drive, with one clip. The same name again: one more clip on it."""
     root = work / name / "E"
     if real is None:
-        return clips.make(root, when, tint=tint).parents[2] if when else clips.make(root, tint=tint).parents[2]
+        return clips.make(root, when, says, tint).parents[2]
     f = root / "DCIM" / "DJI_001" / f"DJI_{(when or dt.datetime.now()):%Y%m%d%H%M%S}_0001_D.MP4"
-    f.parent.mkdir(parents=True)
-    shutil.copyfile(real, f)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    if tint:                    # another recording for the server, with the same picture and sound
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(real), "-c", "copy", "-metadata", f"comment={tint}", str(f)], check=True)
+    else:
+        shutil.copyfile(real, f)
     return root
 
 
-def send_clip(m: Laptop, shelf: Path, text: str) -> None:
+def word_file(path: Path, lines: list[str]) -> Path:
+    """Her recipe the way she has it, in Word."""
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+                   + "".join(f"<w:p><w:r><w:t>{x}</w:t></w:r></w:p>" for x in lines) + "</w:body></w:document>")
+    return path
+
+
+def send_clip(m: Laptop, shelf: Path, text: str, recipe: str = "", doc: Path | None = None) -> None:
     m.plug_in(shelf)
     m.on("start")
-    m.page.get_by_role("button", name="Jedan video").click()
-    m.page.locator("#t-single").fill(text)
-    m.page.locator("#single").get_by_role("button", name="Pošalji").click()
+    screen = "recipe" if recipe else "single"
+    m.page.get_by_role("button", name="Recept" if recipe else "Jedan video").click()
+    if recipe:
+        m.page.locator("#recipe-name").fill(recipe)
+    m.page.locator(f"#t-{screen}").fill(text)
+    if doc:
+        m.dialog.write_text(str(doc), encoding="utf-8")
+        m.page.locator(f"#{screen}").get_by_role("button", name="Odaberi datoteku").click()
+        wait("the Word file is on the screen", lambda: doc.name in m.page.locator(f"#{screen}").inner_text(), 10)
+        m.dialog.unlink()
+        m.shot("recept")
+    m.page.locator(f"#{screen}").get_by_role("button", name="Pošalji").click()
 
 
 def main() -> int:
@@ -94,6 +130,7 @@ def main() -> int:
     ap.add_argument("--url", help="with --machine: the address of its inbox")
     ap.add_argument("--exe", type=Path, help="on Windows: this MamaUploader.exe, installed and used for real, instead of the program from source")
     ap.add_argument("--clip", type=Path, help="with --machine: a real recording, because there Whisper listens for real")
+    ap.add_argument("--series", action="store_true", help="only the day of the installation and the series: a whole machine needs an hour for that alone")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
     work = a.keep.resolve() if a.keep else Path(tempfile.mkdtemp(prefix="mama_e2e_"))
@@ -107,7 +144,7 @@ def main() -> int:
         browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"],
                                      executable_path=os.environ.get("MAMA_E2E_CHROME") or None)
         try:
-            walk(work, s, gmail, nebius, browser, shots, a.clip, a.exe and a.exe.resolve(), pw)
+            walk(work, s, gmail, nebius, browser, shots, a.clip, a.exe and a.exe.resolve(), pw, a.series)
         except (Broken, Exception) as exc:  # noqa: BLE001 - the report below is what somebody needs
             print(f"\nBROKEN: {type(exc).__name__}: {exc}\n", flush=True)
             for name in ("inbox", "worker"):
@@ -132,7 +169,60 @@ def main() -> int:
 LAPTOPS: list[Laptop] = []
 
 
-def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browser, shots, real: Path | None = None, exe: Path | None = None, pw=None) -> None:
+def a_series(work: Path, s: Server, gmail: world.Gmail, m: Laptop, real: Path | None) -> tuple[str, list[str]]:
+    """Her second button. Returns the job she sent and the videos it became."""
+    step("Mom: a series of two parts, recorded in the wrong order, all her texts in one go")
+    n, have = len(gmail.letters), set(s.jobs())
+    late = dt.datetime.now() + dt.timedelta(seconds=120)
+    shelf_of(work, "shelf4", late, 3, real, clips.SECOND)
+    m.plug_in(shelf_of(work, "shelf4", late + dt.timedelta(seconds=60), 4, real))
+    m.on("start")
+    check("2 snimke" in m.page.locator("#start [data-chip]").inner_text(), "the chip does not say 2 snimke")
+    m.page.get_by_role("button", name="Serijal").click()
+    m.page.locator("#series-name").fill("Umor")
+    while m.page.locator("#parts").inner_text() != "2":
+        m.page.locator("#minus").click()
+    m.page.locator("#t-series").fill("" if real else f"Dio 1\n{' '.join(clips.SENTENCES)}\n\nDio 2\n{' '.join(clips.SECOND)}")
+    m.shot("serijal")
+    m.page.locator("#series").get_by_role("button", name="Pošalji").click()
+    m.on("done", seconds=120)
+    m.page.locator("#ok").click()
+    wait("the camera is empty", lambda: not m.camera_clips(), 90, every=1)
+    m.unplug()
+    whole = wait("the series is on the server", lambda: next((j for j in s.jobs() if j not in have), None), 30)
+    parts = [f"{whole}-1", f"{whole}-2"]
+
+    def divided():
+        state = s.jobs().get(whole)
+        check(state not in ("held", "failed"), f"the series stopped: {state}")
+        return state == "parts"
+    wait("every clip goes to its part", divided, 600 * s.slow, every=1)
+    for k, part in enumerate(parts, 1):                # she is not there: the window waits with the first one until the second comes
+        finished(s, part)
+        cfg = json.loads(s.read(f"jobs/{part}/config.json"))
+        check(cfg["series"] == f"UMOR {k}/2" and (real or cfg["title"] == ("ZAŠTO SMO UMORNI POSLIJE RUČKA", "KOLIKO VODE TREBAŠ POPITI")[k - 1]),
+              f"part {k} is {cfg['series']}: {cfg['title']}")
+    sent = [(x[0], x[1]["Subject"]) for x in gmail.letters[n:] if "mama-pipeline" not in x[1]["Subject"]]
+    check(sent == [(["mama@example.com"], f"Serijal Umor: dio {k} od 2 je gotov") for k in (1, 2)], f"mails for the series: {sent}")
+    wait("the window counts both", lambda: "Broj gotovih videa: 2" in m.page.locator("#ready-lead").inner_text() and m.on("ready"), 90, every=1)
+    m.shot("serijal-gotov")
+    m.page.locator("#ready-open").click()
+    m.on("videos")
+    for k in (1, 2):
+        m.page.locator(".vitem", has_text=f"Umor {k} od 2").click()
+        m.on("video")
+        m.page.locator("#download").click()
+        wait("the part is saved", lambda: "Video je spremljen" in m.page.locator("#saved").inner_text(), 60)
+        m.page.locator("#video-back").click()
+        m.on("videos")
+    m.page.locator("#videos-back").click()
+    got = sorted(p.relative_to(m.finished).as_posix() for p in m.finished.rglob("*.mp4") if "Umor" in p.parent.name)
+    check(len(got) == 2 and len({x.split("/")[0] for x in got}) == 1 and "/1 od 2 " in got[0] and "/2 od 2 " in got[1], f"the folder of the series: {got}")
+    return whole, parts
+
+
+def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browser, shots, real: Path | None = None, exe: Path | None = None, pw=None,
+         only_series: bool = False) -> None:
     # ---------------------------------------------------------------- the day of the installation
     step("Jure: the server starts, mom's laptop gets its token, the program is installed and waits")
     s.start("inbox")
@@ -146,6 +236,14 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     s.ctl("test-mail")
     check(len(gmail.letters) == before + 1 and gmail.letters[-1][0] == ["jure@example.com"], "the test mail did not come")
     before += 1
+    if only_series:
+        s.ctl("mode", "auto")
+        a_series(work, s, gmail, m, real)
+        print(f"  the server's data now: {s.mb():.0f} MB")
+        for days in (1, 8, 31, 62, 121):
+            s.night(days)
+        print(f"  after four months: {s.mb():.0f} MB, {s.mb('selftest'):.0f} MB of it the clip of the Sunday trial")
+        return
 
     # ---------------------------------------------------------------- the first video
     step("Mom: the camera on the cable only charges, the window says what to tap; then the clips are there")
@@ -186,8 +284,12 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.on("videos")
     wait("a step she can read", lambda: re.search(r"od 4", m.page.locator("#vlist").inner_text()), 60 * s.slow)
     m.shot("radim")
-    m.page.locator("#videos-back").click()
-    wait("the window hides", lambda: not m.visible(), 5)
+    m.put_away()
+    wait("the window goes away", lambda: not m.visible(), 5)
+    m.click_icon()
+    m.on("videos")
+    m.put_away()                    # until the finished video calls her
+    wait("the window goes away", lambda: not m.visible(), 5)
 
     step("Server: joins, listens, decides, renders, checks, mails it to Jure")
     finished(s, job)
@@ -199,6 +301,7 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     got.write_bytes(world.video_of(letter))
     p = probe(got)
     check(p["size"] == (1080, 1920) and p["sound"] and p["s"] > 10, f"the video in the mail is not right: {p}")
+    on_her_voice(work, s, job)
     if isinstance(s, Machine):
         check(len(nebius.sessions) >= 2 and "terminal" in nebius.sessions[0]["tools"], f"no real Hermes session: {len(nebius.sessions)}")
     time.sleep(3)
@@ -235,10 +338,18 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.page.locator("#play").click()
     wait("the video plays", lambda: m.page.evaluate("document.querySelector('#player').currentTime") > 0.6, 20)
     m.shot("gleda")
-    step("Mom: stops it, writes another title, sends")
+    step("Mom: stops it, writes another title and corrects a caption, sends")
     m.page.locator("#play").click()
     m.page.locator(".kind", has_text="Naslov").click()
     m.page.locator("#f-text").fill("POVRĆE PRIJE KRUHA")
+    m.page.locator("#f-save").click()
+    m.page.locator("#play").click()                              # and at the next place she stops it again
+    time.sleep(0.5)
+    m.page.locator("#play").click()
+    m.page.locator(".kind", has_text="Titlovi").click()
+    first, *rest = m.page.locator("#f-text").input_value().rstrip(".?!").split()
+    hers = " ".join([first, "baš", *rest])                       # one word more, and she leaves out the full stop
+    m.page.locator("#f-text").fill(hers)
     m.page.locator("#f-save").click()
     m.page.locator("#send-changes").click()
     m.on("confirm")
@@ -253,6 +364,10 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.page.locator("#ready-open").click()
     m.on("video")
     check(m.page.locator("#video-h").inner_text() == "POVRĆE PRIJE KRUHA", "the new title is not there")
+    now = " ".join(w["w"] for w in json.loads(s.read(f"jobs/{job}/work/captions.json")))
+    check(hers in now, f"her caption did not arrive: {hers!r} is not in {now[:300]!r}")
+    check(s.read(f"jobs/{job}/work/render.log").decode().count("zoom done") == 1, "a caption and a title made the whole picture again")
+    on_her_voice(work, s, job)
     check(m.page.locator("#older").is_visible(), "the first version cannot be seen any more")
     step("Mom: says something in her own words, Hermes makes version 3")
     m.page.locator("#general").fill("Sve je super, samo stavi drugi podnaslov")
@@ -281,14 +396,12 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.page.locator("#videos-back").click()
 
     # ---------------------------------------------------------------- the bad days
-    step("From now on straight to mom. The server is off while she sends")
+    step("From now on straight to mom. The server is off while she sends a recipe")
     s.ctl("mode", "auto")
     s.stop("inbox")
-    shelf = shelf_of(work, "shelf2", dt.datetime.now() + dt.timedelta(seconds=60), tint=1)
-    if real:                    # another recording for the server: the same sound, one more second of silence in the picture
-        f = next(shelf.rglob("*.MP4"))
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(real), "-c", "copy", "-metadata", "comment=drugi", str(f)], check=True)
-    send_clip(m, shelf, "")
+    amounts = ["Juha od bundeve", "1 kg bundeve, 2 mrkve, 1 žličica đumbira"]
+    doc = word_file(work / "Juha od bundeve.docx", amounts) if m.dialog else None      # the real Windows dialog has nobody to click in it
+    send_clip(m, shelf_of(work, "shelf2", dt.datetime.now() + dt.timedelta(seconds=60), 1, real), "" if doc else "\n".join(amounts), "Juha od bundeve", doc)
     m.on("offline", seconds=60)
     m.shot("bez-servera")
     check(m.camera_clips(), "the camera must keep its clips while the server has none")
@@ -307,6 +420,9 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     finished(s, second)
     new = [(x[0], x[1]["Subject"], world.text_of(x[1])) for x in gmail.letters[n:] if "mama-pipeline" not in x[1]["Subject"]]     # a real night may pass on a real server
     check([x[0] for x in new] == [["mama@example.com"]], f"mails after the power cut: {[x[:2] for x in new]}")
+    task = s.read(f"jobs/{second}/task.md").decode()
+    check("Juha od bundeve" in task and "1 kg bundeve" in task + "".join(s.read(f"jobs/{second}/package/prilozi/{x}").decode() for x in
+          s.names(f"jobs/{second}/package/prilozi") if x.endswith(".txt")), f"Hermes never saw her recipe: {task[:1500]}")
     to_her = new[0][2]
     check(to_her.startswith("Bok mama") and "http" not in to_her, f"the mail to mom: {to_her}")
     m.on("ready", seconds=90)
@@ -361,6 +477,8 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.page.locator("#videos-back").click()
     check(s.ctl("idle").strip() == "slobodan", "the server still works on something")
 
+    whole, parts = a_series(work, s, gmail, m, real)
+
     if exe:
         step("Her program stands still for good. She clicks the icon, and it is there again")
         m.freeze()
@@ -376,17 +494,17 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     print(f"  after the first night: {s.mb():.0f} MB")
     for days in (8, 31, 62, 121):
         s.night(days)
-    left = s.mb()
-    print(f"  after four months: {left:.0f} MB")
-    check(set(s.jobs()) == {job, second}, f"jobs after four months: {s.jobs()}")
+    left, trial, videos = s.mb(), s.mb("selftest"), [job, second, *parts]
+    print(f"  after four months: {left:.0f} MB, {trial:.0f} MB of it the clip of the Sunday trial")
+    check(set(s.jobs()) == {*videos, whole}, f"jobs after four months: {s.jobs()}")
     check(s.versions(job) == ["v3"] and "out.mp4" in s.names(f"jobs/{job}/versions/v3"), "a finished video is gone")
-    check(left < 80, f"{left:.0f} MB left for two videos of half a minute")
+    check(trial <= 600 and left - trial < 20 + 25 * len(videos), f"{left:.0f} MB left: her program (14 MB) and {len(videos)} videos as they go into a mail")
     m.turn_off()
     freed = m.python("from mama_uploader import config, package, raw; import datetime as dt; "
                      "print(raw.clean(package.videos_dir(), config.app_dir(), 30, lambda job: True, dt.date.today() + dt.timedelta(days=31)))")
     kept = [p.name for p in m.raw.rglob("*.MP4")]
     check(int(freed) > 0 and name not in kept, f"her own copy of a clip whose video she took: {kept}")
-    check(len([p for p in m.finished.rglob("*.mp4")]) == 1, "a finished video on her laptop is gone")
+    check(len([p for p in m.finished.rglob("*.mp4")]) == 3, "a finished video on her laptop is gone")
     check(not m.errors, f"errors in her window: {m.errors}")
 
 

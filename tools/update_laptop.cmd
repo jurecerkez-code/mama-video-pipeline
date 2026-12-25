@@ -8,5 +8,7 @@ git pull --ff-only || (echo Git pull nije uspio. Posalji ovaj prozor Hermesu ili
 set PY=server\.venv\Scripts\python.exe
 if not exist "%PY%" set PY=server\editor\.venv\Scripts\python.exe
 if not exist "%PY%" set PY=python
+rem What the server needs first: without it the next line could not even start.
+"%PY%" -m pip install -q -r server\requirements.txt
 "%PY%" tools\update_laptop.py
 pause

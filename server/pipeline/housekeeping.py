@@ -203,7 +203,7 @@ def guard(data: Path, con, env: dict, apply: bool = False) -> dict:
 def night(data: Path, con, env: dict, apply: bool = False, now: dt.datetime | None = None, days: float | None = None) -> list[str]:
     """Everything the server does at night, line by line. Each part stands alone: GitHub that does not answer or a file that
     cannot be deleted never keeps the rest from happening. Without apply nothing changes and nobody is told."""
-    from . import clients, notify, retention
+    from . import clients, db, notify, retention
     out: list[str] = []
 
     def tell(text: str) -> bool:
@@ -218,7 +218,7 @@ def night(data: Path, con, env: dict, apply: bool = False, now: dt.datetime | No
 
     def laptops():
         for d in clients.silent(con, now=now):
-            tell(f"mama-pipeline: laptop {d['name']} se nije javio {d['days']} dana ({'zadnje ' + d['reported_at'][:16] if d['reported_at'] else 'nikad'})")
+            tell(f"mama-pipeline: laptop {d['name']} se nije javio {d['days']} dana ({'zadnje ' + db.local(d['reported_at']) if d['reported_at'] else 'nikad'})")
 
     def program():
         if apply:
@@ -262,9 +262,13 @@ def night(data: Path, con, env: dict, apply: bool = False, now: dt.datetime | No
         if g["free_pct"] < g["guard_pct"]:
             tell(f"mama-pipeline: disk skoro pun ({g['free_pct']} % slobodno); oslobođeno {sum(r['bytes'] for r in g['cleaned']) / 1e9:.2f} GB")
 
+    def ears():
+        if line := second_model(apply):
+            out.append(line)
+
     # The archive before the videos: a done job loses its clips only after its video is on the archive disk.
     for name, do in (("laptopi", laptops), ("program", program), ("arhiva", archived), ("zaustavljeni", stopped), ("videi", videos),
-                     ("ostalo", rest), ("disk", room)):
+                     ("ostalo", rest), ("disk", room), ("model za titlove", ears)):
         part(name, do)
     return out
 
@@ -313,18 +317,41 @@ def smart(data: Path | None = None) -> str:
     return "; ".join(out)
 
 
+ROOT = Path(__file__).resolve().parents[2]
+# One remedy for whatever is missing: what sets a computer up also repairs it, and does it again as often as one likes.
+REPAIR = "dvoklik na tools\\update_laptop.cmd" if os.name == "nt" else f"pokreni: bash {ROOT}/server/deploy/setup.sh"
+
+
+def second_model(apply: bool) -> str:
+    """The model that hears when she says each word (E43) is 1.3 GB from somebody else's server. When it did not come with the update,
+    or a power cut left half of it, it is fetched in the night, until it is there. A folder set by hand is left alone."""
+    from . import stages
+    if os.environ.get("MAMA_ALIGN_MODEL"):
+        return ""
+    cmd = [stages.editor_python(), str(ROOT / "server" / "editor" / "word_times.py")]
+    if "ok" in _run([*cmd, "check"], timeout=300):
+        return ""
+    if apply:
+        _run([*cmd, "fetch"], timeout=2 * 3600)
+        if "ok" in _run([*cmd, "check"], timeout=300):
+            return "model za titlove: stigao"
+    return "model za titlove: nema ga ili je oštećen" + (", probam opet sutra" if apply else "")
+
+
 def extras_state(env: dict) -> str:
-    """The two helpers that switch themselves off quietly when something is missing (E21, E22): say so once a week."""
+    """The helpers that switch themselves off quietly when something is missing (E21, E22, E43): say so once a week."""
     from . import stages
     off = []
     if (env.get("MAMA_GRAPHICS") or "1") != "0":
-        gfx = Path(__file__).resolve().parents[1] / "graphics" / "gfx.py"
+        gfx = ROOT / "server" / "graphics" / "gfx.py"
         if "graphics: ok" not in _run([stages.editor_python(), str(gfx), "doctor"], timeout=120):
-            off.append("grafike (python server/graphics/gfx.py install)")
+            off.append("grafike")
     if (env.get("MAMA_MIRROR") or "1") != "0":
         if "ok" not in _run([stages.editor_python(), "-c", "from rapidocr_onnxruntime import RapidOCR; print('ok')"], timeout=60):
-            off.append("provjera zrcalne slike (pip install --no-deps -r server/editor/requirements-nodeps.txt)")
-    return "NE RADE, videi idu bez toga: " + "; ".join(off) if off else "grafike i provjera zrcalne slike rade"
+            off.append("provjera zrcalne slike")
+    if "ok" not in _run([stages.editor_python(), str(ROOT / "server" / "editor" / "word_times.py"), "check"], timeout=120):
+        off.append("titlovi točno na glasu")
+    return f"NE RADE: {', '.join(off)}. Videi dotad idu bez toga; {REPAIR}" if off else "grafike, provjera zrcalne slike i titlovi točno na glasu rade"
 
 
 SMALL = ("corrections.jsonl", "known_words.txt", "cameras.json", "mode")       # what the server learned; everything else can be made again
@@ -352,13 +379,14 @@ def backup(data: Path, dest: Path) -> Path:
 
 
 def restore(data: Path, src: Path) -> list[str]:
-    """On a new, empty server. Refuses when this one already has videos of its own."""
+    """On a new, empty server. Refuses when this one already has videos of its own. The queue goes into the file that is there, not over
+    it: the inbox and the worker keep the one they opened, and the first video after a restore waited for ever (25 Dec 2026)."""
+    import sqlite3
     import zipfile
     from . import db
     con = db.connect(data)
     if con.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]:
         raise RuntimeError("ovaj server već ima svoje videe; kopija se vraća samo na prazan server")
-    con.close()
     with zipfile.ZipFile(src) as z:
         names = [n for n in z.namelist() if n in ("queue.sqlite", *SMALL)]
         if "queue.sqlite" not in names:
@@ -366,7 +394,13 @@ def restore(data: Path, src: Path) -> list[str]:
         for n in names:
             tmp = data / f".{n}.new"
             tmp.write_bytes(z.read(n))
-            os.replace(tmp, data / n)
+            if n != "queue.sqlite":
+                os.replace(tmp, data / n)
+                continue
+            old = sqlite3.connect(tmp)
+            old.backup(con)
+            old.close(), tmp.unlink()
+    con.close()
     con = db.connect(data)              # the videos themselves stayed on the old disk: their lines would lead nowhere
     con.execute("DELETE FROM jobs"), con.execute("DELETE FROM packages"), con.execute("DELETE FROM stage_runs")
     con.commit()
@@ -391,19 +425,20 @@ def key_expiry() -> str:
 def health_text(data: Path, con, root: Path) -> str:
     d = disk(data)
     states = {r["state"]: r["n"] for r in con.execute("SELECT state, COUNT(*) AS n FROM jobs GROUP BY state")}
-    from . import clients
+    from . import clients, db
+    from .notify import WORDS
     pub = clients.latest(data)
     version = _run(["git", "-C", str(root), "describe", "--tags", "--always"]) or "?"
     lines = [
         f"mama-pipeline tjedni izvještaj ({platform.node()})",
         f"disk: {d['free_gb']} GB slobodno od {d['total_gb']} GB ({d['free_pct']} %)",
-        f"poslovi: " + (", ".join(f"{k} {v}" for k, v in sorted(states.items())) or "nijedan"),
+        f"poslovi: " + (", ".join(f"{WORDS.get(k, k)} {v}" for k, v in sorted(states.items())) or "nijedan"),
         f"server: {version}; aplikacija objavljena: {pub['version'] if pub else 'nijedna'}",
     ]
     for dev in clients.devices(con):
         if dev.get("reported_at"):
             lines.append(f"{dev['name']}: verzija {dev.get('client_version')}, čeka {dev.get('pending')}, slobodno {dev.get('free_gb')} GB, "
-                         f"njezine snimke {dev.get('raw_gb') or 0} GB, javio se {dev['reported_at'][:16]}")
+                         f"njezine snimke {dev.get('raw_gb') or 0} GB, javio se {db.local(dev['reported_at'])}")
             lines += [f"  ne može poslati: {x}" for x in dev.get("problems") or []]
     if s := skill_state(root.parent if root.name == "server" else root):
         lines.append(f"Hermesov skill: {s}")

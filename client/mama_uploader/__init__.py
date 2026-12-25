@@ -1,3 +1,3 @@
 """Mama Uploader: the Windows app on mom's laptop (ARCHITECTURE section 2, decision D13)."""
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"

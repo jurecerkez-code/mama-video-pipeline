@@ -12,8 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import clip  # noqa: E402
 
-WORDS = [w for s in clip.SENTENCES for w in s.split()]
-BY_TONES = {clip.tones(w): w for w in reversed(WORDS)}
+BY_TONES = {clip.tones(w): w for w in clip.WORDS}
 
 
 def hear(audio: np.ndarray, sr: int = 16000) -> list[tuple[str, float, float]]:

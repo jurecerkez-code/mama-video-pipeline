@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Copy only known pipeline settings into /etc/mama-pipeline/.env. Print key names, never their values.
 #   secrets.sh --from ~/mama.env    the settings of the Windows laptop; next to it may lie mama-music.mp3, the folder mama-whisper
-#                                   (the converted Croatian model) and the folder mama-learned (what the pipeline learned there)
-#   secrets.sh                      asks for what is missing; everything already set on this server stays
+#                                   (the converted Croatian model) and the folder mama-learned (what the pipeline learned there).
+#                                   Where the two differ, the file that was changed last wins: a key he renewed on the server is not
+#                                   brought back to the old one by the next double click
+#   secrets.sh                      everything already set on this server stays, only its own address is worked out again
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -31,6 +33,7 @@ if [[ -f "$TARGET" ]]; then
 fi
 if [[ -n "$SOURCE" ]]; then
     [[ -f "$SOURCE" ]] || { echo "No source file $SOURCE" >&2; exit 1; }
+    kept=()
     for key in "${KEYS[@]}"; do
         value="$(value_of "$key" "$SOURCE")"
         # A Windows path from the build machine (C:\..., for example the converted Whisper model)
@@ -42,23 +45,21 @@ if [[ -n "$SOURCE" ]]; then
         value="${value%\"}"        # KEY="value"   # and a comment behind it
         # Not a model faster-whisper can load: it has to be converted first (prefetch.py). large-v3 until then.
         if [[ "$value" == 5roop/* ]]; then echo "Skipped $key: $value needs a conversion" >&2; continue; fi
-        if [[ -n "$value" ]]; then VALUES["$key"]="$value"; fi
+        [[ -n "$value" ]] || continue
+        if [[ -n "${VALUES[$key]:-}" && "${VALUES[$key]}" != "$value" && "$TARGET" -nt "$SOURCE" ]]; then kept+=("$key"); continue; fi
+        VALUES["$key"]="$value"
     done
+    [[ ${#kept[@]} -eq 0 ]] || echo "Na serveru je kasnije promijenjeno i ostaje: ${kept[*]}. Upiši isto i na Windows laptopu."
 fi
-need=(SMTP_USER SMTP_APP_PASSWORD MAIL_JURE NEBIUS_API_KEY LLM_TEXT_MODEL LLM_VISION_MODEL)
-for key in "${need[@]}"; do
-    if [[ -z "${VALUES[$key]:-}" ]]; then
-        if [[ "$CI" -eq 1 ]]; then
-            VALUES["$key"]="ci-test-value"
-        else
-            printf 'Enter %s (not shown): ' "$key" >/dev/tty
-            read -rs value </dev/tty
-            printf '\n' >/dev/tty
-            [[ -n "$value" ]] || { echo "$key cannot be empty" >&2; exit 1; }
-            VALUES["$key"]="$value"
-        fi
-    fi
+missing=()
+for key in SMTP_USER SMTP_APP_PASSWORD MAIL_JURE NEBIUS_API_KEY LLM_TEXT_MODEL LLM_VISION_MODEL; do
+    [[ -z "${VALUES[$key]:-}" ]] || continue
+    if [[ "$CI" -eq 1 ]]; then VALUES["$key"]="ci-test-value"; else missing+=("$key"); fi
 done
+if [[ ${#missing[@]} -gt 0 ]]; then
+    echo "!! U postavkama nedostaje: ${missing[*]}. Na Windows laptopu ponovi dvoklik na tools\\novi_server.cmd, on otvori datoteku u koju se upisuju. Ovdje ništa nije promijenjeno." >&2
+    exit 1
+fi
 # The data folder: from the copied .env, else the one bootstrap was given (CI), else /data.
 DATA="${VALUES[DATA_DIR]:-${DATA_DIR:-/data}}"
 bind="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
@@ -79,6 +80,8 @@ VALUES[REVIEW_BASE_URL]="http://${name:-$bind}:${VALUES[INBOX_PORT]}"
 VALUES[PIPELINE_MODE]="${VALUES[PIPELINE_MODE]:-shadow}"
 # Without this line the gate would skip every question about the picture.
 VALUES[MAMA_VLM_GATE]="${VALUES[MAMA_VLM_GATE]:-1}"
+# Lines Jure may want to fill by hand on the server stand there also when they are empty (POSTAVLJANJE.md, part 1 d)
+for key in HEALTHCHECK_URL TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do VALUES[$key]="${VALUES[$key]:-}"; done
 install -d -m 0700 /etc/mama-pipeline
 # The music Jure chose is not in the public repo: he copies it next to the settings as mama-music.mp3.
 MUSIC=""
@@ -118,11 +121,11 @@ if [[ -n "$LEARNED" && -d "$LEARNED" ]]; then
     rm -rf "$LEARNED"
 fi
 umask 077
-: > "$TARGET"
-for key in "${!VALUES[@]}"; do
-    [[ "$key" == "MAMA_ENV" ]] && continue
-    printf '%s=%s\n' "$key" "${VALUES[$key]}" >> "$TARGET"
-done
+while read -r key; do
+    [[ "$key" == "MAMA_ENV" ]] || printf '%s=%s\n' "$key" "${VALUES[$key]}"
+done < <(printf '%s\n' "${!VALUES[@]}" | sort) > "$TARGET.new"
+# Its time says when a value changed, so nothing new leaves the file alone
+if cmp -s "$TARGET.new" "$TARGET"; then rm -f "$TARGET.new"; else sync "$TARGET.new"; mv -f "$TARGET.new" "$TARGET"; fi
 chmod 0600 "$TARGET"
 # The services and mamactl run as the admin user: the same owner and mode install.sh gives, also when this runs alone.
 if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != root ]] && id "$SUDO_USER" >/dev/null 2>&1; then

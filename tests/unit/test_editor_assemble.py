@@ -4,7 +4,9 @@ The approved srce video does exactly this: the 18 s b-roll of hands, a bottle an
 over the talk's 10.80 to 15.70. Two synthetic clips prove it: the talk is blue with a tone, the insert is
 red with silence, so the colour says which picture played and the volume says which sound played.
 """
+import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -14,9 +16,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 EDITOR = ROOT / "server" / "editor" / "mama_video.py"
 PY = next((p for p in (ROOT / "server" / "editor" / ".venv" / "Scripts" / "python.exe",
-                       ROOT / "server" / "editor" / ".venv" / "bin" / "python") if p.exists()), None)
+                       ROOT / "server" / "editor" / ".venv" / "bin" / "python", ROOT / "server" / ".venv" / "bin" / "python") if p.exists()), None)
+# For weeks these tests were skipped everywhere but on Jure's laptop, because only he has the first folder.
+PY = PY or (sys.executable if importlib.util.find_spec("numpy") and importlib.util.find_spec("PIL") else None)
 
-pytestmark = pytest.mark.skipif(PY is None, reason="the editor venv is not built here; the server-install job builds it")
+pytestmark = pytest.mark.skipif(PY is None or not shutil.which("ffmpeg"), reason="no numpy, PIL or ffmpeg here")
 
 
 def sh(*args) -> None:

@@ -95,18 +95,16 @@ def _path(job: Path) -> Path:
 
 
 def comments(job: Path) -> list[dict]:
-    p = _path(job)
-    if not p.exists():
+    try:
+        return json.loads(_path(job).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return []
-    return json.loads(p.read_text(encoding="utf-8"))
 
 
 def _write(job: Path, items: list[dict]) -> None:
     p = _path(job)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".part")
-    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    db.put(p, json.dumps(items, ensure_ascii=False, indent=1))
 
 
 def add(job: Path, version: int, t: float, text: str) -> dict:
@@ -131,6 +129,16 @@ def remove(job: Path, cid: str) -> bool:
         return False
     _write(job, keep)
     return True
+
+
+def drop(job: Path, after: int) -> None:
+    """Version `after` stands. Open comments on what came later go, and what was asked for it is not asked again (changes.submit)."""
+    items = [c for c in comments(job) if not (c["status"] == "open" and c["version"] > after)]
+    for c in items:
+        if c["status"] == "sent" and c.get("into", 0) > after:
+            c["status"] = "dropped"
+    if items:
+        _write(job, items)
 
 
 def open_items(job: Path) -> list[dict]:

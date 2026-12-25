@@ -90,6 +90,10 @@
           "after": {
             "type": "number"
           },
+          "near": {
+            "type": "number",
+            "description": "written by code for a caption mom corrected: only the run of these words nearest to this second of src"
+          },
           "why": {
             "type": "string"
           }

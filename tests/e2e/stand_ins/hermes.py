@@ -44,7 +44,8 @@ def main(argv: list[str]) -> int:
         at = lambda w: next((x["s"] for x in words if x["w"].startswith(w)), None)
         first = next(x["w"] for x in words if x["w"][-1] in ".?!")
         close = next(words[i + 1]["w"] for i in range(len(words) - 2, -1, -1) if words[i]["w"][-1] in ".?!")
-        dec = {"hold": False, "title": "ZAŠTO SMO UMORNI POSLIJE RUČKA", "subtitle": "Redoslijed hrane čini razliku",
+        about = ("KOLIKO VODE TREBAŠ POPITI", "Čaša prije jela smanji glad") if at("vode") else ("ZAŠTO SMO UMORNI POSLIJE RUČKA", "Redoslijed hrane čini razliku")
+        dec = {"hold": False, "title": about[0], "subtitle": about[1],
                "start": round(words[0]["s"] - 0.6, 2), "end": round(words[-1]["e"] + 1.1, 2), "until_word": first, "intro_y": 1080,
                "card_from_word": close, "fixes": [], "checked_words": [] if at("povrće") else checked(words), "keep_pauses": [], "segments": [],
                "graphics": [{"kind": "steps", "items": [{"t": at("povrće"), "text": "Prvo povrće"}, {"t": at("meso"), "text": "Zatim meso"},

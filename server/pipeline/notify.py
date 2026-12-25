@@ -78,7 +78,12 @@ def flush(data: Path, env: dict) -> int:
     return sent
 
 
-TELLS_JURE = {"done": "gotov", "held": "parkiran", "failed": "pao", "checked": "provjeren, ali mail nije poslan"}
+# The states of a job the way Jure reads them, everywhere: his notices, `mamactl jobs` and `show`, the review page, KAD_ZAPNE.md
+WORDS = {"received": "čeka na red", "prepare": "spajam snimke", "prepared": "spajam snimke", "analyze": "slušam što govori",
+         "analyzed": "slušam što govori", "split": "dijelim serijal", "candidates": "tražim naslovnicu", "hermes": "Hermes bira rez i naslov",
+         "render": "slažem video", "gate": "provjeravam", "needs_fix": "Hermes popravlja", "revise": "Hermes radi ispravke", "rerender": "slažem izmjenu",
+         "done": "gotov", "checked": "gotov, mail nije otišao", "held": "zadržan", "failed": "nije uspio", "parts": "podijeljen na dijelove"}
+TELLS_JURE = ("done", "held", "failed", "checked")
 
 
 def job_notice(env: dict, kind: str, job_id: str, title: str = "", reason: str = "", data: Path | None = None) -> None:
@@ -86,10 +91,7 @@ def job_notice(env: dict, kind: str, job_id: str, title: str = "", reason: str =
     only a Telegram; the other three need him and take every way there is."""
     if kind not in TELLS_JURE:
         raise ValueError(kind)
-    state = TELLS_JURE[kind]
-    text = f"mama-pipeline: posao {job_id} je {state}."
-    if title:
-        text += f" {title}."
+    text = f"mama-pipeline: {title or 'video'}, {WORDS[kind]}."
     if reason:
         text += f" {reason}"
     if kind != "done" and data is not None:
@@ -135,15 +137,21 @@ def transition(con, job_id: str, state: str, **fields) -> None:
     if state in ("held", "failed") and data:       # first the room: a full disk could not even write down the new state
         from . import housekeeping
         housekeeping.drop_layers(data / "jobs" / job_id)
-    db.set_state(con, job_id, state, **fields)
+    if not db.set_state(con, job_id, state, **fields):
+        return              # it is somewhere else by now (only_if)
     if state in TELLS_JURE:
+        from . import gate
         row = db.get_job(con, job_id) or {}
+        trial = bool(data) and gate.manifest(data / "jobs" / job_id).get("device") == "selftest"
         reason = fields.get("hold_reason") or ("" if state == "done" else row.get("hold_reason") or "")
         hint = f" Pogledaj: mamactl show {job_id}" if state in ("held", "failed", "checked") else ""
         env = config.load()
+        if state == "held" and not trial and data and (data / "jobs" / job_id / "out.mp4").is_file() and env.get("REVIEW_BASE_URL"):
+            from . import review
+            hint = " Pogledaj video i odluči: " + review.link(con, env, minutes=review.MAIL_LINK_DAYS * 24 * 60, one_time=False, job=job_id)
         if state == "done" and env.get("REVIEW_BASE_URL"):
             hint += f" Pregled i ispravci: {env['REVIEW_BASE_URL'].rstrip('/')}/review/{job_id}"
-        job_notice(env, state, job_id, title=row.get("title") or "", reason=(reason[:300] + hint).strip(), data=data)
+        job_notice(env, state, job_id, title="nedjeljna proba" if trial else row.get("title") or "", reason=(reason[:300] + hint).strip(), data=data)
         if state in ("held", "failed"):
             late(env, data, job_id, row)
 

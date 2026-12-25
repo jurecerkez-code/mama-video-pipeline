@@ -1,8 +1,9 @@
 """Find mom's camera among the drives (ARCHITECTURE section 2, Block 5.1).
 
 A drive counts as the camera when its folders and file names are the Pocket 3's: DCIM\\DJI_001\\DJI_20261224143200_0001_D.MP4.
-That is true for the camera on its cable and for its microSD card in a card reader; any other drive is ignored.
-The exact names come from FACTS D5 and are confirmed on the real camera in Block 5.3 (then only these two patterns change).
+That is true for the camera on its cable and for its microSD card in a card reader; any other drive is ignored. "Naming Management"
+in the camera's settings adds words of her own to both, DJI_001_KUHINJA\\DJI_20261224143200_0001_D_KUHINJA.MP4, and with one tap there
+the program would have seen no clip at all: only what DJI itself writes is asked for (FACTS D5).
 dev_mode also takes the fake camera stick: any DCIM folder with .MP4 files.
 """
 from __future__ import annotations
@@ -20,9 +21,9 @@ from typing import Callable, Iterable
 from .log import log
 from .mp4 import duration_seconds
 
-POCKET3_FOLDER = re.compile(r"^DJI_\d{3}$", re.I)
-POCKET3_CLIP = re.compile(r"^DJI_(\d{14})_\d{4}_D\.MP4$", re.I)
-SIDECARS = (".LRF", ".SRT")
+POCKET3_FOLDER = re.compile(r"^DJI_\d{3}(_.*)?$", re.I)
+POCKET3_CLIP = re.compile(r"^DJI_(\d{14})_\d{4}_.*\.MP4$", re.I)
+SIDECARS = (".LRF", ".SRT", ".WAV")       # the small copy; subtitles; "Built-in Mic Audio Backup", 11 MB a minute that nobody else would clear
 
 
 @dataclass
@@ -79,7 +80,7 @@ def clip_from(p: Path) -> Clip | None:
 
 
 def find_camera(root: str | Path, dev_mode: bool = False) -> Camera | None:
-    """The camera on this drive, or None. Only .MP4 clips are taken; .LRF and .SRT are their sidecars."""
+    """The camera on this drive, or None. Only .MP4 clips are taken; the files of the same name beside them go when they go."""
     dcim = Path(root) / "DCIM"
     try:
         folders = [d for d in dcim.iterdir() if d.is_dir()]

@@ -11,8 +11,8 @@ import datetime as dt
 import json
 from pathlib import Path
 
-from . import config, db, gate, llm, review, versions, vision
-from .notify import data_of, tell, transition
+from . import changes, config, db, gate, llm, review, versions, vision
+from .notify import WORDS, data_of, tell, transition
 
 
 WAIT = "gate_wait.json"
@@ -75,7 +75,10 @@ def submit(job: Path, con, env: dict | None = None) -> tuple[int, list[str]]:
     (job / "work" / WAIT).unlink(missing_ok=True)
     if reasons:
         previous = db.get_job(con, job.name) or {}
-        next_state = "held" if "needs_fix" in (previous.get("state"), waited.get("was")) else "needs_fix"
+        # When only the captions run beside her voice there is nothing in Hermes' decision to put right: another session and another hour
+        # of rendering would bring the same video. Jure looks at it and decides.
+        his = not all(r.startswith(gate.CAPTIONS_RUN) for r in reasons)
+        next_state = "held" if not his or "needs_fix" in (previous.get("state"), waited.get("was")) else "needs_fix"
         transition(con, job.name, next_state, hold_reason="; ".join(reasons)[:500], attempts=0, next_try_at=None)
         print(f"{job.name}: {next_state}, {len(reasons)} razlog(a):", flush=True)
         for r in reasons:
@@ -92,26 +95,70 @@ def submit(job: Path, con, env: dict | None = None) -> tuple[int, list[str]]:
     return _post(job, con, cfg, env)
 
 
+def approve(job: Path, con, env: dict, stamp: int | None = None) -> str:
+    """Jure watched a video the gate had stopped, and it is good: it becomes a version, mom sees it in her program and gets the mail.
+    `stamp` says which one he watched (versions.stopped). Returns who the mail went to, empty when it did not go: then the server
+    sends it on by itself."""
+    state = (db.get_job(con, job.name) or {}).get("state")
+    there = versions.stopped(job, state)
+    if gate.manifest(job).get("device") == "selftest":
+        raise ValueError("ovo je nedjeljna proba servera, nije za mamu")
+    if there is None:
+        raise ValueError(f"nema zadržanog videa (stanje: {WORDS.get(state, state)})")
+    if stamp is not None and stamp != there["stamp"]:
+        raise ValueError("u međuvremenu je stigao drugi video. Osvježi stranicu i pogledaj njega")
+    n = versions.save(job, "Jure je odobrio zadržan video", by="jure")
+    versions.release(job)
+    # Before the mail, which takes a while: a second click finds nothing to send, and a change she asks for meanwhile is not lost.
+    # Should this process end in the middle, the worker sends the mail a quarter of an hour later.
+    if not db.set_state(con, job.name, "checked", only_if="held", hold_reason=None, attempts=0, next_try_at=_in(15)):
+        raise ValueError("već je poslan")
+    return "" if mail_again(job, con, env)[0] else _hers(job, n, env)
+
+
+def release(job: Path, con) -> int:
+    """"Pusti mami": from now on she sees the newest good version. When a later one was stopped, Jure stays with the good one and the
+    stopped one is forgotten."""
+    n, state = versions.good(job), (db.get_job(con, job.name) or {}).get("state")
+    if not n:
+        raise ValueError("još nema gotove verzije")
+    versions.release(job)
+    if state == "held":
+        changes.stay(job, state)
+        changes.put_back(job, n)
+        db.set_state(con, job.name, "done", only_if="held", hold_reason=None, attempts=0, next_try_at=None)
+    return n
+
+
 MAIL_AGAIN_H = 48       # a mailbox that is full or a password that was changed: Jure has two days
 
 
-def _post(job: Path, con, cfg: dict, env: dict) -> tuple[int, list[str]]:
+def _hers(job: Path, n: int, env: dict) -> str:
+    """Who gets the mail of version n when Jure himself sent it; empty: whoever the mode says (gate.mail)."""
+    return env.get("MAIL_MOM") or env.get("MAIL_JURE", "") if versions.meta(job, n).get("by") == "jure" else ""
+
+
+def _post(job: Path, con, cfg: dict, env: dict, to: str = "", again: bool = False) -> tuple[int, list[str]]:
+    """`again`: the job waits in `checked`, because Jure sent it himself or its mail did not go before. A change she asks for while the
+    mail is on its way takes it out of there, and then it stays where she put it."""
+    again = again or (db.get_job(con, job.name) or {}).get("state") == "checked"
+    only = {"only_if": "checked"} if again else {}
     try:
-        to = gate.mail(job, cfg, env, con)
+        to = gate.mail(job, cfg, env, con, to=to)
     except (RuntimeError, OSError) as exc:  # smtplib errors are OSError subclasses
-        row = db.get_job(con, job.name) or {}
         print(f"{job.name}: gate prošao, mail nije poslan: {exc}", flush=True)
-        again = dict(title=cfg.get("title"), hold_reason=f"mail nije poslan: {exc}"[:500], attempts=0,
-                     next_try_at=_next_mail(job))
-        if row.get("state") == "checked":
-            db.set_state(con, job.name, "checked", **again)      # Jure heard it the first time
-        else:
-            transition(con, job.name, "checked", **again)
+        move = db.set_state if again else transition      # Jure heard it the first time
+        move(con, job.name, "checked", title=cfg.get("title"), hold_reason=f"mail nije poslan: {exc}"[:500], attempts=0,
+             next_try_at=_next_mail(job), **only)
         return 2, []
     (job / "work" / "mail_since.txt").unlink(missing_ok=True)
-    transition(con, job.name, "done", title=cfg.get("title"), hold_reason=None, attempts=0, next_try_at=None)
+    transition(con, job.name, "done", title=cfg.get("title"), hold_reason=None, attempts=0, next_try_at=None, **only)
     print(f"{job.name}: poslano na {to}", flush=True)
     return 0, []
+
+
+def _in(minutes: int) -> str:
+    return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=minutes)).isoformat(timespec="seconds")
 
 
 def _next_mail(job: Path) -> str | None:
@@ -124,14 +171,14 @@ def _next_mail(job: Path) -> str | None:
         p.write_text(now.isoformat(timespec="seconds"), encoding="utf-8")
     if now - since > dt.timedelta(hours=MAIL_AGAIN_H):
         return None
-    return (now + dt.timedelta(minutes=30)).isoformat(timespec="seconds")
+    return _in(30)
 
 
 def mail_again(job: Path, con, env: dict | None = None) -> tuple[int, list[str]]:
     """State `checked`: the video passed and is kept, only its mail did not go. She sees it in her program meanwhile."""
-    n = versions.latest(job)
+    n, env = versions.good(job), dict(env if env is not None else config.load())
     if not n:
         db.set_state(con, job.name, "checked", next_try_at=None)
         return 2, []
     cfg = json.loads((versions.root(job) / f"v{n}" / "config.json").read_text(encoding="utf-8"))
-    return _post(job, con, cfg, dict(env if env is not None else config.load()))
+    return _post(job, con, cfg, env, to=_hers(job, n, env), again=True)

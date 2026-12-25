@@ -20,6 +20,7 @@ machine that has this repo cloned (the server included).
 Flags:
   --check      verify only, change nothing
   --no-install keep the files in sync but do not touch the installed profile
+  --key        only bring a new NEBIUS_API_KEY from the .env to Hermes; the worker does it each time it starts
 """
 
 from __future__ import annotations
@@ -96,6 +97,8 @@ def sync_files(env: dict[str, str]) -> tuple[str, str]:
 def install() -> None:
     cmd = ["hermes", "profile", "install", str(DIST), "--force", "-y"] + (["--name", PROFILE] if PROFILE != "mama" else [])
     print("$", " ".join(cmd))
+    if not shutil.which("hermes"):
+        raise SystemExit("Hermes nije instaliran na ovom računalu.")
     res = subprocess.run(cmd, capture_output=True, text=True)
     out = (res.stdout + res.stderr).strip()
     if out:
@@ -135,6 +138,19 @@ def write_profile_env(env: dict[str, str]) -> None:
     )
     target.write_text(body, encoding="utf-8")
     print(f"wrote {pdir / '.env'}", "(empty key, fill the pipeline .env first)" if not key else "")
+
+
+def renew_key(env: dict[str, str]) -> None:
+    """Hermes keeps its own copy of the key and would go on with the old one after Jure changed it in the .env: the model check was green
+    and every video failed. The profile's copy everywhere, Jure's own Hermes only on the server, and only where this key stands already."""
+    key = env.get("NEBIUS_API_KEY", "").strip()
+    own_too = [profile_dir().parents[1] / ".env"] if env_path().parent == Path("/etc/mama-pipeline") else []
+    for target in [profile_dir() / ".env", *own_too]:
+        old = target.read_text(encoding="utf-8").splitlines() if key and target.is_file() else []
+        new = [f"NEBIUS_API_KEY={key}" if line.startswith("NEBIUS_API_KEY=") else line for line in old]
+        if new != old:
+            target.write_text("\n".join(new) + "\n", encoding="utf-8")
+            print("new Nebius key:", target)
 
 
 def own(env: dict[str, str], model: str) -> None:
@@ -181,9 +197,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--no-install", action="store_true")
+    ap.add_argument("--key", action="store_true")
     args = ap.parse_args()
 
     env = read_env()
+    if args.key:
+        renew_key(env)
+        return 0
     print("pipeline env:", env_path(), "(found)" if env else "(missing)")
 
     if args.check:
@@ -199,6 +219,7 @@ def main() -> int:
         install()
         prune_skills()
         write_profile_env(env)
+        renew_key(env)
         if env_path().parent == Path("/etc/mama-pipeline"):
             own(env, text_model)
 

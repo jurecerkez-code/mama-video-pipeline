@@ -73,14 +73,6 @@ def test_the_map_knows_where_title_graphic_image_card_and_each_sentence_are(env)
     assert sents[1]["words"] == [2, 5]
 
 
-def test_at_a_second_the_most_specific_thing_comes_first_and_the_end_does_not_offer_the_title(env):
-    m = timeline.zones(env["job"])
-    assert [z["kind"] for z in timeline.here(m, 1.0)] == ["title", "sentence"]
-    assert [z["kind"] for z in timeline.here(m, 11.0)] == ["graphic", "sentence"]
-    at_end = [z["kind"] for z in timeline.here(m, 27.0)]
-    assert at_end == ["card", "sentence"] and "title" not in at_end
-
-
 def test_a_version_from_before_graphics_were_logged_simply_offers_no_graphic(env):
     (versions.root(env["job"]) / "v1" / "graphics.json").unlink()
     assert not [z for z in timeline.zones(env["job"])["zones"] if z["kind"] == "graphic"]
@@ -112,7 +104,7 @@ def test_a_caption_fix_is_pinned_to_the_words_she_paused_on(env):
     changes.submit(env["job"], env["con"], 1, [{"kind": "captions", "words": [2, 5], "text": "Čak 90 % beba."}])
     fix = json.loads((env["job"] / "config.json").read_text(encoding="utf-8"))["fixes"][-1]
     assert fix["from"] == ["Čak", "90", "posto", "beba."] and fix["to"] == ["Čak", "90", "%", "beba."]
-    assert fix["after"] == pytest.approx(15.0 - 0.2 + 0.01, abs=0.02), "output 10.0 s is source 15.0 s"
+    assert fix["near"] == pytest.approx(15.0, abs=0.02) and "after" not in fix, "output 10.0 s is source 15.0 s"
 
 
 def test_removing_a_graphic_or_the_product_image_is_code_but_new_words_go_to_hermes(env):

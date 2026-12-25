@@ -37,6 +37,12 @@ Feature: The app notices the camera by itself
     And the screen goes away by itself when the clips appear or she pulls the cable
     And it does not come back until the camera is connected again
 
+  @block-5.2 @client
+  Scenario: The window comes back when she only put it away
+    Given she minimised the window to the taskbar
+    When she clicks the icon, connects the camera, or a video is finished
+    Then the window is in front of her again
+
   @block-5.1
   Scenario: Camera holds only clips the server already confirmed
     Given every clip on the camera is in a package the server confirmed
@@ -50,6 +56,12 @@ Feature: The app notices the camera by itself
     When the app reads the camera
     Then only the video clips are copied and uploaded
     And sidecar files are deleted only together with their confirmed clip
+
+  @block-5.1
+  Scenario: Names changed in the camera's own menu
+    Given somebody gave the folders and files of the camera a name of their own in "Naming Management"
+    When she connects the camera and chooses file transfer
+    Then the app finds the clips all the same
 
   @manual @block-5.3
   Scenario: A real Pocket 3 recording

@@ -78,6 +78,7 @@ def prepare_tools(say) -> None:
             ("paketi", [py, "-m", "pip", "install", "-q", "nodejs-wheel==24.19.0", "pyclipper", "shapely", "six", "pyyaml"]),
             ("čitač teksta", [py, "-m", "pip", "install", "-q", "--no-deps", "-r", str(ROOT / "server/editor/requirements-nodeps.txt")]),
             ("grafike", [py, str(ROOT / "server/graphics/gfx.py"), "install"]),
+            ("titlovi točno na glasu", [py, str(ROOT / "server/editor/word_times.py"), "fetch"]),
             ("Hermes profil mama-test", [sys.executable, str(ROOT / "tools/profile.py")])):
         ok = subprocess.run(cmd, cwd=ROOT).returncode == 0
         say(f"{name}: {'ok' if ok else 'NIJE USPJELO'}")
