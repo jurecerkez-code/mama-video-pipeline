@@ -247,3 +247,23 @@ def test_mamactl_delete_asks_first_and_takes_the_parts_along(data, monkeypatch, 
     mamactl.main(["delete", "PKG", "--da"])
     assert not job.exists() and not part.exists()
     assert not con.execute("SELECT * FROM jobs").fetchall() and not con.execute("SELECT * FROM packages").fetchall()
+
+
+def test_mamactl_delete_leaves_a_video_alone_while_the_worker_makes_it(data, monkeypatch, capsys):
+    """25 Dec 2026, on the virtual server: it was deleted in the middle of its render, and the worker went on for minutes into nothing."""
+    from pipeline.lock import WorkerLock
+    monkeypatch.setenv("DATA_DIR", str(data))
+    con = db.connect(data)
+    pkg, part = make_job(data, con, "PKG", "parts", 1), make_job(data, con, "PKG-1", "render", 1)
+    con.execute("UPDATE jobs SET package_id='PKG', video_index=1 WHERE id='PKG-1'")
+    con.commit()
+    worker = WorkerLock(data)
+    assert worker.take()
+    for name in ("PKG-1", "PKG"):
+        with pytest.raises(SystemExit) as e:
+            mamactl.main(["delete", name, "--da"])
+        assert e.value.code == 4 and "systemctl stop mama-worker" in capsys.readouterr().out
+    assert pkg.exists() and part.exists()
+    worker.release()
+    mamactl.main(["delete", "PKG", "--da"])
+    assert not pkg.exists() and not part.exists()

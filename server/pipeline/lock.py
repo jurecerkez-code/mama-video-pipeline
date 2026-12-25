@@ -33,3 +33,12 @@ class WorkerLock:
         if self.file:
             self.file.close()
             self.file = None
+
+
+def held(data: Path) -> bool:
+    """Whether a worker is at work on this folder right now."""
+    lock = WorkerLock(data)
+    if lock.take():
+        lock.release()
+        return False
+    return True

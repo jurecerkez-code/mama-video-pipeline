@@ -202,9 +202,15 @@ def main(argv: list[str] | None = None) -> None:
         print("\n".join(housekeeping.night(data, con, cfg, apply=args.apply, now=when, days=days)))
         return
     if args.cmd == "delete":
-        from pipeline import retention, stages
+        from pipeline import lock, retention, stages
         job = stages.open_job(data, args.job)
         row = db.get_job(con, job.name) or {}
+        begun = [r["id"] for r in con.execute("SELECT id, state FROM jobs WHERE id=? OR package_id=?", (job.name, job.name))
+                 if r["state"] in stages.ACTIVE and r["state"] != "received"]
+        if begun and lock.held(data):       # the worker would go on for an hour, into a folder that is gone
+            print(f"{', '.join(begun)}: upravo se radi na njemu. Kad stane, probaj opet. Ako ne može čekati:\n"
+                  f"sudo systemctl stop mama-worker, pa mamactl delete {job.name} --da, pa sudo systemctl start mama-worker")
+            raise SystemExit(4)
         size = sum(p.stat().st_size for p in job.rglob("*") if p.is_file()) / 1e6
         if not args.da:
             print(f"obrisalo bi se: {job.name} {row.get('title') or ''} ({row.get('state')}, {size:.0f} MB), zauvijek i s njezinog popisa.\n"
