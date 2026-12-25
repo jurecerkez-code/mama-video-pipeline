@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 import urllib.request
 from pathlib import Path
@@ -85,6 +86,7 @@ class Laptop:
 
     def unplug(self) -> None:
         shutil.rmtree(self.usb)
+        time.sleep(3)           # her program looks at the drives every two seconds, and no hand plugs in the next one sooner
 
     def camera_clips(self) -> list[str]:
         return sorted(p.name for p in self.usb.rglob("*") if p.is_file())
@@ -180,6 +182,7 @@ class Installed(Laptop):
 
     def unplug(self) -> None:
         subprocess.run(["subst", self.DRIVE, "/d"], check=True)
+        time.sleep(3)
 
     def camera_clips(self) -> list[str]:
         return sorted(p.name for p in self.shelf.rglob("*") if p.is_file())

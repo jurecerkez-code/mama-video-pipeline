@@ -6,6 +6,7 @@ import hashlib
 import json
 import secrets
 import sqlite3
+import threading
 from pathlib import Path
 
 SCHEMA = """
@@ -45,6 +46,20 @@ def connect(data_dir: Path) -> sqlite3.Connection:
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
     con.commit()
     return con
+
+
+class PerThread:
+    """A connection of its own for every thread that asks. The inbox answers several requests at the same moment, each in a thread, and
+    two of them on one connection got each other's answers: one in ten a 500 or, worse, a 401, and then her program says that this
+    laptop is not connected to the server (25 Dec 2026). One could also save half of what the other was still writing."""
+
+    def __init__(self, data_dir: Path):
+        self._data, self._mine = data_dir, threading.local()
+
+    def __getattr__(self, name: str):
+        if not hasattr(self._mine, "con"):
+            self._mine.con = connect(self._data)
+        return getattr(self._mine.con, name)
 
 
 def hash_token(token: str) -> str:

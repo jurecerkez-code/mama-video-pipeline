@@ -152,6 +152,19 @@ def test_a_word_file_in_capital_letters_is_a_word_file(inbox, tmp_path):
     assert upload.Uploader(inbox["url"], inbox["token"], waits=(0,)).send(a, files, lambda n: None)["files"]
 
 
+def test_questions_at_the_same_moment_never_get_each_others_answer(inbox):
+    """25 Dec 2026, on Windows: her list and the look for a new video met on one database connection. In a flood like this one,
+    one answer in ten was a 500, and one in ten "unknown device token", which her program shows as "not connected to the server"."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def many(_):
+        with requests.Session() as s:
+            s.headers["Authorization"] = f"Bearer {inbox['token']}"
+            return {s.get(inbox["url"] + "/v1/videos", timeout=30).status_code for _ in range(60)}
+    with ThreadPoolExecutor(12) as pool:
+        assert set().union(*pool.map(many, range(12))) == {200}
+
+
 def test_resume_after_a_drop(inbox, tmp_path):
     m, files = make_package(tmp_path)
     up = upload.Uploader(inbox["url"], inbox["token"], waits=(0,))

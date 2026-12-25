@@ -45,7 +45,7 @@ def signature_of(m: dict) -> tuple:
 def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI:
     cfg = config.load()
     data = data_dir or config.data_dir(cfg)
-    con = db.connect(data)
+    con = db.PerThread(data)
     inbox = data / "inbox"
     jobs_dir = data / "jobs"
     app = FastAPI(title="mama inbox", version=VERSION)
