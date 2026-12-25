@@ -1,4 +1,5 @@
 """tools/update_laptop.py: a failed step is named and the others still run."""
+import hashlib
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -61,3 +62,11 @@ def test_the_copy_of_the_skill_never_stops_the_update():
     lines = (ROOT / "tools" / "update_laptop.cmd").read_text(encoding="utf-8").splitlines()
     clean = next(i for i, ln in enumerate(lines) if ln.startswith("git checkout -q -- server/hermes/profile"))
     assert clean < next(i for i, ln in enumerate(lines) if ln.startswith("git pull"))
+
+
+def test_what_stands_before_the_pull_never_changes():
+    """Windows reads a .cmd line by line, and `git pull` puts the new file in the place of the one that runs: it goes on at the same byte of
+    the new one. Everything new belongs behind that line, or the double click on a laptop with the old file breaks in the middle."""
+    text = (ROOT / "tools" / "update_laptop.cmd").read_text(encoding="utf-8")
+    before = text[:text.index("exit /b 1)\n") + len("exit /b 1)\n")]
+    assert (len(before), hashlib.sha256(before.encode("utf-8")).hexdigest()[:12]) == (421, "b369b30ccf74")

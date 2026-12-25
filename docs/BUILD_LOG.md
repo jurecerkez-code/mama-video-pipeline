@@ -682,7 +682,7 @@ So first a measure, a model that hears Croatian letter by letter and tells to 0.
 
 | Video of 24 December | in the middle | words more than a quarter of a second off |
 |---|---|---|
-| fruit cake, as it was | 436 ms early | 125 of 172, up to 3.9 s |
+| fruit cake, as it was (this one he watched) | 436 ms early | 125 of 172, up to 3.9 s |
 | the same decisions, corrected program | 7 ms early | 2 of 177 |
 | series, part 1, as it was | 110 ms late | 65 of 215, up to 1.5 s |
 | the same decisions, corrected program | 0 ms | 0 of 216 |
@@ -704,7 +704,9 @@ that to Hermes for every doubtful sentence.
 
 Nothing is listened to twice: `assemble` puts what was heard into the new order, because Hermes waits for `plan`. Five tests of `assemble` had
 been skipped everywhere but on Jure's laptop, by the name of a folder only he has; they run everywhere now. His laptop gets the model with
-the same double click as the rest, and GitHub's Windows runs that double click too.
+the same double click as the rest, and GitHub's Windows runs that double click too. It found at once that `requests` was named nowhere but in
+`install.sh`: on a laptop without it the double click ended in a traceback. It is in `server/requirements.txt` now, and the double click
+installs that first.
 
 In the same frames: "OD ČAK 60", and then "% MASNOĆA". A sign stays with its number now (E20).
 
