@@ -774,6 +774,7 @@ def render(job: Path, con=None) -> None:
     if not (job / "config.json").exists():
         raise RuntimeError("config.json ne postoji, nema što renderirati")
     series.put_label(job)
+    fit_mail(job, config.load())
     run_editor(job, "render", "config.json", log=job / "work" / "render.log", timeout=RENDER_TIMEOUT_S)
     measure(job)
     if lips_corrected(job):          # the voice runs beside her lips: a fast mix with the measured correction, once
@@ -783,6 +784,17 @@ def render(job: Path, con=None) -> None:
     out, cfg = job / "out.mp4", (job / "config.json").stat()
     if out.exists() and out.stat().st_mtime < cfg.st_mtime:      # the clock was set back while it ran: next_stage would render for ever
         os.utime(out, (cfg.st_atime, cfg.st_mtime))
+
+
+def fit_mail(job: Path, env: dict) -> None:
+    """How big the mail copy may be is a setting of this server (MAX_MAIL_MB, E1), so code writes it, not Hermes. It was his to write:
+    one session that left it out gave 28 MB, the gate sent him to repair what he cannot repair, and the hour of rendering was lost.
+    Two per cent under the limit, because the encoder lands within about one per cent of what it is asked for."""
+    p = job / "config.json"
+    cfg, mb = json.loads(p.read_text(encoding="utf-8")), round(float(env.get("MAX_MAIL_MB") or 25) * 0.98, 1)
+    if cfg.get("max_mb") != mb:
+        cfg["max_mb"] = mb
+        p.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _drop_key(p: Path, key: str) -> None:

@@ -477,3 +477,15 @@ def test_a_word_file_nobody_can_open_does_not_stop_her_video(tmp_path: Path):
     (tmp_path / "prilozi").mkdir()
     (tmp_path / "prilozi" / "Recept.DOCX").write_bytes(b"PK locked")
     assert "ne može se otvoriti" in stages.attachments_text(tmp_path)[0]
+
+
+@pytest.mark.parametrize("written, limit, size", [({}, None, 24.5), ({"max_mb": 25}, "25", 24.5), ({"max_mb": 40}, "17", 16.7)])
+def test_the_size_of_the_mail_copy_is_a_setting_not_a_decision(job: Path, monkeypatch, written, limit, size):
+    """25 Dec 2026, on the virtual server: a decision without `max_mb` came out at 28.3 MB, and the gate sent it to be repaired."""
+    _before_hermes(job)
+    (job / "config.json").write_text(json.dumps({"src": "src.mp4", **written}), encoding="utf-8")
+    monkeypatch.setattr(stages.config, "load", lambda *a, **k: {"MAX_MAIL_MB": limit} if limit else {})
+    seen = []
+    monkeypatch.setattr(stages, "run_editor", lambda j, *a, **k: seen.append(json.loads((j / "config.json").read_text(encoding="utf-8"))) or "")
+    stages.render(job)
+    assert seen[0] == {"src": "src.mp4", "max_mb": size}
