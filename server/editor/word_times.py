@@ -13,7 +13,7 @@ small fast form (320 MB), without PyTorch. Without the model everything works as
 python3 word_times.py fetch     download it, when it is not there yet
 python3 word_times.py check     load it and listen to a second of silence; prints "ok"
 """
-import json, os, re, shutil, struct, sys, tempfile
+import json, os, re, shutil, struct, sys
 import numpy as np
 
 REPO, REVISION = "classla/wav2vec2-xls-r-parlaspeech-hr", "a6075e0c9e0c49a533dc61876b1eafc6bc78de92"
@@ -87,16 +87,24 @@ def convert(source, dest):
         json.dump(letters, f, ensure_ascii=False)
 
 
+def works():
+    """It is there and it hears. After a power cut a file can stand there with nothing in it."""
+    if not ready(): return False
+    try: listen(np.zeros(16000, np.float32)); return True
+    except Exception as exc: print(f"the model does not load, it is fetched again: {exc}"); return False    # noqa: BLE001
+
+
 def fetch():
-    """Nothing when it is there. A download that breaks off leaves nothing behind."""
-    if ready(): return folder()
+    """Nothing when it is there and works. What a broken off download left goes with the next one: it always has the same name."""
+    if works(): return folder()
     from huggingface_hub import hf_hub_download
-    dest = folder(); os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=os.path.dirname(dest) or ".") as tmp:
+    dest = folder(); tmp = dest + ".part"; _loaded.clear(); shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    try:
         for name in ("config.json", "vocab.json", "model.safetensors"):
             hf_hub_download(REPO, name, revision=REVISION, local_dir=tmp)
         convert(tmp, os.path.join(tmp, "small"))
         shutil.rmtree(dest, ignore_errors=True); os.replace(os.path.join(tmp, "small"), dest)
+    finally: shutil.rmtree(tmp, ignore_errors=True)
     return dest
 
 
@@ -109,15 +117,21 @@ def model():
         import ctranslate2
         _loaded["m"] = ctranslate2.models.Wav2Vec2(folder(), device="cpu", compute_type="int8",
                                                    intra_threads=int(os.environ.get("WHISPER_THREADS") or min(8, os.cpu_count() or 2)))
-        _loaded["v"] = json.load(open(os.path.join(folder(), "letters.json"), encoding="utf-8"))
-    return _loaded["m"], _loaded["v"]
+    return _loaded["m"]
+
+
+def letters():
+    """The list of its letters: enough to lay words over what was heard, and 700 MB lighter than the model."""
+    if "v" not in _loaded:
+        with open(os.path.join(folder(), "letters.json"), encoding="utf-8") as f: _loaded["v"] = json.load(f)
+    return _loaded["v"]
 
 
 def listen(sound, window=8.0, beside=2.0):
     """sound: 16 kHz, one channel. The log probability of every letter in every frame, in windows that hear 2 s of what lies beside.
     Short ones: in 20 s with a mixer in them it did not hear the quiet sentence before the mixer, in 8 s it does."""
     import ctranslate2
-    m, _ = model(); n = int(np.ceil(len(sound) / 320)); out = None; w, c = int(window / STEP), int(beside / STEP)
+    m = model(); n = int(np.ceil(len(sound) / 320)); out = None; w, c = int(window / STEP), int(beside / STEP)
     for a in range(0, n, w):
         b = min(n, a + w); x0, x1 = max(0, a - c), min(n, b + c)
         x = np.array(sound[x0 * 320:x1 * 320], np.float32)
@@ -125,14 +139,14 @@ def listen(sound, window=8.0, beside=2.0):
         x = (x - x.mean()) / np.sqrt(x.var() + 1e-7)
         y = np.array(m.encode(ctranslate2.StorageView.from_array(np.ascontiguousarray(x[None, None])), to_cpu=True))[0]
         y = y - y.max(-1, keepdims=True); y = y - np.log(np.exp(y).sum(-1, keepdims=True))
-        if out is None: out = np.full((n, y.shape[-1]), -12.0, np.float32); out[:, _loaded["v"]["[PAD]"]] = 0.0
+        if out is None: out = np.full((n, y.shape[-1]), -12.0, np.float32); out[:, letters()["[PAD]"]] = 0.0
         part = y[a - x0:b - x0]; out[a:a + len(part)] = part
     return out
 
 
 def written(logp, a, b):
     """What the model itself writes down between two seconds: letters only, no capitals and no commas, and it guesses too."""
-    names = {v: k for k, v in model()[1].items()}; blank = model()[1]["[PAD]"]; out, before = "", blank
+    names = {v: k for k, v in letters().items()}; blank = letters()["[PAD]"]; out, before = "", blank
     for k in logp[max(0, int(a / STEP)):int(b / STEP) + 1].argmax(-1).tolist():
         if k != before and k != blank: out += names.get(k, "") if len(names.get(k, "")) == 1 else ""
         before = k
@@ -251,51 +265,77 @@ def exact(logp, words, letters):
 
     A sentence nobody said takes the sound of its neighbours, which then look unsaid too. So the least likely one is set aside and
     the rest is laid over the sound again, until every sentence that is left was heard. Between two unlikely ones side by side the
-    one goes without which the other is heard better."""
-    def lay(said):
-        here = [k for u in said for k in u]
-        g = dict(zip(here, place(logp, [words[k][0] for k in here], letters, [words[k][1] for k in here])))
-        return g, [float(np.mean([g[k][2] for k in u if g[k]] or [0.0])) for u in said]
-    said, score = sentences(words), [None] * len(words)
+    one goes without which the other is heard better. Only what lies near is laid again, or twenty minutes would take four."""
+    def lay(part, near=None):
+        here = [k for u in part for k in u]
+        if not here: return {}, []
+        lo, hi = 0, len(logp)
+        if near: lo, hi = max(0, int((words[here[0]][1] - near) / STEP)), min(len(logp), int((words[here[-1]][2] + near) / STEP) + 1)
+        g = place(logp[lo:hi], [words[k][0] for k in here], letters, [words[k][1] - lo * STEP for k in here])
+        g = {k: x and [x[0] + lo * STEP, x[1] + lo * STEP, x[2]] for k, x in zip(here, g)}
+        return g, [float(np.mean([g[k][2] for k in u if g[k]] or [0.0])) for u in part]
+
+    def without(q):
+        """got and mean when sentence q is not there: what lies within half a minute of it is laid again."""
+        rest, m, t0, t1 = said[:q] + said[q + 1:], mean[:q] + mean[q + 1:], words[said[q][0]][1], words[said[q][-1]][2]
+        i = next((i for i, u in enumerate(rest) if words[u[-1]][2] > t0 - 2 * REACH), len(rest))
+        j = next((j for j in range(len(rest), 0, -1) if words[rest[j - 1][0]][1] < t1 + 2 * REACH), 0)
+        g = {k: v for k, v in got.items() if k not in said[q]}
+        if i >= j: return g, m
+        again, new = lay(rest[i:j], REACH)
+        return {**g, **again}, m[:i] + new + m[j:]
+    said, score, aside = sentences(words), [None] * len(words), 0
     got, mean = lay(said)
     while said:
         for k, g in got.items(): score[k] = round(g[2], 1) if g else None
         worst = int(np.argmin(mean))
         if mean[worst] >= UNHEARD: break
-        ways = [(q, *lay(said[:q] + said[q + 1:])) for q in (worst - 1, worst, worst + 1) if 0 <= q < len(said) and mean[q] < SURE]
+        ways = [(q, *without(q)) for q in (worst - 1, worst, worst + 1) if 0 <= q < len(said) and mean[q] < SURE]
         near = lambda q, m: sum(m[max(0, worst - 1):worst + 2]) if len(ways) > 1 else 0
-        q, got, mean = max(ways, key=lambda w: near(w[0], w[2])); said.pop(q)
+        q, got, mean = max(ways, key=lambda w: near(w[0], w[2])); said.pop(q); aside += 1
+    if aside: got, _ = lay(said)                         # once more over everything: at the edges of a part a word can be cut in half
+    for k, g in got.items(): score[k] = round(g[2], 1) if g else None
     got = [got.get(k) for k in range(len(words))]
     sure = [k for k, g in enumerate(got) if g and g[2] > SURE]
     if len(sure) < max(1, len(words) / 2): return None, score
     shift = {k: got[k][0] - LATE - words[k][1] for k in sure}; home = {k: n for n, u in enumerate(sentences(words)) for k in u}
+    # A lone "u" is found in many sounds and costs little to carry far: it counts as heard only when it moved about as far as the
+    # longer words beside it. In the fruit cake it once stood on the screen five seconds before "jaja dodajemo".
+    long = [k for k in sure if len(letters_of(words[k][0])) > 2]
+    beside = lambda k: [shift[q] for q in sorted(long, key=lambda q: (home[q] != home[k], abs(q - k)))[:3]]
+    sure = [k for k in sure if len(letters_of(words[k][0])) > 2 or not long or abs(shift[k] - np.median(beside(k))) < 1.0]
 
     def moved(k):                                        # with the five nearest words that were heard, first those of its own sentence
         near = sorted(sure, key=lambda q: (home[q] != home[k], abs(words[q][1] - words[k][1])))[:5]
         own = [q for q in near if home[q] == home[k]]
         return float(np.median([shift[q] for q in own or near]))
-    good, end, out = set(sure), len(logp) * STEP, []
+    good, end, out, n = set(sure), len(logp) * STEP, [], len(words)
     for k, (w, s, e) in enumerate(words):
         a, b = (got[k][0] - LATE, got[k][1] + TAIL) if k in good else (s + moved(k), e + moved(k))
         if k not in good: a = max(a, b - 0.25 - 0.12 * len(w))     # Whisper gives the silence before a word to the word
         out.append([w, max(0.0, a), min(end, b)])
-    ahead = end                                          # in order, and none over the next one
-    for k in range(len(out) - 1, -1, -1):
-        a = min(out[k][1], ahead if k in good else max(0.0, ahead - 0.05))
-        out[k][1], out[k][2] = a, max(min(out[k][2], ahead), a + 0.02); ahead = a
-    before = 0.0
-    for w in out:
-        w[1] = round(max(w[1], before), 3); w[2] = round(max(w[2], w[1] + 0.02), 3); before = w[1]
+    k = 0
+    while k < n:                                         # what was heard stays where it is, the others stand between, in order
+        if k in good: k += 1; continue
+        j = next((q for q in range(k, n) if q in good), n)
+        lo, hi = out[k - 1][1] if k else 0.0, out[j][1] if j < n else end
+        room = min(0.05, max(0.0, hi - lo) / (j - k + 1))
+        for q in range(k, j): lo = out[q][1] = min(max(out[q][1], lo + room), hi - room * (j - q))
+        k = j
+    for k, w in enumerate(out):                          # and none over the next one
+        w[1] = round(w[1], 3); w[2] = round(max(min(w[2], out[k + 1][1] if k + 1 < n else end), w[1] + 0.02), 3)
     return out, score
 
 
-def doubled(words, score):
-    """The places of words that stand there twice and were said once: a second hearing of the same seconds brought them again.
-    Not the short ones: she does say "u frižideru u kutiji"."""
+def doubled(words, score, again):
+    """The places of words that stand there twice and were said once: a second hearing of the same seconds brought them once more.
+    `again`: the places of the words that came from a second hearing; without one of them in the pair nothing goes, because she does say
+    "dobro dobro". Not the short ones either: "u frižideru u kutiji"."""
     bare = [letters_of(w) for w in words]; out = set()
     for k, x in enumerate(score):
         if x is None or x >= UNHEARD or len(bare[k]) < 4: continue
-        if any(q != k and bare[q] == bare[k] and score[q] is not None and score[q] > SURE for q in range(max(0, k - 4), min(len(words), k + 5))): out.add(k)
+        if any(q != k and bare[q] == bare[k] and score[q] is not None and score[q] > SURE and (k in again or q in again)
+               for q in range(max(0, k - 4), min(len(words), k + 5))): out.add(k)
     return out
 
 

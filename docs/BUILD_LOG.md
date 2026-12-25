@@ -710,6 +710,23 @@ installs that first.
 
 In the same frames: "OD ČAK 60", and then "% MASNOĆA". A sign stays with its number now (E20).
 
+### What a reviewer found in it
+
+Eleven findings on her three real recordings, all of them checked by experiment, all fixed the same day. Three were older than this work
+and nobody had seen them:
+
+| What | How bad | Now |
+|---|---|---|
+| A caption she corrects in her program does not arrive: its second in the video and the second of its word in the transcript differ a little | **44 of 65 before this work**, 2 of 65 after it, without a word to anybody | 0 of 321, and the same without the model and with an old transcript; and the gate looks whether her text is on the screen |
+| She leaves out the full stop: the captions of the fast new version stand on new cuts, voice and picture on the old ones | up to half a second; the gate would have stopped 30 of 65 such corrections | the fast mix keeps the cuts it stands on (E45) |
+| A false start before the video: the cover waited for a word that stood in it | the cover left after 0.25 s instead of 2.5 | what is outside the video is not in it |
+| A lone "u" was found in a noise seconds away | "U" on the screen five seconds before "jaja dodajemo", once in 148 small words | it counts only beside its sentence |
+| Every sentence nobody said laid the whole recording again | 20 minutes of video took 4 minutes, 40 took 17, up to four times | only what lies near: 17 s and 35 s |
+| A damaged model stayed damaged, a killed download left 1.3 GB | until somebody reads the Sunday report | `fetch` tries it out, cleans up, and the night fetches it again |
+| Captions off as the only reason went to Hermes, who cannot move them | an hour for the same video | Jure decides at once |
+
+The whole path test now corrects a caption the way she would, with one word more and without the full stop.
+
 Found while looking at what else the first day could bring:
 
 | What | Now |

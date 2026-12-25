@@ -208,7 +208,7 @@ def heard_in_pieces(L, pieces):
     for, stays quick. A sped or muted piece says nothing."""
     import word_times
     n = int(np.ceil(sum(p["dur"] for p in pieces) / word_times.STEP)); t = (np.arange(n) + 0.5) * word_times.STEP
-    quiet = np.full(L.shape[1], -12.0, np.float32); quiet[word_times.model()[1]["[PAD]"]] = 0.0
+    quiet = np.full(L.shape[1], -12.0, np.float32); quiet[word_times.letters()["[PAD]"]] = 0.0
     out = np.tile(quiet, (n, 1))
     for p in pieces:
         here = (t >= p["at"]) & (t < p["at"] + p["dur"])
@@ -222,7 +222,7 @@ def on_her_voice(src, words):
     L = heard(src) if words else None
     if L is None: return words, None
     import word_times
-    placed, score = word_times.exact(L, words, word_times.model()[1])
+    placed, score = word_times.exact(L, words, word_times.letters())
     if placed is None: print("točno vrijeme riječi: drugi model prepoznaje premalo riječi, ostaju Whisperova vremena", flush=True)
     return (placed, score) if placed else (words, None)
 
@@ -234,7 +234,7 @@ def timed(src, out, judge=True):
     words = [w for seg in out for w in seg["words"]]; placed, score = on_her_voice(src, [[w["w"], w["s"], w["e"]] for w in words])
     if score is None: return out
     import word_times
-    twice = word_times.doubled([w["w"] for w in words], score)
+    twice = word_times.doubled([w["w"] for w in words], score, {k for k, w in enumerate(words) if w.get("again")})
     if twice:
         print("dvaput zapisano, ostaje jednom:", " ".join(words[k]["w"] for k in sorted(twice)))
         gone = {id(words[k]) for k in twice}
@@ -306,7 +306,7 @@ def unlist(out, hear):
     for seg in out:
         ws = seg["words"]
         if not listed(ws): done.append(seg); continue
-        try: fresh = [w for w in hear(max(0.0, ws[0]["s"] - 0.2), ws[-1]["e"] + 0.2) if w["w"]]
+        try: fresh = [{**w, "again": 1} for w in hear(max(0.0, ws[0]["s"] - 0.2), ws[-1]["e"] + 0.2) if w["w"]]
         except Exception as exc:  # noqa: BLE001 - the first hearing still has the words
             print(f"zarezi {ws[0]['s']:.1f}-{ws[-1]['e']:.1f}: {exc}"); fresh = []
         if len(fresh) < 0.8 * len(ws) or listed(fresh) or invented(fresh):
@@ -335,7 +335,7 @@ def fill_holes(reg, out, hear):
             for w in fresh:                       # an invented sentence may stand beside a real one
                 part.append(w)
                 if w["w"][-1:] in ".?!": sent.append(part); part = []
-            fresh = [w for s in sent + [part] if s and not invented(s) for w in s]
+            fresh = [{**w, "again": 1} for s in sent + [part] if s and not invented(s) for w in s]
             had = [w for w in words if x <= (w["s"] + w["e"]) / 2 < y]
             if len(fresh) > len(had):
                 words = [w for w in words if not x <= (w["s"] + w["e"]) / 2 < y] + fresh
@@ -381,6 +381,7 @@ def analyze(src):
     # heard again and the word stood there twice. And once more after it, for the words that came.
     out = timed(src, fill_holes(reg, timed(src, unlist(out, lambda a, b: hear(a, b, None)), judge=False), hear))
     out.sort(key=lambda seg: seg["words"][0]["s"] if seg["words"] else 0.0)
+    for seg in out: seg["words"] = [{k: v for k, v in w.items() if k != "again"} for w in seg["words"]]     # only `doubled` asks for it
     json.dump(out, open("work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
     print(f"\nduration {dur:.2f}s  noise floor {p10:.1f} dB  threshold {th} dB")
@@ -489,8 +490,26 @@ def corrected(said, to):
     return out
 
 
+def correct_near(raw, src, dst, near, gone):
+    """E42: a caption mom corrected. raw: [[word, start, end], ...], changed in place. Only the run of words nearest to second `near` is
+    hers; the seconds of the transcript and of the captions differ a little, so a limit in seconds once lost two of three. What was
+    cut out in the middle of it (`gone`) she does not see, and it stays where it is. False: these words stand nowhere."""
+    seen = [k for k, (_, s, e) in enumerate(raw) if not any(a <= (s + e) / 2 <= b for a, b in gone)]
+    for places in (seen, range(len(raw))):
+        places = list(places); runs = [places[i:i + len(src)] for i in range(len(places) - len(src) + 1)]
+        runs = [r for r in runs if [raw[k][0] for k in r] == src]
+        if runs: break
+    else: return False
+    run = min(runs, key=lambda r: abs(raw[r[0]][1] - near))
+    between = [raw[k] for k in range(run[0], run[-1]) if k not in run]
+    raw[run[0]:run[-1] + 1] = sorted(corrected([raw[k] for k in run], dst) + between, key=lambda w: w[1])
+    return True
+
+
 class Edit:
-    def __init__(self, cfg):
+    def __init__(self, cfg, made=None):
+        """made: the parts and zooms of a picture and a voice that are there already (`layers`). The words may be other ones since; the
+        cuts are not looked for again, or the captions would stand on another cut than the one she hears."""
         self.c = cfg
         r = json.load(open("work/regions.json", encoding="utf-8"))
         S, E = cfg["start"], cfg["end"]
@@ -500,14 +519,33 @@ class Edit:
         if bad:
             sys.exit(f"broken letters: {bad}. tr.json and config.json must be UTF-8")
         self.words, sure = on_her_voice(cfg["src"], self.words); self.exact = sure is not None
+        # A false start before `start` and what she says after `end` are not in the video. They used to stand at its second 0, and the
+        # cover, which waits for `until_word`, found that word there and left at once.
+        self.words = [w for w in self.words if w[2] > S and w[1] < E]
         if cfg.get("clean_regions", True): self.clean_regions()
         self.timed = self.snap()
         natural = cfg.get("pace", "natural") == "natural"
         cut = self.drop_parts()            # E34: parts that must not be in the video
+        if made: self.iv, self.zs, self.cuts = made["iv"], made["zs"], made["cuts"]
+        else: self.look_for_cuts(S, E, natural, cut)
+        self.DUR = sum(e - s for s, e in self.iv)
+        self.TW = [(w, self.remap(s), self.remap(e)) for w, s, e in self.timed]
+
+    def hear_cleaned(self):
+        """E43: under a hood or a mixer that never stops the second model recognises less than half of the words, and Whisper's times would
+        stay. In her cleaned voice (work/voice.wav, as long as the video) it may hear them after all, and that is what the viewer hears."""
+        if self.exact or not os.path.exists("work/voice.wav"): return
+        ahead = advance_of(self.c)                       # the mix leaves out this much of its beginning
+        words, sure = on_her_voice("work/voice.wav", [[w, s + ahead, e + ahead] for w, s, e in self.TW])
+        if sure is None: return
+        self.TW = [(w, max(0.0, s - ahead), max(0.02, e - ahead)) for w, s, e in words]; self.subs()
+        print("vrijeme riječi: izmjereno na očišćenom glasu", flush=True)
+
+    def look_for_cuts(self, S, E, natural, cut):
         iv = self.natural_iv(S, E) if natural else self.tight_iv(S, E)
         iv[0][0] = S; iv[-1][1] = E
         at = {iv[i][0] for i in self.turns} if natural else set()
-        iv = without(whole_parts(iv, assembled(cfg)["whole"]), cut)
+        iv = without(whole_parts(iv, assembled(self.c)["whole"]), cut)
         if not iv:
             sys.exit("drop leaves nothing of the video between start and end")
         if natural:                        # the zoom may also change where a part was dropped: it hides the jump
@@ -517,8 +555,6 @@ class Edit:
         iv = [[round(s * FPS) / FPS, round(e * FPS) / FPS] for s, e in iv]
         self.iv = iv
         self.cuts = sum(b[0] - a[1] > 0.5 / FPS for a, b in zip(iv, iv[1:]))   # real cuts; a zoom change removes no time
-        self.DUR = sum(e - s for s, e in iv)
-        self.TW = [(w, self.remap(s), self.remap(e)) for w, s, e in self.timed]
         zs, z, last = [], False, 0.0       # punch-in toggles only at real pauses, at most every 1.8 s
         for i, (s, e) in enumerate(iv):
             # natural pace: only between sentences and at most every 4 s; tight pace: at every long cut, 1.8 s
@@ -598,8 +634,12 @@ class Edit:
 
     def fixed_words(self):
         raw = [[w["w"].strip(), w["s"], w["e"]] for s in json.load(open("work/tr.json", encoding="utf-8")) for w in s["words"]]
+        gone = [[float(a), float(b)] for a, b in self.c.get("drop") or []]
         for fx in self.c.get("fixes", []):
             src, dst, after = fx["from"], fx["to"], fx.get("after", -1)
+            if fx.get("near") is not None:
+                if not correct_near(raw, src, dst, fx["near"], gone): print(f"ispravak nije našao svoje riječi: {' '.join(src)}")
+                continue
             i = 0
             while i <= len(raw) - len(src):
                 if [x[0] for x in raw[i:i + len(src)]] == src and raw[i][1] >= after:
@@ -918,11 +958,35 @@ def zoom_frame(buf, SW, SH, k, fy=0.30):
                           flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE).tobytes()
 
 
+# The settings that live in the final mix. Her cleaned voice and the cut and zoomed picture do not depend on them, so a fast mix may
+# change these. Any other one, also one nobody has thought of yet, makes both again.
+IN_THE_MIX = {"title", "subtitle", "title_size", "series", "intro", "fixes", "notes", "notes_y", "graphics", "overlays", "name_tag", "card",
+              "card_style", "card_top", "book_card", "card_from_word", "music_file", "music_lufs", "music_start", "remake_music",
+              "voice_advance", "max_mb", "out", "mix_only"}
+
+
+def layers_of(cfg):
+    """What work/voice.wav and work/zoomed.mkv are made from, as text: another one means they do not belong to this config."""
+    st = os.stat(cfg["src"])
+    return json.dumps([{k: v for k, v in cfg.items() if k not in IN_THE_MIX and not k.startswith("thumb")}, st.st_size, st.st_mtime_ns], sort_keys=True)
+
+
+def layers(cfg):
+    """The parts and the zooms the two layers were made with, when they are whole and fit this config; else None."""
+    try:
+        made = json.load(open("work/layers.json", encoding="utf-8"))
+        return made if made["of"] == layers_of(cfg) and all(os.path.exists(f) for f in ("work/voice.wav", "work/zoomed.mkv")) else None
+    except (OSError, ValueError, KeyError): return None
+
+
 def render(cfg):
-    ed = Edit(cfg); src = cfg["src"]; iv, DUR = ed.iv, ed.DUR
+    made = layers(cfg) if cfg.get("mix_only") else None
+    if cfg.get("mix_only") and not made: print("mix_only: the layers are not there or belong to another cut, everything is made again", flush=True)
+    ed = Edit(cfg, made); src = cfg["src"]; iv, DUR = ed.iv, ed.DUR
     ed.subs()
     print(f"{ed.cuts} cuts, {DUR:.2f}s", flush=True)
-    if cfg.get("mix_only") and all(os.path.exists(f) for f in ("work/voice.wav", "work/zoomed.mkv")): return mix(cfg, ed)
+    if made: ed.hear_cleaned(); return mix(cfg, ed)
+    if os.path.exists("work/layers.json"): os.remove("work/layers.json")      # until both are whole again nothing may stand on them
     # voice: clean + two pass loudnorm (-14 LUFS: a bit louder, she records quietly)
     fc = [f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={e - s - 0.02:.3f}:d=0.02[a{i}]" for i, (s, e) in enumerate(iv)]
     fc.append("".join(f"[a{i}]" for i in range(len(iv))) + f"concat=n={len(iv)}:v=0:a=1[ca]")
@@ -940,6 +1004,7 @@ def render(cfg):
     json.dump(audio, open("work/audio.json", "w", encoding="utf-8"), indent=1)
     print(f"voice: {audio['clean']} cleaning (SNR {audio['snr_db']} dB), pauses {audio['pause_gap_db']} dB under her voice", flush=True)
     print("voice done", flush=True)
+    ed.hear_cleaned()
     # video: native cut, then per-frame sub-pixel zoom (cover 9:16 at 1080x1920)
     # one select filter instead of N trims + concat: trims on one input buffer frames in RAM and get OOM killed on long sources
     # E15: frames s*FPS .. e*FPS-1 exactly, so every segment has as many frames as its audio has seconds * FPS
@@ -957,7 +1022,9 @@ def render(cfg):
         if len(buf) < SW * SH * 3: break
         k = 1 / (cover * z[min(i, len(z) - 1)])
         enc.stdin.write(zoom_frame(buf, SW, SH, k, fy)); i += 1
-    enc.stdin.close(); enc.wait()
+    enc.stdin.close()
+    if enc.wait() or dec.wait(): sys.exit("the zoomed picture is not whole, ffmpeg ended with an error")
+    json.dump({"of": layers_of(cfg), "iv": iv, "zs": ed.zs, "cuts": ed.cuts}, open("work/layers.json", "w", encoding="utf-8"))
     print("zoom done", flush=True)
     mix(cfg, ed)
 
@@ -1008,7 +1075,7 @@ def mix(cfg, ed):
     write_timeline(ed, ed.card_t)     # what this render really is: mom's cut changes it without a `plan` before
     DUR = ed.DUR
     # music + final mix (E16)
-    mf = cfg.get("music_file") or os.environ.get("MAMA_MUSIC")
+    mf = cfg.get("music_file") or os.environ.get("MAMA_MUSIC") or os.path.expanduser("~/mama/music/leva-eternity.mp3")   # the last one: Claude in the chat
     if mf and os.path.exists(mf):
         run(["ffmpeg", "-v", "error", "-y", "-i", mf, "-af", "silenceremove=start_periods=1:start_threshold=-50dB", "-ar", "44100", "-ac", "2", "work/music.wav"])
     elif not os.path.exists("work/music.wav") or cfg.get("remake_music"): make_music("work/music.wav", DUR + MUSIC_SKIP_MAX + 5)
@@ -1280,7 +1347,7 @@ def cut_faces(cfg):
     a hand in front of her shows as a face that is missing, much bigger or far off its usual place; a vision question
     over a sheet of all cuts missed exactly this 3 of 3 times (BUILD_LOG 14 Dec). Writes work/cuts.json, prints the
     cuts that look wrong. The usual face is the median over the kept video, so her framing of the day is the norm."""
-    cv2 = get_cv2(); det = yunet(cv2); ed = Edit(cfg); src = cfg["src"]
+    cv2 = get_cv2(); det = yunet(cv2); iv = as_made(cfg); src = cfg["src"]
 
     def face(t):
         png = frame(src, t)
@@ -1292,18 +1359,19 @@ def cut_faces(cfg):
         x, y, w, h = (float(v) / img.shape[1] for v in f[0][:4])
         return {"w": round(w, 3), "cx": round(x + w / 2, 3), "cy": round(y * img.shape[1] / img.shape[0] + h * img.shape[1] / img.shape[0] / 2, 3)}
 
-    pieces = [(s, e) for s, e in ed.iv if e - s > 0.3]
+    pieces = [(s, e) for s, e in iv if e - s > 0.3]
     norm = [f for f in (face(s + (e - s) * q) for s, e in pieces for q in (0.25, 0.75)) if f]
     if not norm:
         print("cuts: no face found, E23 not measured"); return {}
     mw = float(np.median([f["w"] for f in norm])); mx = float(np.median([f["cx"] for f in norm]))
-    out = []; scenes = scene_changes(cfg)
-    for a, b in zip(ed.iv, ed.iv[1:]):
+    out, there = [], 0.0; scenes = scene_changes(cfg)
+    for a, b in zip(iv, iv[1:]):
+        there += a[1] - a[0]                                        # b begins at this second of the finished video
         if b[0] - a[1] <= 0.5 / FPS: continue                       # a zoom change, no time removed
         at = [a[1] - CUT_LOOK[0], a[1] - CUT_LOOK[1], b[0] + CUT_LOOK[1], b[0] + CUT_LOOK[0]]
         seen = [face(max(cfg["start"], min(cfg["end"], t))) for t in at]
         why = judge_cut(at, seen, mw, mx, any(at[0] - 0.2 <= t <= at[3] + 0.2 for t in scenes))
-        out.append({"src": round(b[0], 2), "out": round(ed.remap(b[0]), 2), "faces": seen, "why": why})
+        out.append({"src": round(b[0], 2), "out": round(there, 2), "faces": seen, "why": why})
     res = {"median_w": round(mw, 3), "median_cx": round(mx, 3), "cuts": out}
     json.dump(res, open("work/cuts.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     bad = [c for c in out if c["why"]]
@@ -1417,20 +1485,29 @@ def write_timeline(ed, card):
               open("work/captions.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
+def as_made(cfg):
+    """[[start, end], ...] of the source in the finished video, as the last mix wrote them down. A correction since may move the cuts a
+    new Edit would make, but not those of the video that is looked at."""
+    try:
+        return [[x["src_s"], x["src_e"]] for x in json.load(open("work/plan.json", encoding="utf-8"))["segments"]]
+    except (OSError, ValueError, KeyError): return Edit(cfg).iv
+
+
 def sync_offsets(cfg):
     """E15 lip sync check of the finished video: per kept interval of at least 2 s, the offset in ms of the output audio
     against the source audio (5 ms envelope, the source padded to its own timestamps). Negative = voice late.
     Video frames are exact by construction (cuts on the frame grid)."""
-    ed = Edit(cfg); out = cfg.get("out", "out.mp4")
+    iv, at = as_made(cfg), 0.0; out = cfg.get("out", "out.mp4")
 
     def env(src, af):
         a = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-af", af, "-ar", "16000", "-ac", "1", "-f", "f32le", "-"],
                                          capture_output=True).stdout, np.float32)
         n = len(a) // 80; return np.log10(np.sqrt((a[:n * 80].reshape(n, 80) ** 2).mean(1)) + 1e-6)
     O = env(out, "highpass=f=200"); S = env(cfg["src"], "aresample=async=1:first_pts=0,highpass=f=200"); res = []
-    for s, e in ed.iv:
+    for s, e in iv:
+        o0 = at + 0.1; at += e - s                       # where this part begins in the finished video
         if e - s < 2: continue
-        o0 = ed.remap(s) + 0.1; n = int((e - s - 0.2) * 200); o = O[int(o0 * 200):int(o0 * 200) + n]; b = int((s + 0.1) * 200)
+        n = int((e - s - 0.2) * 200); o = O[int(o0 * 200):int(o0 * 200) + n]; b = int((s + 0.1) * 200)
         if len(o) < n or b - 30 < 0 or b + 30 + n > len(S): continue
         res.append(max(range(-30, 31), key=lambda L: np.corrcoef(o, S[b + L:b + L + n])[0, 1]) * 5)
     return res
@@ -1444,7 +1521,7 @@ def captions_off(cfg):
         said = json.load(open("work/captions.json", encoding="utf-8")); L = heard(cfg.get("out", "out.mp4"))
         if L is None or len(said) < 10: return {}
         import word_times
-        got = word_times.place(L, [w["w"] for w in said], word_times.model()[1], [w["s"] for w in said])
+        got = word_times.place(L, [w["w"] for w in said], word_times.letters(), [w["s"] for w in said])
         off = [(round((w["s"] - g[0] + word_times.LATE) * 1000), w["w"]) for w, g in zip(said, got) if g and g[2] > word_times.SURE]
         if len(off) < max(10, len(said) / 2): return {}
         far = sorted((x for x in off if abs(x[0]) > 250), key=lambda x: -abs(x[0]))

@@ -75,7 +75,10 @@ def submit(job: Path, con, env: dict | None = None) -> tuple[int, list[str]]:
     (job / "work" / WAIT).unlink(missing_ok=True)
     if reasons:
         previous = db.get_job(con, job.name) or {}
-        next_state = "held" if "needs_fix" in (previous.get("state"), waited.get("was")) else "needs_fix"
+        # When only the captions run beside her voice there is nothing in Hermes' decision to put right: another session and another hour
+        # of rendering would bring the same video. Jure looks at it and decides.
+        his = not all(r.startswith(gate.CAPTIONS_RUN) for r in reasons)
+        next_state = "held" if not his or "needs_fix" in (previous.get("state"), waited.get("was")) else "needs_fix"
         transition(con, job.name, next_state, hold_reason="; ".join(reasons)[:500], attempts=0, next_try_at=None)
         print(f"{job.name}: {next_state}, {len(reasons)} razlog(a):", flush=True)
         for r in reasons:

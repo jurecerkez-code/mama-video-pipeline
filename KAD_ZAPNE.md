@@ -80,7 +80,7 @@ mamactl show POSAO           # zašto je jedan od njih stao (POSAO je onaj dugi 
 
 | Što ne valja | Što napraviti |
 |---|---|
-| titlovi idu ispred ili iza njenog glasa | server to mjeri i takav video zadrži. Ako ipak prođe: `mamactl check`, u redu o titlovima mora pisati `[OK]` |
+| titlovi idu ispred ili iza njenog glasa | server to mjeri i takav video zadrži za tebe: pogledaj ga i odluči. Ako ipak prođe: `mamactl check`, u redu o titlovima mora pisati `[OK]` |
 | jedna riječ, naslov, rez, glazba | mama to sama promijeni u programu, ili ti na linku iz maila. Svaki ispravak se zapiše i Hermes iz njih uči |
 | ista greška u više videa | reci agentu na svom laptopu: "predloži jedno pravilo iz ispravaka na serveru". Napravi prijedlog na GitHubu, ti ga spojiš |
 | isprane boje | na kameri je uključen D-Log M ili HLG, vrati na normalnu boju |

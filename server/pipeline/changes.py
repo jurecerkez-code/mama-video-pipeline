@@ -152,7 +152,7 @@ def _apply(job: Path, v: int, cfg: dict, dec: dict, c: dict) -> None:
         fix = {"from": [w["w"] for w in words[i:j + 1]], "to": c["text"].split(),
                "why": f"mama, v{v} {review.clock(words[i]['s'])}"}
         if first is not None:
-            fix["after"] = round(first - 0.2, 2)
+            fix["near"] = round(first, 2)        # this caption, and no other one with the same words
         cfg.setdefault("fixes", []).append(fix)
         confirm(dec, c["text"])
     elif k == "cut":
@@ -228,7 +228,7 @@ def submit(job: Path, con, version: int, items: list[dict]) -> dict:
     hermes = [c for c in before + todo if not is_code(c)]
     layers = all((job / "work" / f).exists() for f in ("voice.wav", "zoomed.mkv"))
     if not hermes and layers and not any(c["kind"] == "cut" or (c["kind"] == "sound" and c["choice"] == "noise") for c in before + todo):
-        cfg["mix_only"] = True   # titles, captions, graphics and music live in the final mix (editor `mix`)
+        cfg["mix_only"] = True   # titles, captions, graphics and music live in the final mix (editor `mix`, which sees whether the layers fit)
     else:
         cfg.pop("mix_only", None)
     _dump(job / "config.json", cfg)

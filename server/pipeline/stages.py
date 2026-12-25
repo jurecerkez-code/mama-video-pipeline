@@ -213,7 +213,8 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         lines += hints.task_lines(json.loads((job / "work" / "graphics_hints.json").read_text(encoding="utf-8")))
     except (OSError, ValueError):
         pass
-    lines += _second_opinion(job)
+    if not versions.latest(job):       # in a revision only what was asked for changes; these he has answered before the first version
+        lines += _second_opinion(job)
     if noises := _noises(job):
         lines += ["", "## Loud places without a word (a cough, a clatter, somebody else, work in the kitchen)", "",
                   "Seconds of src.mp4. When her text asks for one to go, or it is not part of the video, put it into `drop`.", ""]
@@ -852,6 +853,7 @@ def lips_corrected(job: Path) -> bool:
 
 
 def measure(job: Path) -> None:
+    (job / "work" / "sync.json").unlink(missing_ok=True)      # the numbers of an earlier render say nothing about this one
     for extra in (("sheets", "out.mp4"), ("sync", "config.json"), ("cuts", "config.json")):
         try:
             run_editor(job, *extra, log=job / "work" / "render.log", timeout=1800)
