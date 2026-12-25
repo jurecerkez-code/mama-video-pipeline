@@ -22,8 +22,8 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       publish: ${{ steps.v.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install -r client/requirements.txt pyinstaller -r server/requirements.txt
@@ -76,7 +76,7 @@ jobs:
       - name: One typed line installs the app, and it updates itself from the server while nobody touches the laptop
         shell: pwsh
         run: python tools/prove_update.py client/dist/MamaUploader.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: MamaUploader
           path: |
@@ -89,11 +89,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: MamaUploader
           path: exe
@@ -108,7 +108,7 @@ jobs:
           PYTHONUTF8: "1"
           # Jure's browser for the link in his mail: Playwright's own has no H.264, and this one is on every runner
           MAMA_E2E_CHROME: C:\Program Files\Google\Chrome\Application\chrome.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: whole-path-windows
@@ -122,7 +122,7 @@ jobs:
     if: github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch' && needs.build.outputs.publish == 'yes'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: MamaUploader
           path: exe

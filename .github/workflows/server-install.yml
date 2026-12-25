@@ -10,7 +10,7 @@ jobs:
   ubuntu-server:
     runs-on: ubuntu-24.04   # the server host's version; ubuntu-latest moved to 26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: bash -n server/deploy/*.sh
       # Fake settings and no Hermes or model downloads: this proves bootstrap works from zero
       # without using any actual key. A real upload/Hermes edit cannot be faked by this step.
