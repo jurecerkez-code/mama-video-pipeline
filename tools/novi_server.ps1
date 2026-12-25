@@ -46,7 +46,7 @@ $o = @("-i", $key, "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeo
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Upiši lozinku servera (ne vidi se dok tipkaš). Poslije toga se više ne traži."
     Get-Content "$key.pub" -Raw | & ssh @o $target "umask 077; mkdir -p ~/.ssh; tr -d '\r' >> ~/.ssh/authorized_keys"
-    Sent "Spajanje na $target"
+    if ($LASTEXITCODE -ne 0) { Stop-Here "Spajanje na $target nije uspjelo. Je li lozinka točna? Je li server upaljen i na istoj mreži (ili na Tailscaleu)? Pokreni ponovno." }
 }
 
 Write-Host "Šaljem glazbu i postavke..."

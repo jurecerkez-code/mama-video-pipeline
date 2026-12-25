@@ -21,7 +21,8 @@ KEYS=(PIPELINE_MODE DATA_DIR WHISPER_MODEL WHISPER_GLOSSARY MAMA_BATCH_FRAMES MA
       MAMA_MIRROR MAMA_GRAPHICS MAMA_VLM_GATE)
 value_of() {
     local key="$1" file="$2"
-    sed -n "s/^\s*${key}[[:space:]]*=[[:space:]]*//p" "$file" | tail -n1 | sed 's/"$//; s/^"//'
+    # Windows may put a mark (BOM) before the first line, and that setting would be lost
+    sed -n "1s/^\xEF\xBB\xBF//; s/^\s*${key}[[:space:]]*=[[:space:]]*//p" "$file" | tail -n1 | sed 's/"$//; s/^"//'
 }
 declare -A VALUES
 # A second run starts from what is already there, so nothing set on the server since then is lost.
@@ -38,6 +39,7 @@ if [[ -n "$SOURCE" ]]; then
         [[ "$value" == \#* ]] && value=""      # an empty setting with only a comment behind it
         value="${value%% #*}"
         value="${value%"${value##*[![:space:]]}"}"      # and the spaces before the comment
+        value="${value%\"}"        # KEY="value"   # and a comment behind it
         # Not a model faster-whisper can load: it has to be converted first (prefetch.py). large-v3 until then.
         if [[ "$value" == 5roop/* ]]; then echo "Skipped $key: $value needs a conversion" >&2; continue; fi
         if [[ -n "$value" ]]; then VALUES["$key"]="$value"; fi
