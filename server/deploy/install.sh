@@ -50,10 +50,16 @@ now "grafike"
 run_as "$OWNER" env HOME="$OWNER_HOME" PYTHONPATH= "$VENV/bin/python" "$ROOT/server/graphics/gfx.py" install ||
     echo "WARNING: no graphics on this machine; videos go out without them (E22)"
 
-# One command for Jure and Hermes; no editing of shell profiles or secrets is needed.
+# Hermes lives in the home of the user the worker runs as; systemd does not know ~/.local/bin by itself.
+RUN_PATH="$OWNER_HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+# One command for Jure and Hermes; no editing of shell profiles or secrets is needed. Typed with sudo it still runs as $OWNER: as root
+# it did not find Hermes, and left files among the videos that the worker may not delete.
 cat > /usr/local/bin/mamactl <<EOF
 #!/usr/bin/env bash
-exec "$VENV/bin/python" "$ROOT/server/mamactl.py" "\$@"
+run=("$VENV/bin/python" "$ROOT/server/mamactl.py" "\$@")
+if [[ \$EUID -eq 0 && "$OWNER" != root ]]; then exec runuser -u "$OWNER" -- env HOME="$OWNER_HOME" PATH="$RUN_PATH" "\${run[@]}"; fi
+exec "\${run[@]}"
 EOF
 chmod 0755 /usr/local/bin/mamactl
 
@@ -67,8 +73,6 @@ if [[ -f /etc/mama-pipeline/.env ]]; then
     chmod 0640 /etc/mama-pipeline/.env
 fi
 
-# Hermes lives in the home of the user the worker runs as; systemd does not know ~/.local/bin by itself.
-RUN_PATH="$OWNER_HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 if run_as "$OWNER" env PATH="$RUN_PATH" bash -c 'command -v hermes' >/dev/null 2>&1; then
     run_as "$OWNER" env HOME="$OWNER_HOME" PATH="$RUN_PATH" PYTHONPATH= "$VENV/bin/python" "$ROOT/tools/profile.py"
     HERMES_STATE="ready, profile mama for $OWNER"

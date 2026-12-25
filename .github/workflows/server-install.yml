@@ -215,6 +215,12 @@ jobs:
           curl -fsS -H "Authorization: Bearer $(cat ~/token.txt)" http://video-server.tail-test.ts.net:8787/v1/videos       # no new line to type on her laptop
           test ! -e ~/mama-server.zip
           mamactl device add mama-laptop
+      - name: Typed with sudo it is still the same command, and leaves nothing the worker may not delete
+        run: |
+          sudo mamactl mode auto; sudo mamactl mode shadow
+          sudo mamactl check > said.txt || true
+          cat said.txt; grep -q "OK. Hermes" said.txt
+          test -z "$(find /data ! -user "$USER" | tee /dev/stderr)"
       - name: A key he renewed on the server stays when the next double click brings the old one, and Hermes gets it
         run: |
           sudo sed -i 's/^NEBIUS_API_KEY=.*/NEBIUS_API_KEY=novi-kljuc/' /etc/mama-pipeline/.env

@@ -672,3 +672,4 @@ Then a reviewer who had not seen how any of it was made got the whole change, an
 | `mamactl resend` carried the stopped video under the title of the good one | the mail always carries the newest good one |
 | The next double click brought a key back that he had renewed on the server | the file changed last wins, and it says which names stayed (`secrets.sh`) |
 | Ubuntu installed twice is `video-server-1`, and `mamactl check` said [OK] | said before the login, and by the check |
+| `sudo mamactl check` said that Hermes is not installed, and `sudo mamactl` left files among the videos that the worker may not delete | the command always runs as the server's own user (`install.sh`) |
