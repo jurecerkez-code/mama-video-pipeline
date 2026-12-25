@@ -22,6 +22,7 @@ Svaki dio servera se stvarno upotrijebi jednom: model, Hermes, mail, grafike, se
 | "Jure ga gleda" | video je zadržan ili čeka da ga pustiš | `mamactl jobs`, pa dolje |
 | "Snimke nisu kopirane do kraja" | kabel je izvađen usred kopiranja | neka spoji ponovno i pošalje još jednom |
 | "Laptop ima malo slobodnog mjesta" | manje mjesta nego što snimke traže | oslobodi mjesto na laptopu. Svoje stare snimke program briše sam |
+| nešto što je jučer radilo, danas ne radi | novi program je stigao noću, a ima grešku (`mamactl devices` piše verziju) | reci agentu: "vrati stari mamin program". On vrati staru verziju pod većim brojem, i ona joj sama stigne |
 
 ## Video nije stigao
 

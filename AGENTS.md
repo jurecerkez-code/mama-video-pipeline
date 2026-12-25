@@ -34,7 +34,7 @@ Facts for this part: Ubuntu Server **24.04** only; x86-64; 16 GB of memory (8 wo
 
 **Read first:** [ARCHITECTURE](docs/ARCHITECTURE.md) (contracts are binding), the part of [DECISIONS](docs/DECISIONS.md) your change touches (do not reopen ✅ ones), and the matching file in [features/](features/README.md).
 
-- One change, one branch, one pull request, tests green. Jure merges. What is merged to `main` installs itself on the server the next night, and a new number in `client/mama_uploader/__init__.py` goes to mom's laptop: raise it whenever `client/` changes.
+- One change, one branch, one pull request, tests green. Jure merges. What is merged to `main` installs itself on the server the next night, and a new number in `client/mama_uploader/__init__.py` goes to mom's laptop: raise it whenever `client/` changes. Both only go forward. A bad version of her program is taken back with a revert and a still higher number.
 - Facts about outside tools (Hermes, Nebius, DJI, Gmail, Tailscale, GitHub, Ubuntu, Windows) come from [FACTS](docs/FACTS.md). One that is missing: check the official docs, add a row with source and date in the same commit. Never write a command or a flag from memory.
 - A scenario in `features/` never changes to make a test pass. If the behaviour should change, Jure says so first.
 - `contracts/` is the interface between client, server and editor. Change it only with Jure's yes, every side in the same commit.

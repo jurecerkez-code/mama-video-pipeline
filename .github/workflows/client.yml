@@ -102,6 +102,8 @@ jobs:
         shell: pwsh
         env:
           PYTHONUTF8: "1"
+          # Jure's browser for the link in his mail: Playwright's own has no H.264, and this one is on every runner
+          MAMA_E2E_CHROME: C:\Program Files\Google\Chrome\Application\chrome.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with:
