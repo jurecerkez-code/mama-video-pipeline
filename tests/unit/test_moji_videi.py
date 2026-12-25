@@ -104,7 +104,7 @@ def test_a_caption_fix_is_pinned_to_the_words_she_paused_on(env):
     changes.submit(env["job"], env["con"], 1, [{"kind": "captions", "words": [2, 5], "text": "Čak 90 % beba."}])
     fix = json.loads((env["job"] / "config.json").read_text(encoding="utf-8"))["fixes"][-1]
     assert fix["from"] == ["Čak", "90", "posto", "beba."] and fix["to"] == ["Čak", "90", "%", "beba."]
-    assert fix["after"] == pytest.approx(15.0 - 0.2 + 0.01, abs=0.02), "output 10.0 s is source 15.0 s"
+    assert fix["near"] == pytest.approx(15.0, abs=0.02) and "after" not in fix, "output 10.0 s is source 15.0 s"
 
 
 def test_removing_a_graphic_or_the_product_image_is_code_but_new_words_go_to_hermes(env):

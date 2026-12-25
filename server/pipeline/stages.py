@@ -37,7 +37,7 @@ BACKOFF_S = (60, 240)  # wait before the second and the third try; after that th
 # What each stage writes; `mamactl retry --from S` moves these aside for S and every later stage.
 OUTPUTS = {
     "prepare": ["src.mp4", "src.part.mp4", "task.md"],
-    "analyze": ["work/tr.json", "work/regions.json", "work/tr_src.json", "work/regions_src.json", "work/assemble.json", "work/sheet_start.png", "work/sheet_end.png", "work/graphics_hints.json"],
+    "analyze": ["work/tr.json", "work/regions.json", "work/tr_src.json", "work/regions_src.json", "work/assemble.json", "work/sheet_start.png", "work/sheet_end.png", "work/graphics_hints.json", "work/second.json"],
     "candidates": ["work/candidates.png"],
     "hermes": ["decision.json", "config.json", "out.mp4", "task.md", "work/gate_reasons.json",
                "work/first_frame.png", "work/preview.png"],
@@ -154,6 +154,19 @@ def _noises(job: Path, limit: int = 25) -> list[tuple[float, float]]:
     return sorted(sorted(out, key=lambda r: r[0] - r[1])[:limit])
 
 
+def _second_opinion(job: Path, limit: int = 30) -> list[str]:
+    """E43: the sentences with a word the second model does not hear, and what it hears there. Whisper wrote "Pogledajte na naš kanal"
+    over her list of ingredients and "izbjegao" for "ispekao"; the other one had "pirova krupica, pirov griz" and "ispekao"."""
+    try:
+        seen = json.loads((job / "work" / "second.json").read_text(encoding="utf-8"))
+        rows = [f"- {x['s']:.1f} to {x['e']:.1f} s: transcript \"{x['whisper']}\", second model \"{x['second'] or '(nothing)'}\"" for x in seen[:limit]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return ["", "## Doubtful sentences: a second model listened too", "",
+            "It writes letters only and guesses as well, but where the transcript is wrong it is usually closer. Nothing means that nobody "
+            "says that sentence. Seconds of src.mp4. Put every one of them right in `fixes`.", ""] + rows if rows else []
+
+
 def write_task(job: Path, reasons: str | None = None) -> Path:
     """task.md: the source of truth Hermes reads. Paths are absolute so the profile never guesses, and use
     forward slashes: Hermes' shell on Windows is Git Bash, which eats backslashes, and native tools accept C:/..."""
@@ -200,6 +213,8 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
         lines += hints.task_lines(json.loads((job / "work" / "graphics_hints.json").read_text(encoding="utf-8")))
     except (OSError, ValueError):
         pass
+    if not versions.latest(job):       # in a revision only what was asked for changes; these he has answered before the first version
+        lines += _second_opinion(job)
     if noises := _noises(job):
         lines += ["", "## Loud places without a word (a cough, a clatter, somebody else, work in the kitchen)", "",
                   "Seconds of src.mp4. When her text asks for one to go, or it is not part of the video, put it into `drop`.", ""]
@@ -838,6 +853,7 @@ def lips_corrected(job: Path) -> bool:
 
 
 def measure(job: Path) -> None:
+    (job / "work" / "sync.json").unlink(missing_ok=True)      # the numbers of an earlier render say nothing about this one
     for extra in (("sheets", "out.mp4"), ("sync", "config.json"), ("cuts", "config.json")):
         try:
             run_editor(job, *extra, log=job / "work" / "render.log", timeout=1800)

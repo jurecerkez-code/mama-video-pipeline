@@ -210,6 +210,7 @@ jobs:
           grep "mama-pipeline: server je spojen" world.log
           test ! -e ~/mama.env && test ! -e ~/mama-whisper && test "$(cat /data/known_words.txt)" = psilijum
           test ! -d ~/.cache/huggingface/hub/models--Systran--faster-whisper-large-v3       # not 3 GB that nobody asks for
+          test -s ~/.cache/mama-align/model.bin && grep "titlovi točno na glasu rade" ~/mama-setup.log       # 1.3 GB from its authors, kept as 320 MB
           ~/.local/bin/hermes config get model.provider
           curl -fsS http://video-server.tail-test.ts.net:8787/v1/health
           curl -fsS -H "Authorization: Bearer $(cat ~/token.txt)" http://video-server.tail-test.ts.net:8787/v1/videos       # no new line to type on her laptop
@@ -236,7 +237,7 @@ jobs:
         run: |
           sudo rm -rf ~/mama-video-pipeline/server/graphics/node_modules && sudo systemctl disable --now mama-worker
           mamactl check > said.txt || true
-          grep "NE RADE grafike.*setup.sh" said.txt; grep "Ne radi: mama-worker.*setup.sh" said.txt
+          grep "NE RADE: grafike.*setup.sh" said.txt; grep "Ne radi: mama-worker.*setup.sh" said.txt
           bash ~/mama-video-pipeline/server/deploy/setup.sh
       - name: What happened, when it did not work
         if: failure()

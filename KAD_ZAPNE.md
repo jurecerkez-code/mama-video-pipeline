@@ -17,6 +17,7 @@ Lijek je uvijek isti: popravi ono što piše i ponovi dvoklik na `tools\novi_ser
 
 | Piše | Što napraviti |
 |---|---|
+| Ubuntu ne nađe disk, ili spominje RST ili RAID | u BIOS-u servera (F1 ili F2 pri paljenju), pod Storage ili SATA, prebaci **RAID** ili **Intel RST** na **AHCI**. Onda opet od sticka |
 | "Spajanje na ... nije uspjelo" | je li server upaljen i na istom internetu kao tvoj laptop, i je li adresa ona s njegovog ekrana (na serveru: `hostname -I`) |
 | "Na toj adresi je prije bio drugi server" | ako si Ubuntu upravo ponovno instalirao, upiši DA. Ako je stari već bio na Tailscaleu, obriši ga u [konzoli](https://login.tailscale.com/admin/machines), da novi dobije njegovo ime |
 | "Premalo mjesta" ili "Premalo memorije" | to računalo je preslabo: 16 GB memorije, najmanje 8, i 30 GB slobodno |
@@ -24,6 +25,16 @@ Lijek je uvijek isti: popravi ono što piše i ponovi dvoklik na `tools\novi_ser
 | "Google ne prima prijavu za mail" | nova lozinka za aplikacije na [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), upiši je u postavke (dvoklik ih otvori ako nedostaju, inače `%LOCALAPPDATA%\mama-pipeline\.env`) |
 | `[!!]` na popisu na kraju | iza njega piše što napraviti |
 | dvaput stane na istom mjestu | na serveru `cd ~/mama-video-pipeline && hermes`, pa mu reci: "Postavljanje je stalo, pogledaj ~/mama-setup.log i objasni mi." |
+
+## Postavljanje maminog laptopa je stalo
+
+| Piše | Što napraviti |
+|---|---|
+| "Could not resolve hostname video-server" | Tailscale na njenom laptopu nije spojen. Ikona dolje kraj sata mora pisati **Connected** |
+| "Ovaj kod ne vrijedi" | na serveru napravi novi, `mamactl device add mama-laptop`, i zalijepi red koji ispiše |
+| "Najčešće ga zaustavi antivirus" | Avast, AVG i slični ne vjeruju novom programu koji nema plaćeni potpis. Otvori taj antivirus, dodaj iznimku za mapu koja piše u prozoru, i ponovi isti red |
+| "Windows ga blokira (Smart App Control)" | Start, upiši `Smart App Control`, odaberi **Isključeno**, pa ponovi isti red |
+| "Server ... se ne javlja" | server je ugašen, ili Tailscale na jednom od njih nije spojen |
 
 ## Mama javi da nešto ne ide
 
@@ -69,6 +80,7 @@ mamactl show POSAO           # zašto je jedan od njih stao (POSAO je onaj dugi 
 
 | Što ne valja | Što napraviti |
 |---|---|
+| titlovi idu ispred ili iza njenog glasa | server to mjeri i takav video zadrži za tebe: pogledaj ga i odluči. Ako ipak prođe: `mamactl check`, u redu o titlovima mora pisati `[OK]` |
 | jedna riječ, naslov, rez, glazba | mama to sama promijeni u programu, ili ti na linku iz maila. Svaki ispravak se zapiše i Hermes iz njih uči |
 | ista greška u više videa | reci agentu na svom laptopu: "predloži jedno pravilo iz ispravaka na serveru". Napravi prijedlog na GitHubu, ti ga spojiš |
 | isprane boje | na kameri je uključen D-Log M ili HLG, vrati na normalnu boju |

@@ -129,6 +129,22 @@ def test_she_is_called_once_and_only_when_she_is_free(tmp_path, monkeypatch):
     assert w.next > w.BUSY_S * 3, "nothing in the making: every ten minutes"
 
 
+def test_her_click_opens_the_window_also_while_the_server_keeps_the_other_watcher_waiting(tmp_path, monkeypatch):
+    import threading
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    api, asked, answer = FakeApi([]), threading.Event(), threading.Event()
+    monkeypatch.setattr(api, "list", lambda: (asked.set(), answer.wait(20), [])[2])       # a server that is asleep
+    slow = threading.Thread(target=lambda: ui.VideosWatcher(api).step(0), daemon=True)
+    slow.start()
+    assert asked.wait(5)
+    videos.leave_signal(tmp_path)
+    ui.IconWatcher(api).step()
+    assert api.opened == ["her"] and slow.is_alive(), "at once, not when the server answers"
+    answer.set(), slow.join(5)
+    ui.IconWatcher(api).step()
+    assert api.opened == ["her"], "one click opens it once"
+
+
 def test_a_change_she_sends_while_the_server_answers_is_not_forgotten(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
     api = FakeApi([{"id": "A", "version": 2, "status": "gotov"}])

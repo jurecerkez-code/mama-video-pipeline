@@ -1,6 +1,6 @@
 # Claude's helper scripts (reference)
 
-Small scripts Claude wrote in its own workspace while editing mom's videos in the chat with Jure (Dec 2026). They import the editor as `~/mama/mama_video.py` (Claude's copy of `server/editor/mama_video.py`), so they are kept here to read and to port, not wired into the pipeline. Why each one exists: `skills/mama-video-auto/references/claude-workflow.md`.
+Small scripts Claude wrote in its own workspace while editing mom's videos in the chat with Jure (Dec 2026). They import the editor as `~/mama/mama_video.py` (Claude copies `server/editor/` and these scripts to `~/mama` at the start of every chat), so they are not wired into the pipeline. Why each one exists: `skills/mama-video-auto/references/claude-workflow.md`.
 
 | Script | What | Why |
 |---|---|---|

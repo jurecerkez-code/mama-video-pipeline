@@ -262,9 +262,13 @@ def night(data: Path, con, env: dict, apply: bool = False, now: dt.datetime | No
         if g["free_pct"] < g["guard_pct"]:
             tell(f"mama-pipeline: disk skoro pun ({g['free_pct']} % slobodno); oslobođeno {sum(r['bytes'] for r in g['cleaned']) / 1e9:.2f} GB")
 
+    def ears():
+        if line := second_model(apply):
+            out.append(line)
+
     # The archive before the videos: a done job loses its clips only after its video is on the archive disk.
     for name, do in (("laptopi", laptops), ("program", program), ("arhiva", archived), ("zaustavljeni", stopped), ("videi", videos),
-                     ("ostalo", rest), ("disk", room)):
+                     ("ostalo", rest), ("disk", room), ("model za titlove", ears)):
         part(name, do)
     return out
 
@@ -318,8 +322,24 @@ ROOT = Path(__file__).resolve().parents[2]
 REPAIR = "dvoklik na tools\\update_laptop.cmd" if os.name == "nt" else f"pokreni: bash {ROOT}/server/deploy/setup.sh"
 
 
+def second_model(apply: bool) -> str:
+    """The model that hears when she says each word (E43) is 1.3 GB from somebody else's server. When it did not come with the update,
+    or a power cut left half of it, it is fetched in the night, until it is there. A folder set by hand is left alone."""
+    from . import stages
+    if os.environ.get("MAMA_ALIGN_MODEL"):
+        return ""
+    cmd = [stages.editor_python(), str(ROOT / "server" / "editor" / "word_times.py")]
+    if "ok" in _run([*cmd, "check"], timeout=300):
+        return ""
+    if apply:
+        _run([*cmd, "fetch"], timeout=2 * 3600)
+        if "ok" in _run([*cmd, "check"], timeout=300):
+            return "model za titlove: stigao"
+    return "model za titlove: nema ga ili je oštećen" + (", probam opet sutra" if apply else "")
+
+
 def extras_state(env: dict) -> str:
-    """The two helpers that switch themselves off quietly when something is missing (E21, E22): say so once a week."""
+    """The helpers that switch themselves off quietly when something is missing (E21, E22, E43): say so once a week."""
     from . import stages
     off = []
     if (env.get("MAMA_GRAPHICS") or "1") != "0":
@@ -329,7 +349,9 @@ def extras_state(env: dict) -> str:
     if (env.get("MAMA_MIRROR") or "1") != "0":
         if "ok" not in _run([stages.editor_python(), "-c", "from rapidocr_onnxruntime import RapidOCR; print('ok')"], timeout=60):
             off.append("provjera zrcalne slike")
-    return f"NE RADE {' i '.join(off)}, videi dotad idu bez toga; {REPAIR}" if off else "grafike i provjera zrcalne slike rade"
+    if "ok" not in _run([stages.editor_python(), str(ROOT / "server" / "editor" / "word_times.py"), "check"], timeout=120):
+        off.append("titlovi točno na glasu")
+    return f"NE RADE: {', '.join(off)}. Videi dotad idu bez toga; {REPAIR}" if off else "grafike, provjera zrcalne slike i titlovi točno na glasu rade"
 
 
 SMALL = ("corrections.jsonl", "known_words.txt", "cameras.json", "mode")       # what the server learned; everything else can be made again

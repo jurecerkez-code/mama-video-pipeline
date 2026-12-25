@@ -66,19 +66,26 @@ def apply_fixes(tokens: list[dict], fixes: list[dict]) -> list[dict]:
     A fix with an empty `to` deletes, which is how Whisper's invented "Hvala što pratite kanal" goes away.
     """
     seq = [dict(t) for t in tokens]
+    bare = lambda ws: [w.strip("\"„“.,:;?!") for w in ws]
     for f in fixes:
         src, dst = f.get("from") or [], f.get("to") or []
         if not src:
             continue
+        only = None
+        if f.get("near") is not None:       # a caption mom corrected: the one nearest to that second, like the editor does it
+            runs = [i for i in range(len(seq) - len(src) + 1) if bare(s["w"] for s in seq[i:i + len(src)]) == bare(src)]
+            only = min(runs, key=lambda i: abs(seq[i]["s"] - f["near"]), default=-1)
         i = 0
         while i <= len(seq) - len(src):
-            same = [s["w"].strip("\"„“.,:;?!") for s in seq[i:i + len(src)]]
-            if same == [s.strip("\"„“.,:;?!") for s in src] and seq[i]["s"] >= f.get("after", -1):
+            same = bare(s["w"] for s in seq[i:i + len(src)])
+            if same == bare(src) and seq[i]["s"] >= f.get("after", -1) and only in (None, i):
                 s0, e0 = seq[i]["s"], seq[i + len(src) - 1]["e"]
                 n = max(1, len(dst))
                 step = (e0 - s0) / n
                 seq[i:i + len(src)] = [{"w": w, "s": s0 + j * step, "e": s0 + (j + 1) * step, "p": 1.0}
                                        for j, w in enumerate(dst)]
+                if only is not None:
+                    break
                 i += n
             else:
                 i += 1
@@ -239,6 +246,26 @@ def check_decision(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     return reasons
 
 
+def not_arrived(job: Path) -> list[str]:
+    """A caption she corrected must stand in the new video the way she wrote it. Until 25 Dec 2026 a correction whose place was missed by
+    a fifth of a second went out as version 2 with the old caption, and nobody said a word."""
+    from . import review, versions
+    try:
+        shown = words_of(" ".join(w["w"] for w in json.loads((job / "work" / "captions.json").read_text(encoding="utf-8"))))
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    asked = [c for c in review.sent_for(job, versions.latest(job) + 1) if c.get("kind") in ("captions", "cut") and c.get("words")]
+    over = lambda a, b: a["version"] == b["version"] and a["words"][0] <= b["words"][1] and b["words"][0] <= a["words"][1]
+    out = []
+    for n, c in enumerate(asked):
+        want = words_of(c.get("text") or "")
+        if c["kind"] != "captions" or not want or any(over(c, d) and (d["kind"] == "cut" or m > n) for m, d in enumerate(asked) if m != n):
+            continue                        # the sentence was cut out too, or she corrected it once more
+        if not any(shown[k:k + len(want)] == want for k in range(len(shown) - len(want) + 1)):
+            out.append(f"mamin ispravak titla nije na videu: \"{c.get('said', '')}\" treba pisati \"{c['text']}\"; upiši ga u fixes")
+    return out
+
+
 MAX_OUT_MIN = 8        # 25 MB for eight minutes is already soft; at 20 minutes nothing would be left for the picture
 
 
@@ -293,6 +320,7 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     sync_path = job / "work" / "sync.json"
     if sync_path.exists():
         reasons.extend(sync_reasons(job))
+    reasons.extend(not_arrived(job))
     reasons.extend(cut_reasons(job))
     reasons.extend(audio_reasons(job))
     if not reasons and env.get("MAMA_VLM_GATE") == "1":
@@ -300,8 +328,14 @@ def check(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     return reasons
 
 
+CAPTIONS_RUN = "titlovi ne prate njen glas"      # code puts them there, so Hermes cannot repair it (send.submit)
+CAPTIONS_OFF_MS = 100      # E44: the captions against her voice in the finished video, half of the words
+CAPTIONS_FAR = 0.10        # and how many words may be more than 250 ms off
+
+
 def sync_reasons(job: Path) -> list[str]:
-    """E15 in the pipeline: the render stage measures the lip sync and the gate refuses a drifting video.
+    """E15, E44 in the pipeline: the render stage measures her voice against her lips and the captions against her voice, and the
+    gate refuses a video where one runs away from the other.
 
     A missing work/sync.json means the job was rendered by an editor without `sync`: no reason, because the
     frames and the sound of an older render are not worse than before E15 measured them.
@@ -311,16 +345,17 @@ def sync_reasons(job: Path) -> list[str]:
         return []
     try:
         measured = json.loads(sync_path.read_text(encoding="utf-8"))
-        med = float(measured.get("median_ms") or 0)
-    except (ValueError, TypeError):
+        med, caps = float(measured.get("median_ms") or 0), measured.get("captions") or {}
+        off, far, n = float(caps.get("median_ms") or 0), int(caps.get("far") or 0), int(caps.get("words") or 0)
+    except (ValueError, TypeError, AttributeError):
         return ["work/sync.json se ne može pročitati, sinkronizacija usana nije izmjerena"]
-    if abs(med) <= 15:
-        return []
-    where = measured.get("offsets_ms") or []
-    if len(where) < 3 and abs(med) <= 25:  # one or two intervals is a sample, not a median worth refusing
-        return []
-    return [f"usne i glas se razilaze {med:.0f} ms (po intervalima {where}); postavi voice_advance "
-            f"i pusti render s mix_only"]
+    where, out = measured.get("offsets_ms") or [], []
+    if abs(med) > 15 and not (len(where) < 3 and abs(med) <= 25):  # one or two intervals is a sample, not a median worth refusing
+        out.append(f"usne i glas se razilaze {med:.0f} ms (po intervalima {where}); postavi voice_advance i pusti render s mix_only")
+    if abs(off) > CAPTIONS_OFF_MS or far > CAPTIONS_FAR * n:       # E44
+        out.append(f"{CAPTIONS_RUN}: {abs(off):.0f} ms {'prije' if off < 0 else 'poslije'} nje, a {far} od {n} riječi više od "
+                   f"četvrt sekunde ({', '.join(map(str, caps.get('worst') or []))})")
+    return out
 
 
 PAUSE_GAP_MIN = 28.0       # the editor's E25 target: pauses at least this far (dB) under her voice

@@ -673,3 +673,71 @@ Then a reviewer who had not seen how any of it was made got the whole change, an
 | The next double click brought a key back that he had renewed on the server | the file changed last wins, and it says which names stayed (`secrets.sh`) |
 | Ubuntu installed twice is `video-server-1`, and `mamactl check` said [OK] | said before the login, and by the check |
 | `sudo mamactl check` said that Hermes is not installed, and `sudo mamactl` left files among the videos that the worker may not delete | the command always runs as the server's own user (`install.sh`) |
+
+## 2026-12-25 · The captions ran ahead of her voice (E41 to E44)
+
+Jure watched a video Hermes had made alone and wrote: the captions do not follow mom's sound, they go a little ahead of what she says; the
+rest he likes. Nothing we had could measure that: `sync` compares her voice with her lips, and nobody compared the captions with her voice.
+So first a measure, a model that hears Croatian letter by letter and tells to 0.02 s when a word is said, laid over the finished videos:
+
+| Video of 24 December | in the middle | words more than a quarter of a second off |
+|---|---|---|
+| fruit cake, as it was (this one he watched) | 436 ms early | 125 of 172, up to 3.9 s |
+| the same decisions, corrected program | 7 ms early | 2 of 177 |
+| series, part 1, as it was | 110 ms late | 65 of 215, up to 1.5 s |
+| the same decisions, corrected program | 0 ms | 0 of 216 |
+
+Three things were wrong, each hidden by the other two:
+
+| What | How far | Now |
+|---|---|---|
+| Her phone loses a bit of sound now and then and only moves its time stamps. We read the samples one after another | grows through a clip: 0.45 s after four minutes | `join` closes the holes, `pcm` goes by the time stamps (E41) |
+| Hermes corrects by whole sentences, and a corrected sentence spread its words evenly by their letters, also those he had not touched | up to 1.5 s, in the series the whole first 20 s | every word keeps its own time (E42) |
+| Whisper's word times are a guess, and `snap` stretched them over whatever was loud, a mixer too | 0.2 s in quiet, 3 s over the mixer | the same model that measures now places every word (E43) |
+
+And the finished video is measured every time; the gate holds one whose captions run away (E44). The recording of the whole path test now
+loses sound like her phone, and the test listens to the finished video itself.
+
+The second model turned out to be worth more than that. Where Whisper had written "Kolač se izbjegao" it hears "kolač se ispekao", where it had
+written "Pogledajte na naš kanal" it hears "pirova krupica, pirov griz", and where nobody says anything it hears nothing. `task.md` shows
+that to Hermes for every doubtful sentence.
+
+Nothing is listened to twice: `assemble` puts what was heard into the new order, because Hermes waits for `plan`. Five tests of `assemble` had
+been skipped everywhere but on Jure's laptop, by the name of a folder only he has; they run everywhere now. His laptop gets the model with
+the same double click as the rest, and GitHub's Windows runs that double click too. It found at once that `requests` was named nowhere but in
+`install.sh`: on a laptop without it the double click ended in a traceback. It is in `server/requirements.txt` now, and the double click
+installs that first.
+
+In the same frames: "OD ČAK 60", and then "% MASNOĆA". A sign stays with its number now (E20).
+
+### What a reviewer found in it
+
+Eleven findings on her three real recordings, all of them checked by experiment, all fixed the same day. Three were older than this work
+and nobody had seen them:
+
+| What | How bad | Now |
+|---|---|---|
+| A caption she corrects in her program does not arrive: its second in the video and the second of its word in the transcript differ a little | **44 of 65 before this work**, 2 of 65 after it, without a word to anybody | 0 of 321, and the same without the model and with an old transcript; and the gate looks whether her text is on the screen |
+| She leaves out the full stop: the captions of the fast new version stand on new cuts, voice and picture on the old ones | up to half a second; the gate would have stopped 30 of 65 such corrections | the fast mix keeps the cuts it stands on (E45) |
+| A false start before the video: the cover waited for a word that stood in it | the cover left after 0.25 s instead of 2.5 | what is outside the video is not in it |
+| A lone "u" was found in a noise seconds away | "U" on the screen five seconds before "jaja dodajemo", once in 148 small words | it counts only beside its sentence |
+| Every sentence nobody said laid the whole recording again | 20 minutes of video took 4 minutes, 40 took 17, up to four times | only what lies near: 17 s and 35 s |
+| A damaged model stayed damaged, a killed download left 1.3 GB | until somebody reads the Sunday report | `fetch` tries it out, cleans up, and the night fetches it again |
+| Captions off as the only reason went to Hermes, who cannot move them | an hour for the same video | Jure decides at once |
+
+The whole path test now corrects a caption the way she would, with one word more and without the full stop.
+
+On the machine that runs everything at once (server, laptop, two renders on two cores) her click on the icon did nothing for thirty seconds:
+the same thread that looks for the click was waiting for the server's answer, up to twenty seconds each time. With the server asleep it
+would have been like that at home too. The icon has a thread of its own now, and a copy that stands still is replaced after 45 seconds, not 90.
+
+Found while looking at what else the first day could bring:
+
+| What | Now |
+|---|---|
+| "Naming Management" in the camera's settings adds words to its folder and file names; with one tap there the program would have seen no clip at all | only what DJI itself writes is asked for (FACTS D5) |
+| "Built-in Mic Audio Backup" puts a .WAV beside every clip, 11 MB a minute, that nobody ever cleared | it goes with its clip |
+| Antivirus programs often take away programs like hers | Windows' own looks at every release before it is published; the installer names the antivirus of that laptop and what to do (FACTS W14) |
+| A forced end leaves 22 MB in the temporary folder each time | the next copy takes it away after a day |
+| A Dell whose disk is behind "RAID" in the BIOS, a laptop without a network socket | KAD_ZAPNE, POSTAVLJANJE |
+

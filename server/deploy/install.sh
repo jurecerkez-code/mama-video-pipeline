@@ -50,6 +50,10 @@ now "grafike"
 run_as "$OWNER" env HOME="$OWNER_HOME" PYTHONPATH= "$VENV/bin/python" "$ROOT/server/graphics/gfx.py" install ||
     echo "WARNING: no graphics on this machine; videos go out without them (E22)"
 
+now "titlovi točno na glasu (prvi put skida 1,3 GB)"
+run_as "$OWNER" env HOME="$OWNER_HOME" PYTHONPATH= HF_HUB_DISABLE_PROGRESS_BARS=1 "$VENV/bin/python" "$ROOT/server/editor/word_times.py" fetch ||
+    echo "WARNING: no exact times of her words; the captions may run a little ahead of her voice (E43)"
+
 # Hermes lives in the home of the user the worker runs as; systemd does not know ~/.local/bin by itself.
 RUN_PATH="$OWNER_HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 

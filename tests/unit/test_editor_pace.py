@@ -62,3 +62,13 @@ def test_caption_does_not_end_on_a_preposition(tmp_path, monkeypatch):
     text = (tmp_path / "work" / "subs.ass").read_text(encoding="utf-8")
     plain = __import__("re").sub(r"\{[^}]*\}", "", text)
     assert "U NAŠEM TIJELU" in plain and "NALAZI U" not in plain
+
+
+def test_a_percent_sign_stays_with_its_number(tmp_path, monkeypatch):
+    """25 Dec 2026, in the first part of the series: "OD ČAK 60", and then "% MASNOĆA"."""
+    words = [("sastoji", 0.5, 1.0), ("od", 1.0, 1.2), ("čak", 1.2, 1.5), ("60", 1.5, 2.1), ("%", 2.1, 2.5), ("masnoća.", 2.5, 3.0)]
+    e = edit(tmp_path, monkeypatch, words, [[0.5, 3.0]])
+    e.subs()
+    text = (tmp_path / "work" / "subs.ass").read_text(encoding="utf-8")
+    plain = [line.rsplit(",,", 1)[-1] for line in __import__("re").sub(r"\{[^}]*\}", "", text).splitlines() if ",Cap," in line]
+    assert any(c.endswith("60 %") or "60 % " in c for c in plain) and not any(c.startswith("%") for c in plain), plain

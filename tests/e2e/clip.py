@@ -26,6 +26,7 @@ SECOND = ["Koliko vode trebaš popiti?", "Čaša vode prije jela smanji glad.", 
           "Zapamtite, žeđ nije isto što i glad."]                  # the other part of a series
 WORDS = [w for s in SENTENCES + SECOND for w in s.split()]         # 64 pairs of tones is all there is
 WORD_S, GAP_S, SENTENCE_S, START_S, END_S = 0.34, 0.09, 0.62, 1.2, 2.4
+LOST_S = 0.25          # so much sound is missing after every sentence, as on her phone: the time stamps know it, the samples do not (FACTS A11)
 
 
 def spoken(sentences=SENTENCES) -> list[dict]:
@@ -101,7 +102,7 @@ def woman(mouth: float, size: tuple[int, int] = (1080, 1920)):
 
 
 def make(folder: Path, when: dt.datetime | None = None, sentences=SENTENCES, tint: int = 0) -> Path:
-    """The clip and its sidecar where the Pocket 3 puts them. `tint` changes the picture, so two clips are never the same file."""
+    """The clip and its sidecars where the Pocket 3 puts them. `tint` changes the picture, so two clips are never the same file."""
     when = when or dt.datetime.now()
     d = Path(folder) / "DCIM" / "DJI_001"
     d.mkdir(parents=True, exist_ok=True)
@@ -124,12 +125,32 @@ def make(folder: Path, when: dt.datetime | None = None, sentences=SENTENCES, tin
         t = w["e"]
     lines += ["file m0.png", f"duration {dur - t:.3f}", "file m0.png"]
     (tmp / "list.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    ends = [w["e"] + 0.25 for w in words if w["w"][-1] in ".?!"][:-1]
+    lost = "+".join(f"between(t,{t:.3f},{t + LOST_S - 0.005:.3f})" for t in ends)
     part = d / "clip.part"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(tmp / "list.txt"), "-i", str(tmp / "voice.wav"),
-                    "-vf", "fps=30,noise=alls=4:allf=t,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-c:a", "aac",
+                    "-vf", "fps=30,noise=alls=4:allf=t,format=yuv420p", "-af", f"asetnsamples=n=480:p=0,aselect='not({lost})'",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-c:a", "aac",
                     "-b:a", "192k", "-t", f"{dur:.3f}", "-f", "mp4", str(part)], check=True)
     part.replace(out)
     out.with_suffix(".LRF").write_bytes(b"small copy for the camera's own screen")
+    out.with_suffix(".WAV").write_bytes(b"the camera's own microphones, when a wireless one is connected")
+    return out
+
+
+def captions_off(video: Path, said: list[dict]) -> list[tuple[float, str]]:
+    """How many seconds after the beginning of its tones each word comes on the screen of the finished video; minus: before it.
+    said: work/captions.json. Listens to the video itself, so whatever happened to the sound on the way counts."""
+    a = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-af", "aresample=async=1:min_hard_comp=0.01", "-ar", "16000", "-ac", "1", "-f", "f32le", "-"],
+                                     capture_output=True, check=True).stdout, np.float32)
+    t, out = np.arange(480) / 16000, []
+    for w in said:
+        if w["w"] not in WORDS:                      # a title or a corrected word has no tones
+            continue
+        both = [np.exp(-2j * np.pi * f * t) * np.hanning(480) for f in tones(w["w"])]
+        at = np.arange(max(0.0, w["s"] - 0.8), w["s"] + 0.8, 0.01)
+        level = np.array([min(abs(np.dot(x, b)) for b in both) if len(x := a[int(q * 16000):int(q * 16000) + 480]) == 480 else 0.0 for q in at])
+        out.append((round(float(w["s"] - at[int(np.argmax(level > level.max() / 2))] - 0.015), 3), w["w"]))
     return out
 
 

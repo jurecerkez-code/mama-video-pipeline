@@ -13,13 +13,13 @@ Koliko traje: server oko 2 sata (tvog posla je 20 minuta, ostalo je čekanje), m
 ## Prije puta
 
 - [ ] **Računalo za server:** 16 GB memorije (RAM), SSD od barem 256 GB, Intel ili AMD procesor iz 2016. ili noviji. Ekran, tipkovnica i baterija ne moraju biti dobri. S 8 GB radi, ali sporije, i duga snimka može zapeti. Windows na njemu se briše, zato s njega prije spremi što ti treba. Ako ima dva diska, server ide na SSD, a drugi se ne dira.
-- [ ] **USB stick** od 8 GB ili više (i on se briše) i **mrežni kabel** do routera.
+- [ ] **USB stick** od 8 GB ili više (i on se briše) i **mrežni kabel** do routera. Ako taj laptop nema utor za mrežni kabel, treba i USB adapter za mrežu.
 - [ ] **Gmail lozinka za aplikacije**, za slanje mailova. Na [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) napravi novu i nazovi je `mama-pipeline`. Radi samo ako je na računu uključena potvrda u dva koraka. Najbolje je napraviti novi Gmail samo za slanje: ta lozinka stoji na serveru i otvara cijeli račun.
 - [ ] **Mamina mail adresa.**
 - [ ] **Tailscale** na tvom laptopu, a na mobitelu ako ćeš i tamo gledati videe.
 - [ ] **Kamera spremna za snimanje.** Jednom ju spoji s mobitelom u aplikaciji **DJI Mimo** i aktiviraj, bez toga ne radi. U njoj mora biti **microSD kartica** (ne dolazi uvijek u kutiji), a uz nju kabel iz kutije.
 - [ ] **[Kartica s četiri koraka](docs/MAMA_KARTICA.md)**, isprintana.
-- [ ] **Postavke na tvom laptopu.** U File Exploreru gore, u traku s adresom, upiši `%USERPROFILE%\mama-video-pipeline\tools`. Prvo dvoklik na `tools\update_laptop.cmd`, da na laptopu bude zadnja verzija. Onda dvoklik na `tools\novi_server.cmd`. Program sam pogleda jesu li postavke potpune i otvori datoteku ako nešto nedostaje. Kad pita za adresu servera, zasad ga zatvori.
+- [ ] **Postavke na tvom laptopu.** U File Exploreru gore, u traku s adresom, upiši `%USERPROFILE%\mama-video-pipeline\tools`. Prvo dvoklik na `tools\update_laptop.cmd`, da na laptopu bude zadnja verzija (prvi put skida oko 1,3 GB, nekoliko minuta). Onda dvoklik na `tools\novi_server.cmd`. Program sam pogleda jesu li postavke potpune i otvori datoteku ako nešto nedostaje. Kad pita za adresu servera, zasad ga zatvori.
 - [ ] **Mamin laptop**, pitaj je preko telefona: Start, upiši `Smart App Control`. Ako piše **Uključeno**, Windows ne pušta programe koje ne poznaje, pa ni naš: isključi ga. Ako ga nema ili piše Isključeno ili Procjena, sve je u redu. Onda Start, upiši `Aktivacija`: ako kraj izdanja Windowsa piše **S mode**, taj laptop prima samo programe iz Microsoft Storea. Na istoj stranici se iz toga izađe, besplatno i zauvijek.
 
 GitHub račun ti ne treba ni na serveru ni na maminom laptopu, repozitorij je javan.

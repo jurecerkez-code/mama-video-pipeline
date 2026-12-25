@@ -67,6 +67,20 @@ def finished(s: Server, job: str, n: int = 1, seconds: float = 900) -> None:
     wait(f"version {n} of {job}", there, seconds * s.slow, every=1)
 
 
+def on_her_voice(work: Path, s: Server, job: str) -> None:
+    """Every caption of the finished video comes with the word she says. Jure saw what no check had measured (25 Dec 2026)."""
+    said = json.loads(s.read(f"jobs/{job}/work/captions.json"))
+    c = json.loads(s.read(f"jobs/{job}/work/sync.json")).get("captions")
+    if c:                                            # a real recording: the second model listened to the finished video
+        off, far, n, worst = c["median_ms"] / 1000, c["far"], c["words"], c["worst"]
+    else:
+        (f := work / "look.mp4").write_bytes(s.read(f"jobs/{job}/out.mp4"))
+        got = clips.captions_off(f, said); far = sum(abs(x) > 0.15 for x, _ in got); n = len(got)
+        off, worst = sorted(x for x, _ in got)[n // 2] if got else 9.9, sorted(got, key=lambda x: -abs(x[0]))[:5]
+    print(f"  captions against her voice: {off * 1000:+.0f} ms, {far} of {n} words far off")
+    check(n >= 5 and abs(off) <= 0.08 and far <= n * 0.05, f"the captions do not follow her voice: {off:.3f} s, {far} of {n} words, {worst}")
+
+
 def shelf_of(work: Path, name: str, when: dt.datetime | None = None, tint: int = 0, real: Path | None = None, says=clips.SENTENCES) -> Path:
     """A camera that lies on the shelf: the folder that will be its drive, with one clip. The same name again: one more clip on it."""
     root = work / name / "E"
@@ -287,6 +301,7 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     got.write_bytes(world.video_of(letter))
     p = probe(got)
     check(p["size"] == (1080, 1920) and p["sound"] and p["s"] > 10, f"the video in the mail is not right: {p}")
+    on_her_voice(work, s, job)
     if isinstance(s, Machine):
         check(len(nebius.sessions) >= 2 and "terminal" in nebius.sessions[0]["tools"], f"no real Hermes session: {len(nebius.sessions)}")
     time.sleep(3)
@@ -323,10 +338,18 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.page.locator("#play").click()
     wait("the video plays", lambda: m.page.evaluate("document.querySelector('#player').currentTime") > 0.6, 20)
     m.shot("gleda")
-    step("Mom: stops it, writes another title, sends")
+    step("Mom: stops it, writes another title and corrects a caption, sends")
     m.page.locator("#play").click()
     m.page.locator(".kind", has_text="Naslov").click()
     m.page.locator("#f-text").fill("POVRĆE PRIJE KRUHA")
+    m.page.locator("#f-save").click()
+    m.page.locator("#play").click()                              # and at the next place she stops it again
+    time.sleep(0.5)
+    m.page.locator("#play").click()
+    m.page.locator(".kind", has_text="Titlovi").click()
+    first, *rest = m.page.locator("#f-text").input_value().rstrip(".?!").split()
+    hers = " ".join([first, "baš", *rest])                       # one word more, and she leaves out the full stop
+    m.page.locator("#f-text").fill(hers)
     m.page.locator("#f-save").click()
     m.page.locator("#send-changes").click()
     m.on("confirm")
@@ -341,6 +364,10 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.page.locator("#ready-open").click()
     m.on("video")
     check(m.page.locator("#video-h").inner_text() == "POVRĆE PRIJE KRUHA", "the new title is not there")
+    now = " ".join(w["w"] for w in json.loads(s.read(f"jobs/{job}/work/captions.json")))
+    check(hers in now, f"her caption did not arrive: {hers!r} is not in {now[:300]!r}")
+    check(s.read(f"jobs/{job}/work/render.log").decode().count("zoom done") == 1, "a caption and a title made the whole picture again")
+    on_her_voice(work, s, job)
     check(m.page.locator("#older").is_visible(), "the first version cannot be seen any more")
     step("Mom: says something in her own words, Hermes makes version 3")
     m.page.locator("#general").fill("Sve je super, samo stavi drugi podnaslov")

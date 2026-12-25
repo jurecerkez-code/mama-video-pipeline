@@ -57,6 +57,12 @@ Feature: The app notices the camera by itself
     Then only the video clips are copied and uploaded
     And sidecar files are deleted only together with their confirmed clip
 
+  @block-5.1
+  Scenario: Names changed in the camera's own menu
+    Given somebody gave the folders and files of the camera a name of their own in "Naming Management"
+    When she connects the camera and chooses file transfer
+    Then the app finds the clips all the same
+
   @manual @block-5.3
   Scenario: A real Pocket 3 recording
     Given the camera is set to 1080p, 9:16, 30 fps and normal colour

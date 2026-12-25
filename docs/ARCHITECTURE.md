@@ -108,10 +108,10 @@ One job at a time, because listening and rendering at once would need twice the 
 |---|---|---|
 | `prepare` | reads attached Word and text files, leaves out clips that cannot be read, turns a mirrored recording back (E21), joins the clips in recording order | 1 to 5 min |
 | `split` | a series package: which clips belong to which part (D26); every part becomes a job of its own | 2 min |
-| `analyze` | Whisper on the machine, with her words and Jure's known words as a glossary; places for graphics | 2 to 6 times the length |
+| `analyze` | Whisper on the machine, with her words and Jure's known words as a glossary; a second, small model puts every word where she says it and doubts what it does not hear (E43); places for graphics | 2 to 6 times the length |
 | `candidates` | frames where she smiles, for the cover | 1 min |
 | `hermes` | the session, section 6 | 5 to 45 min |
-| `render` | cuts, zoom, captions, name tag, graphics, booking card, music, in two qualities; then measures the lips and corrects them once | 10 to 60 min |
+| `render` | cuts, zoom, captions, name tag, graphics, booking card, music, in two qualities; then measures her voice against her lips, corrects it once, and the captions against her voice (E44) | 10 to 60 min |
 | gate, mail | sections 7 and 8 | 2 min |
 
 | State | Meaning | Who moves it on |
@@ -119,8 +119,8 @@ One job at a time, because listening and rendering at once would need twice the 
 | `received` to `render` | being made, or waiting its turn | worker |
 | `parts` | a series package that was divided; its parts are the videos | nobody |
 | `gate` | rendered; the model does not answer, asked again every 10 minutes for 12 hours | worker |
-| `needs_fix` | the gate refused once, one new Hermes session has the reasons | worker |
-| `rerender` | her changes that code makes exactly: title, captions, sound, removing a graphic or a picture | worker, no Hermes |
+| `needs_fix` | the gate refused once, one new Hermes session has the reasons. Not when only the captions run beside her voice: he cannot move them, so that is `held` at once | worker |
+| `rerender` | her changes that code makes exactly: title, captions, sound, removing a graphic or a picture. The voice and the picture that are there stay, with their cuts, and only the last mix is made again (E45) | worker, no Hermes |
 | `revise` | a change that needs judgement, from her or from the review page | worker, one Hermes session |
 | `checked` | passed, but the mail does not go: tried every 30 minutes for 48 hours | worker, then `mamactl resend` |
 | `held` | needs Jure, the reason is written | the link in his mail: he sends it to mom or writes what is wrong; or `mamactl retry`, `approve` |

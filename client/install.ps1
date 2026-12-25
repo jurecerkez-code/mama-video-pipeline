@@ -114,6 +114,10 @@ try { Start-Process -FilePath $exe -WorkingDirectory $dir } catch { $blocked = $
 Start-Sleep -Seconds 8
 $running = [bool](Get-Process MamaUploader -ErrorAction SilentlyContinue)
 Say $running $(if ($running) { "Program radi i pali se s Windowsima" } else { "Program se nije upalio. $blocked" })
+if (-not $running -and $sac -ne 1) {      # an antivirus distrusts a new program without a paid signature, and takes it away quietly (FACTS W14)
+    $av = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue | ForEach-Object displayName) -join ", "
+    Say $false "Najčešće ga zaustavi antivirus$(if ($av) { " (ovdje: $av)" }). U njemu dodaj iznimku za mapu $dir, pa pokreni ovo još jednom"
+}
 if (-not $running -and $sac -eq 1) {
     Say $false "Windows ga blokira (Smart App Control). Start, upiši Smart App Control, odaberi Isključeno, pa pokreni ovo još jednom"
 }
