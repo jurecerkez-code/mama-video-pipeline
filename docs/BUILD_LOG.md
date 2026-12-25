@@ -591,7 +591,7 @@ Not proven: a real mail (needs the Gmail app password), Pocket 3, the real serve
 | After an update from a distance the new program ran out of the old one's temporary folder and lost its page | `PYINSTALLER_RESET_ENVIRONMENT`, and `prove_update.py` looks at the page |
 | HyperFrames refused the cache folder of every fresh Ubuntu, and only a warning said so: no graphics at all | `gfx.private_cache` |
 | Whisper on ten minutes of a recipe was killed at 5.5 GB, for ever, on a computer with 8 GB | 3.1 GB at the peak, and a try is counted before it begins |
-| The install and the nightly update ran the tests with the real settings: 17 false alarms on Jure's phone | the tests see no settings of the machine |
+| The install and the nightly update ran the tests with the real settings: every time 17 false alarms for Jure | the tests see no settings of the machine |
 | After a release of mom's program the server would have installed itself again every night | it compares commits, not names |
 | Hermes was to install the server, but that needs a password in a place where nobody can type it | Jure starts one script, Hermes reads its log |
 

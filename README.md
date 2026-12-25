@@ -58,12 +58,15 @@ Nijedna snimka se ne briše dok ne postoje barem dvije provjerene kopije ili got
 
 Gotovo je sve što se može napraviti bez pravog servera i maminog laptopa.
 
-- ✅ Cijeli put, od kamere do preuzetog videa i brisanja, prolazi na praznom virtualnom računalu, i s nestankom struje, bez interneta, s istom snimkom dvaput i s oštećenom snimkom (`tests/e2e`).
-- ✅ Program je složen i isproban na Windowsima: instalira se jednim redom, sam se ažurira.
-- ✅ Hermes je od pravih maminih snimaka napravio jedan video, dio serijala i recept ([zapisi](docs/BUILD_LOG.md)).
+- ✅ **Mamin program** na pravim Windowsima: instalira se jednim redom, sam se otvori, pošalje, primi video, promijeni ga i spremi. Preživi i kad ga se namjerno zamrzne.
+- ✅ **Server** iz praznog Ubuntua: jedan dvoklik, pa sve ostalo sam. Na njemu je prava mamina snimka prošla cijeli put, s pravim slušanjem i pravim Hermesom. Samo je odgovore modela glumio test.
+- ✅ **Loši dani**: server ugašen dok ona šalje, nestanak struje usred montaže i usred ažuriranja, ista snimka dvaput, oštećena snimka, četiri mjeseca brisanja.
+- ✅ **Hermes s pravim modelom** je na Jurinom laptopu od pravih maminih snimaka napravio jedan video, dio serijala i recept ([zapisi](docs/BUILD_LOG.md)).
 - ⬜ **Naći računalo za server** (16 GB memorije) i postaviti ga: [POSTAVLJANJE.md](POSTAVLJANJE.md).
 - ⬜ **Prva prava proba** na maminom laptopu, s njenom kamerom.
 - ⬜ Prvih pet videa gleda Jure, onda `auto`.
+
+Cijeli put se na GitHubu ponovi pri svakoj promjeni, na Ubuntuu i na Windowsima (`tests/e2e`). Kad nešto od ovoga prestane raditi, značka na vrhu ove stranice pocrveni.
 
 ## Gdje je što
 
