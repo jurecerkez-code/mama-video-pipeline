@@ -132,6 +132,14 @@ def test_the_weekly_self_test_mails_a_line_and_no_video(job: Path, monkeypatch):
     assert sent == [("mama-pipeline: samotest je napravio video", None)]
 
 
+def test_a_cut_of_many_minutes_is_refused_before_the_render(job: Path):
+    (job / "work").mkdir(exist_ok=True)
+    (job / "work" / "plan.json").write_text(json.dumps({"duration": 170.0}), encoding="utf-8")
+    assert gate.too_long(job, cfg()) == [], "a recipe of almost three minutes is fine"
+    (job / "work" / "plan.json").write_text(json.dumps({"duration": 1260.0}), encoding="utf-8")
+    assert "21 min" in gate.too_long(job, cfg())[0]
+
+
 class FakeSMTP:
     """smtplib.SMTP stand in: advertises a SIZE limit like smtp.gmail.com and records what was sent."""
     limit = 35882577

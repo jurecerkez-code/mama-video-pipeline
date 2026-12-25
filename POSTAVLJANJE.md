@@ -118,6 +118,8 @@ Dok server radi u načinu **shadow**, gotov video prvo dođe tebi, a mama ga vid
 
 Kad pet videa zaredom bude dobro: `mamactl mode auto`. Od tada idu ravno mami.
 
+Na svom laptopu onda dvoklik na `tools\ugasi_probni_server.cmd`. On je bio server dok se sve gradilo: to se ugasi, više se ne pali s Windowsima, a probni videi se obrišu ako to potvrdiš.
+
 Ovo je sve provjereno na virtualnom računalu, od praznog Ubuntua do preuzetog videa (`tests/e2e`). Samo prava proba može pokazati ovo:
 
 | Što | Zašto se to ne može provjeriti unaprijed |

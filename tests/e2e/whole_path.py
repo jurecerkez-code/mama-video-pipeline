@@ -1,6 +1,7 @@
 """The whole path, the way mom and Jure use it, on one computer and with nobody to help (docs/POPIS: "definition of done").
 
     python tests/e2e/whole_path.py [--keep DIR] [--shots]             the server on this computer, 15 to 20 minutes
+    python tests/e2e/whole_path.py --exe MamaUploader.exe             on Windows: the installed program in its real window
     python tests/e2e/whole_path.py --machine NAME --url URL --clip F  a whole Ubuntu that setup.sh made, in the container NAME
 
 She plugs in the camera, the window opens, she sends a clip with her text; the server makes the video and mails it; Jure releases
@@ -32,7 +33,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import clip as clips  # noqa: E402
 import world  # noqa: E402
-from laptop import Laptop  # noqa: E402
+from laptop import Installed, Laptop  # noqa: E402
 from server import Broken, Here, Machine, Server, check, wait  # noqa: E402
 
 STEPS: list[tuple[str, float]] = []
@@ -90,6 +91,7 @@ def main() -> int:
     ap.add_argument("--shots", action="store_true", help="a picture of every screen she passes, in <keep>/shots")
     ap.add_argument("--machine", help="the container with a server that setup.sh installed; its settings point to ports 2525 (Gmail) and 9999 (Nebius)")
     ap.add_argument("--url", help="with --machine: the address of its inbox")
+    ap.add_argument("--exe", type=Path, help="on Windows: this MamaUploader.exe, installed and used for real, instead of the program from source")
     ap.add_argument("--clip", type=Path, help="with --machine: a real recording, because there Whisper listens for real")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
@@ -104,7 +106,7 @@ def main() -> int:
         browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"],
                                      executable_path=os.environ.get("MAMA_E2E_CHROME") or None)
         try:
-            walk(work, s, gmail, nebius, browser, shots, a.clip)
+            walk(work, s, gmail, nebius, browser, shots, a.clip, a.exe and a.exe.resolve(), pw)
         except (Broken, Exception) as exc:  # noqa: BLE001 - the report below is what somebody needs
             print(f"\nBROKEN: {type(exc).__name__}: {exc}\n", flush=True)
             for name in ("inbox", "worker"):
@@ -127,13 +129,12 @@ def main() -> int:
 LAPTOPS: list[Laptop] = []
 
 
-def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browser, shots, real: Path | None = None) -> None:
+def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browser, shots, real: Path | None = None, exe: Path | None = None, pw=None) -> None:
     # ---------------------------------------------------------------- the day of the installation
     step("Jure: the server starts, mom's laptop gets its token, the program is installed and waits")
     s.start("inbox")
-    token, address = s.install_line()
+    m = Installed(work, s.install_line(), exe, pw, shots) if exe else Laptop(work, *s.token(), browser, shots)
     s.start("worker")
-    m = Laptop(work, token, address, browser, shots)
     LAPTOPS.append(m)
     m.turn_on()
     time.sleep(3)
@@ -148,9 +149,10 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     shelf = shelf_of(work, "shelf", real=real)
     name = next(p.name for p in shelf.rglob("*.MP4"))
     shutil.copytree(shelf, work / "again" / "E")
-    m.cable.write_text("DJI")
-    m.on("charging", seconds=40)
-    m.shot("samo-se-puni")
+    if m.cable:
+        m.cable.write_text("DJI")
+        m.on("charging", seconds=40)
+        m.shot("samo-se-puni")
     m.plug_in(shelf)
     m.on("start", seconds=15)
     check("1 snimka" in m.page.locator("#start [data-chip]").inner_text(), "the chip does not say 1 snimka")
@@ -172,7 +174,8 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     wait("the window hides", lambda: not m.visible(), 5)
     wait("the camera is empty", lambda: not m.camera_clips(), 90, every=1)
     m.unplug()
-    m.cable.unlink()
+    if m.cable:
+        m.cable.unlink()
     check(any(m.raw.rglob(name)), "no copy of the clip on her laptop")
 
     step("Mom: opens Nutricentar while the server works")
@@ -305,15 +308,30 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     m.page.locator("#ready-later").click()
     wait("the window hides", lambda: not m.visible(), 5)
 
-    step("Mom: sends the first clip once more by mistake: no second video, and she is told where it is")
+    step("Mom: the first clip is still on the camera: it goes, and nothing is sent twice")
     have = set(s.jobs())
-    send_clip(m, work / "again" / "E", " ".join(clips.SENTENCES))
-    m.on("done", seconds=120)
-    check("video već napravljen" in m.page.locator("#done-lead").inner_text(), m.page.locator("#done-lead").inner_text())
-    m.shot("vec-napravljen")
-    m.page.locator("#ok").click()
+    m.plug_in(work / "again" / "E")
+    m.on("done", seconds=30)
+    check("već poslane" in m.page.locator("#done-lead").inner_text(), m.page.locator("#done-lead").inner_text())
+    m.shot("vec-poslane")
     wait("the camera is empty", lambda: not m.camera_clips(), 60, every=1)
+    m.page.locator("#ok").click()
     m.unplug()
+
+    step("Mom: takes the same clip from her laptop once more: no second video, and she is told where it is")
+    if m.dialog:                # the real Windows dialog has nobody to click in it
+        m.dialog.write_text(str(next(m.raw.rglob(name))), encoding="utf-8")
+        m.click_icon()
+        m.on("videos")
+        m.page.locator("#videos-new").click()
+        m.on("start")
+        m.page.get_by_role("button", name="Jedan video").click()
+        m.page.locator("#t-single").fill(" ".join(clips.SENTENCES))
+        m.page.locator("#single").get_by_role("button", name="Pošalji").click()
+        m.on("done", seconds=120)
+        check("video već napravljen" in m.page.locator("#done-lead").inner_text(), m.page.locator("#done-lead").inner_text())
+        m.shot("vec-napravljen")
+        m.page.locator("#ok").click()
     check(set(s.jobs()) == have, "the same clip made a second video")
 
     step("Mom: a recording that is broken. Jure hears why, she reads that he looks at it, and nothing else stops")

@@ -103,6 +103,6 @@ Onda mamin laptop: mamactl device add mama-laptop
 
 TXT
 else
-    printf '\nPopravi redove s [!!] i pokreni ponovno: bash %s/server/deploy/setup.sh\nAko zapneš: cd %s && hermes, pa mu reci: "Nešto na serveru ne radi, pogledaj i objasni mi."\n' "$ROOT" "$ROOT"
+    printf '\nKad to popraviš, pokreni ponovno: bash %s/server/deploy/setup.sh\nAko zapneš: cd %s && hermes, pa mu reci: "Nešto na serveru ne radi, pogledaj i objasni mi."\n' "$ROOT" "$ROOT"
     exit 1
 fi

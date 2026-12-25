@@ -112,7 +112,7 @@ Jure's decision (1 Dec 2026, design session on the canvas "Mama Uploader: ekrani
 - **Text or files:** every text field takes typed or pasted text, a dropped Word or text file, or one chosen in the normal Windows Open dialog. A series takes all texts at once by default and Hermes matches them to the parts; "Želim sama povezati" lets her link one text per part.
 - **Sending:** "Ne vadi kameru i ne zatvaraj laptop." with a bar that always moves, the clip being sent, percent and minutes left. Then "Hvala ti, mama!" with a soft sound.
 - **Technology:** `pywebview` instead of tkinter, because tkinter has no file drop without an extra package and cannot show this design; pywebview gives the full path of a dropped file and the native Open dialog, and draws with WebView2, which Windows 11 includes (FACTS W1 to W4). The server adds `python-docx` to read Word files, so the client stays small.
-- Later (not v1): publishing and a schedule, see IMPLEMENTATION_PLAN "Later".
+- Later (not v1): publishing and a schedule, see [the old plan, Later](arhiva/IMPLEMENTATION_PLAN.md).
 
 ## D14 Jure's own Gmail, Telegram bot and Nebius key while building ✅ 🔁
 Jure's decision (1 Dec 2026).
@@ -176,7 +176,7 @@ Jure (14 Dec 2026), after the audit of 14 Dec (13 Dec jobs: three of four title 
 - **Corrections become general rules, approved by Jure:** when Jure tells Hermes a small thing, Hermes proposes how an existing rule changes (not a new line), and the skill changes only after Jure says yes. A measurable rule goes into the gate as a number instead.
 - **Disk on the server:** only finished videos and their versions stay; raw clips and working files go 7 days after the mail, and the finals are copied to Jure. Changes D20's 30 days.
 - **Brand assets made once:** name tag, booking card, banner and intro style, the music, and a 2 s outro (draft now, mom approves it at Christmas).
-- Plan: IMPLEMENTATION_PLAN section Now (14 Dec).
+- Plan: the section Now of the [old plan](arhiva/IMPLEMENTATION_PLAN.md) (14 Dec).
 
 ## D22 Natural pace, graphics from templates, and a server that keeps itself right ✅
 Jure (15 and 16 Dec 2026): the videos are too fast and cut what should stay; put everything from the plan in.
@@ -205,7 +205,7 @@ Jure (22 Dec 2026): mom plugs the camera in and the video gets made; nobody asks
 - **Waiting:** a video in the making is in "Moji videi" from the start, with four plain steps. The app asks the server every minute while something is being made, else every ten. The server does not need her laptop: a closed one gets the sound when it opens.
 - **Download:** "Preuzmi video" gives 1080 x 1920 in full quality (E28), not the 25 MB mail version. It lands in `Videos\Gotovi videi\2026-12-22 Naslov\Naslov.mp4`; a new version takes its place (D25); every part of a series goes to one folder "2026-12-22 Serijal Ime" as "1 od 4 Naslov.mp4". The place is `finished_dir` in `client.toml` (`install.ps1 -Folder`). Raw clips stay in `Videos\Nutricentar`.
 - **Shadow mode holds in the app too** (D5): until Jure presses "Pusti mami" on the review page, or runs `mamactl release <job>`, she reads "Jure ga gleda". Her own later changes to a released video come straight back to her. In auto nothing waits.
-- **Later:** a button that schedules the video to several networks (IMPLEMENTATION_PLAN, Later).
+- **Later:** a button that schedules the video to several networks ([the old plan](arhiva/IMPLEMENTATION_PLAN.md)).
 
 ## D25 Her icon opens the app at any time; her download deletes older versions ✅
 Jure (22 Dec 2026): the app must open when the camera is plugged in and also when she clicks it; the window must be much larger; and a system that only fills up does not keep itself.

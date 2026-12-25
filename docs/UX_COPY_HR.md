@@ -79,7 +79,8 @@ Naslov: **Hvala ti, mama! <3** ("mama" u zelenom kurzivu, "<3" kao srce s tipkov
 Tekst: Možeš izvaditi kameru. Video stiže ovdje, čut ćeš zvuk kad bude gotov.
 Manje, ispod: Obično traje oko sat vremena. Ako zatvoriš laptop, video te čeka kad ga opet otvoriš.
 Gumb: U redu
-Iste snimke poslane drugi put, umjesto druge rečenice:
+Iste snimke drugi put, umjesto druge rečenice:
+- na kameri su samo one koje je server već potvrdio (obrišu se same, ništa se ne šalje): Možeš izvaditi kameru. Ove snimke su već poslane, novih nema.
 - video je već gotov: Možeš izvaditi kameru. Od ovih snimaka je video već napravljen, čeka te u Mojim videima.
 - na videu se radi: Možeš izvaditi kameru. Ove snimke su već stigle prije, na tom videu se već radi.
 

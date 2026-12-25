@@ -235,7 +235,17 @@ def check_decision(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     late = [t["w"] for t in shown if t["s"] > last_speech + 0.05]
     if late:
         reasons.append("riječi poslije zadnjeg govora: " + " ".join(late[:8]))
+    reasons += too_long(job, cfg)
     return reasons
+
+
+MAX_OUT_MIN = 8        # 25 MB for eight minutes is already soft; at 20 minutes nothing would be left for the picture
+
+
+def too_long(job: Path, cfg: dict) -> list[str]:
+    """Said before the render: until 25 Dec 2026 a very long cut ended after hours in a video nobody could look at."""
+    s, _ = planned_duration(job, cfg)
+    return [f"video bi trajao {s / 60:.0f} min, najviše je {MAX_OUT_MIN}: skrati ga, ili napiši hold i predloži kako ga podijeliti"] if s > MAX_OUT_MIN * 60 else []
 
 
 def planned_duration(job: Path, cfg: dict) -> tuple[float, float]:

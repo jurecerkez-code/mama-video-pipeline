@@ -148,10 +148,11 @@
     $('#status').textContent = p.status + (p.eta_min ? ' · još oko ' + p.eta_min + ' min' : '');
   }
 
-  // p.there: these same clips were sent before, and this is how far their video is
+  // p.there: these same clips were sent before, and this is how far their video is ("sent": the camera only still had them)
   function done(p) {
     const there = (p && p.there) || '';
     $('#done-lead').textContent = 'Možeš izvaditi kameru. ' + (!there ? 'Video stiže ovdje, čut ćeš zvuk kad bude gotov.'
+      : there === 'sent' ? 'Ove snimke su već poslane, novih nema.'
       : there === 'done' || there === 'checked' ? 'Od ovih snimaka je video već napravljen, čeka te u Mojim videima.'
       : 'Ove snimke su već stigle prije, na tom videu se već radi.');
     $('#done-sub').hidden = !!there;

@@ -91,3 +91,72 @@ class Laptop:
     def log(self) -> str:
         p = self.app / "mama_uploader.log"
         return p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
+
+
+class Installed(Laptop):
+    """The real thing on Windows: MamaUploader.exe, put there by the line `mamactl device add` prints, in its own WebView2 window. Playwright
+    reaches that window over the port WebView2 opens when this test asks for it. The camera is a folder under a drive letter."""
+    DRIVE, PORT = "X:", 9333
+
+    def __init__(self, work: Path, line: str, exe: Path, playwright, shots: Path | None):
+        self.shots, self.browsers, self.line, self.dialog = shots, playwright.chromium, line, None
+        self.home, self.app = Path.home(), Path(os.environ["LOCALAPPDATA"]) / "MamaUploader"
+        self.icon = Path(self.home) / "Desktop" / "Nutricentar.lnk"
+        self.env = {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={self.PORT} --autoplay-policy=no-user-gesture-required"}
+        self.cable = self.page = self.browser = self.shelf = None
+        self.errors: list[str] = []
+        beside = Path(self.env["TEMP"]) / "MamaUploader.exe"          # install.ps1 looks here before it goes to GitHub
+        shutil.copyfile(exe, beside)
+        said = subprocess.run(["powershell", "-NoProfile", "-Command", line], env=self.env, capture_output=True).stdout.decode("utf-8", "replace")
+        beside.unlink()
+        print(said)
+        check(said.count("[OK]") == 3 and "[!!]" not in said, "the installer is not happy")
+        self.turn_off()                                               # it opens the window once; the test begins with a laptop that was just switched on
+
+    def turn_on(self) -> None:
+        subprocess.Popen([str(self.app / "MamaUploader.exe"), "--background"], cwd=self.app, env=self.env)
+
+    def turn_off(self) -> None:
+        if self.browser:
+            self.browser.close()
+        subprocess.run(["taskkill", "/f", "/t", "/im", "MamaUploader.exe"], capture_output=True)
+        self.page = self.browser = None
+
+    def click_icon(self) -> None:
+        subprocess.run(["cmd", "/c", "start", "", str(self.icon)], env=self.env, check=True)
+
+    def visible(self) -> bool:
+        import ctypes
+        w = ctypes.windll.user32.FindWindowW(None, "Nutricentar")
+        return bool(w and ctypes.windll.user32.IsWindowVisible(w))
+
+    def screen(self) -> str:
+        if self.page is None:
+            self.browser = self.browsers.connect_over_cdp(f"http://127.0.0.1:{self.PORT}")
+            self.page = self.browser.contexts[0].pages[0]
+            self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        return super().screen()
+
+    def on(self, *names: str, seconds: float = 30) -> str:
+        def there():
+            try:
+                return self.visible() and self.screen() in names and self.screen()
+            except Exception:  # noqa: BLE001 - the window is there before its page is
+                return None
+        return wait(f"screen {' or '.join(names)}", there, seconds + 30)
+
+    def plug_in(self, shelf: Path) -> None:
+        subprocess.run(["subst", self.DRIVE, str(shelf)], check=True)
+        self.shelf = shelf
+
+    def unplug(self) -> None:
+        subprocess.run(["subst", self.DRIVE, "/d"], check=True)
+
+    def camera_clips(self) -> list[str]:
+        return sorted(p.name for p in self.shelf.rglob("*") if p.is_file())
+
+    def python(self, code: str) -> str:
+        code = f"import sys; sys.path.insert(0, {str(ROOT / 'client')!r}); from pathlib import Path; from mama_uploader import config; config.app_dir = lambda: Path({str(self.app)!r}); " + code
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        check(r.returncode == 0, r.stderr[-800:])
+        return r.stdout.strip()

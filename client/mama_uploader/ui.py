@@ -86,7 +86,7 @@ class Api:
                 clips = [c for c in clips if c not in old]
                 if not clips:
                     self._cam_clips, self._clips = [], []
-                    self._show(lambda: self._js("done", {"package": ""}))
+                    self._show(lambda: self._js("done", {"package": "", "there": "sent"}))
                     return
         self._use_camera(clips)
         self._show(lambda: self._js("reset", self.get_start()))

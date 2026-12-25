@@ -41,7 +41,7 @@ if (-not (Test-Path $key)) {
     New-Item -ItemType Directory -Force -Path (Split-Path $key) | Out-Null
     & cmd /c "ssh-keygen -q -t ed25519 -N `"`" -f `"$key`""
 }
-$o = @("-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15")
+$o = @("-i", $key, "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15")
 & ssh @o -o BatchMode=yes $target true 2>$null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Upiši lozinku servera (ne vidi se dok tipkaš). Poslije toga se više ne traži."

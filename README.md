@@ -76,5 +76,5 @@ Gotovo je sve što se može napraviti bez pravog servera i maminog laptopa.
 | `server/deploy/` | postavljanje i ažuriranje servera |
 | `server/hermes/`, [`skills/`](skills/mama-video-auto/SKILL.md) | Hermesov profil i pravila montaže |
 | [`features/`](features/README.md), `tests/`, `contracts/` | što mora raditi, i dokaz da radi |
-| `tools/` | dvoklikovi za Jurin laptop: `novi_server.cmd`, `update_laptop.cmd`, `try_hermes.cmd` |
+| `tools/` | dvoklikovi za Jurin laptop: `novi_server.cmd`, `update_laptop.cmd`, `try_hermes.cmd`, `ugasi_probni_server.cmd` |
 | `docs/` | za one koji mijenjaju program: [kako je građeno](docs/ARCHITECTURE.md), [odluke](docs/DECISIONS.md), [provjerene činjenice](docs/FACTS.md), [tekstovi koje mama vidi](docs/UX_COPY_HR.md), [dnevnik](docs/BUILD_LOG.md), [kartica za mamu](docs/MAMA_KARTICA.md), [stari planovi](docs/arhiva/README.md) |

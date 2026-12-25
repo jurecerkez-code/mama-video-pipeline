@@ -169,7 +169,7 @@ def main(argv: list[str] | None = None) -> None:
         try:
             ok = telegram(cfg, "mama-pipeline: probna Telegram obavijest")
         except Exception as exc:
-            print(f"test-telegram nije poslan: {exc}")
+            print(f"test-telegram nije poslan: {type(exc).__name__}")     # the error's own text carries the bot token
             raise SystemExit(2)
         if not ok:
             print("test-telegram nije poslan: TELEGRAM_BOT_TOKEN i TELEGRAM_CHAT_ID nisu postavljeni")
@@ -181,7 +181,7 @@ def main(argv: list[str] | None = None) -> None:
         host, port = cfg.get("INBOX_BIND", "127.0.0.1"), int(cfg.get("INBOX_PORT", "8787"))
         print(f"inbox on http://{host}:{port}  data: {data}  env: {config.env_path()}")
         _watch_code()  # a running inbox must not outlive the code it loaded: the review link answered Not Found
-        uvicorn.run(create_app(data), host=host, port=port, log_level="info")
+        uvicorn.run(create_app(data), host=host, port=port, log_level="info", access_log=False)     # login codes stand in the addresses
         return
     con = db.connect(data)
     if args.cmd == "review-link":
@@ -217,7 +217,7 @@ def main(argv: list[str] | None = None) -> None:
         from pipeline import doctor
         said = doctor.run(data, con, cfg)
         bad = sum(mark == doctor.BAD for mark, _ in said)
-        print(f"\n{bad} stvari treba popraviti." if bad else "\nServer je spreman.")
+        print(f"\nNije spreman. Popravi redove s [!!] ({bad})." if bad else "\nServer je spreman.")
         raise SystemExit(1 if bad else 0)
     if args.cmd == "idle":
         from pipeline import stages

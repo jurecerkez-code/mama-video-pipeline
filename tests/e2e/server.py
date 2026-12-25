@@ -76,12 +76,17 @@ class Server:
         rows = [json.loads(x) for x in self.ctl("jobs", "--last", "50").splitlines() if x.startswith("{")]
         return {r["id"]: r["state"] for r in reversed(rows)}
 
-    def install_line(self) -> tuple[str, str]:
-        """(token, address) as they reach the new laptop: `mamactl device add`, and what its PowerShell gets for the code."""
+    def install_line(self) -> str:
+        """What Jure types on the new laptop."""
         said = self.ctl("device", "add", "mama-laptop")
-        line = re.search(r"irm (http\S+)/novi/(\d{6}) \| iex", said)
+        line = re.search(r"irm (http\S+)/novi/\d{6} \| iex", said)
         check(line and line[1] == self.url, f"the line for the new laptop does not carry the server's address: {said}")
-        with urllib.request.urlopen(f"{self.url}/novi/{line[2]}", timeout=10) as r:
+        return line[0]
+
+    def token(self) -> tuple[str, str]:
+        """(token, address) as that line brings them, for a laptop without PowerShell."""
+        line = re.search(r"/novi/(\d{6})", self.install_line())
+        with urllib.request.urlopen(f"{self.url}/novi/{line[1]}", timeout=10) as r:
             script = r.read().decode()
         got = re.search(r"-Token '([\w-]+)' -Server '([^']+)'", script)
         check(got and got[2] == self.url, f"the installer has no token or a wrong address: {script[-300:]}")
