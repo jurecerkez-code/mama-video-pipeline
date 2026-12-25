@@ -604,4 +604,5 @@ Not proven: a real mail (needs the Gmail app password), Pocket 3, the real serve
 | The size of the mail copy was Hermes' to write. A decision without it came out at 28 MB, and the gate sent him to repair what he cannot repair | code writes it before every render (`stages.fit_mail`) |
 | A video deleted while the worker made it came back as an empty row, and that night's update waited for it | `mamactl delete` says that it is being worked on, and a row without a folder leaves the queue |
 | After `mamactl mode` was used once, its word in `/data/mode` was read by two tests, so the server took back every update, that night and every night after | the tests have a data folder of their own, and GitHub updates a server that has been used |
+| A video waited until ten times the size of her clips was free: 100 GB for ten minutes of 4K from her camera, which a small disk never has | the room is counted in minutes: 1.6 GB measured for 52 s (`stages.room_for`) |
 | Her program had the grey icon of the tool that packs it, on the desktop and in the taskbar | the green apple of her logo |
