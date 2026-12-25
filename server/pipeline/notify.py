@@ -5,6 +5,7 @@ takes right now waits in DATA_DIR/unsent.json and goes as soon as one of them wo
 from __future__ import annotations
 
 import json
+import textwrap
 from pathlib import Path
 
 import requests
@@ -37,7 +38,7 @@ def deliver(env: dict, text: str) -> str:
         return ""
     from . import gate
     try:
-        gate.send_message(env, " ".join(text.split())[:90], text + "\n", env["MAIL_JURE"])
+        gate.send_message(env, textwrap.shorten(text, 90, placeholder=" ..."), text + "\n", env["MAIL_JURE"])
         return "mail"
     except (RuntimeError, OSError) as exc:
         print(f"mail Juri nije poslan: {type(exc).__name__}: {exc}", flush=True)

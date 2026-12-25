@@ -197,7 +197,7 @@ def test_a_clip_nobody_can_open_is_left_out_and_named(data, monkeypatch):
     assert joined == ["a.mp4"] and "b.mp4" in (job / "task.md").read_text(encoding="utf-8")
     monkeypatch.setattr(stages, "clip_seconds", lambda c: 0.0)
     with pytest.raises(RuntimeError, match="a.mp4, b.mp4"):
-        stages.prepare(job, con)
+        stages.prepare(job)
 
 
 def test_without_room_the_video_waits_and_jure_hears_it_once(data, monkeypatch):
@@ -244,3 +244,14 @@ def test_mom_hears_once_that_her_video_is_late_and_only_when_videos_go_straight_
     con.commit()
     notify.transition(con, "C", "held", hold_reason="x")
     assert len(mails) == 1
+
+
+def test_a_package_nobody_can_open_is_held_at_once(data, monkeypatch):
+    """Found by tests/e2e on 25 Dec 2026: it was tried three times over ten minutes, as if it could heal."""
+    con = db.connect(data)
+    job = make(data, con, "A")
+    (job / "src.mp4").unlink()
+    monkeypatch.setattr(stages, "clip_seconds", lambda p: 0.0)
+    stages.worker(data, con, once=True)
+    row = db.get_job(con, "A")
+    assert row["state"] == "held" and "ne može otvoriti: a.mp4" in row["hold_reason"] and len(TOLD) == 1

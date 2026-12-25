@@ -414,8 +414,12 @@ def prepare(job: Path, con=None) -> None:
     (job / "work").mkdir(exist_ok=True)
     long = {c: clip_seconds(c) for c in clips}
     bad, clips = [c.name for c in clips if long[c] < 0.2], [c for c in clips if long[c] >= 0.2]
-    if not clips:
-        raise RuntimeError("nijedna snimka se ne može otvoriti: " + ", ".join(bad))
+    if not clips:           # trying again in five minutes would not repair them: Jure hears it now
+        why = "nijedna snimka se ne može otvoriti: " + ", ".join(bad) + ". Neka ih mama pošalje ponovno, a ako su i na kameri takve, treba novu snimiti"
+        if con is None:
+            raise RuntimeError(why)
+        transition(con, job.name, "held", hold_reason=why[:500])
+        return
     minutes = sum(long[c] for c in clips) / 60
     if con is not None and minutes > MAX_RAW_MIN:
         transition(con, job.name, "held", hold_reason=f"snimke traju {minutes:.0f} minuta, više od {MAX_RAW_MIN}: podijeli ih u više videa")
