@@ -31,6 +31,8 @@ def test_file_values_and_environment_win(tmp_path, monkeypatch):
     monkeypatch.setenv("PIPELINE_MODE", "auto")
     cfg = config.load(env)
     assert cfg["PIPELINE_MODE"] == "auto" and cfg["MAIL_JURE"] == "a@example.com"
+    env.write_text("SMTP_USER=a@example.com\r\nMAIL_JURE=b@example.com\r\n", encoding="utf-8-sig")       # as Notepad may save it
+    assert config.load(env)["SMTP_USER"] == "a@example.com"
 
 
 def test_these_tests_never_see_the_data_of_the_machine_they_run_on():

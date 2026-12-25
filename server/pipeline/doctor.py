@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import smtplib
 import subprocess
 import tempfile
 from pathlib import Path
@@ -46,7 +47,11 @@ def mail(env: dict) -> tuple[str, str]:
     from . import gate
     if not env.get("MAIL_JURE"):
         return BAD, "MAIL_JURE nije upisan, nema kome javiti"
-    gate.send_message(env, "mama-pipeline: server je spojen", "Ovaj mail je poslao novi server. Ako ga čitaš, slanje videa mailom radi.\n", env["MAIL_JURE"])
+    try:
+        gate.send_message(env, "mama-pipeline: server je spojen", "Ovaj mail je poslao novi server. Ako ga čitaš, slanje videa mailom radi.\n", env["MAIL_JURE"])
+    except smtplib.SMTPAuthenticationError:
+        return BAD, ("Google ne prima prijavu za mail. SMTP_USER mora biti cijela adresa, a SMTP_APP_PASSWORD lozinka za aplikacije od 16 slova "
+                     "(myaccount.google.com/apppasswords), ne obična lozinka")
     if not env.get("MAIL_MOM"):
         return NOTE, "Mail radi. MAIL_MOM je prazan: mama video dobiva samo u programu"
     return OK, f"Mail radi, probni je otišao na {env['MAIL_JURE']}"

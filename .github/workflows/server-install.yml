@@ -10,7 +10,7 @@ jobs:
   ubuntu-server:
     runs-on: ubuntu-24.04   # the server host's version; ubuntu-latest moved to 26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: bash -n server/deploy/*.sh
       # Fake settings and no Hermes or model downloads: this proves bootstrap works from zero
       # without using any actual key. A real upload/Hermes edit cannot be faked by this step.
@@ -131,11 +131,13 @@ jobs:
           d="$RUNNER_TEMP/from-windows"; mkdir -p "$d/mama-whisper" "$d/mama-learned"; echo music > "$d/mama-music.mp3"
           echo model > "$d/mama-whisper/model.bin"; echo probiotik > "$d/mama-learned/known_words.txt"
           echo 'MAMA_MIN_FREE_GB=7' | sudo tee -a /etc/mama-pipeline/.env >/dev/null
-          printf '%s\n' 'SMTP_USER=a@b.c' 'SMTP_APP_PASSWORD=x' 'MAIL_JURE=a@b.c' 'NEBIUS_API_KEY=x' 'LLM_TEXT_MODEL=m   # note' \
-            'LLM_VISION_MODEL=m' 'WHISPER_MODEL=C:\models\hr' 'MAMA_MUSIC=C:\Users\x\leva.mp3' 'WHISPER_GLOSSARY=   # optional' > "$d/mama.env"
+          printf '\xEF\xBB\xBF' > "$d/mama.env"          # as Windows saves it: a mark before the first line, and its own line ends
+          printf '%s\r\n' 'SMTP_USER=a@b.c' 'SMTP_APP_PASSWORD=x' 'MAIL_JURE=a@b.c' 'NEBIUS_API_KEY=x' 'LLM_TEXT_MODEL="m"   # note' \
+            'LLM_VISION_MODEL=m' 'WHISPER_MODEL=C:\models\hr' 'MAMA_MUSIC=C:\Users\x\leva.mp3' 'WHISPER_GLOSSARY=   # optional' >> "$d/mama.env"
           sudo bash server/deploy/secrets.sh --from "$d/mama.env"
           sudo grep -qx MAMA_MUSIC=/opt/mama-pipeline/music.mp3 /etc/mama-pipeline/.env
           sudo grep -qx MAMA_VLM_GATE=1 /etc/mama-pipeline/.env
+          sudo grep -qx SMTP_USER=a@b.c /etc/mama-pipeline/.env
           sudo grep -qx LLM_TEXT_MODEL=m /etc/mama-pipeline/.env
           if sudo grep -E 'C:|#' /etc/mama-pipeline/.env; then exit 1; fi
           sudo grep -qx WHISPER_MODEL=/opt/mama-pipeline/whisper-hr /etc/mama-pipeline/.env

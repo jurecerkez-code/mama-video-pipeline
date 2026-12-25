@@ -180,6 +180,23 @@ def test_a_25_mb_video_fits_gmails_smtp_limit_and_gets_time_to_upload(tmp_path, 
     assert timeout >= 250, "at least 1 Mbit/s, not a fixed 60 s for the whole upload"
 
 
+def test_the_app_password_works_the_way_google_shows_it_and_a_wrong_one_is_explained(monkeypatch):
+    """Copied from Google it has non breaking spaces, and smtplib died on them with a UnicodeEncodeError."""
+    from pipeline import doctor
+    used = []
+
+    class Asks(FakeSMTP):
+        def login(self, user, password):
+            used.append(password)
+            if password == "kriva":
+                raise gate.smtplib.SMTPAuthenticationError(535, b"5.7.8 Username and Password not accepted")
+    monkeypatch.setattr(gate.smtplib, "SMTP", Asks)
+    env = {"SMTP_USER": "a@gmail.com", "MAIL_JURE": "j@example.com", "MAIL_MOM": "m@example.com"}
+    assert doctor.mail({**env, "SMTP_APP_PASSWORD": "abcd\u00a0efgh\u00a0ijkl mnop"})[0] == doctor.OK and used == ["abcdefghijklmnop"]
+    mark, text = doctor.mail({**env, "SMTP_APP_PASSWORD": "kriva"})
+    assert mark == doctor.BAD and "lozinka za aplikacije od 16 slova" in text
+
+
 def test_a_message_over_the_servers_limit_is_refused_with_a_clear_reason(tmp_path, monkeypatch):
     monkeypatch.setattr(gate.smtplib, "SMTP", FakeSMTP)
     FakeSMTP.sent = []

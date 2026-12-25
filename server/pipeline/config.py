@@ -31,7 +31,7 @@ def load(path: Path | None = None) -> dict[str, str]:
     values: dict[str, str] = {}
     p = path or env_path()
     try:
-        text = p.read_text(encoding="utf-8")
+        text = p.read_text(encoding="utf-8-sig")        # Windows may put a mark before the first line
     except (FileNotFoundError, PermissionError, NotADirectoryError):
         # On the server host the .env is root only and systemd passes it in as environment
         # (EnvironmentFile), so a service that cannot read the file still gets every setting.

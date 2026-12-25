@@ -609,4 +609,6 @@ Not proven: a real mail (needs the Gmail app password), Pocket 3, the real serve
 | One odd line in the notebook of corrections stopped every change she asked for, and under her new title stood 'can only concatenate str (not "int") to str' | the notebook never blocks a change, and only sentences written for her reach her screen |
 | After "Pusti mami" up to ten minutes could pass before she heard it: a video that waited for Jure counted as finished work | asked about every minute, like one that is being made |
 | A program that stands still keeps its lock, so a click on the icon did nothing until the laptop was restarted | the click waits 90 s for an answer, then ends the old copy and takes over (`single.end_the_others`) |
+| Every update left 340 MB of its tests in `/tmp`, three times over | the folders of tests that passed go at once (`pytest.ini`) |
+| The day of the installation: a password copied from Google has spaces that are not plain ones, and the mail died on them; settings saved by Notepad may begin with a mark that hides the first one; a wrong password looked like a server that is off | all three are read right or said plainly, and GitHub does Jure's two double clicks on a real Windows (`double-clicks.yml`) |
 | Her program had the grey icon of the tool that packs it, on the desktop and in the taskbar | the green apple of her logo |

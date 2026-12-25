@@ -273,7 +273,8 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     check(len(files) == 1 and files[0].name == "Povrće prije kruha.mp4", f"in Gotovi videi: {files}")
     check(probe(files[0])["size"] == (1080, 1920), "the file she took is not a video")
     check(s.versions(job) == ["v3"], f"versions on the server after the download: {s.versions(job)}")
-    check(len(gmail.letters) == before + 3, f"{len(gmail.letters) - before} mails for 3 versions")
+    sent = [x[1]["Subject"] for x in gmail.letters[before:] if "mama-pipeline" not in x[1]["Subject"]]
+    check(len(sent) == 3, f"mails for 3 versions: {sent}")
     m.page.locator("#video-back").click()
     m.on("videos")
     m.shot("moji-videi")
@@ -304,8 +305,9 @@ def walk(work: Path, s: Server, gmail: world.Gmail, nebius: world.Nebius, browse
     s.stop("worker")
     s.start("worker")
     finished(s, second)
-    check(len(gmail.letters) == n + 1 and gmail.letters[-1][0] == ["mama@example.com"], f"mails after the power cut: {[x[0] for x in gmail.letters[n:]]}")
-    to_her = world.text_of(gmail.letters[-1][1])
+    new = [(x[0], x[1]["Subject"], world.text_of(x[1])) for x in gmail.letters[n:] if "mama-pipeline" not in x[1]["Subject"]]     # a real night may pass on a real server
+    check([x[0] for x in new] == [["mama@example.com"]], f"mails after the power cut: {[x[:2] for x in new]}")
+    to_her = new[0][2]
     check(to_her.startswith("Bok mama") and "http" not in to_her, f"the mail to mom: {to_her}")
     m.on("ready", seconds=90)
     m.page.locator("#ready-later").click()

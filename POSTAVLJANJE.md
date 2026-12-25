@@ -16,7 +16,7 @@ Koliko traje: server oko 2 sata (tvog posla je 20 minuta, ostalo je čekanje), m
 - [ ] **USB stick** od 8 GB ili više (i on se briše) i **mrežni kabel** do routera.
 - [ ] **Gmail lozinka za aplikacije**, za slanje mailova. Na [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) napravi novu i nazovi je `mama-pipeline`. Radi samo ako je na računu uključena potvrda u dva koraka. Najbolje je napraviti novi Gmail samo za slanje: ta lozinka stoji na serveru i otvara cijeli račun.
 - [ ] **Mamina mail adresa.**
-- [ ] **Postavke na tvom laptopu.** Dvoklik na `tools\novi_server.cmd`. Program sam pogleda jesu li potpune i otvori datoteku ako nešto nedostaje. Kad pita za adresu servera, zasad ga zatvori.
+- [ ] **Postavke na tvom laptopu.** Prvo dvoklik na `tools\update_laptop.cmd`, da na njemu bude zadnja verzija. Onda dvoklik na `tools\novi_server.cmd`. Program sam pogleda jesu li potpune i otvori datoteku ako nešto nedostaje. Kad pita za adresu servera, zasad ga zatvori.
 - [ ] **Mamin laptop**, pitaj je preko telefona: Start, upiši `Smart App Control`. Ako piše **Uključeno**, Windows ne pušta programe koje ne poznaje, pa ni naš: isključi ga. Ako ga nema ili piše Isključeno ili Procjena, sve je u redu.
 
 GitHub račun ti ne treba ni na serveru ni na maminom laptopu, repozitorij je javan.
