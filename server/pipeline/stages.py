@@ -18,7 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, corrections as notebook, db, llm, review, series, versions
+from . import config, corrections as notebook, db, llm, retention, review, series, versions
 from .notify import data_of, tell, transition
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1077,6 +1077,9 @@ def next_job(data: Path, con, skip=()) -> Path | None:
                        ACTIVE).fetchall()
     for r in rows:
         job = data / "jobs" / r["id"]
+        if not job.exists() and job.parent.exists():    # deleted, also in the middle of its own render: left in the queue it would
+            retention.remove(data, con, r["id"])        # keep the server "busy" for good, and a busy server takes no update
+            continue
         if r["id"] in skip or (r["next_try_at"] and r["next_try_at"] > db.now()) or not (job / "package" / "manifest.json").exists():
             continue
         return job

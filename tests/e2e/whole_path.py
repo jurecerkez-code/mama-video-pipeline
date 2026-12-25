@@ -17,6 +17,7 @@ camera (a folder with a drawn woman who speaks in tones), Whisper's ears, Hermes
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import os
@@ -111,9 +112,11 @@ def main() -> int:
             print(f"\nBROKEN: {type(exc).__name__}: {exc}\n", flush=True)
             for name in ("inbox", "worker"):
                 print(f"--- {name}\n{s.tail(name)}", flush=True)
-            log = work / "mama" / "app" / "mama_uploader.log"
-            if log.exists():
-                print("--- her program\n" + "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]), flush=True)
+            for m in LAPTOPS:
+                print("--- her program\n" + "\n".join(m.log().splitlines()[-40:]), flush=True)
+                if shots:
+                    with contextlib.suppress(Exception):
+                        m.last_look()
             return 1
         finally:
             s.off()

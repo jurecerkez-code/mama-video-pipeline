@@ -109,9 +109,8 @@ jobs:
         with:
           name: whole-path-windows
           path: |
-            ${{ runner.temp }}/put/shots
+            ${{ runner.temp }}/put/shots/*.png
             ${{ runner.temp }}/put/server/*.log
-            ~/AppData/Local/MamaUploader/*.log
           retention-days: 7
 
   release:

@@ -13,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
-from server import check, wait  # noqa: E402
+from server import Broken, check, wait  # noqa: E402
 
 
 class Laptop:
@@ -88,6 +88,9 @@ class Laptop:
     def camera_clips(self) -> list[str]:
         return sorted(p.name for p in self.usb.rglob("*") if p.is_file())
 
+    def last_look(self) -> None:
+        self.shot("stalo")
+
     def log(self) -> str:
         p = self.app / "mama_uploader.log"
         return p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
@@ -138,12 +141,27 @@ class Installed(Laptop):
         return super().screen()
 
     def on(self, *names: str, seconds: float = 30) -> str:
+        seen = [""]
+
         def there():
-            try:
-                return self.visible() and self.screen() in names and self.screen()
-            except Exception:  # noqa: BLE001 - the window is there before its page is
+            if not self.visible():
+                seen[0] = "her window is hidden"
                 return None
-        return wait(f"screen {' or '.join(names)}", there, seconds + 30)
+            try:
+                seen[0] = self.screen()
+            except Exception as exc:  # noqa: BLE001 - the window is there before its page is
+                seen[0] = f"{type(exc).__name__}: {exc}"
+                return None
+            return seen[0] if seen[0] in names else None
+        try:
+            return wait(f"screen {' or '.join(names)}", there, seconds + 30)
+        except Broken as exc:
+            raise Broken(f"{exc}; last seen: {seen[0]}") from None
+
+    def last_look(self) -> None:
+        """The whole desktop, when something broke: what a person in front of it would see."""
+        from PIL import ImageGrab
+        ImageGrab.grab().save(self.shots / "99-zaslon.png")
 
     def plug_in(self, shelf: Path) -> None:
         subprocess.run(["subst", self.DRIVE, str(shelf)], check=True)

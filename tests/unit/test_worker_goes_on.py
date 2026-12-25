@@ -9,7 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "server"))
-from pipeline import db, gate, llm, notify, send, stages, versions  # noqa: E402
+from pipeline import db, gate, llm, notify, retention, send, stages, versions  # noqa: E402
 
 CFG = {"start": 0, "end": 100, "title": "NASLOV", "subtitle": "podnaslov"}
 
@@ -255,3 +255,17 @@ def test_a_package_nobody_can_open_is_held_at_once(data, monkeypatch):
     stages.worker(data, con, once=True)
     row = db.get_job(con, "A")
     assert row["state"] == "held" and "ne može otvoriti: a.mp4" in row["hold_reason"] and len(TOLD) == 1
+
+
+def test_a_video_deleted_in_the_middle_of_its_render_does_not_come_back(data, monkeypatch):
+    """25 Dec 2026, on the virtual server: the worker put its row back, and that night's update waited for a video that was gone."""
+    con = db.connect(data)
+    job = make(data, con, "A")
+
+    def deleted_meanwhile(j, c):
+        retention.remove(data, con, "A")
+        db.set_state(con, "A", "render")        # the step ends and says where it is
+    monkeypatch.setattr(stages, "advance", deleted_meanwhile)
+    stages.work_on(job, con)
+    assert db.get_job(con, "A")
+    assert stages.next_job(data, con) is None and db.get_job(con, "A") is None
