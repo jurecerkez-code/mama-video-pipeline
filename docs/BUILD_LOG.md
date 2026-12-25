@@ -741,3 +741,18 @@ Found while looking at what else the first day could bring:
 | A forced end leaves 22 MB in the temporary folder each time | the next copy takes it away after a day |
 | A Dell whose disk is behind "RAID" in the BIOS, a laptop without a network socket | KAD_ZAPNE, POSTAVLJANJE |
 
+### The last run on the virtual server
+
+The server had taken this version by itself. From the camera to four months of nights, with her real recording, real Whisper, real Hermes and
+the answers of the model from the test:
+
+| | |
+|---|---|
+| first video | captions 13 ms off, 0 of 102 words far |
+| the one with a new title and a corrected caption, one word more and no full stop | 13 ms, 0 of 102, after 6 minutes on two cores |
+| the recipe she sent while the server was off, with a power cut in the render | done once, one mail |
+| the series recorded in the wrong order | two parts, two videos |
+| after four months | 7050 MB became 278: four videos, two versions of her program, the clip of the Sunday trial |
+
+In the middle of the run before it the whole machine under the virtual server went down, for real this time. When it was up again the server
+went on with the video it had been making, and nobody had to touch it. And it took the new release of her program, 0.2.2, from GitHub.
