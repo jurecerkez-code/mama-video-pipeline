@@ -44,6 +44,10 @@ jobs:
         run: |
           pip install pytest pytest-bdd httpx pyyaml jsonschema numpy pillow scipy
           python -m pytest -q tests/unit/test_client_detect.py tests/unit/test_client_ui.py tests/unit/test_client_videos.py tests/unit/test_client_window.py tests/unit/test_raw_clips.py tests/unit/test_wipe.py tests/unit/test_remote_update.py tests/unit/test_upload_inbox.py tests/unit/test_series.py
+      - name: Her window is called, hidden and spoken to from all sides, and still answers (FACTS W11)
+        run: python tests/e2e/window_stress.py 40
+        env:
+          PYTHONUTF8: "1"
       - name: Build
         working-directory: client
         run: pyinstaller --noconfirm --onefile --windowed --name MamaUploader --icon ui/nutricentar.ico --add-data "ui;ui" --paths . run_uploader.py

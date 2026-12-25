@@ -598,6 +598,7 @@ Not proven: a real mail (needs the Gmail app password), Pocket 3, the real serve
 | Found only by going the whole way | Now |
 |---|---|
 | A video from a package that went out later never opened her window | the sender wakes the window (`pending.PendingSender.on_sent`) |
+| Her whole program could freeze for good a moment after its window came to the front: no camera, no new video, no word in the log, until the laptop was restarted (one Windows run in four; made on purpose, twice out of two) | the window's own thread does it (`ui.Api._on_top`, FACTS W11), and `window_stress.py` calls it 370 times on every change of the client |
 | Her program looked while the mail of a new version was still going out, wrote it down as shown, and never called her for it (seen on Windows; the longer a mail of 25 MB takes, the more often) | only a finished version is remembered (`videos.new_versions`) |
 | Two questions at the same moment met on one database connection of the inbox and got each other's answers: an error, or "unknown device", which her program shows as "Ovaj laptop nije spojen na server" (one Windows run; in a flood of 1500 questions 272 went wrong, now none) | a connection for every thread (`db.PerThread`) |
 | A recording nobody can open was tried three times over ten minutes | held at once, and Jure reads which file |
