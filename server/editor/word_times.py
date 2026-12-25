@@ -301,6 +301,7 @@ def doubled(words, score):
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "check"
+    sys.stdout.reconfigure(errors="replace")          # a Windows window cannot print every folder name
     if what == "fetch": print(fetch())
     else:
         if not ready(): sys.exit(f"nema modela u {folder()}")

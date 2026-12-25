@@ -172,6 +172,18 @@ def test_with_the_second_model_the_captions_stand_on_her_voice(tmp_path, monkeyp
     assert starts(mv.Edit(cfg).timed) == pytest.approx([1.95, 2.35, 2.65], abs=0.03)
 
 
+def test_nothing_is_listened_to_twice_when_the_pieces_are_put_in_another_order(monkeypatch):
+    """`plan` after `assemble` waited for the whole recording to be heard again, and Hermes for `plan`."""
+    mv = editor()
+    monkeypatch.setitem(wt._loaded, "m", None), monkeypatch.setitem(wt._loaded, "v", LETTERS)
+    L = sound([("prvo", 1.0), ("drugo", 5.0), ("buka", 8.0)], 10)
+    out = mv.heard_in_pieces(L, [{"s": 4.5, "e": 6.5, "speed": 1.0, "at": 0.0, "dur": 2.0}, {"s": 7.5, "e": 9.5, "speed": 4.0, "at": 2.0, "dur": 0.5},
+                                 {"s": 0.5, "e": 2.0, "speed": 1.0, "at": 2.5, "dur": 1.5}])
+    words, score = wt.exact(out, [["drugo", 0.3, 0.8], ["prvo.", 2.7, 3.2]], LETTERS)
+    assert starts(words) == pytest.approx([0.5 - wt.LATE, 3.0 - wt.LATE], abs=0.03) and min(score) > wt.SURE
+    assert (out[int(2.05 / wt.STEP):int(2.45 / wt.STEP)].argmax(-1) == LETTERS["[PAD]"]).all(), "what was sped up says nothing"
+
+
 def test_the_transcript_says_what_nobody_hears(tmp_path, monkeypatch, capsys):
     mv = editor()
     monkeypatch.chdir(tmp_path)

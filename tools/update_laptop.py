@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Everything the build machine needs after a merge, in one go (tools/update_laptop.cmd starts it): the editor's
-packages, the text reader (E21), the graphics (E22) and the skill in Hermes' profile. Safe to run again."""
+packages, the text reader (E21), the graphics (E22), the model that hears when she says each word (E43) and the skill in
+Hermes' profile. Safe to run again."""
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ STEPS = [
     ("paketi editora", [PY, "-m", "pip", "install", "-q", "-r", str(EDITOR / "requirements.txt")]),
     ("čitač teksta za zrcalnu sliku", [PY, "-m", "pip", "install", "-q", "--no-deps", "-r", str(EDITOR / "requirements-nodeps.txt")]),
     ("grafike", [PY, str(ROOT / "server" / "graphics" / "gfx.py"), "install"]),
+    ("titlovi točno na glasu (prvi put skida 1,3 GB)", [PY, str(EDITOR / "word_times.py"), "fetch"]),
     ("Hermesov skill", [sys.executable, str(ROOT / "tools" / "profile.py")]),
 ]
 

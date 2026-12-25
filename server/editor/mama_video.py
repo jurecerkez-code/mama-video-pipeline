@@ -183,23 +183,37 @@ def regions(db, th):
 
 
 # ---------------------------------------------------------------- when she says it
-def heard(src):
+def heard(src, known=None):
     """E43: the letters the second model hears in src, one row every 20 ms, kept in work/ so that the next step does not listen
-    again. None without the model: then Whisper's own times stay."""
+    again. None without the model: then Whisper's own times stay. `known`: keep this for src instead of listening."""
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import word_times, zlib
         if not word_times.ready(): return None
         st = os.stat(src); key = f"{st.st_size} {st.st_mtime_ns}"; keep = "work/letters_%08x.npz" % zlib.crc32(os.path.abspath(src).encode())
-        if os.path.exists(keep):
+        if known is None and os.path.exists(keep):
             try:
                 with np.load(keep) as z:
                     if str(z["key"]) == key: return z["heard"].astype(np.float32)
             except Exception: pass    # noqa: BLE001 - half a file after a power cut: listen again
-        L = word_times.listen(pcm(src)); np.savez_compressed(keep, key=key, heard=L.astype(np.float16))
+        L = word_times.listen(pcm(src)) if known is None else known
+        np.savez_compressed(keep, key=key, heard=L.astype(np.float16))
         return L
     except Exception as exc:  # noqa: BLE001 - exact times are worth a lot, a video is worth more
         print(f"točno vrijeme riječi nije izmjereno: {exc}", flush=True); return None
+
+
+def heard_in_pieces(L, pieces):
+    """What was heard in the source, in the order of the assembled one: nothing is listened to twice, and `plan`, which Hermes waits
+    for, stays quick. A sped or muted piece says nothing."""
+    import word_times
+    n = int(np.ceil(sum(p["dur"] for p in pieces) / word_times.STEP)); t = (np.arange(n) + 0.5) * word_times.STEP
+    quiet = np.full(L.shape[1], -12.0, np.float32); quiet[word_times.model()[1]["[PAD]"]] = 0.0
+    out = np.tile(quiet, (n, 1))
+    for p in pieces:
+        here = (t >= p["at"]) & (t < p["at"] + p["dur"])
+        if p["speed"] == 1.0 and not p.get("mute"): out[here] = L[np.clip(((t[here] - p["at"] + p["s"]) / word_times.STEP).astype(int), 0, len(L) - 1)]
+    return out
 
 
 def on_her_voice(src, words):
@@ -213,9 +227,9 @@ def on_her_voice(src, words):
     return (placed, score) if placed else (words, None)
 
 
-def timed(src, out):
-    """E43: the whole transcript on her voice. Words that a second hearing brought once more go, and a word the second model does not
-    hear at all gets a low `p`: Whisper misheard it, or nobody said it, and Hermes and the gate look at it."""
+def timed(src, out, judge=True):
+    """E43: the whole transcript on her voice. Words that a second hearing brought once more go, and (`judge`) a word the second model
+    does not hear at all gets a low `p`: Whisper misheard it, or nobody said it, and Hermes and the gate look at it."""
     import math
     words = [w for seg in out for w in seg["words"]]; placed, score = on_her_voice(src, [[w["w"], w["s"], w["e"]] for w in words])
     if score is None: return out
@@ -224,13 +238,14 @@ def timed(src, out):
     if twice:
         print("dvaput zapisano, ostaje jednom:", " ".join(words[k]["w"] for k in sorted(twice)))
         gone = {id(words[k]) for k in twice}
-        return timed(src, [seg for seg in ({**seg, "words": [w for w in seg["words"] if id(w) not in gone]} for seg in out) if seg["words"]])
-    print(f"vrijeme riječi: Whisper ih je stavio {np.median([b[1] - w['s'] for w, b in zip(words, placed)]) * 1000:.0f} ms prerano, sada su na njenom glasu")
-    doubt = set()
+        return timed(src, [seg for seg in ({**seg, "words": [w for w in seg["words"] if id(w) not in gone]} for seg in out) if seg["words"]], judge)
+    early = np.median([b[1] - w["s"] for w, b in zip(words, placed)]) * 1000; doubt = set()
+    if not judge: print(f"vrijeme riječi: Whisper ih je stavio {early:.0f} ms prerano, sada su na njenom glasu")
     for k, (w, (_, a, b), x) in enumerate(zip(words, placed, score)):
         w["s"], w["e"] = a, b
-        if x is not None and x < word_times.UNHEARD and len(re.sub(r"[^A-Za-zČĆĐŠŽčćđšž]", "", w["w"])) >= 4:
+        if judge and x is not None and x < word_times.UNHEARD and len(re.sub(r"[^A-Za-zČĆĐŠŽčćđšž]", "", w["w"])) >= 4:
             w["p"] = min(w.get("p", 1.0), round(math.exp(x), 2)); doubt.add(k)
+    if not judge: return out
     L, second = heard(src), []
     for u in word_times.sentences(placed):
         if doubt & set(u):
@@ -364,7 +379,7 @@ def analyze(src):
                                 condition_on_previous_text=False, initial_prompt=hint)[0] for w in seg.words]
     # On her voice before the holes are looked for: by Whisper's times a word she did say lay outside its own second, so the place was
     # heard again and the word stood there twice. And once more after it, for the words that came.
-    out = timed(src, fill_holes(reg, timed(src, unlist(out, lambda a, b: hear(a, b, None))), hear))
+    out = timed(src, fill_holes(reg, timed(src, unlist(out, lambda a, b: hear(a, b, None)), judge=False), hear))
     out.sort(key=lambda seg: seg["words"][0]["s"] if seg["words"] else 0.0)
     json.dump(out, open("work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
@@ -647,8 +662,10 @@ class Edit:
 
         TW, DUR = self.TW, self.DUR
         ch, cur = [], []
+        sign = lambda k: k < len(TW) and not re.search(r"\w", TW[k][0])      # E20: "%" stays with its number ("OD ČAK 60" / "% MASNOĆA")
         for i, (w, s, e) in enumerate(TW):
-            if cur and (len(cur) == 3 or len(" ".join(clean(TW[j][0]) for j in cur + [i])) > 17 or s - TW[cur[-1]][2] > 0.45):
+            if cur and not sign(i) and (sum(not sign(j) for j in cur) == 3 or s - TW[cur[-1]][2] > 0.45
+                                        or len(" ".join(clean(TW[j][0]) for j in cur + [i, i + 1][:1 + sign(i + 1)])) > 17):
                 # E20: a caption never ends on a word that belongs to the next one ("NALAZI U" / "NAŠEM TIJELU")
                 carry = [cur.pop()] if len(cur) > 1 and clean(TW[cur[-1]][0]) in LEAN else []
                 ch.append(cur); cur = carry
@@ -1604,7 +1621,7 @@ def assemble(base, out, segs):
             a2, b2 = max(a, s), min(b, e)
             if b2 - a2 > 0.1:
                 regs.append([conv(a2), conv(b2)])
-        made.append({"s": s, "e": e, "speed": speed, "at": round(off, 4), "dur": round(outs[k], 4)})
+        made.append({"s": s, "e": e, "speed": speed, "at": round(off, 4), "dur": round(outs[k], 4), **({"mute": True} if piece["mute"] else {})})
         if piece["whole"]: whole.append([round(off, 4), round(off + outs[k], 4)])
         off += outs[k]
     for home in [out] + ([base] if inside else []):
@@ -1612,6 +1629,7 @@ def assemble(base, out, segs):
         json.dump({**rg, "regions": regs, "duration": off}, open(f"{home}/work/regions.json", "w", encoding="utf-8"))
         src = os.path.join(os.path.relpath(out, base), "src.mov") if home == base and inside else "src.mov"
         json.dump({"src": src.replace(os.sep, "/"), "pieces": made, "whole": whole}, open(f"{home}/work/assemble.json", "w", encoding="utf-8"))
+    if inside and (L := heard(f"{base}/src.mp4")) is not None: heard(f"{out}/src.mov", known=heard_in_pieces(L, made))
     sped = sum(1 for p in pieces if p["speed"] != 1.0)
     umetaka = sum(1 for p in pieces if p["insert"])
     print(f"{out}: {off:.2f}s, {len(words)} words, {umetaka} umetaka, {sped} ubrzanih; "

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["server/deploy/*.ps1", "tools/*.cmd", ".github/workflows/double-clicks.yml"]
+    paths: ["server/deploy/*.ps1", "tools/*.cmd", "tools/update_laptop.py", "server/editor/word_times.py", ".github/workflows/double-clicks.yml"]
   pull_request:
-    paths: ["server/deploy/*.ps1", "tools/*.cmd", ".github/workflows/double-clicks.yml"]
+    paths: ["server/deploy/*.ps1", "tools/*.cmd", "tools/update_laptop.py", "server/editor/word_times.py", ".github/workflows/double-clicks.yml"]
 concurrency:
   group: double-clicks-${{ github.ref }}
   cancel-in-progress: true
@@ -73,6 +73,16 @@ jobs:
           type sesti.txt
           findstr /C:"stara kopija" sesti.txt >nul || exit /b 1
           del %USERPROFILE%\Downloads\mama-server-2026-12-27.zip
+      - name: After a merge. The newest code, the editor's packages, the graphics and the model that hears her words (E43); Hermes is not here
+        shell: cmd
+        run: |
+          git checkout -q -B main
+          git clone -q . "%RUNNER_TEMP%\laptop"
+          pip install -q -r server/requirements.txt
+          echo.| "%RUNNER_TEMP%\laptop\tools\update_laptop.cmd" > laptop.txt 2>&1
+          type laptop.txt
+          findstr /C:"NIJE USPJELO: Hermesov skill." laptop.txt >nul || exit /b 1
+          python "%RUNNER_TEMP%\laptop\server\editor\word_times.py" check
       - name: The trial server on his laptop ends, and only what is ours goes
         shell: powershell
         run: |
