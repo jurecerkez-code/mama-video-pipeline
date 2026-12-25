@@ -114,6 +114,9 @@ def test_she_is_called_once_and_only_when_she_is_free(tmp_path, monkeypatch):
     w = ui.VideosWatcher(api)
     w.step(0)
     assert api.opened == [] and w.next == w.BUSY_S, "something is being made: ask every minute"
+    api.items = [{"id": "A", "version": 0, "status": "zadrzan"}]
+    w.step(w.next)
+    assert api.opened == [] and w.next == 2 * w.BUSY_S, "Jure is looking at it: a minute after his yes she must hear it"
     api.items = [{"id": "A", "version": 1, "status": "gotov"}]
     api.free = False
     w.step(w.next)

@@ -674,8 +674,8 @@ def theme_set(mode: str) -> None:
 
 class VideosWatcher(threading.Thread):
     """Opens the window when she clicks the icon (a signal file, checked every second) and when a new version is
-    finished on the server. It asks the server every minute while a video is being made and every ten minutes
-    otherwise; a laptop without a device token only has the icon."""
+    finished on the server. It asks the server every minute while a video is being made or waits for Jure's "Pusti mami", and every
+    ten minutes otherwise; a laptop without a device token only has the icon."""
 
     POLL_S = 600
     BUSY_S = 60
@@ -699,7 +699,7 @@ class VideosWatcher(threading.Thread):
             self.poked = False
             self.next = now + self.BUSY_S      # also after an error: the server may be back in a minute
             items = self.api._videos.list()
-            if not any(v.get("status") == "radim" for v in items):
+            if all(v.get("status") == "gotov" for v in items):
                 self.next = now + self.POLL_S
             fresh = videos.new_versions(config.app_dir(), items)
             if fresh:
