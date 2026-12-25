@@ -8,7 +8,7 @@ Dva računala, jedan redoslijed: **prvo server, onda mamin laptop.** Radi se jed
 | **Mamin laptop** (Windows) | šalje snimke, prima gotove videe | Tailscale i jedan program, Nutricentar |
 | **Tvoj laptop** (Windows) | serveru pošalje postavke | ništa novo |
 
-Koliko traje: server oko 2 sata (tvog posla je 20 minuta, ostalo je čekanje), mamin laptop oko 45 minuta.
+Koliko traje: server oko 2 sata (tvog posla je 20 minuta, ostalo je čekanje), mamin laptop oko 45 minuta, prva prava proba još 2 do 3 sata, jer se jedan video radi sat ili više.
 
 ## Prije puta
 
@@ -16,6 +16,9 @@ Koliko traje: server oko 2 sata (tvog posla je 20 minuta, ostalo je čekanje), m
 - [ ] **USB stick** od 8 GB ili više (i on se briše) i **mrežni kabel** do routera.
 - [ ] **Gmail lozinka za aplikacije**, za slanje mailova. Na [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) napravi novu i nazovi je `mama-pipeline`. Radi samo ako je na računu uključena potvrda u dva koraka. Najbolje je napraviti novi Gmail samo za slanje: ta lozinka stoji na serveru i otvara cijeli račun.
 - [ ] **Mamina mail adresa.**
+- [ ] **Tailscale** na tvom laptopu, a na mobitelu ako ćeš i tamo gledati videe.
+- [ ] **Kamera spremna za snimanje.** Jednom ju spoji s mobitelom u aplikaciji **DJI Mimo** i aktiviraj, bez toga ne radi. U njoj mora biti **microSD kartica** (ne dolazi uvijek u kutiji), a uz nju kabel iz kutije.
+- [ ] **[Kartica s četiri koraka](docs/MAMA_KARTICA.md)**, isprintana.
 - [ ] **Postavke na tvom laptopu.** U File Exploreru gore, u traku s adresom, upiši `%USERPROFILE%\mama-video-pipeline\tools`. Prvo dvoklik na `tools\update_laptop.cmd`, da na laptopu bude zadnja verzija. Onda dvoklik na `tools\novi_server.cmd`. Program sam pogleda jesu li postavke potpune i otvori datoteku ako nešto nedostaje. Kad pita za adresu servera, zasad ga zatvori.
 - [ ] **Mamin laptop**, pitaj je preko telefona: Start, upiši `Smart App Control`. Ako piše **Uključeno**, Windows ne pušta programe koje ne poznaje, pa ni naš: isključi ga. Ako ga nema ili piše Isključeno ili Procjena, sve je u redu.
 
@@ -49,11 +52,13 @@ Tvoj laptop mora biti na istom internetu kao server. Dvoklik na **`tools\novi_se
 3. Dalje radi sam: postavke, glazba, Hermes, programi, model za slušanje. Smiješ zatvoriti prozor, posao ide dalje, a novi dvoklik te vrati na njega. Ako stane, isti dvoklik nastavi gdje je stalo ([popis najčešćih razloga](KAD_ZAPNE.md#postavljanje-servera-je-stalo)).
 4. Na kraju sam provjeri svaki dio i ispiše popis. `[OK]` je u redu, `[!!]` treba popraviti, `[--]` radi i bez toga, ali dobro je znati. Na mail ti stigne proba.
 
+Od sada na svom laptopu možeš u Terminal upisati `ssh jure@video-server` i pisati naredbe serveru, od bilo kuda. Kraj je `exit`.
+
 **d) Još tri stvari rukom**
 
 - [ ] [Tailscale konzola](https://login.tailscale.com/admin/machines), kraj `video-server` tri točkice, **Disable key expiry**. Bez toga se veza prekine nakon 180 dana.
-- [ ] U BIOS-u servera uključi opciju da se računalo samo upali kad se vrati struja ("After Power Loss", "AC Recovery" ili slično).
-- [ ] Na [healthchecks.io](https://healthchecks.io) napravi besplatnu provjeru s razmakom od 1 sata, a adresu upiši na serveru u `/etc/mama-pipeline/.env` iza `HEALTHCHECK_URL=`, pa `sudo systemctl restart mama-worker`. Tako dobiješ mail i kad se cijeli server ugasi.
+- [ ] U BIOS-u servera uključi opciju da se računalo samo upali kad se vrati struja ("After Power Loss", "AC Recovery" ili slično). Laptop s dobrom baterijom to ne treba, njega kratki nestanak struje ni ne ugasi.
+- [ ] Na [healthchecks.io](https://healthchecks.io) napravi besplatnu provjeru s razmakom od 1 sata. Tako dobiješ mail i kad se cijeli server ugasi. Adresu koju ti da upiši na serveru: `sudo nano /etc/mama-pipeline/.env`, iza `HEALTHCHECK_URL=`, spremi s Ctrl+O i Enter, izađi s Ctrl+X, pa `sudo systemctl restart mama-worker`.
 
 Poklopac smije biti zatvoren i server ne ide u san. Baterija se sama puni samo do 80 %. Ako na popisu piše "bez ograničenja punjenja", izvadi je ako se može vaditi.
 
@@ -81,51 +86,64 @@ On pogleda što nedostaje, vodi te kroz ona dva dvoklika na tvom laptopu, prati 
 
 **a) Tailscale.** Skini ga s [tailscale.com/download](https://tailscale.com/download), prijavi se **svojim** računom. U konzoli i njemu uključi **Disable key expiry**.
 
-**b) Na serveru** (s tvog laptopa: `ssh jure@video-server`):
+**b) Program.** Sve na njenom laptopu, u jednom prozoru: desni klik na Start, pa **Terminal** (ili Windows PowerShell). Prvo se prijavi na server:
 
-```bash
-mamactl device add mama-laptop
+```
+ssh jure@video-server
 ```
 
-Ispiše jedan kratki red s brojem od šest znamenki.
+Prvi put pita smije li, upiši `yes`, pa lozinku servera. Onda:
 
-**c) Na maminom laptopu** desni klik na Start, pa **Terminal** (ili Windows PowerShell). Prepiši taj red i pritisni Enter. Skine program, provjeri ga, stavi ikonu **Nutricentar** (zelena jabuka) na radnu površinu i otvori ga. Na kraju moraju pisati tri puta `[OK]`.
+```
+mamactl device add mama-laptop
+exit
+```
 
-**d) Neka njen laptop vidi samo server.** U Tailscale konzoli otvori Access controls, kopiju starog pravila spremi sa strane, i umjesto pravila koje svima dopušta sve stavi ovo:
+Prva naredba ispiše jedan red, od `irm` do `iex`. Označi ga mišem, desni klik ga kopira, još jedan desni klik ga zalijepi, pa Enter. Skine program, provjeri ga, stavi ikonu **Nutricentar** (zelena jabuka) na radnu površinu i otvori ga. Program se otvori preko crnog prozora, a u njemu (Alt+Tab) moraju pisati tri puta `[OK]`.
+
+**c) Neka njen laptop vidi samo server.** U Tailscale konzoli otvori [Access controls](https://login.tailscale.com/admin/acls), pa karticu **JSON editor**. Sve što tamo piše kopiraj u Blok za pisanje i spremi, za svaki slučaj. Onda to obriši, zalijepi ovo i spremi:
 
 ```jsonc
-"tagOwners": {
-  "tag:video-server": ["autogroup:admin"],
-  "tag:mama-laptop":  ["autogroup:admin"]
-},
-"grants": [
-  // ti, na svim svojim uređajima: sve kao i dosad
-  { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
-  // mamin laptop: samo vrata za slanje snimaka
-  { "src": ["tag:mama-laptop"], "dst": ["tag:video-server"], "ip": ["tcp:8787"] }
-]
+{
+  "tagOwners": {
+    "tag:video-server": ["autogroup:admin"],
+    "tag:mama-laptop":  ["autogroup:admin"]
+  },
+  "grants": [
+    // ti, na svim svojim uređajima: sve kao i dosad
+    { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+    // mamin laptop: samo vrata za slanje snimaka
+    { "src": ["tag:mama-laptop"], "dst": ["tag:video-server"], "ip": ["tcp:8787"] }
+  ],
+  "ssh": [
+    { "action": "check", "src": ["autogroup:member"], "dst": ["autogroup:self"], "users": ["autogroup:nonroot", "root"] }
+  ]
+}
 ```
 
-Zatim u popisu uređaja serveru daj oznaku `tag:video-server`, a maminom laptopu `tag:mama-laptop`. Provjeri da i dalje piše da im ključ ne istječe. Klik na ikonu Nutricentar mora i dalje otvoriti program bez poruke o serveru.
+Zatim u popisu uređaja, tri točkice pa **Edit tags**: serveru daj oznaku `tag:video-server`, a maminom laptopu `tag:mama-laptop`. Provjeri da kod oba i dalje piše da im ključ ne istječe. Na kraju na njenom laptopu zatvori Nutricentar i klikni jabuku: mora se otvoriti bez poruke o serveru.
 
-**e) Kamera i laptop**
+**d) Kamera i laptop**
 
-- [ ] Kamera: **1080p, 9:16, 30 sličica, normalna boja** (ne D-Log M, ne HLG). Karticu formatiraj u kameri, ne u Windowsima.
-- [ ] Mamin laptop: barem 50 GB slobodno. Na punjaču smije zaspati nakon 30 minuta. Dok šalje, program ga sam drži budnim.
-- [ ] Mail: otvori s mamom prvi mail od servera i označi da nije neželjena pošta.
-- [ ] Kraj laptopa stavi [karticu s četiri koraka](docs/MAMA_KARTICA.md).
+- [ ] Kamera: **1080p, 9:16, 30 sličica**. Uspravno snima kad u izborniku (povuci prstom odozgo) staviš orijentaciju na **Portrait**. Boja mora biti **Normal**, ne HLG i ne D-Log M (povuci s desnog ruba). Karticu formatiraj u kameri (izbornik, Settings, Format), ne u Windowsima.
+- [ ] Kabel ide u samu kameru. Ako je na njoj drška s baterijom, skini je: njen ulaz je samo za punjenje.
+- [ ] Mamin laptop: barem 50 GB slobodno. Na punjaču smije zaspati nakon 30 minuta. Dok šalje, program ga sam drži budnim. Ako spava kad video stigne, prozor se otvori najkasnije minutu nakon što ga probudi.
+- [ ] Mail: na serveru upiši `mamactl test-mail --to mom`. S mamom ga nađi u njenom sandučiću, i ako je u neželjenoj pošti, označi da nije.
+- [ ] Kraj laptopa stavi karticu s četiri koraka.
 
 ## 3. Prva prava proba
 
 Dok server radi u načinu **shadow**, gotov video prvo dođe tebi, a mama ga vidi tek kad ga ti pustiš.
 
-1. Mama snimi nešto od pola minute i spoji kameru. Na ekranu kamere dodirne **File Transfer**. Prozor se sam otvori.
+1. Mama snimi nešto od pola minute, upali kameru i spoji je. Na ekranu kamere dodirne red u kojem piše **Transfer**. Prozor se sam otvori.
 2. **Jedan video**, zalijepi tekst ako ga ima, **Pošalji**. Kad piše "Hvala ti, mama!", kamera je prazna i smije je izvaditi.
-3. Nakon 40 do 90 minuta tebi stigne mail s videom. Otvori link u mailu i klikni **Pusti mami** (ili na serveru `mamactl release POSAO`).
+3. Nakon 40 do 90 minuta tebi stigne mail s videom. Otvori link u mailu i klikni **Pusti mami**. Ako je provjera nešto našla, u mailu piše da je video **zadržan** i zašto: pogledaj ga na istom linku, pa klikni **Dobar je, pošalji mami**, ili napiši što ne valja i **Napravi novu verziju**.
 4. Kod mame se prozor otvori sam, uz zvuk. Pogleda video, zaustavi ga, promijeni naslov i pošalje. Nova verzija stigne za nekoliko minuta.
-5. **Preuzmi video.** Video je u mapi `Videos\Gotovi videi`, a starije verzije su obrisane.
-6. Izvuci serveru struju i vrati je. Nakon nekoliko minuta sve mora opet raditi samo: `mamactl check`.
+5. **Preuzmi video.** Svaki video dobije svoju mapu, s datumom i naslovom, u `Videos\Gotovi videi`. Gumb **Pokaži u mapi** je otvori. Starije verzije su obrisane.
+6. Probaj nestanak struje: izvuci serveru struju i vrati je. Laptop s baterijom ugasi tako da pet sekundi držiš tipku za paljenje, pa ga upali. Nakon nekoliko minuta sve mora opet raditi samo: `mamactl check`.
 7. Iz Berlina: `ssh jure@video-server`.
+
+Link iz maila radi samo na uređaju na kojem je tvoj Tailscale (laptop ili mobitel). Preglednik zna napisati da stranica nije sigurna, jer ne vidi da vezu već štiti Tailscale. Nastavi.
 
 Kad pet videa zaredom bude dobro: `mamactl mode auto`. Od tada idu ravno mami.
 
@@ -158,5 +176,8 @@ Sve ide preko `ssh jure@video-server`.
 Mamine snimke su sigurne: ostaju na njenom laptopu dok ih server ne potvrdi.
 
 1. U Tailscale konzoli obriši stari `video-server`. Tako novi dobije isto ime, i mamin laptop ga nađe sam.
-2. Novo računalo postavi kao u dijelu 1.
-3. Svake nedjelje ti stigne mail s kopijom servera. Pošalji tu datoteku na novi server i upiši `mamactl restore DATOTEKA.zip`. S njom se vrate prepoznavanje maminog laptopa i sve što je server naučio.
+2. Svake nedjelje ti stigne mail s kopijom servera. Zadnju (`mama-server-DATUM.zip`) spremi na svom laptopu u Preuzimanja.
+3. Novo računalo postavi kao u dijelu 1. Dvoklik sam nađe tu kopiju i pita želiš li je vratiti: upiši DA. S njom se vrate prepoznavanje maminog laptopa i sve što je server naučio.
+4. U konzoli novom serveru opet **Disable key expiry** i oznaka `tag:video-server`.
+
+Na maminom laptopu ne treba ništa. Popis "Moji videi" kreće prazan, a videi koje je preuzela su i dalje u njenim mapama. Ako je stari server upravo radio neki video, neka te snimke pošalje ponovno: **Novi video**, mapa `Videos\Nutricentar`.

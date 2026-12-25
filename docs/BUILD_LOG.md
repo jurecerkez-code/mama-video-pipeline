@@ -639,3 +639,19 @@ And the hour before that, which was only read about until then: the real Ubuntu 
 | the largest disk is taken | on a used computer that is often the old hard disk and not the SSD. Now the largest SSD, and the other disk stays as it is |
 | mind the Croatian keyboard | true: a password with z, y and a dash, typed there, opens the server from Windows |
 | (nothing) | the time zone in `autoinstall.yaml` changes nothing, so the "nights" of the server were UTC. `setup.sh` sets Zagreb |
+
+A second stranger got the rest of POSTAVLJANJE: mom's laptop, the first real video, the life after it, a server that died.
+
+| What it ran into | Now |
+|---|---|
+| A video the checks stop, on the first day quite likely the first one of all: the page said "još nema verzije", and only a command could send it, unseen | it plays on the review page with its reason, the link is in the mail, and he sends it to mom or writes what is wrong (`versions.held_back`, `send.approve`) |
+| The copy of an old server went over a file the new one had open: her laptop was "unknown" until a restart, and nothing said so | the queue goes into the open file; the double click finds the zip in Downloads, asks, and `setup.sh` brings it back. GitHub does it with a real token |
+| A new model key in the settings: the check of the model was green and every video failed, because Hermes had its own copy of the old one | the worker brings it to Hermes when it starts (`tools/profile.py --key`) |
+| What mom wrote without pressing "Dodaj" was gone as soon as she played on, and the button under it still said "Preuzmi video" | it counts at once, stands on her list, and one click takes it away (`videos.js`, `take`) |
+| She could change the title only in its first four seconds, while it stands at the top to the end | offered everywhere but on the last card, as features/13 says |
+| Reading on from there: she minimises the window, as many people do instead of closing it, and nothing brings it back. Not the camera, not a finished video, not her own icon | it is restored first (FACTS W12), and the whole path on Windows puts her window away twice |
+| On the camera it says "Transfer File/OTG Connection" or "File Transfer", depending on the version, and a camera that is off or hangs on its battery handle gives nothing | one word that is in both, "Transfer"; the card begins with switching it on |
+| The hint what to tap on the camera did not come while her window was open | it comes, and gives her back what she had |
+| Half of a policy for Tailscale, to be put into another file by hand, where a mistake closes the whole network | the whole file, and a test reads it |
+| `mamactl jobs` printed JSON, times were UTC, "parkiran", "pao" | one line a video in plain words, local time (`notify.WORDS`), the same words in KAD_ZAPNE |
+| A line of 60 letters had to be copied by hand from one laptop to the other | everything happens in one window on her laptop |

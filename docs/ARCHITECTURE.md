@@ -74,7 +74,7 @@ FastAPI on the server's Tailscale address, port 8787. Every request except `/v1/
 | `GET` | `/v1/videos/{job}/v/{n}/video`, `/cover`, `/download` | version n to watch (25 MB), its first frame, the full quality file |
 | `POST` | `/v1/videos/{job}/changes` | her changes, at most three rounds a day |
 | `POST` | `/v1/videos/{job}/restore`, `/keep` | an older version becomes the newest; she took it, the older ones go |
-| `GET` | `/review...` | Jure's page: player, versions, timeline, comments pinned to a second, "Pusti mami". Opened by the link in his mail (30 days) or `mamactl review-link` (once, 10 minutes) |
+| `GET` | `/review...` | Jure's page: player, versions, timeline, comments pinned to a second, "Pusti mami". A held video plays there too, with its reason and "Dobar je, pošalji mami" (`send.approve`). Opened by the link in his mail (30 days) or `mamactl review-link` (once, 10 minutes) |
 
 Errors: `401` unknown laptop, `409` another manifest under the same id, `422` a hash that differs (that file is sent again), `507` less than 5 GB free (the client keeps the clips and tries later).
 
@@ -123,7 +123,7 @@ One job at a time, because listening and rendering at once would need twice the 
 | `rerender` | her changes that code makes exactly: title, captions, sound, removing a graphic or a picture | worker, no Hermes |
 | `revise` | a change that needs judgement, from her or from the review page | worker, one Hermes session |
 | `checked` | passed, but the mail does not go: tried every 30 minutes for 48 hours | worker, then `mamactl resend` |
-| `held` | needs Jure, the reason is written | `mamactl retry` or `approve` |
+| `held` | needs Jure, the reason is written | the link in his mail: he sends it to mom or writes what is wrong; or `mamactl retry`, `approve` |
 | `failed` | a stage failed three times | `mamactl retry` |
 | `done` | finished | a change makes a new version |
 
@@ -208,8 +208,7 @@ The worker pings Healthchecks.io while the inbox really answers, so a dead serve
 
 ```
 mamactl check                   uses every part once and says what does not work
-mamactl jobs [--last 20]        jobs with their state
-mamactl status [<job>]          every job at a glance, or one with its files
+mamactl jobs [--last 20] [--json]   the newest jobs, one line each, in Jure's words; --json has the states as the code names them
 mamactl show <job>              why it stopped: state, reason, stages, the end of Hermes' log
 mamactl report [<job>]          how long each stage took
 mamactl retry <job> [--from S]  again, from the stage where it stopped
@@ -231,7 +230,7 @@ mamactl backup <zip>, mamactl restore <zip>   what a new server needs
 mamactl correction list|add|rule|drop         the notebook of corrections (D22)
 mamactl selftest [--send]       a real recording through the whole pipeline, result to Jure
 mamactl enqueue <folder>        a folder of clips as a job of Jure's, never to mom; `mamactl e2e <folder>` also waits for the end
-mamactl test-mail | test-telegram | test-llm
+mamactl test-mail [--to mom] | test-telegram | test-llm
 mamactl worker, mamactl dev     the two services by hand (dev is the inbox)
 mamactl run <job> --stage S, mamactl submit <job>   one stage, or the gate, by hand
 mamactl idle, mamactl notify "<text>"         used by update.sh
