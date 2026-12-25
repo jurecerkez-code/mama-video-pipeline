@@ -585,7 +585,7 @@ def mail(job: Path, cfg: dict, env: dict, con=None, to: str = "") -> str:
     would fill his mailbox."""
     # To mom only when the pipeline is on auto AND this job came in on auto. A self test, a folder Jure enqueued
     # and a job from the shadow weeks carry mode "shadow": they go to Jure, whatever the .env says now (D22).
-    from . import db
+    from . import db, versions
     row = db.get_job(con, job.name) if con is not None else None
     for_mom = config.mode(env) == "auto" and (row is None or row.get("mode") == "auto")
     if to:                     # mamactl resend and approve say who; Jure's notes never go to mom
@@ -597,7 +597,6 @@ def mail(job: Path, cfg: dict, env: dict, con=None, to: str = "") -> str:
     body = for_mom_text(job, cfg) if for_mom else f"{cfg['title']}\n{cfg.get('subtitle', '')}\n\nVideo je u privitku.\n"
     if not for_mom:
         body += for_jure(job)
-        from . import versions
         if row is not None and not versions.for_mom(job, row.get("mode")):   # D24
             body += ("Mama ovaj video još ne vidi u aplikaciji. Pusti joj ga gumbom \"Pusti mami\" na stranici za "
                      f"pregled, ili na serveru: mamactl release {job.name}\n")
@@ -609,4 +608,4 @@ def mail(job: Path, cfg: dict, env: dict, con=None, to: str = "") -> str:
                      f"dio koji smeta.\nLink vrijedi {review.MAIL_LINK_DAYS} dana: {link}\n")
         except Exception:  # a mail without the link is still a good mail
             pass
-    return send_message(env, subject(job, cfg), body, to, attachment=job / "out.mp4")
+    return send_message(env, subject(job, cfg), body, to, attachment=versions.finished(job))      # never one the gate stopped after it

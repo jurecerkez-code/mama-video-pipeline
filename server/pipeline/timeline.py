@@ -58,9 +58,9 @@ def _graphic_text(g: dict) -> str:
 
 
 def zones(job: Path, n: int | None = None) -> dict:
-    """The map of version n (the latest when None). Missing files give fewer zones, never an error: a version
+    """The map of version n (the newest finished one when None). Missing files give fewer zones, never an error: a version
     from before E22 has no graphics.json, so it simply offers no graphic."""
-    n = n or versions.latest(job)
+    n = n or versions.good(job)
     d = versions.root(job) / f"v{n}"
     cfg = _load(d / "config.json", {})
     plan = _load(d / "plan.json", {})

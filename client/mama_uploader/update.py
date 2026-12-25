@@ -249,6 +249,7 @@ class Updater:
     def tick(self) -> bool:
         """One round. True when this process must exit because the new version took over."""
         self.report()
+        clean_unpacked()          # not at the start: then the version before this one may still be running
         if not self.frozen:
             return False
         info = self.latest()
@@ -314,3 +315,12 @@ def clean_after_update(app_dir: Path | None = None) -> None:
         m = re.search(r"MamaUploader-(\d+\.\d+\.\d+)", p.name)
         if m and not is_newer(m.group(1), __version__):
             p.unlink(missing_ok=True)
+
+
+def clean_unpacked(mine: str | None = None) -> None:
+    """The exe unpacks itself into %TEMP%\\_MEI1234 (40 MB) and clears that away when it ends, but not when it is ended by force or the
+    battery dies. The copy that watches takes away what such ends left behind, once it is a day old."""
+    mine = mine or getattr(sys, "_MEIPASS", None)
+    for d in Path(mine).parent.glob("_MEI*") if mine else ():
+        if d != Path(mine) and (d / "ui" / "nutricentar.ico").is_file() and time.time() - d.stat().st_mtime > 86400:
+            shutil.rmtree(d, ignore_errors=True)

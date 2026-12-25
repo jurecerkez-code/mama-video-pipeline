@@ -33,6 +33,11 @@ def test_moji_videi_clicked_through_in_light_and_dark():
         assert t["marks"] == 1 and t["chips"] == 2, "a timed change marks the timeline, the general note does not"
         assert t["typed"] == ["Pošalji promjene"] and t["moved"] == ["0:40 · samo upisano"], "what she typed counts without Dodaj"
         assert t["kept"] == 2 and t["shown"] == ["0:40 · samo upisano", "0:50 · Titl: \"Drugačije.\"", "još i ovo"], "also when she goes back to the list and in again"
+        left = t["left"]
+        assert left["cross"] == ["0:40 · drugo"] and left["closed"] == ["0:40 · zatvorila"] and left["older"] == ["0:40 · starije"]
+        assert left["soundButton"] == ["Pošalji promjene"] and left["sound"] == left["back"] == ["0:40 · Zvuk: šušti"] and left["other"] == [], "each video keeps its own"
+        assert left["loading"] == ["0:40 · dok se skida"] and left["loadingButton"] == ["Pošalji promjene"]
+        assert left["playing"], "she reads that it is saved also when the video was playing meanwhile"
         assert t["cancel"] == ["Pošalji promjene"] and t["none"] == ["Preuzmi video"], "Odustani and × take it away"
         assert t["charging"] == ["charging", "videos", "video"] and "Transfer" in t["told"], "the camera only charges: she reads it wherever she is"
         assert "sat vremena" in t["sent"], "a general note goes to Hermes"

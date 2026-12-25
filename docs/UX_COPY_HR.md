@@ -133,7 +133,7 @@ Gumbi (samo oni koji su na ekranu u toj sekundi; naslov je na slici cijelo vrije
 Naslov: Novi naslov [polje, najviše 40 slova] / ispod: Još {n} slova / greške: Upiši novi naslov. / Naslov je isti kao prije.
 Titlovi: Napiši rečenicu točno kako treba pisati. / greške: Upiši kako rečenica treba pisati. / Rečenica je ista kao prije.
 Izreži: {rečenica} / Ova rečenica izlazi iz videa. [polje: Zašto, ako želiš]
-Zvuk: Glazba je preglasna / Glazba je pretiha / Čuje se šum [polje: Još nešto o zvuku, ako želiš]
+Zvuk: Glazba je preglasna / Glazba je pretiha / Čuje se šum [polje: Još nešto o zvuku, ako želiš] / greška, kad nema ničega: Odaberi što ne valja.
 Grafika: Makni grafiku / Promijeni tekst [polje: Što treba pisati]
 Slika proizvoda: Makni sliku / Nešto drugo
 Kraj videa: [polje: Što treba promijeniti na kraju]

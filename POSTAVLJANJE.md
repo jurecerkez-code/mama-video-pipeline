@@ -20,7 +20,7 @@ Koliko traje: server oko 2 sata (tvog posla je 20 minuta, ostalo je čekanje), m
 - [ ] **Kamera spremna za snimanje.** Jednom ju spoji s mobitelom u aplikaciji **DJI Mimo** i aktiviraj, bez toga ne radi. U njoj mora biti **microSD kartica** (ne dolazi uvijek u kutiji), a uz nju kabel iz kutije.
 - [ ] **[Kartica s četiri koraka](docs/MAMA_KARTICA.md)**, isprintana.
 - [ ] **Postavke na tvom laptopu.** U File Exploreru gore, u traku s adresom, upiši `%USERPROFILE%\mama-video-pipeline\tools`. Prvo dvoklik na `tools\update_laptop.cmd`, da na laptopu bude zadnja verzija. Onda dvoklik na `tools\novi_server.cmd`. Program sam pogleda jesu li postavke potpune i otvori datoteku ako nešto nedostaje. Kad pita za adresu servera, zasad ga zatvori.
-- [ ] **Mamin laptop**, pitaj je preko telefona: Start, upiši `Smart App Control`. Ako piše **Uključeno**, Windows ne pušta programe koje ne poznaje, pa ni naš: isključi ga. Ako ga nema ili piše Isključeno ili Procjena, sve je u redu.
+- [ ] **Mamin laptop**, pitaj je preko telefona: Start, upiši `Smart App Control`. Ako piše **Uključeno**, Windows ne pušta programe koje ne poznaje, pa ni naš: isključi ga. Ako ga nema ili piše Isključeno ili Procjena, sve je u redu. Onda Start, upiši `Aktivacija`: ako kraj izdanja Windowsa piše **S mode**, taj laptop prima samo programe iz Microsoft Storea. Na istoj stranici se iz toga izađe, besplatno i zauvijek.
 
 GitHub račun ti ne treba ni na serveru ni na maminom laptopu, repozitorij je javan.
 

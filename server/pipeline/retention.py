@@ -109,9 +109,8 @@ def hd_files(job: Path) -> list[Path]:
 
 
 def finals(job: Path) -> list[Path]:
-    """The finished video: the newest version, or out.mp4 of a video from before the versions."""
-    n = versions.latest(job)
-    have = [versions.root(job) / f"v{n}" / "out.mp4"] if n else sorted(job.glob("out*.mp4"))
+    """The finished video: the newest finished version, or out.mp4 of a video from before the versions."""
+    have = [versions.finished(job)] if versions.good(job) else sorted(job.glob("out*.mp4"))
     return [p for p in have if p.is_file() and p.stat().st_size > 0]
 
 

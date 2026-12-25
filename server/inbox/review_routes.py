@@ -8,7 +8,8 @@
     POST /review/{job}/comments        {"version": 1, "t": 23.4, "text": "..."}
     DELETE /review/{job}/comments/{id} take back an open comment
     POST /review/{job}/revise          send the open comments to Hermes as the next version
-    POST /review/{job}/approve         a video the gate stopped is good after all: to mom
+    POST /review/{job}/approve         {"stamp": ...}: the video the gate stopped is good after all: to mom
+    POST /review/{job}/release         mom sees the newest good version; one the gate stopped after it is forgotten
 
 A video the gate stopped is shown as version 0: Jure decides about it here, and nothing is kept of it until he does.
 
@@ -97,11 +98,13 @@ def mount(app: FastAPI, con, data: Path) -> None:
             d = versions.root(job) / f"v{n}"
             out.append({**versions.meta(job, n), "words": _load(d / "captions.json", []),
                         "plan": _load(d / "plan.json", {})})
-        if versions.held_back(job, row.get("state")):
+        there = versions.stopped(job, row.get("state"))
+        if there and not there["n"]:
             out.append({"n": 0, "note": "zaustavila ga je provjera, mama ga ne vidi", "words": _load(job / "work" / "captions.json", []),
                         "plan": _load(job / "work" / "plan.json", {})})
         return JSONResponse({"job": job.name, "state": row.get("state"), "state_text": WORDS.get(row.get("state"), ""), "title": row.get("title") or _load(job / "config.json", {}).get("title"),
-                             "hold_reason": row.get("hold_reason"), "versions": out,
+                             "hold_reason": row.get("hold_reason"), "versions": out, "good": versions.good(job), "stopped": there, "next": versions.latest(job) + 1,
+                             "straight": row.get("mode") == "auto" == config.mode(config.load()),      # who gets the next one (gate.mail)
                              "comments": review.comments(job),
                              "for_mom": versions.for_mom(job, row.get("mode")),
                              "can_revise": row.get("state") in review.REVISABLE and (job / "src.mp4").exists()})
@@ -111,9 +114,10 @@ def mount(app: FastAPI, con, data: Path) -> None:
         guard(request)
         job = job_dir(job_id)
         p = versions.root(job) / f"v{n}" / "out.mp4" if n else job / "out.mp4"
-        if not p.exists() or not n and not versions.held_back(job, (db.get_job(con, job.name) or {}).get("state")):
+        if not p.exists() or not n and not versions.stopped(job, (db.get_job(con, job.name) or {}).get("state")):
             raise HTTPException(404, "nema te verzije")
-        return FileResponse(p, media_type="video/mp4")
+        # Version 0 is another video every time: a browser that kept it would show him the old one beside the new words
+        return FileResponse(p, media_type="video/mp4", headers=None if n else {"Cache-Control": "no-store"})
 
     @app.post("/review/{job_id}/comments")
     async def comment(job_id: str, request: Request):
@@ -122,7 +126,7 @@ def mount(app: FastAPI, con, data: Path) -> None:
         job = job_dir(job_id)
         try:
             n, text = int(b.get("version", 0)), str(b.get("text", ""))
-            if not n and text.strip() and versions.held_back(job, (db.get_job(con, job.name) or {}).get("state")):
+            if not n and text.strip() and versions.stopped(job, (db.get_job(con, job.name) or {}).get("state")):
                 n = versions.save(job, "zaustavila ga je provjera", by="hermes", held=True)
             return review.add(job, n, float(b.get("t", 0)), text)
         except (ValueError, TypeError) as exc:
@@ -140,20 +144,21 @@ def mount(app: FastAPI, con, data: Path) -> None:
         """Jure: "Pusti mami". From then on she sees this video in her app (D24)."""
         guard(request)
         await body(request)
-        job = job_dir(job_id)
-        if not versions.good(job):
-            raise HTTPException(409, "još nema gotove verzije")
-        versions.release(job)
-        return {"ok": True}
+        from starlette.concurrency import run_in_threadpool
+        from pipeline import send
+        try:
+            return {"ok": True, "n": await run_in_threadpool(send.release, job_dir(job_id), con)}
+        except ValueError as exc:
+            raise HTTPException(409, str(exc))
 
     @app.post("/review/{job_id}/approve")
     async def approve(job_id: str, request: Request):
         guard(request)
-        await body(request)
+        b = await body(request)
         from starlette.concurrency import run_in_threadpool
         from pipeline import send
         try:
-            to = await run_in_threadpool(send.approve, job_dir(job_id), con, config.load())      # the mail takes a while
+            to = await run_in_threadpool(send.approve, job_dir(job_id), con, config.load(), b.get("stamp"))      # the mail takes a while
         except ValueError as exc:
             raise HTTPException(409, str(exc))
         return {"ok": True, "to": to}

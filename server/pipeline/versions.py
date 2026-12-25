@@ -35,8 +35,10 @@ def numbers(job: Path) -> list[int]:
 
 
 def latest(job: Path) -> int:
-    n = numbers(job)
-    return n[-1] if n else 0
+    """The highest number ever given, also to one that is only in history: the next version gets the one after it."""
+    old = root(job) / "history"
+    gone = [int(p.name[1:]) for p in old.iterdir() if p.name[1:].isdigit()] if old.is_dir() else []
+    return max([*numbers(job), *gone], default=0)
 
 
 def good(job: Path) -> int:
@@ -45,15 +47,26 @@ def good(job: Path) -> int:
     return max((n for n in numbers(job) if not meta(job, n).get("held")), default=0)
 
 
-def held_back(job: Path, state: str | None) -> bool:
-    """out.mp4 is a video the gate stopped and no version holds yet: only the review page shows it."""
-    out, prev = job / "out.mp4", root(job) / f"v{latest(job)}" / "out.mp4"
-    return state == "held" and out.is_file() and not (prev.is_file() and prev.stat().st_size == out.stat().st_size and _same(prev, out))
+def finished(job: Path) -> Path:
+    """The video itself: the newest finished version, or out.mp4 of a job from before the versions (D16)."""
+    n = good(job)
+    return root(job) / f"v{n}" / "out.mp4" if n else job / "out.mp4"
+
+
+def stopped(job: Path, state: str | None) -> dict | None:
+    """The video the gate stopped, for Jure's page: {"n", "stamp"}. n is 0 while no version holds it. None when there is none to watch,
+    also when the job stopped before a new render and out.mp4 is still the good one. The stamp says which video he was looking at."""
+    out, n = job / "out.mp4", latest(job)
+    if state != "held" or not out.is_file():
+        return None
+    prev = root(job) / f"v{n}" / "out.mp4"
+    kept = prev.is_file() and prev.stat().st_size == out.stat().st_size and _same(prev, out)
+    return None if kept and not meta(job, n).get("held") else {"n": n if kept else 0, "stamp": out.stat().st_mtime_ns // 10**6}
 
 
 def meta(job: Path, n: int) -> dict:
-    p = root(job) / f"v{n}" / "meta.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"n": n}
+    """Never an error: one version without a readable meta.json (a power cut) would close the whole list of her videos."""
+    return _load(root(job) / f"v{n}" / "meta.json") or {"n": n}
 
 
 def _place(src: Path, dest: Path) -> None:
@@ -64,6 +77,15 @@ def _place(src: Path, dest: Path) -> None:
         os.replace(src, dest)
     else:
         shutil.copy2(src, dest)
+
+
+def _on_disk(folder: Path) -> None:
+    """Linux writes files up to half a minute later. A power cut in between left a version whose every file had 0 bytes, copied 8 to
+    40 s after it was saved (25 Dec 2026)."""
+    for p in folder.rglob("*"):
+        if p.is_file():
+            with open(p, "rb+") as f:
+                os.fsync(f.fileno())
 
 
 def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = None, held: bool = False) -> int:
@@ -103,8 +125,9 @@ def save(job: Path, note: str, by: str = "hermes", feedback: list[str] | None = 
         "cuts": plan.get("cuts"),
         **({"held": True} if held else {}),
     }, ensure_ascii=False, indent=1), encoding="utf-8")
+    _on_disk(tmp)
     os.replace(tmp, d)
-    for old in numbers(job)[:-HD_KEEP]:
+    for old in set(numbers(job)[:-HD_KEEP]) - {good(job)}:         # hers stays whole, also behind two that were stopped
         (root(job) / f"v{old}" / "out_hd.mp4").unlink(missing_ok=True)
     return n
 
@@ -114,15 +137,15 @@ HISTORY = ("config.json", "decision.json", "meta.json")
 
 def take(job: Path, n: int) -> None:
     """She has version n on her laptop."""
-    if n == latest(job):
+    if n == good(job):
         (root(job) / "taken.json").write_text(json.dumps({"n": n, "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}), encoding="utf-8")
 
 
 def taken_at(job: Path) -> dt.datetime | None:
-    """When she took the newest version; None while she has not, also when a newer one came after her download."""
+    """When she took the newest finished version; None while she has not, also when a newer one came after her download."""
     try:
         d = json.loads((root(job) / "taken.json").read_text(encoding="utf-8"))
-        return dt.datetime.fromisoformat(d["at"]) if d["n"] == latest(job) else None
+        return dt.datetime.fromisoformat(d["at"]) if d["n"] == good(job) else None
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
@@ -132,21 +155,37 @@ def keep_newest(job: Path, n: int) -> list[int]:
 
     Nothing goes unless version n's video is really there, and a file that Windows still holds open only waits for
     the next download. The small files that say how a version was made move to versions/history/vN/ first."""
-    if n != latest(job) or not best_file(job, n).is_file():
+    if n != good(job) or not best_file(job, n).is_file():
         return []
-    gone = []
-    for k in numbers(job)[:-1]:
-        d, h = root(job) / f"v{k}", root(job) / "history" / f"v{k}"
-        try:
-            h.mkdir(parents=True, exist_ok=True)
-            for name in HISTORY:
-                if (d / name).is_file():
-                    shutil.copy2(d / name, h / name)
-            shutil.rmtree(d)
-            gone.append(k)
-        except OSError:
-            continue
-    return gone
+    return [k for k in numbers(job) if k < n and _to_history(job, k)]        # one the gate stopped after it stays: Jure has not decided yet
+
+
+def _to_history(job: Path, k: int) -> bool:
+    d, h = root(job) / f"v{k}", root(job) / "history" / f"v{k}"
+    try:
+        h.mkdir(parents=True, exist_ok=True)
+        for name in HISTORY:
+            if (d / name).is_file():
+                shutil.copy2(d / name, h / name)
+        shutil.rmtree(d)
+        return True
+    except OSError:
+        return False
+
+
+def forget_stopped(job: Path, state: str | None) -> None:
+    """Jure stays with the last good version: what the gate stopped after it goes. How it was made stays in history, like of every other
+    one, and so does its number, or its corrections would go to Hermes once more with the next ones."""
+    there = stopped(job, state)
+    if there and not there["n"]:
+        h = root(job) / "history" / f"v{latest(job) + 1}"
+        h.mkdir(parents=True, exist_ok=True)
+        for name in ("config.json", "decision.json"):
+            if (job / name).is_file():
+                shutil.copy2(job / name, h / name)
+        (h / "meta.json").write_text(json.dumps({"n": int(h.name[1:]), "held": True}), encoding="utf-8")
+    for k in [k for k in numbers(job) if k > good(job)]:
+        _to_history(job, k)
 
 
 def best_file(job: Path, n: int) -> Path:

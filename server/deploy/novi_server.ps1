@@ -66,6 +66,11 @@ if ($LASTEXITCODE -eq 0) {
     exit 0
 }
 
+$copy = Get-ChildItem (Join-Path $env:USERPROFILE "Downloads") -Filter "mama-server-*.zip" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+if ($copy) {        # from the Sunday mail: the new server then knows mom's laptop and everything the old one learned. Asked while he still sits here
+    Write-Host "U Preuzimanjima je kopija starog servera: $($copy.Name)."
+    if ((Read-Host "Vratiti je na ovaj server? Upiši DA, ili samo Enter ako ne").Trim() -eq "da") { & scp @o -q $copy.FullName "${target}:mama-server.zip"; Sent "Slanje kopije" }
+}
 Write-Host "Šaljem glazbu i postavke..."
 & scp @o -q $music "${target}:mama-music.mp3"; Sent "Slanje glazbe"
 $model = Setting "WHISPER_MODEL"
@@ -83,13 +88,8 @@ if ($learned.Count) {
     & ssh @o -n $target "mkdir -p mama-learned"
     & scp @o -q @learned "${target}:mama-learned/"; Sent "Slanje bilježaka"
 }
-$copy = Get-ChildItem (Join-Path $env:USERPROFILE "Downloads") -Filter "mama-server-*.zip" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
-if ($copy) {        # from the Sunday mail: the new server then knows mom's laptop and everything the old one learned
-    Write-Host "U Preuzimanjima je kopija starog servera: $($copy.Name)."
-    if ((Read-Host "Vratiti je na ovaj server? Upiši DA, ili samo Enter ako ne").Trim() -eq "da") { & scp @o -q $copy.FullName "${target}:mama-server.zip"; Sent "Slanje kopije" }
-}
 & scp @o -q (Join-Path $PSScriptRoot "setup.sh") "${target}:mama-setup.sh"; Sent "Slanje skripte"
-& scp @o -q $envFile "${target}:mama.env"; Sent "Slanje postavki"      # last: setup.sh starts with it only when the rest is there
+& scp @o -q -p $envFile "${target}:mama.env"; Sent "Slanje postavki"      # last: setup.sh starts with it only when the rest is there. -p: secrets.sh asks which file is newer
 
 & ssh @o -n $target "command -v tmux >/dev/null"
 if ($LASTEXITCODE -eq 0) { Write-Host "Pokrećem postavljanje na serveru. Smiješ zatvoriti ovaj prozor, posao ide dalje; dvoklik te vraća na njega." -ForegroundColor Green }

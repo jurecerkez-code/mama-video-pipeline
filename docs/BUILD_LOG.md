@@ -655,3 +655,21 @@ A second stranger got the rest of POSTAVLJANJE: mom's laptop, the first real vid
 | Half of a policy for Tailscale, to be put into another file by hand, where a mistake closes the whole network | the whole file, and a test reads it |
 | `mamactl jobs` printed JSON, times were UTC, "parkiran", "pao" | one line a video in plain words, local time (`notify.WORDS`), the same words in KAD_ZAPNE |
 | A line of 60 letters had to be copied by hand from one laptop to the other | everything happens in one window on her laptop |
+
+Then a reviewer who had not seen how any of it was made got the whole change, and tried to break it. Fifteen things, twelve of them proved by running them; each one is a test now (`test_stopped_video.py`, `test_client_ui.py`):
+
+| What it broke | Now |
+|---|---|
+| "Dobar je, pošalji mami" sent the stopped video also when he was looking at the good one before it, or had left the page open while the next one was stopped | every button is about the video on the screen, and the click says which one that was (`versions.stopped`, its stamp). On the good one before it: "Ostavi v1" |
+| The power goes within half a minute after a version was saved: its folder is there, and every file in it has 0 bytes. The list of all her videos answered with an error, for good | what a step has written is on the disk before the queue calls it done (FACTS U11), and one unreadable note closes nothing |
+| The browser showed the first stopped video again beside the words of the second | not kept by the browser |
+| Six more ways to lose a sentence she wrote: × on another change, the X of the window, "Starije verzije", while the video is being saved, a note about sound, another video in between | all of them take it along, and every video keeps its own list |
+| A comment of Jure's on a stopped video made her own good one "ovo nije zadnja verzija" | hers is the newest good one (`versions.good`), everywhere |
+| What she had asked for and the gate had stopped was forgotten as soon as she asked for something else | it is made together with the new (`changes.submit`) |
+| Two graphics removed in one go: the second click took the wrong one | the last first |
+| While the mail to her was on its way, a second click sent it twice, and a change she asked for in those seconds was lost | the job leaves `held` before the mail, in one step that only one click can win (`db.set_state`, `only_if`) |
+| A stopped Sunday trial could be sent to mom | refused, and its notice has no link |
+| `mamactl resend` carried the stopped video under the title of the good one | the mail always carries the newest good one |
+| The next double click brought a key back that he had renewed on the server | the file changed last wins, and it says which names stayed (`secrets.sh`) |
+| Ubuntu installed twice is `video-server-1`, and `mamactl check` said [OK] | said before the login, and by the check |
+| `sudo mamactl check` said that Hermes is not installed, and `sudo mamactl` left files among the videos that the worker may not delete | the command always runs as the server's own user (`install.sh`) |

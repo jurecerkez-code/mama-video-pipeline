@@ -7,7 +7,7 @@
   const X = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   const ZONE = { title: 'Naslov', graphic: 'Grafika', image: 'Slika proizvoda', card: 'Kraj videa' };
   const ORDER = ['title', 'graphic', 'image', 'card', 'name', 'sentence'];
-  const st = { list: [], d: null, items: [], draft: null, t: 0, busy: false, camera: true, fresh: [], saved: null, timer: 0 };
+  const st = { list: [], d: null, items: [], kept: {}, draft: null, t: 0, busy: false, camera: true, fresh: [], saved: null, timer: 0 };
   const api = () => (window.app && window.app.api && window.app.api()) || null;
   const player = () => $('#player');
   const play = () => { const r = player().play(); if (r && r.catch) r.catch(() => {}); };  // a pause right after play is fine
@@ -60,7 +60,7 @@
 
   const toast = text => window.app.note(text);
 
-  function hidden() { player().pause(); clearTimeout(st.timer); }   // she closed the window
+  function hidden() { player().pause(); if (st.d) { take(); idle(); } clearTimeout(st.timer); }   // she closed the window
 
   // ---------------------------------------------------------------- E7 list
   async function list(quiet) {
@@ -118,8 +118,10 @@
     const r = await api().video_open(id, n || 0);
     if (!r.ok) { note.textContent = r.error; $('#videos-retry').hidden = false; return; }
     note.textContent = ''; clearTimeout(st.timer);
-    const latest = r.versions[r.versions.length - 1].n, was = st.d;
-    if (!n && !(was && was.id === r.id && latestN() === latest)) st.items = [];      // back to the same video: her changes are still there
+    // What she has not sent yet stays with its video, as long as that is still the version she said it about
+    const latest = r.versions[r.versions.length - 1].n;
+    if (st.d) { take(); st.kept[st.d.id] = { n: latestN(), items: st.items }; }
+    st.items = (st.kept[r.id] || {}).n === latest ? st.kept[r.id].items : [];
     st.d = r; st.saved = null; st.draft = null;
     $('#video-h').textContent = r.title || 'Video';
     $('#video-ver').textContent = r.shown === latest ? 'Verzija ' + r.shown : 'Starija verzija ' + r.shown + ' od ' + latest;
@@ -206,7 +208,7 @@
 
   function bindMine(panel) {
     panel.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
-      st.items.splice(+b.dataset.rm, 1); drawMarks(); idle();
+      st.items.splice(+b.dataset.rm, 1); take(); drawMarks(); idle();
     }));
   }
 
@@ -304,7 +306,7 @@
       if (kind === 'title') return !text ? 'Upiši novi naslov.' : text === z.text ? 'Naslov je isti kao prije.' : { kind, text, t };
       if (kind === 'captions') return !text ? 'Upiši kako rečenica treba pisati.' : text === z.text ? 'Rečenica je ista kao prije.' : { kind, t, words: z.words, text, said: z.text };
       if (kind === 'cut') return { kind, t, words: z.words, said: z.text, text: note };
-      if (kind === 'sound') return !choice ? 'Odaberi što ne valja.' : { kind, t, choice, text: note };
+      if (kind === 'sound') return choice ? { kind, t, choice, text: note } : note ? { kind: 'comment', t, text: 'Zvuk: ' + note } : 'Odaberi što ne valja.';
       if (kind === 'card') return !text ? 'Napiši što želiš promijeniti.' : { kind, t, text };
       return !choice ? 'Odaberi jednu mogućnost.' : choice === 'text' && !text ? 'Napiši što želiš.' : { kind, t, n: z.n, choice, text };
     };
@@ -335,7 +337,9 @@
     st.busy = false; b.removeAttribute('aria-busy'); b.textContent = 'Preuzmi video';
     if (!r.ok) { toast(r.error); return; }
     if (st.d.id !== id) return;
-    st.saved = r; player().pause();
+    const v = player();         // the word that it stopped comes a moment later, and would put its question over "Video je spremljen"
+    if (!v.paused) await new Promise(done => { v.addEventListener('pause', done, { once: true }); v.pause(); });
+    take(); st.saved = r;
     st.d.versions = st.d.versions.filter(v => !(r.deleted || []).includes(v.n));
     $('#older').hidden = st.d.versions.length < 2; idle();
     const show = $('#saved button'); if (show) show.focus({ preventScroll: true });
@@ -366,6 +370,7 @@
   }
 
   function olderScreen() {
+    take(); idle();
     const list = $('#older-list'); list.innerHTML = '';
     const latest = latestN();
     [...st.d.versions].reverse().forEach(v => {

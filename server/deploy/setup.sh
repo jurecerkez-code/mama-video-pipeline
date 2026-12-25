@@ -93,7 +93,7 @@ sudo apt-get install -y -qq -o DPkg::Lock::Timeout=900 git curl ca-certificates 
 cd "$ROOT"
 if [[ ! -x /usr/local/bin/mamactl && -z "${MAMA_KEEP_CODE:-}" ]]; then        # later the nightly update decides
     git fetch --quiet --tags --force origin
-    newest="$(git tag -l 'server-v*' --merged origin/main --sort=-v:refname | head -1)"
+    newest="$(git for-each-ref --count=1 --sort=-v:refname --format='%(refname:short)' --merged=origin/main 'refs/tags/server-v*')"
     git checkout --quiet --detach "${newest:-origin/main}"
 fi
 echo "   $ROOT: $(git describe --tags --always)"
@@ -101,7 +101,8 @@ echo "   $ROOT: $(git describe --tags --always)"
 say "3/7  Tailscale"
 command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh 9>&-
 if [[ -z "$(address)" ]]; then
-    echo "   Otvori ovaj link u pregledniku i prijavi se svojim Tailscale računom. Ja čekam ovdje."
+    echo "   Ako u Tailscale konzoli (login.tailscale.com/admin/machines) već stoji neki video-server, prvo ga obriši: ovaj dobije njegovo ime."
+    echo "   Onda otvori ovaj link u pregledniku i prijavi se svojim Tailscale računom. Ja čekam ovdje."
     sudo tailscale up --hostname=video-server
 fi
 [[ -n "$(address)" ]] || stop "Tailscale još nema adresu. Pokreni ponovno."

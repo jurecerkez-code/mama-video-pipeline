@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import os
 from pathlib import Path
+
+from . import db
 
 STATUSES = ("open", "rule", "dropped")
 
@@ -40,9 +41,7 @@ def load(data: Path, status: str | None = None) -> list[dict]:
 
 
 def _save(data: Path, items: list[dict]) -> None:
-    tmp = _file(data).with_suffix(".tmp")
-    tmp.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in items), encoding="utf-8")
-    os.replace(tmp, _file(data))
+    db.put(_file(data), "".join(json.dumps(c, ensure_ascii=False) + "\n" for c in items))
 
 
 def add(data: Path, text: str, source: str = "jure", job: str = "", version: int | None = None,

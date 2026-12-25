@@ -192,8 +192,8 @@ def create_app(data_dir: Path | None = None, mode: str | None = None) -> FastAPI
                 if p != dest:
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     os.replace(p, dest)
-            (job_pkg / "skripta.txt").write_text("\n\n".join(x for x in m.get("scripts", []) if x), encoding="utf-8")
-            (job_pkg / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding="utf-8")
+            db.put(job_pkg / "skripta.txt", "\n\n".join(x for x in m.get("scripts", []) if x))
+            db.put(job_pkg / "manifest.json", json.dumps(m, ensure_ascii=False, indent=2))
             con.execute("INSERT OR IGNORE INTO jobs(id, package_id, state, mode, created_at, updated_at) VALUES(?,?,?,?,?,?)",
                         (pid, pid, "received", mode or config.mode({**cfg, "DATA_DIR": str(data)}), db.now(), db.now()))
         con.execute("UPDATE packages SET finalized_at=?, receipt_json=? WHERE id=?", (db.now(), json.dumps(result), pid))
