@@ -23,7 +23,7 @@
 1. **Program Nutricentar** na maminom laptopu sam primijeti kameru i otvori se. Kopira snimke na laptop, provjeri svaku kopiju, pošalje ih na server, i tek kad server potvrdi svaku datoteku, isprazni kameru.
 2. **Server** spoji snimke i prepiše što mama govori.
 3. **Hermes** pročita tekst i odluči naslov, rezove, naslovnu sličicu i grafike, po pravilima iz [našeg skilla](skills/mama-video-auto/SKILL.md). On samo odlučuje, video slaže program.
-4. **Provjera** pogleda gotov video prije slanja: hrvatski pravopis, prate li titlovi njen glas i stoje li joj preko lica, zvuk, usne, dužina. Ako nešto ne valja, Hermes dobije jednu priliku za popravak, a onda video čeka Juru.
+4. **Provjera** pogleda gotov video prije slanja: piše li na ekranu točno ono što kaže, hrvatski pravopis, je li koja rečenica ispala, završava li video kad i ona, zvuk, usne, dužina. Ako nešto ne valja, Hermes dobije jednu priliku za popravak, a onda video čeka Juru.
 5. **Video se vrati** u program uz zvuk, i na mail. Mama ga pogleda, i ako nešto ne valja, zaustavi ga i napiše što. Nova verzija stigne sama.
 6. **Preuzmi video** ga spremi u mapu, a radne verzije se obrišu.
 

@@ -42,7 +42,7 @@ On the server: pick the recommended option yourself, and hold only for the cases
 ## 5. Build the edit
 Talking video:
 - `start` on a frame where she smiles with eyes open toward the camera: crop the face at 3 or 4 times between 0.3 and 0.8 s before her first word and look; the widest mouth is not always the best (3.3 s looked down, 2.8 s was the warm smile).
-- `end` about 1 s after her last word, before she reaches for the camera (end contact sheet).
+- `end` just before she reaches for the camera (`task.md`, end contact sheet), not a second after her last word: she may still taste it or say goodbye.
 - Cut false starts with `assemble` segments (a 1 to 1.5 s fragment survives the cleaner).
 - `keep_pauses`: the silence before her first word, an action she shows (pouring and drinking the spoon of oil), a beat after a punchline ("Pecka u grlu."). One pair per gap, exactly [end of previous region, start of next region]; check `Edit(cfg).iv`. Thinking pauses with a still face are left to the editor (E19; they went to 0.23 s before 15 Dec 2026). The srce edit with every second: `style-srce.md`.
 - Inserts: when mom sends b-roll for a spot (bottle and spoon over the pour, 12 Dec), the insert's picture replaces that stretch and her voice from the talk plays on under it. Built by hand in the chat on 12 Dec; since E18 the editor does it as an `assemble` insert piece (shape in `assemble.md`).
@@ -82,4 +82,4 @@ In a pipeline job the session stops after section 6: it writes `decision.json` a
 - Mom's corrections: in the chat they come as WhatsApp screenshots, every line a required change. In the pipeline she pins them herself on the review page (link in the mail), and the next session reads them in source seconds from `task.md` (`corrections.md`).
 
 ## 10. Tools Claude used (Claude's workspace, not the pipeline)
-`tools/claude_helpers/` holds the small scripts behind the steps above, kept for reference: chunked analyze (one whisper process per window), `whisper_win.py`, `prompt_test.py` (compare candidate sentences), `assemble_speed.py` (segments with speed and whole parts, writes the keep pairs). The editor's planned E10 (`speedups` in `assemble`) and the procedure in `speedup-source.md` cover the same ground inside the pipeline.
+`tools/claude_helpers/` holds the small scripts behind the steps above, kept for reference: chunked analyze (one whisper process per window), `whisper_win.py`, `prompt_test.py` (compare candidate sentences), `assemble_speed.py` (segments with speed and whole parts). The last one is history: the editor's own `assemble` does it (E9, E10) and never speeds up what she says (E49).

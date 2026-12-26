@@ -37,10 +37,11 @@ BACKOFF_S = (60, 240)  # wait before the second and the third try; after that th
 # What each stage writes; `mamactl retry --from S` moves these aside for S and every later stage.
 OUTPUTS = {
     "prepare": ["src.mp4", "src.part.mp4", "task.md"],
-    "analyze": ["work/tr.json", "work/regions.json", "work/tr_src.json", "work/regions_src.json", "work/assemble.json", "work/sheet_start.png", "work/sheet_end.png", "work/graphics_hints.json", "work/second.json"],
-    "candidates": ["work/candidates.png"],
+    "analyze": ["work/tr.json", "work/regions.json", "work/tr_src.json", "work/regions_src.json", "work/assemble.json", "work/sheet_start.png", "work/sheet_end.png", "work/graphics_hints.json", "work/second.json",
+                "work/takes.json"],
+    "candidates": ["work/candidates.png", "work/closing.json"],
     "hermes": ["decision.json", "config.json", "out.mp4", "task.md", "work/gate_reasons.json",
-               "work/first_frame.png", "work/preview.png"],
+               "work/first_frame.png", "work/preview.png", "work/said.json"],
     "render": ["work/precheck.json", "out.mp4", "out_hd.mp4", "work/subs.ass", "work/first_frame.png", "work/cover.png", "work/preview.png", "work/cuts.json"],
 }
 # Environment names Hermes never gets (ARCHITECTURE section 6, Isolation). Its own Nebius key is in its profile.
@@ -159,12 +160,26 @@ def _second_opinion(job: Path, limit: int = 30) -> list[str]:
     over her list of ingredients and "izbjegao" for "ispekao"; the other one had "pirova krupica, pirov griz" and "ispekao"."""
     try:
         seen = json.loads((job / "work" / "second.json").read_text(encoding="utf-8"))
-        rows = [f"- {x['s']:.1f} to {x['e']:.1f} s: transcript \"{x['whisper']}\", second model \"{x['second'] or '(nothing)'}\"" for x in seen[:limit]]
+        again = lambda x: "".join(f", heard again as \"{t or '(nothing)'}\"" for t in dict.fromkeys(x.get("again") or []))
+        rows = [f"- {x['s']:.1f} to {x['e']:.1f} s: transcript \"{x['whisper'] or '(no words)'}\", second model \"{x['second'] or '(nothing)'}\"" + again(x)
+                for x in seen[:limit]]
     except (OSError, ValueError, KeyError, TypeError):
         return []
     return ["", "## Doubtful sentences: a second model listened too", "",
             "It writes letters only and guesses as well, but where the transcript is wrong it is usually closer. Nothing means that nobody "
-            "says that sentence. Seconds of src.mp4. Put every one of them right in `fixes`.", ""] + rows if rows else []
+            "says that sentence, no words that she says something there which nobody understood: listen for the sense, and leave it without a "
+            "caption when you cannot tell. Seconds of src.mp4. Put every one of them right in `fixes`.", ""] + rows if rows else []
+
+
+def _closing(job: Path) -> list[str]:
+    """E48: where she reaches for the camera at the end of each clip. The video ends there, not a second after her last word."""
+    try:
+        clips = json.loads((job / "work" / "closing.json").read_text(encoding="utf-8"))
+        rows = [f"- clip {k}: last word {c['said']:.1f}, " + "".join(f"she does something without a word {a:.1f} to {b:.1f}, " for a, b in c["busy"][-3:] if c["face"])
+                + f"reaches for the camera {c['reach']:.1f}. A video that ends with this clip ends at **{c['end']}**" for k, c in enumerate(clips, 1)]
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return []
+    return ["", "## Where she finishes (seconds of src.mp4, measured)", ""] + rows if rows else []
 
 
 def write_task(job: Path, reasons: str | None = None) -> Path:
@@ -214,7 +229,7 @@ def write_task(job: Path, reasons: str | None = None) -> Path:
     except (OSError, ValueError):
         pass
     if not versions.latest(job):       # in a revision only what was asked for changes; these he has answered before the first version
-        lines += _second_opinion(job)
+        lines += _second_opinion(job) + _closing(job)
     if noises := _noises(job):
         lines += ["", "## Loud places without a word (a cough, a clatter, somebody else, work in the kitchen)", "",
                   "Seconds of src.mp4. When her text asks for one to go, or it is not part of the video, put it into `drop`.", ""]
@@ -926,6 +941,20 @@ def session(job: Path, con, reasons: str | None = None) -> bool:
 UNREADABLE = (ValueError, KeyError, TypeError, AttributeError, IndexError)   # a list where an object belongs, a number as text, no "start"
 
 
+def compared(job: Path) -> None:
+    """work/said.json for the config as it is now: `plan` writes it, but Hermes may have changed the config after his last plan."""
+    said, cfg = job / "work" / "said.json", job / "config.json"
+    if versions.latest(job):                     # a new version is not asked for it (gate._said)
+        return
+    if said.exists() and said.stat().st_mtime >= cfg.stat().st_mtime:
+        return
+    said.unlink(missing_ok=True)                 # what was found in an earlier cut says nothing about this one
+    try:
+        run_editor(job, "compare", "config.json", log=job / "work" / "stage.log", timeout=900)
+    except RuntimeError as exc:                  # the render says it too when the config is broken
+        print(f"[{job.name}] titlovi i govor nisu uspoređeni: {exc}", flush=True)
+
+
 def decision_ok(job: Path, con) -> bool:
     """The gate reads the decision before the render, which takes about an hour: a word that is not Croatian or a missing
     title goes back to Hermes at once (features/04_edit.feature "A wrong decision does not cost a render"). This one
@@ -938,6 +967,7 @@ def decision_ok(job: Path, con) -> bool:
     def reasons() -> list[str]:
         try:
             cfg, dec = (json.loads((job / n).read_text(encoding="utf-8")) for n in ("config.json", "decision.json"))
+            compared(job)
             return gate.check_decision(job, cfg, dec, env)
         except UNREADABLE as exc:
             return [f"decision.json ili config.json nije ispravan ({type(exc).__name__}: {exc}); napiši oba ponovno po shemi"]
@@ -948,7 +978,7 @@ def decision_ok(job: Path, con) -> bool:
         asked = False
     why = reasons()
     if not asked and not any(w.startswith(gate.HOLD) for w in why):
-        why += gate.doubts(job, env)        # an opinion of the model: Hermes answers it once, it never holds a video
+        why += gate.lost_sentences(job) + gate.doubts(job, env)      # Hermes answers these once, they never hold a video
     if not why:
         return True
     if not asked and not any(w.startswith(gate.HOLD) for w in why):

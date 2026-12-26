@@ -108,8 +108,8 @@ One job at a time, because listening and rendering at once would need twice the 
 |---|---|---|
 | `prepare` | reads attached Word and text files, leaves out clips that cannot be read, turns a mirrored recording back (E21), joins the clips in recording order | 1 to 5 min |
 | `split` | a series package: which clips belong to which part (D26); every part becomes a job of its own | 2 min |
-| `analyze` | Whisper on the machine, with her words and Jure's known words as a glossary; a second, small model puts every word where she says it and doubts what it does not hear (E43); places for graphics | 2 to 6 times the length |
-| `candidates` | frames where she smiles, for the cover | 1 min |
+| `analyze` | Whisper on the machine, with her words and Jure's known words as a glossary; a second, small model puts every word where she says it (E43); where the two disagree Whisper listens once more (E46); places for graphics | 2 to 7 times the length |
+| `candidates` | frames where she smiles, for the cover; where she reaches for the camera at the end of each clip (E48) | 1 min |
 | `hermes` | the session, section 6 | 5 to 45 min |
 | `render` | cuts, zoom, captions, name tag, graphics, booking card, music, in two qualities; then measures her voice against her lips, corrects it once, and the captions against her voice (E44) | 10 to 60 min |
 | gate, mail | sections 7 and 8 | 2 min |
@@ -155,6 +155,7 @@ Code that looks at the finished video again, without Hermes' reasoning. The firs
 | decision and config | schema, title and subtitle the same in both, not the provisional ones |
 | language | a word no Croatian dictionary and no list of hers knows (`words.py`); broken letters |
 | speech | at least 5 s; no phrase repeated back to back; no word after her last sound |
+| what she says | the captions are her words in her order (E47); a sentence that is not in the video is asked about once and told to Jure (E49); the video ends when she has finished (E48) |
 | her text | at least 70 % of it is said, unless it is a wish rather than a script |
 | file | 1080 x 1920, sound, at most 25 MB, the length the cuts say |
 | sound | -14 LUFS within 1.5; pauses quiet; music from the first second |
@@ -162,7 +163,7 @@ Code that looks at the finished video again, without Hermes' reasoning. The firs
 | cuts | none in the middle of a word |
 | pictures, asked one by one | she smiles into the lens on the first frame; nothing over her face or mouth; no hand to the camera at the edges |
 
-The decision part runs before the render, so a misspelled title costs a minute and not an hour.
+The decision part runs before the render, so a misspelled title costs a minute and not an hour. What she says is only asked for in the first version: in a new one the words are mom's or Jure's.
 
 ## 8. Versions, changes, delivery
 

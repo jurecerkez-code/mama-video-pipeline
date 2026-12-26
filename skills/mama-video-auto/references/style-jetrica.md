@@ -181,8 +181,8 @@ face is in the frame, else a later closing word.
 ## End
 
 Ends at P 288.53, 0.30 s after the energy of "obrok.", while she still holds the bowl still (she lowers it from about
-P 292.3). Shorter air than srce (0.98 s), approved. Threshold for a new session: end 0.3 to 1.2 s after the last word,
-always before the first frame of movement toward the camera; never later than P 291.2 here.
+P 292.3). Shorter air than srce (0.98 s), approved: she only stands there after the word. A new video ends where she has
+finished (`task.md`, D29), always before the first frame of movement toward the camera; never later than P 291.2 here.
 
 ## Title and subtitle
 

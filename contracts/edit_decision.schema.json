@@ -48,7 +48,7 @@
     },
     "end": {
       "type": "number",
-      "description": "about 1 to 1.2 s after her last word, before she reaches for the camera"
+      "description": "where she has finished, just before she reaches for the camera (work/closing.json, task.md); not a second after her last word"
     },
     "until_word": {
       "type": "string",

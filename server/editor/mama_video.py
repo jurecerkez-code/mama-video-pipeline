@@ -197,6 +197,7 @@ def heard(src, known=None):
                     if str(z["key"]) == key: return z["heard"].astype(np.float32)
             except Exception: pass    # noqa: BLE001 - half a file after a power cut: listen again
         L = word_times.listen(pcm(src)) if known is None else known
+        word_times._loaded.pop("m", None)                 # what it heard is kept; 0.7 GB less beside Whisper, which may listen again (E46)
         np.savez_compressed(keep, key=key, heard=L.astype(np.float16))
         return L
     except Exception as exc:  # noqa: BLE001 - exact times are worth a lot, a video is worth more
@@ -240,10 +241,10 @@ def timed(src, out, judge=True):
         gone = {id(words[k]) for k in twice}
         return timed(src, [seg for seg in ({**seg, "words": [w for w in seg["words"] if id(w) not in gone]} for seg in out) if seg["words"]], judge)
     early = np.median([b[1] - w["s"] for w, b in zip(words, placed)]) * 1000; doubt = set()
-    if not judge: print(f"vrijeme riječi: Whisper ih je stavio {early:.0f} ms prerano, sada su na njenom glasu")
+    if not judge and abs(early) >= 20: print(f"vrijeme riječi: Whisper ih je stavio {early:.0f} ms prerano, sada su na njenom glasu")
     for k, (w, (_, a, b), x) in enumerate(zip(words, placed, score)):
         w["s"], w["e"] = a, b
-        if judge and x is not None and x < word_times.UNHEARD and len(re.sub(r"[^A-Za-zČĆĐŠŽčćđšž]", "", w["w"])) >= 4:
+        if judge and x is not None and x < word_times.UNHEARD and not w.get("sure") and len(re.sub(r"[^A-Za-zČĆĐŠŽčćđšž]", "", w["w"])) >= 4:
             w["p"] = min(w.get("p", 1.0), round(math.exp(x), 2)); doubt.add(k)
     if not judge: return out
     L, second = heard(src), []
@@ -251,8 +252,19 @@ def timed(src, out, judge=True):
         if doubt & set(u):
             a, b = placed[u[0]][1], placed[u[-1]][2]
             second.append({"s": a, "e": b, "whisper": " ".join(placed[k][0] for k in u), "second": word_times.written(L, a - 0.3, b + 0.3)})
+    free = np.ones(len(L), bool)                          # she speaks there and no word stands in the transcript
+    for _, a, b in placed: free[max(0, int((a - 0.2) / word_times.STEP)):int((b + 0.2) / word_times.STEP) + 1] = False
+    second += [{"s": round(a, 2), "e": round(b, 2), "whisper": "", "second": word_times.written(L, a, b)} for a, b in word_times.spoken(L, free, least=4)]
+    try: takes = json.load(open("work/takes.json", encoding="utf-8"))
+    except (OSError, ValueError): takes = []
+    for y in takes:                                       # and where no hearing was what the second model hears
+        near = [w for w, a, b in placed if b > y["s"] and a < y["e"]]
+        if near and not any(x["s"] < y["e"] and x["e"] > y["s"] for x in second):
+            second.append({"s": y["s"], "e": y["e"], "whisper": " ".join(near), "second": word_times.written(L, y["s"] - 0.3, y["e"] + 0.3)})
+    second.sort(key=lambda x: x["s"])
+    for x in second: x["again"] = [t for y in takes if y["s"] < x["e"] + 0.3 and y["e"] > x["s"] - 0.3 for t in y["takes"]]
     json.dump(second, open("work/second.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    for x in second: print(f"nesigurno {x['s']:.1f}-{x['e']:.1f}: Whisper \"{x['whisper']}\", drugi model \"{x['second']}\"")
+    for x in second: print(f"nesigurno {x['s']:.1f}-{x['e']:.1f}: Whisper \"{x['whisper']}\", drugi model \"{x['second']}\", ponovno {x['again']}")
     return out
 
 
@@ -272,7 +284,7 @@ def holes(reg, words, min_dur=1.0, cover=0.35):
 
 # What Whisper writes over kitchen noise and silence and she never says (22 Dec 2026: 7 times in one recipe).
 INVENTED = re.compile(r"^\W*(hvala (vam )?što pratite( (naš )?kanal)?|(pogledajte|pratite)( na)? naš(oj)? kanal\w*|(na )?našo?j? kanal\w*|"
-                      r"idemo kod videa|titl\w+( \w+){0,2}|prijevod( \w+){0,3}|(ću\W*){2,}|m{3,})\W*$", re.I)
+                      r"titl\w+( \w+){0,2}|prijevod( \w+){0,3}|(ću\W*){2,}|m{3,})\W*$", re.I)
 
 
 def invented(words):
@@ -340,7 +352,11 @@ def fill_holes(reg, out, hear):
             if len(fresh) > len(had):
                 words = [w for w in words if not x <= (w["s"] + w["e"]) / 2 < y] + fresh
                 print(f"rupa {x:.1f}-{y:.1f}: prepisano {len(fresh)} riječi (prije {len(had)})")
-    words.sort(key=lambda w: w["s"])
+    return sentences_of(sorted(words, key=lambda w: w["s"]))
+
+
+def sentences_of(words):
+    """The words as segments of the transcript: a sentence each, and a new one after a pause of a second."""
     segs, cur = [], []
     for k, w in enumerate(words):
         cur.append(w)
@@ -349,10 +365,84 @@ def fill_holes(reg, out, hear):
     return segs
 
 
+def lacking(old, new, bare, reg):
+    """The words of `old` that `new` simply lacks although something is heard there. The second model misses what she says quietly or away
+    from the camera ("njih ćemo još malo narezati, i oraške", the fruit cake): less is no better there, so they stay, and Hermes looks."""
+    import difflib
+    sound = lambda w: any(s < w["e"] and e > w["s"] for s, e in reg); out = []
+    for tag, i, j, p, q in difflib.SequenceMatcher(None, bare(old), bare(new), False).get_opcodes():
+        if tag not in ("delete", "replace"): continue
+        a, b = (new[p]["s"] - 0.1, new[q - 1]["e"] + 0.1) if q > p else (0.0, 0.0)
+        out += [w for w in old[i:j] if not a <= (w["s"] + w["e"]) / 2 <= b and sound(w)]
+    return out
+
+
+def listen_again(src, out, hear, reg, least=12.0, most=28.0):
+    """E46: where the transcript is not what the second model hears, Whisper hears that place once more, in the raw recording and with
+    what is said around it: alone it invents ("Pogledajte na naš kanal" over "pirova krupica, pirov griz"), and in the whole recording it
+    drops words ("suhe sastojke" for "pomiješamo suhe sastojke", and Hermes guessed the missing one into the wrong place). New words
+    stay only where they are what the second model hears too. The same words twice are sure. The rest is left to Hermes, with everything
+    that was heard there (`work/takes.json`, `timed`)."""
+    L = heard(src); words = [w for seg in out for w in seg["words"]]
+    if L is None: return out
+    import word_times as wt
+    end = len(L) * wt.STEP; cut = lambda a, b: L[max(0, int(a / wt.STEP)):int(b / wt.STEP) + 1]; bare = lambda ws: [wt.letters_of(w["w"]) for w in ws]
+    talk = wt.spoken(L, least=1) + [(w["s"], w["e"]) for w in words]; places, windows, left = [], [], []
+    for _, _, a, b in wt.differs(L, [[w["w"], w["s"], w["e"]] for w in words]):
+        if places and a - places[-1][1] < 0.3: places[-1][1] = max(b, places[-1][1])
+        else: places.append([a, b])
+
+    def around(a, b, length):
+        """At least so many seconds with the place in the middle, from a moment without speech to another."""
+        def quiet(t, step):
+            return next((x for x in (t + step * 0.1 * k for k in range(31)) if not any(p - 0.05 < x < q + 0.05 for p, q in talk)), t)
+        more = max(3.0, (length - (b - a)) / 2)
+        return max(0.0, quiet(a - more, -1)), min(end, quiet(b + more, 1))
+    for a, b in places:
+        x, y = around(a, b, least)
+        if windows and x < windows[-1][1] and y - windows[-1][0] <= most: windows[-1][1] = max(y, windows[-1][1]); windows[-1][2].append((a, b))
+        else: windows.append([x, y, [(a, b)]])
+
+    def judge(a, b, takes):
+        """The old words of a place, the new ones that fit best, how far those are from what is heard, how much better they fit, and
+        whether one hearing brought the old words again."""
+        inside = lambda ws: [w for w in ws if a - 0.2 <= (w["s"] + w["e"]) / 2 <= b + 0.2]
+        old = inside(words); lo = min([a - 0.1] + [w["s"] for w in old]); hi = max([b + 0.1] + [w["e"] for w in old]); part = cut(lo, hi)
+        worth = lambda ws: wt.fit_words(part, [w["w"] for w in ws]) if ws else wt.fit(part, "")
+        best = max([inside(t) for t in takes] or [old], key=worth); own = wt.written(L, lo, hi)
+        return old, best, (wt.fit(part, own) - worth(best)) / max(4, len(own)), worth(best) - worth(old), bool(old) and any(bare(inside(t)) == bare(old) for t in takes)
+    for x, y, here in windows:
+        takes = []
+        for way in ("raw", "her text", "longer"):        # the words of her own text only when it is not clear without them: Whisper copies them
+            u, v = around(here[0][0], here[-1][1], max(20.0, y - x + 6)) if way == "longer" else (x, y)
+            try: fresh = [w for w in (hear(u, v) if way == "her text" else hear(u, v, None)) if w["w"]]
+            except Exception as exc:  # noqa: BLE001 - the first hearing still has its words
+                print(f"{u:.1f}-{v:.1f} nije poslušano ponovno: {exc}"); continue
+            fresh = [w for seg in sentences_of(fresh) if not invented(seg["words"]) for w in seg["words"]]
+            if not fresh or listed(fresh): continue
+            placed, _ = wt.exact(cut(u, v), [[w["w"], w["s"] - u, w["e"] - u] for w in fresh], wt.letters())
+            takes.append([{**w, "s": a + u, "e": b + u, "again": 1} for w, (_, a, b) in zip(fresh, placed)] if placed else fresh)
+            if all(far <= 1.0 or same for _, _, far, _, same in (judge(a, b, takes) for a, b in here)): break
+        for a, b in here:
+            old, best, far, better, same = judge(a, b, takes); fits = far <= 2 * wt.DOUBT and better > 5
+            stay = lacking(old, best, bare, reg) if fits else old
+            if fits:
+                gone, new = {id(w) for w in old}, sorted(best + stay, key=lambda w: w["s"])
+                words = sorted([w for w in words if id(w) not in gone] + new, key=lambda w: w["s"])
+                if bare(new) != bare(old): print(f"poslušano ponovno {a:.1f}-{b:.1f}: \"{' '.join(w['w'] for w in old)}\" je \"{' '.join(w['w'] for w in new)}\"")
+            elif same:
+                for w in old: w["sure"] = 1
+                print(f"dvaput isto {a:.1f}-{b:.1f}: \"{' '.join(w['w'] for w in old)}\", drugi model \"{wt.written(L, a, b)}\"")
+            if stay if fits else not same:
+                left.append({"s": a, "e": b, "takes": list(dict.fromkeys(" ".join(w["w"] for w in t if a - 0.2 <= (w["s"] + w["e"]) / 2 <= b + 0.2) for t in takes))})
+    json.dump(left, open("work/takes.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return sentences_of(words)
+
+
 def analyze(src):
     from faster_whisper import WhisperModel   # pip install --break-system-packages faster-whisper
     os.makedirs("work", exist_ok=True)
-    for old in ("work/tr_src.json", "work/regions_src.json", "work/assemble.json"):   # E9: of an earlier transcript
+    for old in ("work/tr_src.json", "work/regions_src.json", "work/assemble.json", "work/takes.json"):   # E9: of an earlier transcript
         if os.path.exists(old): os.remove(old)
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src], capture_output=True, text=True).stdout)
     db = envelope(src); p10 = float(np.percentile(db, 10)); th = round(p10 + 11)
@@ -379,9 +469,14 @@ def analyze(src):
                                 condition_on_previous_text=False, initial_prompt=hint)[0] for w in seg.words]
     # On her voice before the holes are looked for: by Whisper's times a word she did say lay outside its own second, so the place was
     # heard again and the word stood there twice. And once more after it, for the words that came.
-    out = timed(src, fill_holes(reg, timed(src, unlist(out, lambda a, b: hear(a, b, None)), judge=False), hear))
+    out = timed(src, unlist(out, lambda a, b: hear(a, b, None)), judge=False)
+    # E46: with the second model only what Whisper invents goes here, and `listen_again` hears the places where she really speaks. Alone, a
+    # hole was heard with the words of her text, and over the orange she squeezed Whisper read out twelve of them.
+    knows = on_her_voice(src, [[w["w"], w["s"], w["e"]] for seg in out for w in seg["words"]])[1] is not None
+    out = timed(src, fill_holes([] if knows else reg, out, hear), judge=False)
+    out = timed(src, listen_again(src, out, hear, reg) if knows else out)
     out.sort(key=lambda seg: seg["words"][0]["s"] if seg["words"] else 0.0)
-    for seg in out: seg["words"] = [{k: v for k, v in w.items() if k != "again"} for w in seg["words"]]     # only `doubled` asks for it
+    for seg in out: seg["words"] = [{k: v for k, v in w.items() if k not in ("again", "sure")} for w in seg["words"]]     # only `doubled` and `timed` ask for them
     json.dump(out, open("work/tr.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     gaps = [(round(reg[k][1], 2), round(reg[k + 1][0], 2)) for k in range(len(reg) - 1) if reg[k + 1][0] - reg[k][1] > 0.3]
     print(f"\nduration {dur:.2f}s  noise floor {p10:.1f} dB  threshold {th} dB")
@@ -606,13 +701,14 @@ class Edit:
         lim = {"beat": c.get("pause_beat", 0.90), "sentence": c.get("pause_sentence", 0.70),
                "comma": c.get("pause_comma", 0.45), "inside": c.get("pause_inside", 0.40)}
         idx_of = {r: max(v) for r, v in self.groups.items()}   # last word said in each region
-        iv = [[S, E]]; self.cut_log = []; self.turns = set(); last = None
+        iv = [[S, E]]; self.cut_log = []; self.turns = set(); last = None; busy = busy_at(c)
         for r in range(len(R) - 1):
             last = idx_of.get(r, last)
             a, b = R[r][1], R[r + 1][0]; gap = b - a
             kind = "inside" if last is None else self.pause_kind(last)
             turn = kind in ("sentence", "beat")
-            if any(a >= k0 - 0.16 and b <= k1 + 0.16 for k0, k1 in keep) or gap - lim[kind] < c.get("min_cut", 0.30):
+            shows = any(x < b and y > a for x, y in busy)     # E48: she tastes it, and the pause would have been cut to 0.9 s
+            if shows or any(a >= k0 - 0.16 and b <= k1 + 0.16 for k0, k1 in keep) or gap - lim[kind] < c.get("min_cut", 0.30):
                 if turn and gap >= 0.30:      # no time is removed, the zoom may change as her next sentence starts
                     iv[-1][1] = b - 0.1; iv.append([b - 0.1, E]); self.turns.add(len(iv) - 1)
                 continue
@@ -1379,6 +1475,72 @@ def cut_faces(cfg):
     return res
 
 
+# ---------------------------------------------------------------- E48: she finishes
+CLOSING, STILL, BUSY = 15.0, 2.0, 2.5     # seconds of a clip's end that are looked at; how long she may stand still after her last word or
+#                                           move; and how much the picture moves when she does something (a bite 9, gestures under 2)
+
+
+def stir(src, a, b):
+    """How much the picture moves, ten times a second from a to b: the mean change of a grey picture of 72x128, over 0.3 s."""
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{max(0, a):.3f}", "-t", f"{b - a:.3f}", "-i", src, "-vf", "fps=10,scale=72:128",
+                        "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
+    f = np.frombuffer(r[:len(r) // 9216 * 9216], np.uint8).reshape(-1, 9216).astype(np.float32)
+    return np.convolve(np.pad(np.abs(np.diff(f, axis=0)).mean(1), 1, "edge"), np.ones(3) / 3, "valid") if len(f) > 3 else np.zeros(0)
+
+
+def reach(m):
+    """Where in m (`stir`, up to the end of a recording) she begins to reach for the camera: the beginning of the last big movement, the
+    one she stops it with. Seen in 11 of 11 recordings of hers. None when she stops it without one."""
+    if len(m) < 20: return None
+    calm, tail = float(np.median(m)), max(0, len(m) - 40); k = tail + int(np.argmax(m[tail:])); top = float(m[k])
+    if top < max(1.0, 2.5 * calm): return None
+    while k and m[k - 1] > calm + 0.15 * (top - calm): k -= 1
+    return k
+
+
+def closing(src, faces):
+    """E48: where each clip really ends, into work/closing.json: `reach`, the second at which she reaches for the camera, `end`, just
+    before it, or 2 s after her last word or move when she only stands there, and `busy`, where she does something without a word (she
+    tastes, drinks, shows). `faces`: the seconds in which her face is seen. The tasting of the fruit cake was recorded and not shown:
+    the last word Whisper understood came before it, and the video ended a second after that word."""
+    try: clips = [(c["s"], c["e"]) for c in json.load(open("work/clips.json", encoding="utf-8"))]
+    except (OSError, ValueError, KeyError, TypeError): clips = [(0.0, json.load(open("work/regions.json", encoding="utf-8"))["duration"])]
+    L, out = heard(src), []; talk = [(w["s"], w["e"]) for w in spoken_words("work/tr.json")]
+    if L is not None:
+        import word_times
+        talk += word_times.spoken(L)
+    for s, e in clips:
+        a = max(s, e - CLOSING); m = stir(src, a, e - 0.1); k = reach(m); grab = e if k is None else a + k * 0.1
+        last = max([y for x, y in talk if s <= x < grab - 0.1] or [s]); grab = min(max(grab, last), e)      # later "words" are her hand on the camera
+        big, busy = [i for i in range(len(m)) if m[i] >= BUSY and a + i * 0.1 < grab], []
+        for i in big:
+            if busy and i - busy[-1][1] <= 3: busy[-1][1] = i
+            else: busy.append([i, i])
+        busy = [[round(a + x * 0.1, 2), round(a + y * 0.1 + 0.1, 2)] for x, y in busy if y - x >= 2]
+        done = max([last] + [y for _, y in busy]); shot = [t for t in faces if a <= t < grab]
+        out.append({"s": s, "e": e, "said": round(float(last), 2), "reach": round(float(grab), 2), "busy": busy,
+                    "end": round(float(max(last + 0.3, min(grab - 0.15, done + STILL))), 2), "face": bool(len(shot) >= 2 * max(0.5, grab - a))})
+    json.dump(out, open("work/closing.json", "w", encoding="utf-8"), indent=1)
+    for c in out: print(f"kraj snimke {c['s']:.1f}-{c['e']:.1f}: zadnja riječ {c['said']}, poseže za kamerom {c['reach']}, video može do {c['end']}")
+    return out
+
+
+def spoken_words(path):
+    """The words of a transcript she really says: without those the second model does not hear (`timed` leaves them a `p` next to nothing;
+    of a small word like "i" a low one says nothing) and without what Whisper invents."""
+    real = lambda w: w.get("p", 1) >= 0.1 or len(re.sub(r"\W", "", w["w"])) < 4
+    return [w for seg in json.load(open(path, encoding="utf-8")) if seg["words"] and not invented(seg["words"]) for w in seg["words"] if real(w)]
+
+
+def busy_at(cfg):
+    """The seconds of cfg's src in which she does something without a word at the end of a clip where her face is seen."""
+    try: spans = [b for c in json.load(open("work/closing.json", encoding="utf-8")) if c["face"] for b in c["busy"]]
+    except (OSError, ValueError, KeyError, TypeError): return []
+    if not assembled(cfg)["pieces"]: return spans if os.path.basename(cfg["src"]) == "src.mp4" else []
+    there = [[from_source(cfg, a), from_source(cfg, b)] for a, b in spans]
+    return [x for x in there if None not in x and x[1] > x[0]]
+
+
 def candidates(cfg):
     """work/candidates.png: 24 face crops (widest mouth first, plus the moments after her last word), labelled with
     source seconds. LOOK at it and put 3 frames where she clearly SMILES (eyes too) into cfg thumb_times."""
@@ -1398,6 +1560,9 @@ def candidates(cfg):
         ImageDraw.Draw(im).text((6, 4), f"{t:.2f}", font=fnt, fill="yellow", stroke_width=2, stroke_fill="black")
         G.paste(im, ((i % 6) * 220, (i // 6) * 240))
     G.save("work/candidates.png"); print("work/candidates.png  (first 4 tiles = after her last word)")
+    try: closing(cfg["src"], [r[1] for r in scan])
+    except Exception as exc:  # noqa: BLE001 - then the video ends by Hermes' eye, as before
+        print(f"kraj snimke nije izmjeren: {exc}")
 
 
 def thumbs(cfg, n=3):
@@ -1469,6 +1634,90 @@ def thumbs(cfg, n=3):
         im.save(f"work/thumb_{k}.png"); print(f"work/thumb_{k}.png  frame {t:.2f}s  text block ends y={int(y)} (keep < 1635)")
 
 
+# ---------------------------------------------------------------- E47: what stands on the screen is what she says
+def misquoted(L, said, shown):
+    """[(start, end, on the screen, what she says), ...]. said: the words of the transcript in the video, shown: the captions, both
+    [[word, start, end], ...] on her voice. A caption may be written better than she says it ("modlu" for "modu"), but a word she does not
+    say, one she does say that is missing, or one in the wrong place fits the sound worse than what the transcript has there."""
+    import difflib, word_times as wt
+    bare = lambda ws: [wt.letters_of(w[0]) for w in ws]; text = lambda ws: " ".join(w[0] for w in ws)
+    ways = [x for x in difflib.SequenceMatcher(None, bare(said), bare(shown), autojunk=False).get_opcodes() if x[0] != "equal"]
+    time = lambda i1, i2, j1, j2: (min(w[1] for w in said[i1:i2] + shown[j1:j2]), max(w[2] for w in said[i1:i2] + shown[j1:j2]))
+    runs = []                                               # places that lie at most two words apart are one: a word that moved is two
+    for _, i1, i2, j1, j2 in ways:
+        if runs and i1 - runs[-1][1] <= 2 and j1 - runs[-1][3] <= 2 and time(i1, i2, j1, j2)[0] - time(*runs[-1])[1] < 1.0: runs[-1][1], runs[-1][3] = i2, j2
+        else: runs.append([i1, i2, j1, j2])
+    out = []
+    for i1, i2, j1, j2 in runs:
+        lo, hi = time(i1, i2, j1, j2)                       # with the word before and the one after, but not across a pause
+        beside = lambda ws, i, j: ws[i - (i > 0 and ws[i - 1][2] > lo - 1.0):j + (j < len(ws) and ws[j][1] < hi + 1.0)]
+        a, b = beside(said, i1, i2), beside(shown, j1, j2)
+        lo, hi = min(w[1] for w in a + b) - 0.1, max(w[2] for w in a + b) + 0.1; part = L[max(0, int(lo / wt.STEP)):int(hi / wt.STEP) + 1]
+        spelled = i2 - i1 == j2 - j1 and all(difflib.SequenceMatcher(None, x, y).ratio() >= 0.5 for x, y in zip(bare(said[i1:i2]), bare(shown[j1:j2])))
+        worse = wt.fit_words(part, [w[0] for w in a]) - wt.fit_words(part, [w[0] for w in b])
+        if worse > MISQUOTED * (2.5 if spelled else 1): out.append((lo + 0.1, hi - 0.1, text(b), text(a)))
+    return out
+
+
+MISQUOTED = 8.0     # log probability by which the transcript has to fit better; two and a half times as much for the same words in
+#                     better spelling ("modlu" for "modu" costs 10, "kutiji" for "koti" 17, "suhe sastojke pomiješamo" for "pomiješamo suhe sastojke" 263)
+
+
+def unshown(ed, said):
+    """[(start, end, text), ...]: sentences she says that are not in the video, in seconds of src.mp4. Not those Hermes dropped on purpose
+    (`drop`), and not a sentence she says once more in the video: of two takes one goes."""
+    import difflib, word_times as wt
+    cut, pieces = [[float(a), float(b)] for a, b in ed.c.get("drop") or []], assembled(ed.c)["pieces"]
+    there = lambda t: from_source(ed.c, t) if pieces else t
+    shown = [wt.letters_of(w[0]) for w in ed.timed]; out = []
+    for u in wt.sentences([[w["w"], w["s"], w["e"]] for w in said]):
+        ws = [said[k] for k in u]; at = [there((w["s"] + w["e"]) / 2) for w in ws]; size = [len(wt.letters_of(w["w"])) for w in ws]
+        lost = sum(n for t, n in zip(at, size) if t is None or not any(a <= t <= b for a, b in ed.iv))
+        if lost < 0.6 * sum(size) or sum(size) < 6 or any(t is not None and a <= t <= b for t in at for a, b in cut): continue
+        w = [wt.letters_of(x["w"]) for x in ws]; n = len(w)
+        if max((difflib.SequenceMatcher(None, w, shown[i:i + n + 1], autojunk=False).ratio() for i in range(max(1, len(shown) - n + 1))), default=0) >= 0.6: continue
+        out.append((round(ws[0]["s"], 1), round(ws[-1]["e"], 1), " ".join(x["w"] for x in ws)))
+    return out
+
+
+def ends_early(ed):
+    """(now, should be) in seconds of src.mp4 when something she says or does at the end comes after the end of the video (E48), else None.
+    Not when she only stands there for a second more, and only when little of the recording is left: after a good take there may be a
+    whole second one."""
+    pieces, at = assembled(ed.c)["pieces"], ed.iv[-1][1]
+    if pieces:
+        p = next((p for p in reversed(pieces) if p["at"] < at - 0.02), pieces[-1]); at = p["s"] + (at - p["at"]) * p["speed"]
+    try: c = next(c for c in json.load(open("work/closing.json", encoding="utf-8")) if c["s"] <= at <= c["e"] + 0.05)
+    except (OSError, ValueError, KeyError, TypeError, StopIteration): return None
+    left, done = c["end"] - at, max([c["said"]] + [b for _, b in c["busy"]])
+    if not c["face"] or done < at + 0.3 or left > CLOSING: return None
+    if not pieces and any(float(b) > at + 0.5 * left for a, b in ed.c.get("drop") or []): return None
+    return round(at, 1), c["end"]
+
+
+def compare(ed):
+    """E47 to E49, into work/said.json: `text`, captions that are not what she says; `left_out`, sentences of hers that are not in the
+    video; `end`, when it stops before she does. `plan` prints them for Hermes, the gate reads them before the render."""
+    clock = lambda t: f"{int(t // 60)}:{t % 60:04.1f}"; res = {"text": [], "left_out": [], "end": None}
+    try:
+        base = "work/tr_src.json" if assembled(ed.c)["pieces"] and os.path.exists("work/tr_src.json") else "work/tr.json"
+        res["left_out"] = [{"s": a, "e": b, "text": t} for a, b, t in unshown(ed, spoken_words(base))]
+        if (e := ends_early(ed)): res["end"] = {"now": e[0], "should": e[1]}
+        L = heard(ed.c["src"])
+        if L is not None and ed.exact:
+            kept = lambda s, e: any(a <= (s + e) / 2 <= b for a, b in ed.iv)
+            said = [[w["w"], w["s"], w["e"]] for w in spoken_words("work/tr.json") if kept(w["s"], w["e"])]
+            res["text"] = [{"at": clock(ed.remap(a)), "src": round(a, 2), "shown": x, "said": y} for a, b, x, y in
+                           misquoted(L, said, [w for w in ed.timed if kept(w[1], w[2])])]
+    except Exception as exc:  # noqa: BLE001 - a check that breaks must not cost her the video
+        print(f"titlovi i govor nisu uspoređeni: {exc}")
+    json.dump(res, open("work/said.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    for x in res["text"]: print(f"NOT WHAT SHE SAYS at {x['at']} (src {x['src']}): on screen \"{x['shown'] or '(nothing)'}\", she says \"{x['said'] or '(nothing)'}\"")
+    for x in res["left_out"]: print(f"NOT IN THE VIDEO (src.mp4 {x['s']} to {x['e']}): \"{x['text']}\"")
+    if res["end"]: print(f"ENDS TOO EARLY: at {res['end']['now']} s of src.mp4, she finishes at {res['end']['should']}")
+    return res
+
+
 def write_timeline(ed, card):
     """E4: the plan as data. work/plan.json maps every kept source interval to its place in the output
     (the review page and the worker translate "fix at 0:23" into source seconds with it), and
@@ -1483,6 +1732,7 @@ def write_timeline(ed, card):
                "segments": segs}, open("work/plan.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump([{"w": w, "s": round(s, 3), "e": round(e, 3)} for w, s, e in ed.TW],
               open("work/captions.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    compare(ed)
 
 
 def as_made(cfg):
@@ -1524,8 +1774,13 @@ def captions_off(cfg):
         got = word_times.place(L, [w["w"] for w in said], word_times.letters(), [w["s"] for w in said])
         off = [(round((w["s"] - g[0] + word_times.LATE) * 1000), w["w"]) for w, g in zip(said, got) if g and g[2] > word_times.SURE]
         if len(off) < max(10, len(said) / 2): return {}
-        far = sorted((x for x in off if abs(x[0]) > 250), key=lambda x: -abs(x[0]))
-        return {"median_ms": float(np.median([x for x, _ in off])), "words": len(off), "far": len(far), "worst": [f"{w} {x}" for x, w in far[:5]]}
+        far = sorted((x for x in off if abs(x[0]) > 250), key=lambda x: -abs(x[0])); silent, run = [], []
+        for w, g in [*zip(said, got), (None, None)]:         # three words in a row that nobody hears: sped up, muted, or never said (E47)
+            if w and (g is None or g[2] < word_times.UNHEARD): run.append(w["w"]); continue
+            if len(run) >= 3 and len("".join(run)) >= 12: silent.append(" ".join(run))
+            run = []
+        return {"median_ms": float(np.median([x for x, _ in off])), "words": len(off), "far": len(far), "worst": [f"{w} {x}" for x, w in far[:5]],
+                "shown": len(said), "silent": silent}
     except Exception as exc:  # noqa: BLE001 - a measurement must never cost her the video
         print(f"titlovi i glas nisu izmjereni: {exc}"); return {}
 
@@ -1537,7 +1792,8 @@ def sync(cfg):
     os.makedirs("work", exist_ok=True); caps = captions_off(cfg)
     json.dump({"offsets_ms": res, "median_ms": med, "intervals": len(res), "captions": caps,
                "voice_advance": round(advance_of(cfg) - med / 1000, 3)}, open("work/sync.json", "w", encoding="utf-8"))
-    if caps: print(f"captions vs voice (ms, negative = caption early): median {caps['median_ms']:.0f}, {caps['far']} of {caps['words']} words more than 250 off {caps['worst']}")
+    if caps: print(f"captions vs voice (ms, negative = caption early): median {caps['median_ms']:.0f}, {caps['far']} of {caps['words']} words more than 250 off {caps['worst']}; "
+                   f"{caps['shown'] - caps['words']} of {caps['shown']} not recognised" + "".join(f"\n  NOBODY SAYS \"{t}\"" for t in caps["silent"]))
     print(f"voice vs lips per interval (ms, negative = voice late): {res}\nmedian {med:.0f} ms" + ("  OK" if abs(med) <= 15 else
           f"  -> set voice_advance {advance_of(cfg) - med / 1000:.3f} and re-run render with mix_only"))
 
@@ -1626,6 +1882,29 @@ def _atempo(f: float) -> str:
     return ",".join(parts)
 
 
+def spare_speech(pieces, said, before=0.3, after=0.5):
+    """E49: only work without words is sped up. Where she speaks inside a sped piece, that part runs at her own pace, whole: "Dodajemo
+    naše suho voće" was played five times too fast together with the orange she squeezed before it."""
+    out = []
+    for p in pieces:
+        s, e = p["talk"]; talk = []
+        for w in said if p["speed"] != 1.0 and not p["mute"] else []:
+            if not s < (w["s"] + w["e"]) / 2 < e or not re.search("[aeiou]", w["w"].lower()): continue      # "khm" is a cough, not a word
+            a, b = max(s, w["s"] - before), min(e, w["e"] + after)
+            if talk and a - talk[-1][1] < 1.0 * p["speed"]: talk[-1][1] = max(b, talk[-1][1])    # what is left between would flash by
+            else: talk.append([a, b])
+        if not talk: out.append(p); continue
+        at = s
+        for a, b in talk:
+            if a - at < 0.5 * p["speed"]: a = at                                                  # the same at its two ends
+            if e - b < 0.5 * p["speed"]: b = e
+            if a > at: out.append({**p, "talk": [at, a]})
+            out.append({**p, "talk": [a, b], "speed": 1.0, "whole": True}); at = b
+            print(f"ubrzano {s:.1f}-{e:.1f}: od {a:.1f} do {b:.1f} ona govori, taj dio ostaje normalne brzine")
+        if e > at: out.append({**p, "talk": [at, e]})
+    return out
+
+
 def assemble(base, out, segs):
     """Several clips / reordered parts: base has src.mp4 + work/ from analyze (clips joined first). Builds out/src.mov
     from source pieces in play order and shifts the transcript and regions (no re-transcription).
@@ -1638,7 +1917,9 @@ def assemble(base, out, segs):
     always made from the untouched one (work/tr_src.json), so running it twice is safe and nothing is copied by hand."""
     base, out = os.path.normpath(base), os.path.normpath(out)
     os.makedirs(f"{out}/work", exist_ok=True)
-    pieces = [_piece(p) for p in segs]
+    inside = os.path.abspath(out).startswith(os.path.abspath(base) + os.sep)
+    first = f"{base}/work/tr_src.json"                      # the transcript of src.mp4; work/tr.json may be an earlier cut of it
+    pieces = spare_speech([_piece(p) for p in segs], spoken_words(first if inside and os.path.exists(first) else f"{base}/work/tr.json"))
     outs, parts = [], []
     # One ffmpeg per piece, then joined without encoding again. All pieces in one filter graph open the source once per
     # piece, and a recipe with 51 of them was killed for memory on an 8 GB machine (24 Dec 2026).
@@ -1670,7 +1951,6 @@ def assemble(base, out, segs):
         f.write("".join(f"file '{os.path.basename(p)}'\n" for p in parts))
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{out}/work/pieces.txt", "-c", "copy", f"{out}/src.mov"])
     for p in parts: os.remove(p)
-    inside = os.path.abspath(out).startswith(os.path.abspath(base) + os.sep)
     if inside:
         import shutil
         for n in ("tr", "regions"):
@@ -1719,7 +1999,7 @@ def join(out, clips, hflip=()):
     without sound gets silence.
     E14, E32: hflip holds the places (from 1) of the clips to mirror back: her phone records mirrored with the front camera
     and right with the back one, so one video can have both. True means every clip."""
-    ins, fc, t = [], [], 0.0
+    ins, fc, t, at = [], [], 0.0, []
     for i, f in enumerate(clips):
         n = int(re.findall(r"frame=\s*(\d+)", subprocess.run(["ffmpeg", "-i", f, "-vf", f"fps={FPS}", "-an", "-f", "null", "-"],
                                                               capture_output=True, text=True).stderr)[-1])
@@ -1732,10 +2012,12 @@ def join(out, clips, hflip=()):
         fc.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,{'hflip,' if hflip is True or i + 1 in (hflip or ()) else ''}fps={FPS},"
                   f"trim=end_frame={n},setpts=PTS-STARTPTS[v{i}];{sound}aresample=48000:async=400:first_pts=0,aformat=channel_layouts=stereo,"
                   f"asetpts=N/SR/TB,atrim=end={d:.6f},apad=whole_dur={d:.6f},asetpts=N/SR/TB[a{i}]")
-        print(f"{t:8.2f}  {os.path.basename(f)}  ({d:.2f}s)"); t += d
+        print(f"{t:8.2f}  {os.path.basename(f)}  ({d:.2f}s)"); at.append({"n": i + 1, "name": os.path.basename(f), "s": round(t, 3), "e": round(t + d, 3)}); t += d
     fc.append("".join(f"[v{i}][a{i}]" for i in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=1[v][a]")
     run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "16",
          "-preset", "veryfast", *AAC, "-b:a", "256k", out])
+    home = os.path.join(os.path.dirname(os.path.abspath(out)), "work"); os.makedirs(home, exist_ok=True)       # `closing` asks where each clip ends
+    json.dump(at, open(os.path.join(home, "clips.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"{out}: {t:.2f}s (clip start times above)")
 
 
@@ -1751,4 +2033,5 @@ if __name__ == "__main__":
         assemble(arg, sys.argv[3], what["segments"] if isinstance(what, dict) else what)
     else:
         cfg = json.load(open(arg, encoding="utf-8"))
-        {"plan": plan, "render": render, "thumbs": thumbs, "candidates": candidates, "sync": sync, "cuts": cut_faces}[cmd](cfg)
+        {"plan": plan, "render": render, "thumbs": thumbs, "candidates": candidates, "sync": sync, "cuts": cut_faces,
+         "compare": lambda c: compare(Edit(c))}[cmd](cfg)
