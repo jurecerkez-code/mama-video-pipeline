@@ -230,6 +230,14 @@ def job(tmp_path, words, regions, duration=30.0, name="tr"):
     (tmp_path / "work" / "regions.json").write_text(json.dumps({"threshold": -48, "noise_floor": -59, "regions": regions, "duration": duration}))
 
 
+def test_words_the_transcript_divides_wrongly_may_be_written_right(mv):
+    """Whisper wrote "nijemamo ruk", Hermes put it right, and the check called his "nije mamurluk" wrong (a talk of hers, 26 Dec 2026)."""
+    L = sound([("možda", 1.0), ("nijemamoruk", 1.5), ("nego", 2.6)], 5)
+    said = at([("Možda", 1.0), ("nijemamo", 1.5), ("ruk,", 2.0), ("nego", 2.6)])
+    assert mv.misquoted(L, said, at([("Možda", 1.0), ("nije", 1.5), ("mamurluk,", 1.8), ("nego", 2.6)])) == []
+    assert mv.misquoted(L, said, at([("Možda", 1.0), ("nije", 1.5), ("histamin,", 1.8), ("nego", 2.6)]))
+
+
 def test_a_place_is_judged_on_its_own_and_not_across_a_pause(mv):
     """The quiet "i oraščiće" and ten seconds later "U modlu": the first has to be confirmed, the second is only better spelling."""
     L = sound([("narezati", 1.0), ("i", 1.8), ("u", 9.0), ("modu", 9.2), ("za", 9.6)], 12)

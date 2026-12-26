@@ -756,3 +756,39 @@ the answers of the model from the test:
 
 In the middle of the run before it the whole machine under the virtual server went down, for real this time. When it was up again the server
 went on with the video it had been making, and nobody had to touch it. And it took the new release of her program, 0.2.2, from GitHub.
+
+## 2026-12-26 · What she says and does is the video (E46 to E49, D29)
+
+| | |
+|---|---|
+| Commit | PR #33 |
+| Machine | Claude's workspace, two cores, 8 GB; mom's real recordings, none of them in the repository |
+| Check | the fruit cake listened to, decided, rendered and checked with this version, and nine of her talks listened to again; `pytest -q` all pass, and the whole path in CI |
+| Result | pass |
+
+What changed: Jure watched the first recipe Hermes made alone and found four places. He asked for the plan first ("nemoj ništa raditi bez mene") and said yes to three rules, D29.
+
+| What he saw | What it was | Now |
+|---|---|---|
+| 0:19, "suhe sastojke pomiješamo" where she says "pomiješamo suhe sastojke" | Whisper had left out the first word. Hermes knew that one was missing and guessed its place | where the transcript and the second model disagree, Whisper listens once more in a shorter piece, and new words stay only when both hear them (E46). Before the render the captions are laid over her voice; one that is not there sends the video back (E47) |
+| 1:10, a rushed place | "Dodajemo naše suho voće" lay in a piece that ran five times faster, with the orange she squeezes before it | where she speaks `assemble` goes back to her own pace (E49) |
+| 1:54, "njih ćemo još malo narezati, i oraščiće", and then something else | she switched the camera off to chop them, and Hermes left out the shot with the chopped nuts | the skill: after a step done off camera show two seconds of the result |
+| the end, cut at "Probamo malo" | she takes a bite, chews, seven seconds later says how it is, and reaches for the camera. All of it was recorded. The rule was "a second after her last word", and Whisper's last word was "malo" | the video ends where she reaches for the camera, measured in the picture (E48), and the pause in which she eats is not shortened |
+
+What it does to her recordings:
+
+| | |
+|---|---|
+| the fruit cake, 205 words | eleven places heard again: five put right, all five rightly, three confirmed, three left to Hermes with everything that was heard. In the finished video 182 s, voice 5 ms and captions 13 ms off, 0 of 186 words far, 16 cuts without a jump. Two spots stay unclear even to people: "i oraščiće" and "Jako fino"; mom is asked |
+| nine talks, 1878 words | one place written anew ("nijema murluk", "nijemamo ruk", both for "nije mamurluk", Hermes put it right), seven confirmed, five left to Hermes, among them a real miss: "plava riba", where Whisper had only "riba". No right word was replaced by a wrong one |
+| captions of four finished videos, 823 words | one real difference found ("napomena: zasićene masti", she says "napomena za zasićene masti") and one needless question ("ghee", she says "gi") |
+| listening to five minutes | 11 minutes on two cores, 3.1 GB at the peak |
+
+Surprises:
+
+- **The check of 25 Dec measured when the captions come, not whether they are hers.** 16 of the 198 words were not recognised at all, and `sync` left them out of the count without a word. They were the wrong ones. Now it names them (`NOBODY SAYS`).
+- The second model does not hear what she says quietly, away from the camera ("i oraščiće"). In the first version of E46 a hearing without those words fitted better, and they were gone. Less is no better where something is heard: they stay, and Hermes gets every version.
+- Heard alone, with the words of the recipe as a hint, a noisy place comes back full of invention: over the orange Whisper read out twelve words of the recipe. So it hears at least twelve seconds, first without the hint.
+- "Idemo kod videa" stood in the list of phrases Whisper invents. It was her "Jako fino" with a full mouth.
+- Three captions of the first new cut came up to half a second early, all of words the second model hears badly ("iscijedimo", "izmutimo ponovno" over the mixer, "Jako fino"). They begin where her voice does now (E43); of 1020 words compared only these moved.
+- Two pieces of Hermes' cut began with her hand still coming back from the camera (the closing clip and the tin). The program does not look for that at the beginning of a piece, only a person or Hermes does.

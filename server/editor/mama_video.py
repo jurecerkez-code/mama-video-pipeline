@@ -1653,14 +1653,17 @@ def misquoted(L, said, shown):
         beside = lambda ws, i, j: ws[i - (i > 0 and ws[i - 1][2] > lo - 1.0):j + (j < len(ws) and ws[j][1] < hi + 1.0)]
         a, b = beside(said, i1, i2), beside(shown, j1, j2)
         lo, hi = min(w[1] for w in a + b) - 0.1, max(w[2] for w in a + b) + 0.1; part = L[max(0, int(lo / wt.STEP)):int(hi / wt.STEP) + 1]
-        spelled = i2 - i1 == j2 - j1 and all(difflib.SequenceMatcher(None, x, y).ratio() >= 0.5 for x, y in zip(bare(said[i1:i2]), bare(shown[j1:j2])))
+        alike = lambda x, y: difflib.SequenceMatcher(None, x, y, False).ratio()
+        same = alike("".join(bare(said[i1:i2])), "".join(bare(shown[j1:j2]))) >= 0.8                     # "nije mamurluk" for "nijemamo ruk"
+        spelled = i2 - i1 == j2 - j1 and all(alike(x, y) >= 0.5 for x, y in zip(bare(said[i1:i2]), bare(shown[j1:j2])))
         worse = wt.fit_words(part, [w[0] for w in a]) - wt.fit_words(part, [w[0] for w in b])
-        if worse > MISQUOTED * (2.5 if spelled else 1): out.append((lo + 0.1, hi - 0.1, text(b), text(a)))
+        if worse > MISQUOTED * (4 if same else 2.5 if spelled else 1): out.append((lo + 0.1, hi - 0.1, text(b), text(a)))
     return out
 
 
 MISQUOTED = 8.0     # log probability by which the transcript has to fit better; two and a half times as much for the same words in
-#                     better spelling ("modlu" for "modu" costs 10, "kutiji" for "koti" 17, "suhe sastojke pomiješamo" for "pomiješamo suhe sastojke" 263)
+#                     better spelling ("modlu" for "modu" costs 10, "kutiji" for "koti" 17), four times when nearly every letter is the same ("nije mamurluk" for
+#                     "nijemamo ruk" 29; "suhe sastojke pomiješamo" for "pomiješamo suhe sastojke" 263)
 
 
 def unshown(ed, said):
