@@ -16,10 +16,10 @@ The video must look like the ones she already publishes: her first frame is the 
 1. **First frame:** she looks into the lens, warm, sharp, nothing over her face, the hook readable below her chin.
 2. **First sentence:** it names the topic or asks the question and makes sense to someone who just opened the video. "Odlično je.", "Evo ga.", "Dakle." are leftovers: start after them.
 3. **Title pair:** the title raises the question or makes the claim, the subtitle answers it with the concrete thing.
-4. **Words:** every caption reads as correct Croatian and is what she said.
-5. **Breathing:** no sentence is cut to save time. Length is never a target; faster than her other videos is wrong, slower is fine.
+4. **Words:** the captions are what she says, word for word and in her order, in correct Croatian.
+5. **Breathing:** no sentence is cut or sped up to save time. Length is never a target; faster than her other videos is wrong, slower is fine.
 6. **Drawings:** when she lists, counts or warns, the viewer sees it.
-7. **Ending:** her closing sentence whole, about 1 s of air, never her hand going to the camera.
+7. **Ending:** she finishes. All she says and does at the end stays (she tastes it, smiles, says goodbye), until she reaches for the camera.
 
 ## Steps
 
@@ -35,7 +35,7 @@ The video must look like the ones she already publishes: her first frame is the 
    | `intro` | `{"title": title, "sub": subtitle, "y": intro_y, "until_word": until_word, "tags": []}` |
    | `zoom`, `out` | `"punch"`, `"out.mp4"` |
 
-5. `python3 <editor> plan config.json`. Read every region line aloud in your head: each must be a sensible phrase. `graphic N` lines show when each drawing is on screen, `LEFT OUT` says why one is not.
+5. `python3 <editor> plan config.json`. Read every region line aloud in your head: each must be a sensible phrase. `graphic N` lines show when each drawing is on screen, `LEFT OUT` says why one is not. Three lines must be gone: `NOT WHAT SHE SAYS` (write hers), `NOT IN THE VIDEO` (put it back, or say why in `notes_for_jure`: a word to dad), `ENDS TOO EARLY` (take its second).
 6. Look at `work/first_frame.png` (the cover), `work/preview.png` (card and captions clear of her face and of food) and `work/name_tag_preview.png`. Fix and plan again, at most 3 times.
 7. `python3 <editor> cuts config.json` once. A `CUT at` line is a cut where she reaches or leans to the lens: move that edge away and plan again.
 8. The last check, as the viewer: read title, subtitle, all captions and all graphic texts once more as one text. Then end. You do not render and do not submit.
@@ -44,7 +44,7 @@ The video must look like the ones she already publishes: her first frame is the 
 
 **start**: 0.3 to 0.8 s before the first word she keeps, on a candidate tile where she looks into the lens; a real smile beats a calm closed mouth, open eyes beat a wide mouth. Never a frame with her hand near the camera or her face moving.
 
-**end**: 1.0 to 1.2 s after her last word, before she moves toward the camera. Look at `src` frames from `end - 1` to `end`. If she moves sooner, end on the last still frame and accept 0.3 s.
+**end**: the second `task.md` gives under "Where she finishes", just before she reaches for the camera. A tasting without words is part of the video. Look at `src` frames from `end - 1` to `end`; if she moves sooner, end on the last still frame.
 - In the last 15 s she sometimes gets up or walks to the lens before the closing sentence: cut that walk out with `segments` and keep the closing sentence whole.
 
 **title** (at most 40 letters, 2 short lines): UPPERCASE, natural spoken word order ("NISU SVE KALORIJE ISTE", not "SVE KALORIJE NISU ISTE"), correct cases ("Istih 200 kalorija"). Her own title wins when the script has one. Curious, never a promise the video does not keep.
@@ -64,7 +64,7 @@ The video must look like the ones she already publishes: her first frame is the 
 **card_from_word**: the first word of her closing sentence, a word she says only once ("Zapamtite", "Uglavnom"). Empty when there is no closing sentence. When food is in the band y 1355 to 1611 and her face is not in the frame, set `card_top` 450.
 
 **fixes**: `{"from": [tokens exactly as in tr.json], "to": [tokens]}`, `after` limits it to tokens after that second.
-- Fix what the transcript got wrong, never what she said. "puno kolagen" stays. The script wins only where she really said that sentence.
+- Fix what the transcript got wrong, never what she said. "puno kolagen" stays. The script wins only where she really said that sentence. Never add a word from the recipe, never move one.
 - Standard spelling for her dialect: tanjur, krumpir, inzulin, ujutro. List these in `notes_for_jure`.
 - Whisper writes sounds, not words: "crjeva" is crijeva, "crvjena" crijevna, "obseg" opseg, "od jezika" can be "pod jezik". Check č and ć, đ, ije and je, prepositions and case endings in every sentence. A word that is not Croatian is always wrong.
 - `task.md` may list words mom corrected before: fix them here too.

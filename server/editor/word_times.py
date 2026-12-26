@@ -144,9 +144,9 @@ def listen(sound, window=8.0, beside=2.0):
     return out
 
 
-def written(logp, a, b):
+def written(logp, a, b, known=None):
     """What the model itself writes down between two seconds: letters only, no capitals and no commas, and it guesses too."""
-    names = {v: k for k, v in letters().items()}; blank = letters()["[PAD]"]; out, before = "", blank
+    known = known or letters(); names = {v: k for k, v in known.items()}; blank = known["[PAD]"]; out, before = "", blank
     for k in logp[max(0, int(a / STEP)):int(b / STEP) + 1].argmax(-1).tolist():
         if k != before and k != blank: out += names.get(k, "") if len(names.get(k, "")) == 1 else ""
         before = k
@@ -159,7 +159,7 @@ TENS = "- - dvadeset trideset četrdeset pedeset šezdeset sedamdeset osamdeset 
 HUNDREDS = "- sto dvjesto tristo četiristo petsto šesto sedamsto osamsto devetsto".split()
 UNITS = {"+": "plus", "g": "grama", "kg": "kilograma", "mg": "miligrama", "dag": "dekagrama", "dkg": "dekagrama", "ml": "mililitara",
          "dl": "decilitara", "l": "litra", "cm": "centimetara", "mm": "milimetara", "kcal": "kilokalorija", "cal": "kalorija", "°c": "stupnjeva",
-         "°": "stupnjeva", "min": "minuta", "h": "sati"}
+         "°": "stupnjeva", "%": "posto", "min": "minuta", "h": "sati"}
 
 
 def number(n):
@@ -178,7 +178,7 @@ def letters_of(word, spelled=False):
     if spelled:
         bare = w.strip(".,:;?!()„“\"'")
         w = UNITS.get(bare, w)
-        for sign in ("+", "°c", "°"): w = w.replace(sign, f" {UNITS[sign]} ")
+        for sign in ("+", "°c", "°", "%"): w = w.replace(sign, f" {UNITS[sign]} ")
         w = re.sub(r"\d+", lambda m: f" {number(int(m.group()))} ", w)
     return " ".join(re.sub(r"[^a-z0-9čćđšž ]", "", w).split())
 
@@ -223,7 +223,7 @@ def path(logp, tokens, about=None, blank=1, reach=REACH, inner=()):
 
 
 def place(logp, words, letters, about=None):
-    """words as they are written -> [start, end, how sure] of each, or None for one without a letter in it."""
+    """words as they are written -> [start, end, how sure, how many of its letters are heard clearly] of each, or None for one without a letter."""
     blank, gap = letters["[PAD]"], letters[" "]
 
     def once(spelled):
@@ -240,8 +240,10 @@ def place(logp, words, letters, about=None):
         if got is None: return out
         first, last, score = got; owner = np.array(owner)
         for k in set(owner[owner >= 0].tolist()):
-            at = np.flatnonzero(owner == k)
-            out[k] = [float(first[at[0]] * STEP), float((last[at[-1]] + 1) * STEP), float(score[at].mean())]
+            at = np.flatnonzero(owner == k); a, b = first[at[0]], last[at[-1]] + 1; clear = np.flatnonzero(score[at] > SURE)
+            if len(clear):          # letters it did not hear at an edge of the word lie anywhere: they stand 60 ms each beside the first it did
+                a, b = max(a, first[at[clear[0]]] - 3 * clear[0]), min(b, last[at[clear[-1]]] + 1 + 3 * (len(at) - 1 - clear[-1]))
+            out[k] = [float(a * STEP), float(b * STEP), float(score[at].mean()), len(clear) / len(at)]
         return out
     a = once(False)
     if any(letters_of(w) != letters_of(w, True) for w in words):
@@ -272,7 +274,7 @@ def exact(logp, words, letters):
         lo, hi = 0, len(logp)
         if near: lo, hi = max(0, int((words[here[0]][1] - near) / STEP)), min(len(logp), int((words[here[-1]][2] + near) / STEP) + 1)
         g = place(logp[lo:hi], [words[k][0] for k in here], letters, [words[k][1] - lo * STEP for k in here])
-        g = {k: x and [x[0] + lo * STEP, x[1] + lo * STEP, x[2]] for k, x in zip(here, g)}
+        g = {k: x and [x[0] + lo * STEP, x[1] + lo * STEP, *x[2:]] for k, x in zip(here, g)}
         return g, [float(np.mean([g[k][2] for k in u if g[k]] or [0.0])) for u in part]
 
     def without(q):
@@ -296,7 +298,8 @@ def exact(logp, words, letters):
     if aside: got, _ = lay(said)                         # once more over everything: at the edges of a part a word can be cut in half
     for k, g in got.items(): score[k] = round(g[2], 1) if g else None
     got = [got.get(k) for k in range(len(words))]
-    sure = [k for k, g in enumerate(got) if g and g[2] > SURE]
+    # A long word with most of its letters clear is heard too, when a few in the middle are swallowed ("i-jedimo" for "iscijedimo")
+    sure = [k for k, g in enumerate(got) if g and (g[2] > SURE or g[2] > UNHEARD and g[3] >= 0.6 and len(letters_of(words[k][0])) >= 6)]
     if len(sure) < max(1, len(words) / 2): return None, score
     shift = {k: got[k][0] - LATE - words[k][1] for k in sure}; home = {k: n for n, u in enumerate(sentences(words)) for k in u}
     # A lone "u" is found in many sounds and costs little to carry far: it counts as heard only when it moved about as far as the
@@ -314,6 +317,14 @@ def exact(logp, words, letters):
         a, b = (got[k][0] - LATE, got[k][1] + TAIL) if k in good else (s + moved(k), e + moved(k))
         if k not in good: a = max(a, b - 0.25 - 0.12 * len(w))     # Whisper gives the silence before a word to the word
         out.append([w, max(0.0, a), min(end, b)])
+    free = np.ones(len(logp), bool)                      # she speaks, and no word that was heard stands there
+    for q in good: free[max(0, int((out[q][1] - 0.2) / STEP)):int((out[q][2] + 0.2) / STEP) + 1] = False
+    voice = spoken(logp, free, known=letters)
+    for u in sentences(words):                           # a sentence it does not recognise ("Jako fino" with a full mouth) begins where that begins
+        if good & set(u) or not voice: continue
+        a = min((x for x, _ in voice), key=lambda x: abs(x - out[u[0]][1]))
+        if abs(a - out[u[0]][1]) < 1.0:
+            for q, by in [(q, a - LATE - out[u[0]][1]) for q in u]: out[q][1] = max(0.0, out[q][1] + by); out[q][2] = min(end, out[q][2] + by)
     k = 0
     while k < n:                                         # what was heard stays where it is, the others stand between, in order
         if k in good: k += 1; continue
@@ -337,6 +348,78 @@ def doubled(words, score, again):
         if any(q != k and bare[q] == bare[k] and score[q] is not None and score[q] > SURE and (k in again or q in again)
                for q in range(max(0, k - 4), min(len(words), k + 5))): out.add(k)
     return out
+
+
+# ---------------------------------------------------------------- was it said at all
+def fit(logp, text):
+    """How well these letters fit this stretch of sound, over every way of laying them (CTC, forward): a log probability. Two texts for
+    the same stretch are compared by it: "pomiješamo suhe sastojke" -10, "suhe sastojke pomiješamo" -273, on the same three seconds.
+    The space between two words may be missing in what it hears ("pirovobrašno"), that costs nothing."""
+    known, blank, gap = letters(), letters()["[PAD]"], letters()[" "]
+    tok = [known[c] for c in text if c in known]; S = 2 * len(tok) + 1
+    if not len(logp) or S > 2 * len(logp) + 1: return -1e6
+    what = np.full(S, blank); what[1::2] = tok
+    jump = np.zeros(S, bool); jump[2:] = (what[2:] != blank) & (what[2:] != what[:-2])
+    after = np.array([2 * k + 3 for k, t in enumerate(tok[:-1]) if t == gap and k], int)      # the first letters of the words after a space
+    other = what[after] != what[after - 4] if len(after) else None
+    at = np.full(S, -np.inf); at[0] = logp[0, blank]
+    if S > 1: at[1] = logp[0, what[1]]
+    for row in logp[1:]:
+        new = at.copy(); new[1:] = np.logaddexp(new[1:], at[:-1])
+        two = np.full(S, -np.inf); two[2:] = at[:-2]; new = np.where(jump, np.logaddexp(new, two), new)
+        if other is not None: new[after] = np.logaddexp(new[after], np.logaddexp(at[after - 3], np.where(other, at[after - 4], -np.inf)))
+        at = new + row[what]
+    return float(np.logaddexp(at[-1], at[-2])) if S > 1 else float(at[-1])
+
+
+def fit_words(logp, words):
+    """The same for words as they are written: numbers and units as digits or spoken, whichever fits better."""
+    ways = {" ".join(x for x in (letters_of(w, spelled) for w in words) if x) for spelled in (False, True)}
+    ways |= {t.replace("stupnjeva", "stupnjeva celzijusa") for t in ways if "°c" in " ".join(words).lower()}
+    ways |= {" ".join(DIGITS.get(w, w) for w in t.split()) for t in ways}
+    return max(fit(logp, t) for t in ways)
+
+
+DIGITS = {number(n): str(n) for n in [*range(2, 21), *range(30, 100, 10), 100, 200]}      # it writes "9" where she says "devet"
+DOUBT = 1.2          # how much worse, for a letter, four written words may fit than what the model wrote down itself before they are heard
+#                      again. In two talks of hers (379 words) three places lie over it, two of them were wrong; in the fruit cake sixteen
+
+
+def differs(logp, words, most=4):
+    """[(first, last + 1, start, end), ...]: where the written words are not what is heard. words: [[word, start, end], ...] on her voice.
+    Looked at in short pieces, or one wrong word drowns in a long sentence. With first == last + 1: she speaks and no word stands there."""
+    out, k, end = [], 0, len(logp) * STEP
+    cut = lambda a, b: logp[max(0, int(a / STEP)):int(b / STEP) + 1]
+    while k < len(words):
+        n = k + 1
+        while n < len(words) and words[n][1] - words[n - 1][2] < 0.6: n += 1
+        size = int(np.ceil((n - k) / np.ceil((n - k) / most)))             # five words are three and two, not four and one
+        for i in range(k, n, size):
+            j = min(n, i + size)
+            # a letter shows LATE after its sound begins: between two words the border is that much later than the word, or the last letter
+            # of the one before is taken for a word that is missing here
+            a = max(words[i - 1][2] + 0.02 if i else 0.0, words[i][1] - 0.6); b = min(words[j][1] if j < len(words) else end, words[j - 1][2] + 0.5)
+            if i and words[i][1] - words[i - 1][2] < 0.15: a = words[i][1] + LATE - STEP
+            if j < len(words) and words[j][1] - words[j - 1][2] < 0.15: b = words[j][1] + LATE - 2 * STEP
+            heard = written(logp, a, b)
+            if (fit(cut(a, b), heard) - fit_words(cut(a, b), [w[0] for w in words[i:j]])) / max(4, len(heard)) > DOUBT: out.append((i, j, a, b))
+        k = n
+    free = np.ones(len(logp), bool)
+    for _, a, b in words: free[max(0, int((a - 0.2) / STEP)):int((b + 0.2) / STEP) + 1] = False
+    for a, b in spoken(logp, free): out.append((n := sum(w[1] < a for w in words), n, a, b))
+    return sorted(out, key=lambda x: x[2])
+
+
+def spoken(logp, where=None, pause=0.6, least=3, known=None):
+    """[(start, end), ...] of what the model hears as speech, inside `where` (a True or False for every frame): at least three letters
+    with no pause of 0.6 s between them. A mixer or a knife gives it one now and then."""
+    known = known or letters(); sign = np.isin(logp.argmax(-1), [v for k, v in known.items() if len(k) == 1 and k != " "])
+    if where is not None: sign &= where[:len(sign)]
+    at = np.flatnonzero(sign); out = []
+    for k in at:
+        if out and k - out[-1][1] <= pause / STEP and (where is None or where[out[-1][1]:k].all()): out[-1][1] = k
+        else: out.append([k, k])
+    return [(float(a * STEP), float((b + 1) * STEP)) for a, b in out if len(written(logp, a * STEP, b * STEP, known).replace(" ", "")) >= least]
 
 
 if __name__ == "__main__":

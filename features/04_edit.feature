@@ -97,7 +97,7 @@ Feature: Hermes decides the edit in the approved style, code renders and sends i
     And pauses are cut to about a quarter of a second except the natural pauses she keeps
     And she is never seen starting or stopping the camera
     And her voice is near -14 LUFS with light music under it that ducks while she talks
-    And the video ends about one second after her last word with a short fade
+    And the video ends just before she reaches for the camera, with a short fade
 
   @block-1.3
   Scenario: Her Croatian is transcribed by the model that makes the fewest mistakes on her voice
@@ -113,6 +113,28 @@ Feature: Hermes decides the edit in the approved style, code renders and sends i
     When the worker checks the decision
     Then the gate sends it back to Hermes with that word
     And the video is sent only after Hermes fixed the word or confirmed it in context
+
+  @block-3.2
+  Scenario: The captions are what she says
+    Given Hermes wrote a caption with a word she does not say, or left out one she does
+    When the worker checks the decision before the render
+    Then the gate sends it back to Hermes with what is on the screen and what she says
+    And the video is not made until they agree or Hermes confirmed the words
+
+  @block-3.2
+  Scenario: Her sentences are neither cut nor sped up
+    Given she speaks while she does work that is shown faster
+    When the pieces of the video are put together
+    Then the part in which she speaks plays at her own pace
+    And a sentence that is in no piece goes back to Hermes once
+    And when it stays out Jure reads it in the mail
+
+  @block-3.2
+  Scenario: The video ends when she has finished
+    Given she says "Probamo malo", takes a bite and says how it is before she reaches for the camera
+    When Hermes ends the video a second after "malo"
+    Then the gate sends it back to Hermes with the second at which she reaches for the camera
+    And the pause in which she eats is not shortened
 
   @block-2.4
   Scenario: The script decides the title and fixes misheard words

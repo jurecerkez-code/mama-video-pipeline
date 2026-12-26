@@ -105,6 +105,17 @@ def test_a_word_that_was_heard_is_not_dragged_away_by_one_that_was_not():
     assert [starts(out)[k] for k in (0, 1, 2, 5, 6, 7)] == pytest.approx([at - wt.LATE for _, at in said], abs=0.03) and starts(out) == sorted(starts(out))
 
 
+def test_words_it_hears_badly_begin_where_her_voice_does():
+    """Three captions of the fruit cake came up to half a second early (26 Dec 2026): "iscijedimo", of which it hears "i jedimo", "izmutimo
+    ponovno" over the mixer, and "Jako fino" with a full mouth."""
+    said = [("dodajemo", 1.0), ("suho", 1.7), ("voće", 2.1), ("jedimo", 5.5), ("naranču", 6.0), ("dako", 12.0)]
+    words = [["Dodajemo", 0.9, 1.4], ["suho", 1.6, 1.9], ["voće.", 2.0, 2.4], ["Iscijedimo", 4.8, 5.7], ["naranču.", 5.9, 6.4], ["Jako", 11.5, 12.1], ["fino.", 12.1, 12.4]]
+    out, _ = wt.exact(sound(said, 15), words, LETTERS)
+    at = {w: s for w, s, _ in out}
+    assert 5.1 < at["Iscijedimo"] < 5.5 and at["naranču."] == pytest.approx(5.95, abs=0.03)
+    assert at["Jako"] == pytest.approx(11.95, abs=0.05) and at["Jako"] < at["fino."] < 12.7
+
+
 def test_a_sentence_that_is_set_aside_costs_its_neighbourhood_not_the_whole_recording(monkeypatch):
     """Six phrases nobody said in ten minutes: the whole of it used to be laid again for every one, and twenty minutes took four."""
     said, guess = [], []
@@ -190,6 +201,8 @@ def test_joined_clips_run_on_one_clock_with_their_picture(phone, tmp_path, monke
                             capture_output=True, text=True).stdout.replace(",", " ").split()
     steps = {b - a for a, b in zip(*(lambda v: (v, v[1:]))(sorted(map(int, stamps))))}
     assert steps == {1024}, "no hole is left for a later step to lose"
+    clips = json.loads((tmp_path / "work" / "clips.json").read_text(encoding="utf-8"))
+    assert [(c["n"], c["s"], c["e"]) for c in clips] == [(1, 0.0, 6.0), (2, 6.0, 12.0)], "where she finishes is looked for at the end of every clip"
 
 
 # ---------------------------------------------------------------- what the editor does with it

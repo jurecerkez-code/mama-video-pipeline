@@ -236,3 +236,9 @@ From the audit of 24 and 25 Dec 2026, when the whole application was broken on p
 - **The same clips twice** make no second video, and she is told where the first one is. If the first one failed, the second try counts.
 - **One script for the server** (`setup.sh`), one double click that starts it (`novi_server.cmd`), one short line for her laptop. The address is a name, so a new server takes over without touching her laptop.
 - **Fewer pages:** README, POSTAVLJANJE and KAD_ZAPNE for Jure, AGENTS for agents, the rest of the building time in `docs/arhiva`.
+
+## D29 What she says and does is the video ✅
+Jure (26 Dec 2026), after watching the first recipe Hermes made alone: a word in the wrong place, a sentence that raced past, and a tasting that was recorded and not shown ("To se ne smije događati"). He asked for the plan first and then said yes to three rules.
+- **On the screen stands exactly what she says.** Her words in her order; only the spelling may be better than her dialect. The program compares both before the render, and the video waits until they agree or Hermes has confirmed the words. A caption mom or Jure wrote is right as it is.
+- **Her sentences are neither cut nor sped up.** Only work without words runs faster. A sentence that is not in the video is asked about once, because some belong out (a line she starts again, a word to dad), and then stands in Jure's mail.
+- **The video ends when she has finished**: when she reaches for the camera, not a second after her last word. The tasting, a greeting or an invitation stay whole. What she did not say is not added.

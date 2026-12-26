@@ -242,8 +242,45 @@ def check_decision(job: Path, cfg: dict, dec: dict, env: dict) -> list[str]:
     late = [t["w"] for t in shown if t["s"] > last_speech + 0.05]
     if late:
         reasons.append("riječi poslije zadnjeg govora: " + " ".join(late[:8]))
+    reasons += not_said(job, dec)
     reasons += too_long(job, cfg)
     return reasons
+
+
+def _said(job: Path) -> dict:
+    """work/said.json (editor E47 to E49): the captions and the cut against what she says. Empty in a new version of a video that is out:
+    there only what was asked for changes, and what mom writes into a caption is right."""
+    from . import versions
+    try:
+        found = json.loads((job / "work" / "said.json").read_text(encoding="utf-8"))
+        return found if isinstance(found, dict) and not versions.latest(job) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def not_said(job: Path, dec: dict) -> list[str]:
+    """What stands on the screen is what she says, and the video ends when she has finished. On 26 Dec 2026 Jure saw both go wrong in one
+    video: Hermes had put a word she says at the beginning of the sentence at its end, and the tasting was recorded and not shown."""
+    found, sure, out = _said(job), {w for x in dec.get("checked_words") or [] for w in words_of(str(x))}, []
+    for x in found.get("text") or []:
+        a, b = words_of(x["said"]), words_of(x["shown"])
+        odd = [w for w in dict.fromkeys(a + b) if a.count(w) != b.count(w)] or b          # only the order is wrong: all of them
+        if set(odd) <= sure:
+            continue
+        out.append(f"na ekranu ne piše što ona kaže ({x['at']}): piše \"{x['shown'] or '(ništa)'}\", a čuje se \"{x['said'] or '(ništa)'}\". Ispravi to u fixes. Ako si "
+                   f"siguran da je tvoj tekst točan, dodaj u checked_words: {', '.join(odd)}")
+    if end := found.get("end"):
+        out.append(f"video staje na {end['now']} s snimke, a ona završava na {end['should']}: tek tada poseže za kamerom, a prije toga još kuša, "
+                   f"pokazuje ili govori. Postavi end na {end['should']}; ako je video složen iz komada, produži zadnji komad do {end['should']} "
+                   "(whole) i složi ga ponovno")
+    return out
+
+
+def lost_sentences(job: Path) -> list[str]:
+    """Sentences of hers that are not in the video. Asked once, because some belong out (a question to dad, a line she starts again);
+    what stays out Jure reads in the mail (for_jure)."""
+    return [f"ovo ona kaže, a nije u videu ({x['s']} do {x['e']} s u src.mp4): \"{x['text']}\". Vrati tu rečenicu, ili u notes_for_jure "
+            f"napiši zašto ne ide" for x in _said(job).get("left_out") or []]
 
 
 def not_arrived(job: Path) -> list[str]:
@@ -347,6 +384,7 @@ def sync_reasons(job: Path) -> list[str]:
         measured = json.loads(sync_path.read_text(encoding="utf-8"))
         med, caps = float(measured.get("median_ms") or 0), measured.get("captions") or {}
         off, far, n = float(caps.get("median_ms") or 0), int(caps.get("far") or 0), int(caps.get("words") or 0)
+        silent = [str(t) for t in caps.get("silent") or []]
     except (ValueError, TypeError, AttributeError):
         return ["work/sync.json se ne može pročitati, sinkronizacija usana nije izmjerena"]
     where, out = measured.get("offsets_ms") or [], []
@@ -355,6 +393,9 @@ def sync_reasons(job: Path) -> list[str]:
     if abs(off) > CAPTIONS_OFF_MS or far > CAPTIONS_FAR * n:       # E44
         out.append(f"{CAPTIONS_RUN}: {abs(off):.0f} ms {'prije' if off < 0 else 'poslije'} nje, a {far} od {n} riječi više od "
                    f"četvrt sekunde ({', '.join(map(str, caps.get('worst') or []))})")
+    if silent:                                                     # E47: measured on the finished video, music and all
+        out.append("na ekranu piše nešto što se u videu ne čuje: " + "; ".join(f"\"{t}\"" for t in silent[:5]) + ". Ili je taj dio ubrzan "
+                   "ili bez zvuka, ili to nitko ne kaže")
     return out
 
 
@@ -566,6 +607,8 @@ def for_jure(job: Path) -> str:
             out.append("PAZI, oštećene snimke nisu u videu: " + ", ".join(map(str, bad)))
     except (OSError, ValueError):
         pass
+    if lost := _said(job).get("left_out"):
+        out.append("Ovo kaže, a nije u videu: " + "; ".join(f"\"{x['text']}\"" for x in lost[:12]))
     try:
         g = json.loads((job / "work" / "graphics.json").read_text(encoding="utf-8"))
         drawn, left = g.get("drawn", []), g.get("left_out", [])
